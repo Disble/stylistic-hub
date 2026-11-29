@@ -1,7 +1,15 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 /** The API route groups a module can be granted, one per resource of API v1 (docs/api.md#scopes). */
-export const API_SCOPES = ['status', 'documents', 'analyses', 'feedback', 'preferences', 'modules'] as const
+export const API_SCOPES = [
+  'status',
+  'documents',
+  'analyses',
+  'feedback',
+  'preferences',
+  'modules',
+  'diagnostics'
+] as const
 
 /** One API route group. */
 export type ApiScope = (typeof API_SCOPES)[number]

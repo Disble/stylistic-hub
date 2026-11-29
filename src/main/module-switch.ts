@@ -23,7 +23,8 @@ export const MODULE_SCOPES = [
   'analyses',
   'feedback',
   'preferences',
-  'modules'
+  'modules',
+  'diagnostics'
 ] as const
 
 /** The only module kind served under `/m/<id>/` (ADR 0001 D1). */

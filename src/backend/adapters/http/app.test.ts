@@ -40,6 +40,8 @@ function services() {
     feedback: createFeedbackService({ analyses, feedback: new SqliteFeedbackRepository(db), engine }),
     documents,
     preferences: new SqlitePreferencesRepository(db),
+    suggestions: analyses,
+    reportLocateFailure: () => {},
     modules: []
   }
 }
@@ -307,14 +309,14 @@ describe('createHttpApp', () => {
   })
 
   describe('module tokens', () => {
-    /** Two modules: one may read the status and run analyses, the other may only list modules. */
+    /** Two modules: one may read the status and run analyses, the other may list modules and report diagnostics. */
     const scoped = createHttpApp({
       token,
       port,
       ...services(),
       modules: [
         { id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status', 'analyses'] },
-        { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules'] }
+        { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules', 'diagnostics'] }
       ]
     })
     /** A request to the API with `bearer`, from the task pane. */
@@ -350,6 +352,7 @@ describe('createHttpApp', () => {
       ['the preferences scope', '/api/v1/preferences'],
       ['the modules scope', '/api/v1/modules'],
       ['the feedback scope', '/api/v1/feedback/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'],
+      ['the diagnostics scope', '/api/v1/diagnostics/locate-failures'],
       ['the OpenAPI document, which is in no scope', '/api/v1/openapi.json'],
       ['a path outside API v1', '/api/health']
     ])(
@@ -373,6 +376,22 @@ describe('createHttpApp', () => {
       expect((await call('/api/v1/modules', moduleToken('module-b'))).status).toBe(200)
       expect((await call('/api/v1/modules', moduleToken('module-a'))).status).toBe(401)
       expect((await call('/api/v1/status', moduleToken('module-b'))).status).toBe(401)
+    })
+
+    it('lets a module that declared the diagnostics scope report a locate failure', async () => {
+      const response = await call('/api/v1/diagnostics/locate-failures', moduleToken('module-b'), {
+        method: 'POST',
+        body: JSON.stringify({
+          suggestionId: '0123456789abcdef',
+          documentId,
+          stage: 'context',
+          message: 'No encontrado',
+          addinVersion: '1.4.2',
+          host: { platform: 'PC', version: '16.0.18129' }
+        })
+      })
+
+      expect(response.status).toBe(202)
     })
 
     it('refuses the token of a module the hub does not serve', async () => {

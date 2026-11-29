@@ -7,6 +7,7 @@ import {
   stylisticTrackChangeSuggestionSchema
 } from '../../analysis/schemas'
 import type { FeedbackService } from '../../feedback/feedback-service'
+import type { AnalysisRepository, StoredSuggestion } from '../../ports/analysis-repository'
 import type { DocumentRepository } from '../../ports/document-repository'
 import { DOCUMENT_GENRES } from '../../profile/document-context'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '../../profile/preferences'
@@ -20,6 +21,10 @@ export interface ApiV1Options {
   feedback: FeedbackService
   documents: DocumentRepository
   preferences: SqlitePreferencesRepository
+  /** The stored suggestions a locate failure is joined with. */
+  suggestions: Pick<AnalysisRepository, 'suggestion'>
+  /** Hands a locate failure to whoever logs it: the main process, which writes it only when the user opted in. */
+  reportLocateFailure: (line: LocateFailureLine) => void
   /** The modules served at `/m/<id>/`, read at startup. */
   modules: readonly { id: string; version: string }[]
 }
@@ -114,6 +119,37 @@ const PreferencesSchema = z
     correctionInstructionsMaxLength: z.number().int()
   })
   .openapi('Preferences')
+
+/** A suggestion the task pane could not find in Word; unknown fields are refused, as `PUT /preferences` does. */
+const LocateFailureSchema = z
+  .object({
+    suggestionId: z.string().regex(/^[0-9a-f]{16}$/),
+    documentId: DocumentIdSchema,
+    stage: z.enum(['context', 'anchor', 'unknown']).openapi({
+      description:
+        'Where the search failed: the context in the document body, or the anchor inside that context.'
+    }),
+    message: z.string().min(1).max(500),
+    observedText: z
+      .string()
+      .max(4000)
+      .optional()
+      .openapi({ description: 'The text the task pane read around where the suggestion was expected.' }),
+    addinVersion: z.string().min(1).max(64),
+    host: z
+      .object({ platform: z.string().min(1).max(64), version: z.string().min(1).max(64) })
+      .strict()
+      .openapi({ description: 'Office.context.platform and the Office host version.' })
+  })
+  .strict()
+  .openapi('LocateFailure')
+
+/** One line of the locate-failure log: the report, and what the hub stored for that suggestion, if anything. */
+type LocateFailureLine = z.infer<typeof LocateFailureSchema> & {
+  time: string
+  known: boolean
+  stored?: StoredSuggestion['suggestion'] & Omit<StoredSuggestion, 'suggestion'>
+}
 
 /** What the hub can do now. */
 const StatusSchema = z
@@ -293,6 +329,19 @@ const routes = {
       }
     },
     responses: { 200: json(PreferencesSchema, 'What was stored'), ...refused }
+  }),
+  reportLocateFailure: createRoute({
+    method: 'post',
+    path: '/diagnostics/locate-failures',
+    security,
+    summary: 'Report a suggestion the task pane could not find in Word; logged only if the user opted in',
+    request: { body: { required: true, content: { 'application/json': { schema: LocateFailureSchema } } } },
+    responses: {
+      202: {
+        description: 'Accepted, whether the hub knows the suggestion or not and whether it logs it or not'
+      },
+      ...refused
+    }
   })
 }
 
@@ -310,6 +359,8 @@ export function apiV1({
   feedback,
   documents,
   preferences,
+  suggestions,
+  reportLocateFailure,
   modules
 }: ApiV1Options): OpenAPIHono {
   const api = new OpenAPIHono({
@@ -385,6 +436,18 @@ export function apiV1({
       200
     )
   )
+
+  api.openapi(routes.reportLocateFailure, (c) => {
+    const failure = c.req.valid('json')
+    const found = suggestions.suggestion(failure.suggestionId)
+    const time = new Date().toISOString()
+    if (!found) reportLocateFailure({ time, ...failure, known: false })
+    else {
+      const { suggestion, ...where } = found
+      reportLocateFailure({ time, ...failure, known: true, stored: { ...suggestion, ...where } })
+    }
+    return c.body(null, 202)
+  })
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
     type: 'http',

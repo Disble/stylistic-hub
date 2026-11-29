@@ -142,7 +142,12 @@ describe('SqliteAnalysisRepository', () => {
     analyses.completePart('a1', '0', 0, [FIX], 0)
     const id = analyses.get('a1')?.chunks[0]?.suggestions[0]?.id ?? ''
 
-    expect(analyses.suggestion(id)).toEqual({ suggestion: { ...FIX, id }, documentId: DOC })
+    expect(analyses.suggestion(id)).toEqual({
+      suggestion: { ...FIX, id },
+      documentId: DOC,
+      analysisId: 'a1',
+      chunkId: '0'
+    })
     expect(analyses.suggestion('0000000000000000')).toBeUndefined()
     db.close()
   })
