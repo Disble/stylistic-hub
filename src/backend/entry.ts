@@ -2,7 +2,7 @@ import { createServer } from 'node:https'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { serve } from '@hono/node-server'
-import type { LocateFailureMessage } from '../shared/backend-messages'
+import type { ApplyFailureMessage } from '../shared/backend-messages'
 import { SERVER_VERSION } from '../shared/versions'
 import { createAnalysisService } from './analysis/analysis-service'
 import {
@@ -108,7 +108,7 @@ const engine = await createOpenWorkflowEngine({
   }
 })
 /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
-const parentPort = (process as { parentPort?: { postMessage(message: LocateFailureMessage): void } })
+const parentPort = (process as { parentPort?: { postMessage(message: ApplyFailureMessage): void } })
   .parentPort
 /** The HTTP surface both listeners serve. */
 const app = createHttpApp({
@@ -129,7 +129,7 @@ const app = createHttpApp({
   preferences,
   suggestions: analyses,
   // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
-  reportLocateFailure: (line) => parentPort?.postMessage({ type: 'locate-failure', line }),
+  reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),
   addinDir: values.addin,
   modules
 })

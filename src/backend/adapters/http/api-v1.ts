@@ -21,10 +21,10 @@ export interface ApiV1Options {
   feedback: FeedbackService
   documents: DocumentRepository
   preferences: SqlitePreferencesRepository
-  /** The stored suggestions a locate failure is joined with. */
+  /** The stored suggestions an apply failure is joined with. */
   suggestions: Pick<AnalysisRepository, 'suggestion'>
-  /** Hands a locate failure to whoever logs it: the main process, which writes it only when the user opted in. */
-  reportLocateFailure: (line: LocateFailureLine) => void
+  /** Hands an apply failure to whoever logs it: the main process, which writes it only when the user opted in. */
+  reportApplyFailure: (line: ApplyFailureLine) => void
   /** The modules served at `/m/<id>/`, read at startup. */
   modules: readonly { id: string; version: string }[]
 }
@@ -120,11 +120,18 @@ const PreferencesSchema = z
   })
   .openapi('Preferences')
 
-/** A suggestion the task pane could not find in Word; unknown fields are refused, as `PUT /preferences` does. */
-const LocateFailureSchema = z
+/** The id the add-in writes into Word for a suggestion. */
+const SuggestionIdSchema = z.string().regex(/^[0-9a-f]{16}$/)
+
+/** A suggestion the task pane could not apply in Word; unknown fields are refused, as `PUT /preferences` does. */
+const ApplyFailureSchema = z
   .object({
-    suggestionId: z.string().regex(/^[0-9a-f]{16}$/),
+    suggestionId: SuggestionIdSchema,
     documentId: DocumentIdSchema,
+    reason: z.enum(['not-found', 'covered-by-existing-cc', 'command-error']).openapi({
+      description:
+        'Why it failed: the text was not found, an existing content control already covers it, or a Word command failed (then `stage` is `unknown` and `message` is the command error).'
+    }),
     stage: z.enum(['context', 'anchor', 'unknown']).openapi({
       description:
         'Where the search failed: the context in the document body, or the anchor inside that context.'
@@ -135,6 +142,17 @@ const LocateFailureSchema = z
       .max(4000)
       .optional()
       .openapi({ description: 'The text the task pane read around where the suggestion was expected.' }),
+    rebasedContext: z.string().max(4000).optional().openapi({
+      description:
+        'The context as rebased in this batch, sent only when the task pane searched it after the stored context missed.'
+    }),
+    observedTextUnavailable: z.enum(['anchor-not-found', 'read-failed']).optional().openapi({
+      description:
+        'Why there is no `observedText`: the search did not locate the anchor, or reading the text failed. Only with `stage` `context`.'
+    }),
+    appliedBefore: z.array(SuggestionIdSchema).max(200).optional().openapi({
+      description: 'The suggestions this batch applied successfully before this one, oldest first.'
+    }),
     addinVersion: z.string().min(1).max(64),
     host: z
       .object({ platform: z.string().min(1).max(64), version: z.string().min(1).max(64) })
@@ -142,14 +160,29 @@ const LocateFailureSchema = z
       .openapi({ description: 'Office.context.platform and the Office host version.' })
   })
   .strict()
-  .openapi('LocateFailure')
+  .refine(
+    (failure) =>
+      failure.observedTextUnavailable === undefined ||
+      (failure.stage === 'context' && failure.observedText === undefined),
+    {
+      message: 'observedTextUnavailable comes only with stage context and no observedText',
+      path: ['observedTextUnavailable']
+    }
+  )
+  .openapi('ApplyFailure')
 
-/** One line of the locate-failure log: the report, and what the hub stored for that suggestion, if anything. */
-type LocateFailureLine = z.infer<typeof LocateFailureSchema> & {
-  time: string
+/** A suggestion id joined with what the hub stored under it, or flagged unknown. */
+type JoinedSuggestion = {
   known: boolean
   stored?: StoredSuggestion['suggestion'] & Omit<StoredSuggestion, 'suggestion'>
 }
+
+/** One line of the apply-failure log: the report, and what the hub stored for it and the ones applied before. */
+type ApplyFailureLine = Omit<z.infer<typeof ApplyFailureSchema>, 'appliedBefore'> &
+  JoinedSuggestion & {
+    time: string
+    appliedBefore?: ({ suggestionId: string } & JoinedSuggestion)[]
+  }
 
 /** What the hub can do now. */
 const StatusSchema = z
@@ -330,12 +363,12 @@ const routes = {
     },
     responses: { 200: json(PreferencesSchema, 'What was stored'), ...refused }
   }),
-  reportLocateFailure: createRoute({
+  reportApplyFailure: createRoute({
     method: 'post',
-    path: '/diagnostics/locate-failures',
+    path: '/diagnostics/apply-failures',
     security,
-    summary: 'Report a suggestion the task pane could not find in Word; logged only if the user opted in',
-    request: { body: { required: true, content: { 'application/json': { schema: LocateFailureSchema } } } },
+    summary: 'Report a suggestion the task pane could not apply in Word; logged only if the user opted in',
+    request: { body: { required: true, content: { 'application/json': { schema: ApplyFailureSchema } } } },
     responses: {
       202: {
         description: 'Accepted, whether the hub knows the suggestion or not and whether it logs it or not'
@@ -360,7 +393,7 @@ export function apiV1({
   documents,
   preferences,
   suggestions,
-  reportLocateFailure,
+  reportApplyFailure,
   modules
 }: ApiV1Options): OpenAPIHono {
   const api = new OpenAPIHono({
@@ -437,15 +470,22 @@ export function apiV1({
     )
   )
 
-  api.openapi(routes.reportLocateFailure, (c) => {
-    const failure = c.req.valid('json')
-    const found = suggestions.suggestion(failure.suggestionId)
-    const time = new Date().toISOString()
-    if (!found) reportLocateFailure({ time, ...failure, known: false })
-    else {
+  api.openapi(routes.reportApplyFailure, (c) => {
+    const { appliedBefore, ...failure } = c.req.valid('json')
+    const join = (id: string): JoinedSuggestion => {
+      const found = suggestions.suggestion(id)
+      if (!found) return { known: false }
       const { suggestion, ...where } = found
-      reportLocateFailure({ time, ...failure, known: true, stored: { ...suggestion, ...where } })
+      return { known: true, stored: { ...suggestion, ...where } }
     }
+    reportApplyFailure({
+      time: new Date().toISOString(),
+      ...failure,
+      ...join(failure.suggestionId),
+      ...(appliedBefore && {
+        appliedBefore: appliedBefore.map((suggestionId) => ({ suggestionId, ...join(suggestionId) }))
+      })
+    })
     return c.body(null, 202)
   })
 

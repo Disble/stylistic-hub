@@ -36,9 +36,9 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
 
 ## Diagnostics
 
-`POST /diagnostics/locate-failures` reports a suggestion the task pane could not find in Word: `{ suggestionId, documentId, stage: "context" | "anchor" | "unknown", message, observedText?, addinVersion, host: { platform, version } }`, unknown fields refused. `stage` says where the search failed: the `context` in the document body, or the `anchor` inside that context. `message` is at most 500 characters, `observedText` (what the task pane read where the suggestion was expected) at most 4000, `addinVersion` and each `host` field at most 64. A valid report answers `202` with no body, whether the hub stored that suggestion or not, so the task pane can fire and forget.
+`POST /diagnostics/apply-failures` reports a suggestion the task pane could not apply in Word: `{ suggestionId, documentId, reason: "not-found" | "covered-by-existing-cc" | "command-error", stage: "context" | "anchor" | "unknown", message, observedText?, rebasedContext?, observedTextUnavailable?: "anchor-not-found" | "read-failed", appliedBefore?, addinVersion, host: { platform, version } }`, unknown fields refused. `reason` says why: the text was not found, an existing content control already covers it, or a Word command failed (then `stage` is `unknown` and `message` is the command error). `stage` says where the search failed: the `context` in the document body, or the `anchor` inside that context. `message` is at most 500 characters; `observedText` (what the task pane read where the suggestion was expected) and `rebasedContext` (the context as rebased in this batch, sent only when the task pane searched it after the stored context missed) at most 4000 each; `addinVersion` and each `host` field at most 64. `observedTextUnavailable` says why `observedText` is missing (the search did not locate the anchor, or reading failed) and is refused unless `stage` is `context` and `observedText` is absent. `appliedBefore` lists, oldest first, up to 200 ids of the suggestions this batch applied before this one. A valid report answers `202` with no body, whether the hub stored those suggestions or not, so the task pane can fire and forget.
 
-The hub writes the report only while the user has "Log suggestions Word could not find" on, on the Server screen; it is off by default, because each line holds excerpts of the document. Each report is then one JSON line in `addin-locate-failures.log` in the hub's logs folder, which Export diagnostics includes: the report, `time`, `known`, and, when the hub stored the suggestion, `stored`, the suggestion with every field and its `analysisId`, `chunkId` and `documentId`. An unknown id is logged with `"known": false`. At 5 MB the file becomes `addin-locate-failures.1.log`, replacing the previous one.
+The add-in decides whether it sends reports, with a setting of its own; the hub has no switch and writes every valid report it receives. Each line holds excerpts of the document. Each report becomes one JSON line in `addin-apply-failures.log` in the hub's logs folder, which Export diagnostics includes: the report, `time`, `known`, and, when the hub stored the suggestion, `stored`, the suggestion with every field and its `analysisId`, `chunkId` and `documentId`. Each `appliedBefore` id becomes `{ suggestionId, known, stored? }` the same way. An unknown id is logged with `"known": false`. At 5 MB the file becomes `addin-apply-failures.1.log`, replacing the previous one.
 
 ## Scopes
 
@@ -52,7 +52,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
 | `preferences` | `GET /preferences`, `PUT /preferences` |
 | `modules` | `GET /modules` |
-| `diagnostics` | `POST /diagnostics/locate-failures` |
+| `diagnostics` | `POST /diagnostics/apply-failures` |
 
 `GET /openapi.json` is in no scope: only the hub token reads it.
 

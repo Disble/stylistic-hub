@@ -34,8 +34,6 @@ const bridge: HubBridge = {
     channels: () => ipcRenderer.invoke('hub:server:channels'),
     setChannel: (target, channel) => ipcRenderer.invoke('hub:server:set-channel', target, channel),
     exportDiagnostics: () => ipcRenderer.invoke('hub:server:export-diagnostics'),
-    locateFailureLog: () => ipcRenderer.invoke('hub:server:locate-failure-log'),
-    setLocateFailureLog: (enabled) => ipcRenderer.invoke('hub:server:set-locate-failure-log', enabled),
     onStatus: (listener) => {
       const handler = (_event: unknown, status: ServerStatus) => listener(status)
       ipcRenderer.on('hub:server-status', handler)

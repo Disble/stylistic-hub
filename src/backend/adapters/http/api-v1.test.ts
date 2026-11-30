@@ -106,7 +106,7 @@ async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail
     }
   })
   stop = () => engine.stop()
-  /** What the API reported as locate failures, in order. */
+  /** What the API reported as apply failures, in order. */
   const reported: unknown[] = []
   const api = apiV1({
     serverVersion: '0.0.1',
@@ -115,7 +115,7 @@ async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail
     documents,
     preferences: new SqlitePreferencesRepository(db),
     suggestions: analyses,
-    reportLocateFailure: (line) => reported.push(line),
+    reportApplyFailure: (line) => reported.push(line),
     modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }]
   })
   /** Sends a request with a JSON body. */
@@ -138,10 +138,11 @@ async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail
   return { send, settle, reported }
 }
 
-/** A suggestion the add-in could not find in Word, as its task pane reports it. */
-const LOCATE_FAILURE = {
+/** A suggestion the add-in could not apply in Word, as its task pane reports it. */
+const APPLY_FAILURE = {
   suggestionId: '0123456789abcdef',
   documentId: DOC,
+  reason: 'not-found',
   stage: 'anchor',
   message: 'No encontrado',
   observedText: 'ni personas mayores que',
@@ -359,16 +360,16 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect(malformed.status).toBe(400)
   })
 
-  it('reports a suggestion the add-in could not locate, joined with what the hub stored: 202, no body', async () => {
+  it('reports a suggestion the add-in could not apply, joined with what the hub stored: 202, no body', async () => {
     const { send, settle, reported } = await setup()
     const { id: analysisId } = (await (
       await send('POST', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK] })
     ).json()) as { id: string }
     const analysis = await settle(`/analyses/${analysisId}`)
     const suggestion = (analysis['chunks'] as { suggestions: Record<string, unknown>[] }[])[0]?.suggestions[0]
-    const failure = { ...LOCATE_FAILURE, suggestionId: suggestion?.['id'] }
+    const failure = { ...APPLY_FAILURE, suggestionId: suggestion?.['id'] }
 
-    const response = await send('POST', '/diagnostics/locate-failures', failure)
+    const response = await send('POST', '/diagnostics/apply-failures', failure)
 
     expect(response.status).toBe(202)
     expect(await response.text()).toBe('')
@@ -382,29 +383,89 @@ describe('API v1', { timeout: 30_000 }, () => {
     ])
   })
 
-  it('still reports a locate failure for a suggestion id the hub never stored, flagged unknown', async () => {
+  it('still reports an apply failure for a suggestion id the hub never stored, flagged unknown', async () => {
     const { send, reported } = await setup()
+    const failure = {
+      ...APPLY_FAILURE,
+      reason: 'covered-by-existing-cc',
+      stage: 'unknown',
+      message: 'No se pudo aislar el texto insertado'
+    }
 
-    const response = await send('POST', '/diagnostics/locate-failures', LOCATE_FAILURE)
+    const response = await send('POST', '/diagnostics/apply-failures', failure)
 
     expect(response.status).toBe(202)
-    expect(reported).toEqual([{ time: expect.any(String), ...LOCATE_FAILURE, known: false }])
+    expect(reported).toEqual([{ time: expect.any(String), ...failure, known: false }])
+  })
+
+  it('joins each suggestion applied before it with what the hub stored, flagging the unknown ones', async () => {
+    const { send, settle, reported } = await setup()
+    const { id: analysisId } = (await (
+      await send('POST', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK] })
+    ).json()) as { id: string }
+    const analysis = await settle(`/analyses/${analysisId}`)
+    const earlier = (analysis['chunks'] as { suggestions: Record<string, unknown>[] }[])[0]?.suggestions[0]
+    const failure = {
+      ...APPLY_FAILURE,
+      observedText: undefined,
+      stage: 'context',
+      rebasedContext: 'Huérfana, sin techo, ni personas mayores que cuidaran de ella.',
+      observedTextUnavailable: 'anchor-not-found',
+      appliedBefore: [earlier?.['id'], 'ffffffffffffffff']
+    }
+
+    const response = await send('POST', '/diagnostics/apply-failures', failure)
+
+    expect(response.status).toBe(202)
+    expect(reported).toEqual([
+      {
+        time: expect.any(String),
+        ...failure,
+        observedText: undefined,
+        known: false,
+        appliedBefore: [
+          {
+            suggestionId: earlier?.['id'],
+            known: true,
+            stored: { ...earlier, analysisId, chunkId: CHUNK.id, documentId: DOC }
+          },
+          { suggestionId: 'ffffffffffffffff', known: false }
+        ]
+      }
+    ])
   })
 
   it.each([
-    ['an unknown field', { ...LOCATE_FAILURE, extra: 1 }],
-    ['an unknown host field', { ...LOCATE_FAILURE, host: { ...LOCATE_FAILURE.host, arch: 'x64' } }],
-    ['a malformed suggestion id', { ...LOCATE_FAILURE, suggestionId: 'chunk0-1' }],
-    ['a document id that is not a UUID', { ...LOCATE_FAILURE, documentId: 'doc' }],
-    ['an unknown stage', { ...LOCATE_FAILURE, stage: 'body' }],
-    ['an empty message', { ...LOCATE_FAILURE, message: '' }],
-    ['a message over 500 characters', { ...LOCATE_FAILURE, message: 'x'.repeat(501) }],
-    ['observed text over 4000 characters', { ...LOCATE_FAILURE, observedText: 'x'.repeat(4001) }],
-    ['no add-in version', { ...LOCATE_FAILURE, addinVersion: '' }]
-  ])('refuses a locate failure with %s, reporting nothing', async (_, body) => {
+    ['an unknown field', { ...APPLY_FAILURE, extra: 1 }],
+    ['an unknown host field', { ...APPLY_FAILURE, host: { ...APPLY_FAILURE.host, arch: 'x64' } }],
+    ['a malformed suggestion id', { ...APPLY_FAILURE, suggestionId: 'chunk0-1' }],
+    ['a document id that is not a UUID', { ...APPLY_FAILURE, documentId: 'doc' }],
+    ['an unknown stage', { ...APPLY_FAILURE, stage: 'body' }],
+    ['an empty message', { ...APPLY_FAILURE, message: '' }],
+    ['a message over 500 characters', { ...APPLY_FAILURE, message: 'x'.repeat(501) }],
+    ['observed text over 4000 characters', { ...APPLY_FAILURE, observedText: 'x'.repeat(4001) }],
+    ['no add-in version', { ...APPLY_FAILURE, addinVersion: '' }],
+    ['no reason', { ...APPLY_FAILURE, reason: undefined }],
+    ['an unknown reason', { ...APPLY_FAILURE, reason: 'timeout' }],
+    ['a rebased context over 4000 characters', { ...APPLY_FAILURE, rebasedContext: 'x'.repeat(4001) }],
+    [
+      'an unknown unavailable reason',
+      { ...APPLY_FAILURE, stage: 'context', observedText: undefined, observedTextUnavailable: 'gone' }
+    ],
+    [
+      'observed text marked unavailable outside the context stage',
+      { ...APPLY_FAILURE, observedText: undefined, observedTextUnavailable: 'read-failed' }
+    ],
+    [
+      'observed text both sent and marked unavailable',
+      { ...APPLY_FAILURE, stage: 'context', observedTextUnavailable: 'read-failed' }
+    ],
+    ['a malformed id applied before', { ...APPLY_FAILURE, appliedBefore: ['chunk0-1'] }],
+    ['over 200 ids applied before', { ...APPLY_FAILURE, appliedBefore: Array(201).fill('0123456789abcdef') }]
+  ])('refuses an apply failure with %s, reporting nothing', async (_, body) => {
     const { send, reported } = await setup()
 
-    const response = await send('POST', '/diagnostics/locate-failures', body)
+    const response = await send('POST', '/diagnostics/apply-failures', body)
 
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ code: 'validation_failed' })
@@ -458,7 +519,7 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/analyses/{analysisId}',
       '/analyses/{analysisId}/cancel',
-      '/diagnostics/locate-failures',
+      '/diagnostics/apply-failures',
       '/documents/{documentId}',
       '/documents/{documentId}/analyses',
       '/feedback',
