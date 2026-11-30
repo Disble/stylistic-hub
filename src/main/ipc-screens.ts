@@ -3,7 +3,6 @@ import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { exportDiagnostics, type DiagnosticsSources } from './diagnostics'
 import type { createServerStatus } from './server-status'
 import type { createLibrary } from './library'
-import type { createApplyFailureLog } from './apply-failure-log'
 import type { Supervisor } from './supervisor'
 import type { channelControls } from './updates/channels'
 import type { createWordIntegration } from './word-integration'
@@ -13,7 +12,7 @@ const DIAGNOSTICS_TITLE =
   "Export diagnostics (includes the hub's logs, which may hold excerpts of analyzed text)"
 
 /**
- * Serves the Server screen (status, restart, logs, channels, diagnostics, the apply-failure log switch), the Word screen (status, connect,
+ * Serves the Server screen (status, restart, logs, channels, diagnostics), the Word screen (status, connect,
  * disconnect) and the Library screen (list, install, uninstall, check; its channels use the Server screen's call).
  */
 export function registerScreenIpc(
@@ -24,7 +23,6 @@ export function registerScreenIpc(
   channels: ReturnType<typeof channelControls>,
   diagnostics: DiagnosticsSources,
   library: ReturnType<typeof createLibrary>,
-  applyFailureLog: ReturnType<typeof createApplyFailureLog>,
   restartAllowed: () => boolean = () => true
 ): void {
   ipcMain.handle('hub:server:status', () => server.get())
@@ -58,10 +56,6 @@ export function registerScreenIpc(
         return result.canceled ? undefined : result.filePath
       }
     })
-  )
-  ipcMain.handle('hub:server:apply-failure-log', () => applyFailureLog.enabled())
-  ipcMain.handle('hub:server:set-apply-failure-log', (_event, enabled: unknown) =>
-    applyFailureLog.setEnabled(enabled === true)
   )
   ipcMain.handle('hub:library:list', () => library.list())
   ipcMain.handle('hub:library:install', (_event, id: string) => library.install(id))

@@ -1,19 +1,16 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createApplyFailureLog } from './apply-failure-log'
 
-/** Fresh folder standing in for the hub's userData, with its logs folder inside. */
+/** Fresh folder standing in for the hub's logs folder's parent. */
 let dir: string
-/** The switch's settings file in that folder. */
-let settingsFile: string
-/** The log the switch governs. */
+/** The log written to. */
 let logFile: string
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'hub-apply-failure-log-'))
-  settingsFile = join(dir, 'diagnostics.json')
   logFile = join(dir, 'logs', 'addin-apply-failures.log')
 })
 
@@ -27,51 +24,17 @@ const lines = (file = logFile) =>
     .map((line) => JSON.parse(line) as unknown)
 
 describe('apply-failure log', () => {
-  it('is off by default and writes nothing while off', async () => {
-    const log = createApplyFailureLog({ settingsFile, logFile })
-
-    await log.write({ suggestionId: 'a' })
-
-    expect(await log.enabled()).toBe(false)
-    expect(existsSync(logFile)).toBe(false)
-  })
-
-  it('once turned on, appends one JSON line per failure, and remembers the choice across restarts', async () => {
-    await createApplyFailureLog({ settingsFile, logFile }).setEnabled(true)
-    const log = createApplyFailureLog({ settingsFile, logFile })
+  it('appends one JSON line per failure it receives, in order, with no switch to turn on', async () => {
+    const log = createApplyFailureLog({ logFile })
 
     await Promise.all([log.write({ suggestionId: 'a' }), log.write({ suggestionId: 'b' })])
 
-    expect(await log.enabled()).toBe(true)
     expect(lines()).toEqual([{ suggestionId: 'a' }, { suggestionId: 'b' }])
   })
 
-  it('stops writing when turned off again', async () => {
-    const log = createApplyFailureLog({ settingsFile, logFile })
-    await log.setEnabled(true)
-    await log.write({ suggestionId: 'a' })
-
-    await log.setEnabled(false)
-    await log.write({ suggestionId: 'b' })
-
-    expect(await createApplyFailureLog({ settingsFile, logFile }).enabled()).toBe(false)
-    expect(lines()).toEqual([{ suggestionId: 'a' }])
-  })
-
-  it('treats an unreadable settings file as off', async () => {
-    writeFileSync(settingsFile, '{not json')
-    const log = createApplyFailureLog({ settingsFile, logFile })
-
-    await log.write({ suggestionId: 'a' })
-
-    expect(await log.enabled()).toBe(false)
-    expect(existsSync(logFile)).toBe(false)
-  })
-
   it('moves a full file to .1.log, replacing the previous one, and starts a new file', async () => {
-    const log = createApplyFailureLog({ settingsFile, logFile, maxBytes: 40 })
+    const log = createApplyFailureLog({ logFile, maxBytes: 40 })
     const rotated = join(dir, 'logs', 'addin-apply-failures.1.log')
-    await log.setEnabled(true)
 
     for (const suggestionId of ['first', 'second', 'third', 'fourth', 'fifth'])
       await log.write({ suggestionId })

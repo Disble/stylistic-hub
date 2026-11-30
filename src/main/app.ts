@@ -122,9 +122,8 @@ if (!isSingleInstance) {
       address: HUB_ORIGIN,
       onChange: (current) => mainWindow?.webContents.send('hub:server-status', current)
     })
-    // Suggestions the task pane could not apply in Word, written only after the user opts in on the Server screen.
+    // Suggestions the task pane could not apply in Word: the add-in's own setting decides whether it sends them.
     const applyFailureLog = createApplyFailureLog({
-      settingsFile: join(userData, 'diagnostics.json'),
       logFile: join(app.getPath('logs'), 'addin-apply-failures.log')
     })
     const backend = createBackend({
@@ -349,7 +348,6 @@ if (!isSingleInstance) {
         wordStatus: word.status
       },
       library,
-      applyFailureLog,
       serverSwitch.restartAllowed
     )
 

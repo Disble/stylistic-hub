@@ -110,39 +110,11 @@ describe('ServerScreen', () => {
     expect(screen.queryByText(/Diagnostics saved/)).toBeNull()
   })
 
-  it('logs suggestions Word could not apply only once the user turns it on, saying it keeps text', async () => {
-    const setApplyFailureLog = vi.fn(async () => undefined)
-    window.hub = fakeHub({ server: { setApplyFailureLog } })
+  it('has no apply-failure switch, since the add-in decides what it sends, and names that log', async () => {
     render(<ServerScreen onOpen={() => undefined} />)
-    const toggle = (await screen.findByRole('switch', {
-      name: 'Log suggestions Word could not apply'
-    })) as HTMLInputElement
-    expect(toggle.checked).toBe(false)
-    expect(screen.getByText(/excerpts of the analyzed text/)).toBeTruthy()
 
-    fireEvent.click(toggle)
-
-    await waitFor(() => expect(toggle.checked).toBe(true))
-    expect(setApplyFailureLog).toHaveBeenCalledWith(true)
-  })
-
-  it('shows the apply-failure log on when it was turned on before, and says why it could not change', async () => {
-    window.hub = fakeHub({
-      server: {
-        applyFailureLog: async () => true,
-        setApplyFailureLog: async () => Promise.reject(new Error('Disk full'))
-      }
-    })
-    render(<ServerScreen onOpen={() => undefined} />)
-    const toggle = (await screen.findByRole('switch', {
-      name: 'Log suggestions Word could not apply'
-    })) as HTMLInputElement
-    await waitFor(() => expect(toggle.checked).toBe(true))
-
-    fireEvent.click(toggle)
-
-    expect(await screen.findByText('Disk full')).toBeTruthy()
-    expect(toggle.checked).toBe(true)
+    expect(await screen.findByText(/addin-apply-failures\.log/)).toBeTruthy()
+    expect(screen.queryByRole('switch', { name: /could not apply/ })).toBeNull()
   })
 
   it('shows the AI provider in use and opens its screen', async () => {
