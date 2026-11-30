@@ -1,5 +1,13 @@
 # Stylistic Hub changelog
 
+## [1.5.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.4.0...hub-v1.5.0-beta.1) (2026-11-30)
+
+### Features
+
+* **api:** log task-pane locate failures behind an opt-in switch ([abbf8e1](https://github.com/Disble/stylistic-hub/commit/abbf8e15e49dfb7d642779d92b7f2947baae1b97))
+* **api:** widen the task-pane failure log to apply failures ([479842a](https://github.com/Disble/stylistic-hub/commit/479842a76edc53162c97f4dfe8d7c89b0cd6e6a4))
+* **hub:** log every apply failure the add-in sends, without a hub switch ([92f93d9](https://github.com/Disble/stylistic-hub/commit/92f93d9d8f66bb9d1b5c5fc3d03464da40a21e3d))
+
 ## [1.4.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.3.2...hub-v1.4.0) (2026-11-26)
 
 ### Features
