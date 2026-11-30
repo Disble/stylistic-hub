@@ -166,6 +166,9 @@ export interface HubBridge {
     openLogs(): Promise<void>
     /** Asks where to save the diagnostics zip and writes it; resolves to its path, or undefined when canceled. */
     exportDiagnostics(): Promise<string | undefined>
+    /** Whether suggestions the task pane could not find in Word are logged, with excerpts of the text; off by default. */
+    locateFailureLog(): Promise<boolean>
+    setLocateFailureLog(enabled: boolean): Promise<void>
     /** Subscribes to status changes; returns the unsubscribe function. */
     onStatus(listener: (status: ServerStatus) => void): () => void
     channels(): Promise<Channels>

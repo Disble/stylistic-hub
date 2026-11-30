@@ -210,12 +210,13 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
   suggestion(id: string): StoredSuggestion | undefined {
     const row = this.db
       .prepare(
-        `SELECT s.body, a.document_key FROM suggestion s JOIN analysis a ON a.id = s.analysis_id WHERE s.id = ?`
+        `SELECT s.body, s.analysis_id, s.chunk_id, a.document_key
+         FROM suggestion s JOIN analysis a ON a.id = s.analysis_id WHERE s.id = ?`
       )
-      .get(id) as { body: string; document_key: string } | undefined
+      .get(id) as { body: string; analysis_id: string; chunk_id: string; document_key: string } | undefined
     if (!row) return undefined
     const suggestion: Suggestion = { ...(JSON.parse(row.body) as WorkflowSuggestion), id }
-    return { suggestion, documentId: row.document_key }
+    return { suggestion, documentId: row.document_key, analysisId: row.analysis_id, chunkId: row.chunk_id }
   }
 
   /** Whether the analysis still takes writes. */

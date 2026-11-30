@@ -106,12 +106,16 @@ async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail
     }
   })
   stop = () => engine.stop()
+  /** What the API reported as locate failures, in order. */
+  const reported: unknown[] = []
   const api = apiV1({
     serverVersion: '0.0.1',
     analyses: createAnalysisService({ documents, analyses, engine, model: async () => model ?? undefined }),
     feedback: createFeedbackService({ analyses, feedback, engine }),
     documents,
     preferences: new SqlitePreferencesRepository(db),
+    suggestions: analyses,
+    reportLocateFailure: (line) => reported.push(line),
     modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }]
   })
   /** Sends a request with a JSON body. */
@@ -131,7 +135,18 @@ async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail
     }
     throw new Error(`${path} did not settle`)
   }
-  return { send, settle }
+  return { send, settle, reported }
+}
+
+/** A suggestion the add-in could not find in Word, as its task pane reports it. */
+const LOCATE_FAILURE = {
+  suggestionId: '0123456789abcdef',
+  documentId: DOC,
+  stage: 'anchor',
+  message: 'No encontrado',
+  observedText: 'ni personas mayores que',
+  addinVersion: '1.4.2',
+  host: { platform: 'PC', version: '16.0.18129' }
 }
 
 /** One chunk of the user's novel. */
@@ -344,6 +359,58 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect(malformed.status).toBe(400)
   })
 
+  it('reports a suggestion the add-in could not locate, joined with what the hub stored: 202, no body', async () => {
+    const { send, settle, reported } = await setup()
+    const { id: analysisId } = (await (
+      await send('POST', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK] })
+    ).json()) as { id: string }
+    const analysis = await settle(`/analyses/${analysisId}`)
+    const suggestion = (analysis['chunks'] as { suggestions: Record<string, unknown>[] }[])[0]?.suggestions[0]
+    const failure = { ...LOCATE_FAILURE, suggestionId: suggestion?.['id'] }
+
+    const response = await send('POST', '/diagnostics/locate-failures', failure)
+
+    expect(response.status).toBe(202)
+    expect(await response.text()).toBe('')
+    expect(reported).toEqual([
+      {
+        time: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+        ...failure,
+        known: true,
+        stored: { ...suggestion, analysisId, chunkId: CHUNK.id, documentId: DOC }
+      }
+    ])
+  })
+
+  it('still reports a locate failure for a suggestion id the hub never stored, flagged unknown', async () => {
+    const { send, reported } = await setup()
+
+    const response = await send('POST', '/diagnostics/locate-failures', LOCATE_FAILURE)
+
+    expect(response.status).toBe(202)
+    expect(reported).toEqual([{ time: expect.any(String), ...LOCATE_FAILURE, known: false }])
+  })
+
+  it.each([
+    ['an unknown field', { ...LOCATE_FAILURE, extra: 1 }],
+    ['an unknown host field', { ...LOCATE_FAILURE, host: { ...LOCATE_FAILURE.host, arch: 'x64' } }],
+    ['a malformed suggestion id', { ...LOCATE_FAILURE, suggestionId: 'chunk0-1' }],
+    ['a document id that is not a UUID', { ...LOCATE_FAILURE, documentId: 'doc' }],
+    ['an unknown stage', { ...LOCATE_FAILURE, stage: 'body' }],
+    ['an empty message', { ...LOCATE_FAILURE, message: '' }],
+    ['a message over 500 characters', { ...LOCATE_FAILURE, message: 'x'.repeat(501) }],
+    ['observed text over 4000 characters', { ...LOCATE_FAILURE, observedText: 'x'.repeat(4001) }],
+    ['no add-in version', { ...LOCATE_FAILURE, addinVersion: '' }]
+  ])('refuses a locate failure with %s, reporting nothing', async (_, body) => {
+    const { send, reported } = await setup()
+
+    const response = await send('POST', '/diagnostics/locate-failures', body)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'validation_failed' })
+    expect(reported).toEqual([])
+  })
+
   it('reads, saves and clears the correction instructions', async () => {
     const { send } = await setup()
 
@@ -391,6 +458,7 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/analyses/{analysisId}',
       '/analyses/{analysisId}/cancel',
+      '/diagnostics/locate-failures',
       '/documents/{documentId}',
       '/documents/{documentId}/analyses',
       '/feedback',

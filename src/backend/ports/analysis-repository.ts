@@ -12,6 +12,8 @@ export interface NewAnalysis {
 export interface StoredSuggestion {
   suggestion: Suggestion
   documentId: string
+  analysisId: string
+  chunkId: string
 }
 
 /**
