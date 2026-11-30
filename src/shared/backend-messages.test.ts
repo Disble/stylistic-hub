@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { isLocateFailureMessage } from './backend-messages'
+import { isApplyFailureMessage } from './backend-messages'
 
 describe('backend messages', () => {
-  it('recognizes a locate failure and nothing else', () => {
-    expect(isLocateFailureMessage({ type: 'locate-failure', line: { suggestionId: 'a' } })).toBe(true)
-    expect(isLocateFailureMessage({ type: 'locate-failure' })).toBe(false)
-    expect(isLocateFailureMessage({ type: 'locate-failure', line: null })).toBe(false)
-    expect(isLocateFailureMessage({ type: 'other', line: {} })).toBe(false)
-    expect(isLocateFailureMessage(null)).toBe(false)
-    expect(isLocateFailureMessage('locate-failure')).toBe(false)
+  it('recognizes an apply failure and nothing else', () => {
+    expect(isApplyFailureMessage({ type: 'apply-failure', line: { suggestionId: 'a' } })).toBe(true)
+    expect(isApplyFailureMessage({ type: 'apply-failure' })).toBe(false)
+    expect(isApplyFailureMessage({ type: 'apply-failure', line: null })).toBe(false)
+    expect(isApplyFailureMessage({ type: 'other', line: {} })).toBe(false)
+    expect(isApplyFailureMessage(null)).toBe(false)
+    expect(isApplyFailureMessage('apply-failure')).toBe(false)
   })
 })

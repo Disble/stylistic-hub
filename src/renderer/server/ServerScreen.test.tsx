@@ -110,12 +110,12 @@ describe('ServerScreen', () => {
     expect(screen.queryByText(/Diagnostics saved/)).toBeNull()
   })
 
-  it('logs suggestions Word could not find only once the user turns it on, saying it keeps text', async () => {
-    const setLocateFailureLog = vi.fn(async () => undefined)
-    window.hub = fakeHub({ server: { setLocateFailureLog } })
+  it('logs suggestions Word could not apply only once the user turns it on, saying it keeps text', async () => {
+    const setApplyFailureLog = vi.fn(async () => undefined)
+    window.hub = fakeHub({ server: { setApplyFailureLog } })
     render(<ServerScreen onOpen={() => undefined} />)
     const toggle = (await screen.findByRole('switch', {
-      name: 'Log suggestions Word could not find'
+      name: 'Log suggestions Word could not apply'
     })) as HTMLInputElement
     expect(toggle.checked).toBe(false)
     expect(screen.getByText(/excerpts of the analyzed text/)).toBeTruthy()
@@ -123,19 +123,19 @@ describe('ServerScreen', () => {
     fireEvent.click(toggle)
 
     await waitFor(() => expect(toggle.checked).toBe(true))
-    expect(setLocateFailureLog).toHaveBeenCalledWith(true)
+    expect(setApplyFailureLog).toHaveBeenCalledWith(true)
   })
 
-  it('shows the locate-failure log on when it was turned on before, and says why it could not change', async () => {
+  it('shows the apply-failure log on when it was turned on before, and says why it could not change', async () => {
     window.hub = fakeHub({
       server: {
-        locateFailureLog: async () => true,
-        setLocateFailureLog: async () => Promise.reject(new Error('Disk full'))
+        applyFailureLog: async () => true,
+        setApplyFailureLog: async () => Promise.reject(new Error('Disk full'))
       }
     })
     render(<ServerScreen onOpen={() => undefined} />)
     const toggle = (await screen.findByRole('switch', {
-      name: 'Log suggestions Word could not find'
+      name: 'Log suggestions Word could not apply'
     })) as HTMLInputElement
     await waitFor(() => expect(toggle.checked).toBe(true))
 

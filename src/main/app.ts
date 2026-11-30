@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, shell, Tray } from 'electron'
-import { isLocateFailureMessage } from '../shared/backend-messages'
+import { isApplyFailureMessage } from '../shared/backend-messages'
 import { WORD_MODULE_ID } from '../shared/bridge'
 import { safeExternalUrl } from '../shared/login/external-link'
 import { HUB_ORIGIN, HUB_PORT } from '../shared/hub-origin'
@@ -15,7 +15,7 @@ import { hubPaths } from './hub-paths'
 import { createLocalModel } from './local-model'
 import { loadOrCreateHubToken } from './hub-token'
 import { createLibrary } from './library'
-import { createLocateFailureLog } from './locate-failure-log'
+import { createApplyFailureLog } from './apply-failure-log'
 import { registerProviderIpc } from './ipc-provider'
 import { registerScreenIpc } from './ipc-screens'
 import { createPiProvider } from './pi-provider'
@@ -122,10 +122,10 @@ if (!isSingleInstance) {
       address: HUB_ORIGIN,
       onChange: (current) => mainWindow?.webContents.send('hub:server-status', current)
     })
-    // Suggestions the task pane could not find in Word, written only after the user opts in on the Server screen.
-    const locateFailureLog = createLocateFailureLog({
+    // Suggestions the task pane could not apply in Word, written only after the user opts in on the Server screen.
+    const applyFailureLog = createApplyFailureLog({
       settingsFile: join(userData, 'diagnostics.json'),
-      logFile: join(app.getPath('logs'), 'addin-locate-failures.log')
+      logFile: join(app.getPath('logs'), 'addin-apply-failures.log')
     })
     const backend = createBackend({
       status,
@@ -138,10 +138,10 @@ if (!isSingleInstance) {
       // Both callbacks run only after the switch below exists: the first spawn and the first check end later.
       onCrashLoop: () => serverSwitch.crashLoop(),
       onMessage: (message) => {
-        if (isLocateFailureMessage(message))
-          locateFailureLog
+        if (isApplyFailureMessage(message))
+          applyFailureLog
             .write(message.line)
-            .catch((error: unknown) => console.error('Could not log a locate failure:', error))
+            .catch((error: unknown) => console.error('Could not log an apply failure:', error))
       }
     })
     // Node's global fetch, as for the local model: the catalog and components are public HTTPS files whose
@@ -349,7 +349,7 @@ if (!isSingleInstance) {
         wordStatus: word.status
       },
       library,
-      locateFailureLog,
+      applyFailureLog,
       serverSwitch.restartAllowed
     )
 

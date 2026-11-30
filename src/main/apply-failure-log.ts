@@ -1,4 +1,4 @@
-// The opt-in log of suggestions the task pane could not find in Word (odd/tasks/locate-failure-log.md). The
+// The opt-in log of suggestions the task pane could not apply in Word (odd/tasks/locate-failure-log.md). The
 // backend reports each one; this writes it only while the user has the Server screen's switch on, because each
 // line holds excerpts of the analyzed document. The file sits in the logs folder, so the diagnostics zip takes it.
 import { appendFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -8,20 +8,20 @@ import { dirname } from 'node:path'
 const MAX_BYTES = 5 * 1024 * 1024
 
 /** Where the switch and the log live; `maxBytes` is lowered only by tests. */
-interface LocateFailureLogOptions {
-  /** The hub's own settings file for diagnostics, `{ "locateFailureLog": boolean }`. */
+interface ApplyFailureLogOptions {
+  /** The hub's own settings file for diagnostics, `{ "applyFailureLog": boolean }`. */
   settingsFile: string
-  /** `addin-locate-failures.log` in the logs folder; a full one becomes `addin-locate-failures.1.log`. */
+  /** `addin-apply-failures.log` in the logs folder; a full one becomes `addin-apply-failures.1.log`. */
   logFile: string
   maxBytes?: number
 }
 
 /** The switch and the writer. Writes run one at a time, so a rotation never splits or loses a line. */
-export function createLocateFailureLog({
+export function createApplyFailureLog({
   settingsFile,
   logFile,
   maxBytes = MAX_BYTES
-}: LocateFailureLogOptions) {
+}: ApplyFailureLogOptions) {
   let cached: boolean | undefined
   let queue: Promise<unknown> = Promise.resolve()
   const rotated = logFile.replace(/\.log$/, '.1.log')
@@ -30,8 +30,8 @@ export function createLocateFailureLog({
     if (cached === undefined) {
       try {
         cached =
-          (JSON.parse(await readFile(settingsFile, 'utf8')) as { locateFailureLog?: unknown })
-            .locateFailureLog === true
+          (JSON.parse(await readFile(settingsFile, 'utf8')) as { applyFailureLog?: unknown })
+            .applyFailureLog === true
       } catch {
         // Missing or unreadable: the user never turned it on, so nothing is written.
         cached = false
@@ -55,7 +55,7 @@ export function createLocateFailureLog({
     enabled,
     async setEnabled(on: boolean): Promise<void> {
       await mkdir(dirname(settingsFile), { recursive: true })
-      await writeFile(settingsFile, JSON.stringify({ locateFailureLog: on }))
+      await writeFile(settingsFile, JSON.stringify({ applyFailureLog: on }))
       cached = on
     },
     write(line: Record<string, unknown>): Promise<void> {

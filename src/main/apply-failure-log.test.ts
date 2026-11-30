@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createLocateFailureLog } from './locate-failure-log'
+import { createApplyFailureLog } from './apply-failure-log'
 
 /** Fresh folder standing in for the hub's userData, with its logs folder inside. */
 let dir: string
@@ -12,9 +12,9 @@ let settingsFile: string
 let logFile: string
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-locate-failure-log-'))
+  dir = mkdtempSync(join(tmpdir(), 'hub-apply-failure-log-'))
   settingsFile = join(dir, 'diagnostics.json')
-  logFile = join(dir, 'logs', 'addin-locate-failures.log')
+  logFile = join(dir, 'logs', 'addin-apply-failures.log')
 })
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -26,9 +26,9 @@ const lines = (file = logFile) =>
     .split('\n')
     .map((line) => JSON.parse(line) as unknown)
 
-describe('locate-failure log', () => {
+describe('apply-failure log', () => {
   it('is off by default and writes nothing while off', async () => {
-    const log = createLocateFailureLog({ settingsFile, logFile })
+    const log = createApplyFailureLog({ settingsFile, logFile })
 
     await log.write({ suggestionId: 'a' })
 
@@ -37,8 +37,8 @@ describe('locate-failure log', () => {
   })
 
   it('once turned on, appends one JSON line per failure, and remembers the choice across restarts', async () => {
-    await createLocateFailureLog({ settingsFile, logFile }).setEnabled(true)
-    const log = createLocateFailureLog({ settingsFile, logFile })
+    await createApplyFailureLog({ settingsFile, logFile }).setEnabled(true)
+    const log = createApplyFailureLog({ settingsFile, logFile })
 
     await Promise.all([log.write({ suggestionId: 'a' }), log.write({ suggestionId: 'b' })])
 
@@ -47,20 +47,20 @@ describe('locate-failure log', () => {
   })
 
   it('stops writing when turned off again', async () => {
-    const log = createLocateFailureLog({ settingsFile, logFile })
+    const log = createApplyFailureLog({ settingsFile, logFile })
     await log.setEnabled(true)
     await log.write({ suggestionId: 'a' })
 
     await log.setEnabled(false)
     await log.write({ suggestionId: 'b' })
 
-    expect(await createLocateFailureLog({ settingsFile, logFile }).enabled()).toBe(false)
+    expect(await createApplyFailureLog({ settingsFile, logFile }).enabled()).toBe(false)
     expect(lines()).toEqual([{ suggestionId: 'a' }])
   })
 
   it('treats an unreadable settings file as off', async () => {
     writeFileSync(settingsFile, '{not json')
-    const log = createLocateFailureLog({ settingsFile, logFile })
+    const log = createApplyFailureLog({ settingsFile, logFile })
 
     await log.write({ suggestionId: 'a' })
 
@@ -69,8 +69,8 @@ describe('locate-failure log', () => {
   })
 
   it('moves a full file to .1.log, replacing the previous one, and starts a new file', async () => {
-    const log = createLocateFailureLog({ settingsFile, logFile, maxBytes: 40 })
-    const rotated = join(dir, 'logs', 'addin-locate-failures.1.log')
+    const log = createApplyFailureLog({ settingsFile, logFile, maxBytes: 40 })
+    const rotated = join(dir, 'logs', 'addin-apply-failures.1.log')
     await log.setEnabled(true)
 
     for (const suggestionId of ['first', 'second', 'third', 'fourth', 'fifth'])

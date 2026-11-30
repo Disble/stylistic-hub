@@ -92,21 +92,21 @@ function Service({
   )
 }
 
-/** The opt-in log of suggestions the task pane could not find in Word: off until the user turns it on. */
-function LocateFailureLog({ run }: { run: (action: () => Promise<void>) => void }) {
+/** The opt-in log of suggestions the task pane could not apply in Word: off until the user turns it on. */
+function ApplyFailureLog({ run }: { run: (action: () => Promise<void>) => void }) {
   const [enabled, setEnabled] = useState(false)
   useEffect(() => {
-    run(async () => setEnabled(await window.hub.server.locateFailureLog()))
+    run(async () => setEnabled(await window.hub.server.applyFailureLog()))
   }, [run])
 
   return (
-    <Field hint="Writes addin-locate-failures.log in the logs folder, with excerpts of the analyzed text, so Export diagnostics can carry it. Nothing leaves this computer unless you send that file.">
+    <Field hint="Writes addin-apply-failures.log in the logs folder, with excerpts of the analyzed text, so Export diagnostics can carry it. Nothing leaves this computer unless you send that file.">
       <Switch
-        label="Log suggestions Word could not find"
+        label="Log suggestions Word could not apply"
         checked={enabled}
         onChange={(_event, { checked }) =>
           run(async () => {
-            await window.hub.server.setLocateFailureLog(checked)
+            await window.hub.server.setApplyFailureLog(checked)
             setEnabled(checked)
           })
         }
@@ -297,7 +297,7 @@ export function ServerScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
                 { term: 'Logs', value: 'server.log and word-session.log, in the logs folder' }
               ]}
             />
-            <LocateFailureLog run={run} />
+            <ApplyFailureLog run={run} />
           </Surface>
         </Section>
 
