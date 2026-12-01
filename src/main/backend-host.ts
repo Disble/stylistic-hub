@@ -27,6 +27,8 @@ export interface BackendOptions {
   status: ReturnType<typeof createServerStatus>
   /** Asked after 3 exits of runs that never became stable: true when it takes over (a rollback). */
   onCrashLoop: () => boolean
+  /** Each message the backend posts over its parent port (src/shared/backend-messages.ts). */
+  onMessage?: (message: unknown) => void
 }
 
 /** Restart delays after consecutive crashes. */
@@ -49,7 +51,8 @@ export function createBackend({
   addinDir,
   logFile,
   status,
-  onCrashLoop
+  onCrashLoop,
+  onMessage
 }: BackendOptions): Supervisor & Pick<ServerBackend, 'startFrom'> & Pick<ModuleBackend, 'setModules'> {
   mkdirSync(dirname(logFile), { recursive: true })
   const log = createWriteStream(logFile, { flags: 'a' })
@@ -80,6 +83,7 @@ export function createBackend({
       // Kept on the console too, for development.
       child.stdout?.on('data', (chunk: Buffer) => (log.write(chunk), process.stdout.write(chunk)))
       child.stderr?.on('data', (chunk: Buffer) => (log.write(chunk), process.stderr.write(chunk)))
+      if (onMessage) child.on('message', onMessage)
       status.started()
       return child
     },

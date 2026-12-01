@@ -110,6 +110,13 @@ describe('ServerScreen', () => {
     expect(screen.queryByText(/Diagnostics saved/)).toBeNull()
   })
 
+  it('has no apply-failure switch, since the add-in decides what it sends, and names that log', async () => {
+    render(<ServerScreen onOpen={() => undefined} />)
+
+    expect(await screen.findByText(/addin-apply-failures\.log/)).toBeTruthy()
+    expect(screen.queryByRole('switch', { name: /could not apply/ })).toBeNull()
+  })
+
   it('shows the AI provider in use and opens its screen', async () => {
     const onOpen = vi.fn()
     window.hub = fakeHub({ provider: { list: async () => [CHATGPT], getModel: async () => SOL } })

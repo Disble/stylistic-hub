@@ -1,5 +1,12 @@
 # Local server changelog
 
+## [server-v1.2.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.1.0...server-v1.2.0-beta.1) (2026-11-30)
+
+### Features
+
+* **api:** log task-pane locate failures behind an opt-in switch ([abbf8e1](https://github.com/Disble/stylistic-hub/commit/abbf8e15e49dfb7d642779d92b7f2947baae1b97))
+* **api:** widen the task-pane failure log to apply failures ([479842a](https://github.com/Disble/stylistic-hub/commit/479842a76edc53162c97f4dfe8d7c89b0cd6e6a4))
+
 ## [server-v1.1.0](https://github.com/Disble/stylistic-hub/compare/server-v1.0.1...server-v1.1.0) (2026-11-24)
 
 ### Features

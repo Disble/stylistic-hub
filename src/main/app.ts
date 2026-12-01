@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, shell, Tray } from 'electron'
+import { isApplyFailureMessage } from '../shared/backend-messages'
 import { WORD_MODULE_ID } from '../shared/bridge'
 import { safeExternalUrl } from '../shared/login/external-link'
 import { HUB_ORIGIN, HUB_PORT } from '../shared/hub-origin'
@@ -14,6 +15,7 @@ import { hubPaths } from './hub-paths'
 import { createLocalModel } from './local-model'
 import { loadOrCreateHubToken } from './hub-token'
 import { createLibrary } from './library'
+import { createApplyFailureLog } from './apply-failure-log'
 import { registerProviderIpc } from './ipc-provider'
 import { registerScreenIpc } from './ipc-screens'
 import { createPiProvider } from './pi-provider'
@@ -120,6 +122,10 @@ if (!isSingleInstance) {
       address: HUB_ORIGIN,
       onChange: (current) => mainWindow?.webContents.send('hub:server-status', current)
     })
+    // Suggestions the task pane could not apply in Word: the add-in's own setting decides whether it sends them.
+    const applyFailureLog = createApplyFailureLog({
+      logFile: join(app.getPath('logs'), 'addin-apply-failures.log')
+    })
     const backend = createBackend({
       status,
       certificatesDir: paths.certificates,
@@ -129,7 +135,13 @@ if (!isSingleInstance) {
       token,
       logFile: join(app.getPath('logs'), 'server.log'),
       // Both callbacks run only after the switch below exists: the first spawn and the first check end later.
-      onCrashLoop: () => serverSwitch.crashLoop()
+      onCrashLoop: () => serverSwitch.crashLoop(),
+      onMessage: (message) => {
+        if (isApplyFailureMessage(message))
+          applyFailureLog
+            .write(message.line)
+            .catch((error: unknown) => console.error('Could not log an apply failure:', error))
+      }
     })
     // Node's global fetch, as for the local model: the catalog and components are public HTTPS files whose
     // signatures the engine verifies, and it is the fetch type the engine is written and tested against.

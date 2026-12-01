@@ -7,6 +7,7 @@ import {
   stylisticTrackChangeSuggestionSchema
 } from '../../analysis/schemas'
 import type { FeedbackService } from '../../feedback/feedback-service'
+import type { AnalysisRepository, StoredSuggestion } from '../../ports/analysis-repository'
 import type { DocumentRepository } from '../../ports/document-repository'
 import { DOCUMENT_GENRES } from '../../profile/document-context'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '../../profile/preferences'
@@ -20,6 +21,10 @@ export interface ApiV1Options {
   feedback: FeedbackService
   documents: DocumentRepository
   preferences: SqlitePreferencesRepository
+  /** The stored suggestions an apply failure is joined with. */
+  suggestions: Pick<AnalysisRepository, 'suggestion'>
+  /** Hands an apply failure to whoever logs it: the main process, which writes it only when the user opted in. */
+  reportApplyFailure: (line: ApplyFailureLine) => void
   /** The modules served at `/m/<id>/`, read at startup. */
   modules: readonly { id: string; version: string }[]
 }
@@ -114,6 +119,70 @@ const PreferencesSchema = z
     correctionInstructionsMaxLength: z.number().int()
   })
   .openapi('Preferences')
+
+/** The id the add-in writes into Word for a suggestion. */
+const SuggestionIdSchema = z.string().regex(/^[0-9a-f]{16}$/)
+
+/** A suggestion the task pane could not apply in Word; unknown fields are refused, as `PUT /preferences` does. */
+const ApplyFailureSchema = z
+  .object({
+    suggestionId: SuggestionIdSchema,
+    documentId: DocumentIdSchema,
+    reason: z.enum(['not-found', 'covered-by-existing-cc', 'command-error']).openapi({
+      description:
+        'Why it failed: the text was not found, an existing content control already covers it, or a Word command failed (then `stage` is `unknown` and `message` is the command error).'
+    }),
+    stage: z.enum(['context', 'anchor', 'unknown']).openapi({
+      description:
+        'Where the search failed: the context in the document body, or the anchor inside that context.'
+    }),
+    message: z.string().min(1).max(500),
+    observedText: z
+      .string()
+      .max(4000)
+      .optional()
+      .openapi({ description: 'The text the task pane read around where the suggestion was expected.' }),
+    rebasedContext: z.string().max(4000).optional().openapi({
+      description:
+        'The context as rebased in this batch, sent only when the task pane searched it after the stored context missed.'
+    }),
+    observedTextUnavailable: z.enum(['anchor-not-found', 'read-failed']).optional().openapi({
+      description:
+        'Why there is no `observedText`: the search did not locate the anchor, or reading the text failed. Only with `stage` `context`.'
+    }),
+    appliedBefore: z.array(SuggestionIdSchema).max(200).optional().openapi({
+      description: 'The suggestions this batch applied successfully before this one, oldest first.'
+    }),
+    addinVersion: z.string().min(1).max(64),
+    host: z
+      .object({ platform: z.string().min(1).max(64), version: z.string().min(1).max(64) })
+      .strict()
+      .openapi({ description: 'Office.context.platform and the Office host version.' })
+  })
+  .strict()
+  .refine(
+    (failure) =>
+      failure.observedTextUnavailable === undefined ||
+      (failure.stage === 'context' && failure.observedText === undefined),
+    {
+      message: 'observedTextUnavailable comes only with stage context and no observedText',
+      path: ['observedTextUnavailable']
+    }
+  )
+  .openapi('ApplyFailure')
+
+/** A suggestion id joined with what the hub stored under it, or flagged unknown. */
+type JoinedSuggestion = {
+  known: boolean
+  stored?: StoredSuggestion['suggestion'] & Omit<StoredSuggestion, 'suggestion'>
+}
+
+/** One line of the apply-failure log: the report, and what the hub stored for it and the ones applied before. */
+type ApplyFailureLine = Omit<z.infer<typeof ApplyFailureSchema>, 'appliedBefore'> &
+  JoinedSuggestion & {
+    time: string
+    appliedBefore?: ({ suggestionId: string } & JoinedSuggestion)[]
+  }
 
 /** What the hub can do now. */
 const StatusSchema = z
@@ -293,6 +362,19 @@ const routes = {
       }
     },
     responses: { 200: json(PreferencesSchema, 'What was stored'), ...refused }
+  }),
+  reportApplyFailure: createRoute({
+    method: 'post',
+    path: '/diagnostics/apply-failures',
+    security,
+    summary: 'Report a suggestion the task pane could not apply in Word; logged only if the user opted in',
+    request: { body: { required: true, content: { 'application/json': { schema: ApplyFailureSchema } } } },
+    responses: {
+      202: {
+        description: 'Accepted, whether the hub knows the suggestion or not and whether it logs it or not'
+      },
+      ...refused
+    }
   })
 }
 
@@ -310,6 +392,8 @@ export function apiV1({
   feedback,
   documents,
   preferences,
+  suggestions,
+  reportApplyFailure,
   modules
 }: ApiV1Options): OpenAPIHono {
   const api = new OpenAPIHono({
@@ -385,6 +469,25 @@ export function apiV1({
       200
     )
   )
+
+  api.openapi(routes.reportApplyFailure, (c) => {
+    const { appliedBefore, ...failure } = c.req.valid('json')
+    const join = (id: string): JoinedSuggestion => {
+      const found = suggestions.suggestion(id)
+      if (!found) return { known: false }
+      const { suggestion, ...where } = found
+      return { known: true, stored: { ...suggestion, ...where } }
+    }
+    reportApplyFailure({
+      time: new Date().toISOString(),
+      ...failure,
+      ...join(failure.suggestionId),
+      ...(appliedBefore && {
+        appliedBefore: appliedBefore.map((suggestionId) => ({ suggestionId, ...join(suggestionId) }))
+      })
+    })
+    return c.body(null, 202)
+  })
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
     type: 'http',

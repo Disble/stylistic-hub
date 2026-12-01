@@ -270,7 +270,10 @@ export function ServerScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
             <Details
               items={[
                 { term: 'Runtime', value: `Electron ${electron} · Node ${node}`, mono: true },
-                { term: 'Logs', value: 'server.log and word-session.log, in the logs folder' }
+                {
+                  term: 'Logs',
+                  value: 'server.log, word-session.log and addin-apply-failures.log, in the logs folder'
+                }
               ]}
             />
           </Surface>
