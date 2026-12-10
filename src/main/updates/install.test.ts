@@ -126,7 +126,11 @@ describe('installComponent', () => {
   it('resumes a download cut by a killed hub or a dropped connection with a Range request', async () => {
     const half = Math.floor(next.zip.length / 2)
     world.publish({ releases: [next], serial: 101 })
-    world.routes.set(next.entry.artifactUrl, { breakAfter: half, data: next.zip })
+    world.routes.set(next.entry.artifactUrl, {
+      breakAfter: half,
+      data: next.zip,
+      file: server('.staging', '1.1.0.zip')
+    })
 
     expect((await world.engine.runCheck()).installs[0]?.outcome).toEqual({
       status: 'failed',

@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import type { Catalog, Component, Envelope, KeyList } from '../../shared/signing/documents'
 import { canonicalJson, keyId, rawPublicKey } from '../../shared/signing/keys'
 import type { EngineContext } from './catalog'
+import { fileSize } from './download'
 import { createUpdateEngine, type UpdateEngine } from './engine'
 import type { CatalogEntry } from './install'
 import type { Channel } from './state'
@@ -151,8 +152,15 @@ export type Route =
   | string
   | { status: number }
   | { error: true }
-  | { breakAfter: number; data: Buffer }
+  | { breakAfter: number; data: Buffer; file: string }
   | { ignoreRange: Buffer }
+
+/** Waits until `file` holds at least `size` bytes, for up to 5 s; a test that never writes them fails on its own. */
+async function untilOnDisk(file: string, size: number): Promise<void> {
+  const deadline = Date.now() + 5000
+  while (fileSize(file) < size && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+}
 
 /** A fake WHATWG fetch over `routes`, honouring `Range: bytes=N-` with a 206; records every request. */
 function fakeFetch(routes: Map<string, Route>): { fetch: typeof fetch; seen: SeenRequest[] } {
@@ -171,13 +179,14 @@ function fakeFetch(routes: Map<string, Route>): { fetch: typeof fetch; seen: See
     if ('error' in route) throw new TypeError('fetch failed')
     if ('status' in route) return new Response('', { status: route.status })
     if ('ignoreRange' in route) return new Response(new Uint8Array(route.ignoreRange))
-    const { breakAfter, data } = route
-    // The first read delivers `breakAfter` bytes; the connection drops a moment later, once they are on disk.
+    const { breakAfter, data, file } = route
+    // The first read delivers `breakAfter` bytes; the connection drops once they are in `file`. A fixed wait
+    // was not enough on a slow CI runner: a cut before the write stream opened the file left it empty.
     let sent = false
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
         if (sent) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
+          await untilOnDisk(file, breakAfter)
           return controller.error(new Error('connection reset'))
         }
         sent = true
