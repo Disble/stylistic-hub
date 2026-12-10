@@ -70,11 +70,11 @@
       "kind": "office-addin",
       "publisher": "stylistic-addon",
       "channel": "beta",
-      "version": "1.3.1-beta.2",
-      "sha256": "f24364a1cecae8b1cc9b8d96a30762a4359d01f3f58e01b89834ac36e2a8d471",
-      "size": 1176369,
-      "artifactUrl": "https://github.com/Disble/stylistic-addon/releases/download/v1.3.1-beta.2/stylistic-word-addin-1.3.1-beta.2.zip",
-      "componentUrl": "https://github.com/Disble/stylistic-addon/releases/download/v1.3.1-beta.2/component.json",
+      "version": "1.3.1-beta.3",
+      "sha256": "c76c87a8dac4dff3b1a72f787a60e6d4cefc35d9ce647fec50e9a0473be67431",
+      "size": 1178641,
+      "artifactUrl": "https://github.com/Disble/stylistic-addon/releases/download/v1.3.1-beta.3/stylistic-word-addin-1.3.1-beta.3.zip",
+      "componentUrl": "https://github.com/Disble/stylistic-addon/releases/download/v1.3.1-beta.3/component.json",
       "rolloutPercent": 100,
       "blocked": []
     }
