@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.5.1-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.5.0...hub-v1.5.1-beta.1) (2026-12-10)
+
+### Bug Fixes
+
+* **word:** keep the pane the user opens on the first click ([413bf4f](https://github.com/Disble/stylistic-hub/commit/413bf4f6e52ef13da03c8db11e7494804f42a1f8))
+
 ## [1.5.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.4.0...hub-v1.5.0) (2026-12-01)
 
 ### Features
