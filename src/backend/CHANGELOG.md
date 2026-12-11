@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.2.1](https://github.com/Disble/stylistic-hub/compare/server-v1.2.0...server-v1.2.1) (2026-12-11)
+
+### Bug Fixes
+
+* **analysis:** keep only suggestions the add-in can place ([ddb87ad](https://github.com/Disble/stylistic-hub/commit/ddb87ad098bf4400557bfe0bbae204a09acaf069))
+
 ## [server-v1.2.1-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.2.0...server-v1.2.1-beta.1) (2026-12-11)
 
 ### Bug Fixes
