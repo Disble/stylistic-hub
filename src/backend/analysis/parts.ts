@@ -1,5 +1,3 @@
-import type { WorkflowSuggestion } from './schemas'
-
 /**
  * Characters of text per model call. The add-in sends chunks of up to 100,000 characters, which
  * as one call is slow and the likeliest to time out; about 3,000 tokens of text per call keeps the
@@ -25,19 +23,4 @@ export function splitIntoParts(text: string, max = MAX_PART_CHARS): string[] {
   }
   parts.push(current)
   return parts
-}
-
-/**
- * Keeps the suggestions the add-in can place: it finds a suggestion by its anchor inside its
- * context, so one whose anchor is not there would be lost in Word, and like the add-in it rejects
- * a blank anchor, context or justification. The rest are counted.
- */
-export function placeable(suggestions: WorkflowSuggestion[]): {
-  suggestions: WorkflowSuggestion[]
-  dropped: number
-} {
-  const kept = suggestions.filter(
-    (s) => s.anchor.trim() && s.context.trim() && s.justification.trim() && s.context.includes(s.anchor)
-  )
-  return { suggestions: kept, dropped: suggestions.length - kept.length }
 }

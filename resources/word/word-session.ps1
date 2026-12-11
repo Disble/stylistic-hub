@@ -194,8 +194,9 @@ while ($true) {
           Write-Once "$($word.Id):nodocument" "Word $($word.Id) has no document open yet; waiting"
           continue
         }
-        # The add-in is not loaded in this session yet, so the user cannot have opened its pane: a pane here is one
-        # Word restored from an earlier session, and it stays empty.
+        # The loader has not loaded the add-in in this session yet, so a pane here is normally one Word restored from an
+        # earlier session, and it stays empty. (A document that refers to the add-in can load it a few seconds earlier
+        # and let the user open the pane before this runs; measured, such a pane has no close button yet and stays.)
         $stale = Close-Pane (Get-WordWindow $word.Id)
         if (Test-AddinPresent $word.Id) {
           $installed[$word.Id] = $true
@@ -271,8 +272,9 @@ while ($true) {
           continue
         }
         try { $view.Activate() } catch { }
-        Start-Sleep -Milliseconds 1200
-        $stale += Close-Pane (Get-WordWindow $word.Id)
+        # No pane is closed after the load: the add-in's ribbon button is there by now, so a pane in the user's window
+        # may be one the user just opened, and closing it made the first click look like it closed the pane by itself.
+        # The trigger's own pane was closed inside the trigger above, which is what keeps Word from restoring it.
         $installed[$word.Id] = $true
         Write-Log "loaded Stylistic in Word $($word.Id) (attempt $attempt, $($app.Documents.Count) document(s) open, $stale restored pane(s) closed)"
       } catch {
