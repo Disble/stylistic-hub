@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.5.1-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.5.1-beta.1...hub-v1.5.1-beta.2) (2026-12-11)
+
+### Bug Fixes
+
+* **analysis:** keep only suggestions the add-in can place ([ddb87ad](https://github.com/Disble/stylistic-hub/commit/ddb87ad098bf4400557bfe0bbae204a09acaf069))
+
 ## [1.5.1-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.5.0...hub-v1.5.1-beta.1) (2026-12-10)
 
 ### Bug Fixes
