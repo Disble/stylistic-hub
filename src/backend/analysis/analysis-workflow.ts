@@ -5,7 +5,7 @@ import type { WorkflowBody } from '../ports/workflow-engine'
 import type { DocumentGenre } from '../profile/document-context'
 import type { ProfileUpdater } from '../profile/profile-updater'
 import { normalizeWorkflowOutput } from './normalize'
-import { placeable } from './parts'
+import { placeable } from './placement'
 import { buildUpdateProfilePrompt, countProfileCorrectionPatternsWords } from './profile-update'
 import { buildPrompt } from './prompts/correct-text.prompt'
 import { DOCUMENT_PROFILE_AGENT_INSTRUCTIONS } from './prompts/document-profile-agent.prompt'
@@ -113,7 +113,7 @@ export function analyzePartWorkflow({
     )
 
     return step.run('save', async () => {
-      const { suggestions, dropped } = placeable(output.suggestions)
+      const { suggestions, dropped } = placeable(input.text, output.suggestions)
       analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
       return { suggestions, cleanPatterns: output.cleanPatterns }
     })
