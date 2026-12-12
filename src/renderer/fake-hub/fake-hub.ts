@@ -1,0 +1,65 @@
+import type { HubBridge } from '../../shared/bridge'
+import { RUNNING } from './fake-hub.constants'
+
+/** A `window.hub` for renderer tests: every call answers with an empty, healthy hub unless overridden. */
+export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[K]> } = {}): HubBridge {
+  return {
+    versions: { electron: '44.7.2', node: '24.21.0', ...overrides.versions },
+    provider: {
+      list: async () => [],
+      listModels: async () => [],
+      getModel: async () => undefined,
+      setModel: async () => ({ provider: '', id: '', name: '' }),
+      logout: async () => undefined,
+      getLocal: async () => undefined,
+      connectLocal: async (baseUrl) => ({ baseUrl, models: [] }),
+      disconnectLocal: async () => undefined,
+      startLogin: async () => '',
+      answerPrompt: async () => undefined,
+      cancelLogin: async () => undefined,
+      onLoginEvent: () => () => undefined,
+      ...overrides.provider
+    },
+    server: {
+      status: async () => RUNNING,
+      restart: async () => undefined,
+      openLogs: async () => undefined,
+      exportDiagnostics: async () => undefined,
+      onStatus: () => () => undefined,
+      channels: async () => ({ server: 'stable', hub: 'stable' }),
+      setChannel: async () => undefined,
+      ...overrides.server
+    },
+    library: {
+      list: async () => ({ firstRun: false, catalog: false, components: [] }),
+      install: async () => undefined,
+      uninstall: async () => undefined,
+      check: async () => undefined,
+      restart: async () => undefined,
+      onChecked: () => () => undefined,
+      ...overrides.library
+    },
+    profiles: {
+      list: async () => [],
+      get: async (id) => ({ id, title: null, genre: 'general', profile: { markdown: '', updatedAt: null } }),
+      save: async (id, markdown) => ({
+        status: 'saved',
+        document: { id, title: null, genre: 'general', profile: { markdown, updatedAt: null } }
+      }),
+      rename: async (id, title) => ({
+        id,
+        title,
+        genre: 'general',
+        profile: { markdown: '', updatedAt: null }
+      }),
+      propose: async (_id, markdown) => ({ markdown, summary: '' }),
+      ...overrides.profiles
+    },
+    word: {
+      status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),
+      connect: async () => undefined,
+      disconnect: async () => undefined,
+      ...overrides.word
+    }
+  }
+}

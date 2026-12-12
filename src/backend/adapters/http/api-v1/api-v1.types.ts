@@ -1,0 +1,41 @@
+import type { z } from '@hono/zod-openapi'
+import type { AnalysisService } from '../../../analysis/analysis-service'
+import type { FeedbackService } from '../../../feedback/feedback-service'
+import type { AnalysisRepository, StoredSuggestion } from '../../../ports/analysis-repository'
+import type { DocumentRepository } from '../../../ports/document-repository'
+import type { ProfileProposer } from '../../../profile/profile-proposal'
+import type { ProfileUpdater } from '../../../profile/profile-updater'
+import type { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
+import type { ApplyFailureSchema } from './api-v1.schema'
+
+/** What the API needs from the composition root. */
+export interface ApiV1Options {
+  serverVersion: string
+  analyses: AnalysisService
+  feedback: FeedbackService
+  documents: DocumentRepository
+  /** Writes a profile the user edited in the hub, in turn with the analyses' own updates. */
+  profile: Pick<ProfileUpdater, 'save'>
+  /** Asks the model to revise the profile open in the editor, writing nothing. */
+  proposals: Pick<ProfileProposer, 'propose'>
+  preferences: SqlitePreferencesRepository
+  /** The stored suggestions an apply failure is joined with. */
+  suggestions: Pick<AnalysisRepository, 'suggestion'>
+  /** Hands an apply failure to whoever logs it: the main process, which writes it only when the user opted in. */
+  reportApplyFailure: (line: ApplyFailureLine) => void
+  /** The modules served at `/m/<id>/`, read at startup. */
+  modules: readonly { id: string; version: string }[]
+}
+
+/** A suggestion id joined with what the hub stored under it, or flagged unknown. */
+export type JoinedSuggestion = {
+  known: boolean
+  stored?: StoredSuggestion['suggestion'] & Omit<StoredSuggestion, 'suggestion'>
+}
+
+/** One line of the apply-failure log: the report, and what the hub stored for it and the ones applied before. */
+type ApplyFailureLine = Omit<z.infer<typeof ApplyFailureSchema>, 'appliedBefore'> &
+  JoinedSuggestion & {
+    time: string
+    appliedBefore?: ({ suggestionId: string } & JoinedSuggestion)[]
+  }

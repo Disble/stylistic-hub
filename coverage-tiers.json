@@ -53,9 +53,9 @@
           "reason": "Pure re-export barrel"
         },
         {
-          "path": "src/main/app.ts",
+          "path": "src/main/app/",
           "tier": "infrastructure",
-          "reason": "Electron lifecycle wiring, exercised by launching the app"
+          "reason": "Electron lifecycle wiring and the hub window, exercised by launching the app"
         },
         {
           "path": "src/main/backend-host.ts",
@@ -69,11 +69,6 @@
         },
         {
           "path": "src/main/ipc-provider.ts",
-          "tier": "infrastructure",
-          "reason": "Electron IPC wiring, exercised by launching the app"
-        },
-        {
-          "path": "src/main/ipc-screens.ts",
           "tier": "infrastructure",
           "reason": "Electron IPC wiring, exercised by launching the app"
         },

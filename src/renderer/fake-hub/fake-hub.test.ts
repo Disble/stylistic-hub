@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { fakeHub } from './fake-hub'
+import { RUNNING } from './fake-hub.constants'
+
+describe('fakeHub', () => {
+  it('answers every area with an empty, healthy hub', async () => {
+    const hub = fakeHub()
+
+    expect(hub.versions).toEqual({ electron: '44.7.2', node: '24.21.0' })
+    expect(await hub.provider.list()).toEqual([])
+    expect(await hub.provider.getModel()).toBeUndefined()
+    expect(await hub.provider.connectLocal('http://x')).toEqual({ baseUrl: 'http://x', models: [] })
+    expect(await hub.server.status()).toBe(RUNNING)
+    expect(await hub.server.channels()).toEqual({ server: 'stable', hub: 'stable' })
+    expect(await hub.library.list()).toEqual({ firstRun: false, catalog: false, components: [] })
+    expect(await hub.word.status()).toMatchObject({ available: true, addinRegistered: false })
+    expect(await hub.profiles.list()).toEqual([])
+  })
+
+  it('answers the remaining calls with nothing to do', async () => {
+    const hub = fakeHub()
+
+    expect(await hub.provider.listModels()).toEqual([])
+    expect(await hub.provider.setModel('p', 'm')).toEqual({ provider: '', id: '', name: '' })
+    expect(await hub.provider.startLogin('p', 'oauth')).toBe('')
+    const nothing = [
+      hub.provider.logout('p'),
+      hub.provider.disconnectLocal(),
+      hub.provider.answerPrompt('l', 'p', 'v'),
+      hub.provider.cancelLogin('l'),
+      hub.server.restart(),
+      hub.server.openLogs(),
+      hub.server.exportDiagnostics(),
+      hub.server.setChannel('server', 'beta'),
+      hub.library.install('m'),
+      hub.library.uninstall('m'),
+      hub.library.check(),
+      hub.library.restart(),
+      hub.word.connect(),
+      hub.word.disconnect(),
+      hub.provider.getLocal()
+    ]
+    expect(await Promise.all(nothing)).toEqual(nothing.map(() => undefined))
+    expect(hub.provider.onLoginEvent(() => undefined)()).toBeUndefined()
+    expect(hub.server.onStatus(() => undefined)()).toBeUndefined()
+    expect(hub.library.onChecked(() => undefined)()).toBeUndefined()
+  })
+
+  it('answers the profile calls with an empty general document', async () => {
+    const { profiles } = fakeHub()
+    const empty = { id: 'a', title: null, genre: 'general', profile: { markdown: '', updatedAt: null } }
+
+    expect(await profiles.get('a')).toEqual(empty)
+    expect(await profiles.rename('a', 'T')).toEqual({ ...empty, title: 'T' })
+    expect(await profiles.save('a', '# m', null)).toEqual({
+      status: 'saved',
+      document: { ...empty, profile: { markdown: '# m', updatedAt: null } }
+    })
+    expect(await profiles.propose('a', '# m', 'req')).toEqual({ markdown: '# m', summary: '' })
+  })
+
+  it('lets a test override single calls and keeps the rest of the area', async () => {
+    const hub = fakeHub({
+      versions: { electron: '1', node: '2' },
+      profiles: {
+        list: async () => [
+          { id: 'x', title: 'X', genre: 'general', profile: { markdown: '', updatedAt: null } }
+        ]
+      },
+      server: { restart: async () => undefined }
+    })
+
+    expect((await hub.profiles.list()).map((d) => d.id)).toEqual(['x'])
+    expect((await hub.profiles.get('y')).id).toBe('y')
+    expect(hub.versions).toEqual({ electron: '1', node: '2' })
+  })
+})

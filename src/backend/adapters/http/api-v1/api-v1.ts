@@ -1,0 +1,57 @@
+import { OpenAPIHono, z } from '@hono/zod-openapi'
+import { bodyLimit } from 'hono/body-limit'
+import { Problem } from '../../../analysis/errors'
+import { problem } from '../problem'
+import { MAX_BODY_BYTES, PROBLEM_STATUS } from './api-v1.constants'
+import {
+  registerAnalysisRoutes,
+  registerDocumentRoutes,
+  registerPreferenceRoutes,
+  registerStatusRoutes
+} from './api-v1.routes.helpers'
+import type { ApiV1Options } from './api-v1.types'
+
+/**
+ * API v1 over the analysis and feedback services. Request bodies and parameters are validated by
+ * the same zod schemas `GET /openapi.json` publishes; a request that does not match gets a
+ * `validation_failed` problem naming what is wrong.
+ */
+export function apiV1(options: ApiV1Options): OpenAPIHono {
+  const api = new OpenAPIHono({
+    defaultHook: (result, c) => {
+      if (!result.success) return problem(c, 400, 'validation_failed', z.prettifyError(result.error))
+      return undefined
+    }
+  })
+
+  api.onError((error, c) => {
+    if (error instanceof Problem) return problem(c, PROBLEM_STATUS[error.code], error.code, error.message)
+    throw error
+  })
+
+  api.use(
+    '*',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => problem(c, 413, 'payload_too_large', `Requests are limited to ${MAX_BODY_BYTES} bytes.`)
+    })
+  )
+
+  registerStatusRoutes(api, options)
+  registerDocumentRoutes(api, options)
+  registerAnalysisRoutes(api, options)
+  registerPreferenceRoutes(api, options)
+
+  api.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'The hub token from the task pane’s `<meta name="stylistic-hub-token">`.'
+  })
+  api.doc31('/openapi.json', {
+    openapi: '3.1.0',
+    info: { title: 'Stylistic Hub API', version: '1' },
+    servers: [{ url: '/api/v1' }]
+  })
+
+  return api
+}

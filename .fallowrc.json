@@ -2,5 +2,11 @@
   "extends": [".dharness/fallow.jsonc"],
   "entry": ["src/renderer/main.tsx"],
   // Dev scripts run by package.json belong to no hexagonal zone.
-  "ignorePatterns": [".dharness/**", "research_notes/**", "reports/**", "scripts/**"]
+  "ignorePatterns": [".dharness/**", "research_notes/**", "reports/**", "scripts/**"],
+  "rules": {
+    // electron-vite bundles the renderer and main, and vite.server.config.ts the backend, so a package only
+    // the bundle uses (Fluent UI, CodeMirror, diff) stays in devDependencies on purpose; `dependencies` are
+    // the packages the packaged app or the server component load at runtime.
+    "dev-dependencies-in-production": "off"
+  }
 }

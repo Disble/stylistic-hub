@@ -1,0 +1,62 @@
+import { useCallback, useMemo, useState } from 'react'
+import type { ProfileDocument } from '../../../shared/bridge'
+import { useConflictWatcher } from '../use-conflict-watcher'
+import { useLatest } from '../use-latest'
+import { useProfileLoad } from '../use-profile-load'
+import { useProfileSave } from '../use-profile-save'
+import { buildMerge, describeState } from './use-profile-document.helpers'
+import type { ProfileDocumentState } from './use-profile-document.types'
+
+/**
+ * Loads one document's profile and holds its edits. While an analysis writes meanwhile (found on window
+ * focus, every 30 seconds, or by a refused save) the edits and its text merge, nothing is lost, and the
+ * user keeps the merge.
+ */
+export function useProfileDocument(
+  id: string,
+  onStored: (document: ProfileDocument) => void
+): ProfileDocumentState {
+  const [loaded, setLoaded] = useState<ProfileDocument>()
+  const [text, setText] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [newer, setNewer] = useState<ProfileDocument>()
+  const snapshot = useLatest({ loaded, text })
+
+  const adopt = useCallback((document: ProfileDocument) => {
+    setLoaded(document)
+    setText(document.profile.markdown)
+    setNewer(undefined)
+  }, [])
+  const onSaved = useCallback(
+    (document: ProfileDocument) => {
+      adopt(document)
+      setSaved(true)
+      onStored(document)
+    },
+    [adopt, onStored]
+  )
+
+  const loadError = useProfileLoad(id, adopt)
+  useConflictWatcher(id, snapshot, adopt, setNewer)
+  const { save, saving, error: saveError } = useProfileSave(id, snapshot, onSaved, setNewer)
+  const merge = useMemo(() => buildMerge(loaded, newer, text), [loaded, newer, text])
+
+  const keepBoth = useCallback(() => {
+    if (!merge || !newer) return
+    setText(merge.text)
+    setLoaded(newer)
+    setNewer(undefined)
+  }, [merge, newer])
+  const revert = useCallback(() => {
+    const target = newer ?? loaded
+    if (target) adopt(target)
+    setSaved(false)
+  }, [newer, loaded, adopt])
+  const edit = useCallback((next: string) => {
+    setText(next)
+    setSaved(false)
+  }, [])
+
+  const state = describeState(loaded, newer, text, saved, [saveError, loadError])
+  return { loaded, text, setText: edit, saving, merge, save, revert, keepBoth, ...state }
+}
