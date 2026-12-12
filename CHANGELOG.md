@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.6.0...hub-v1.7.0-beta.1) (2026-12-12)
+
+### Features
+
+* **hub:** match the profiles screen to its mockup and talk to Pi about a selection ([35d7775](https://github.com/Disble/stylistic-hub/commit/35d7775bf50dfd2c68e21622c8eac1c0bb09299a))
+
 ## [1.6.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.5.1...hub-v1.6.0) (2026-12-12)
 
 ### Features
