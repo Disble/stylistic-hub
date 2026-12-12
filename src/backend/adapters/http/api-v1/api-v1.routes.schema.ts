@@ -9,6 +9,7 @@ import {
   DocumentIdSchema,
   DocumentListSchema,
   DocumentSchema,
+  FastModeSchema,
   FeedbackRequestSchema,
   FeedbackSchema,
   ModulesSchema,
@@ -19,6 +20,7 @@ import {
   ProposalCapabilitiesSchema,
   ProfileSaveSchema,
   RenameSchema,
+  SaveFastModeSchema,
   SavePreferencesSchema,
   StatusSchema
 } from './api-v1.schema'
@@ -198,6 +200,21 @@ export const routes = {
       }
     },
     responses: { 200: json(PreferencesSchema, 'What was stored'), ...refused }
+  }),
+  fastMode: createRoute({
+    method: 'get',
+    path: '/preferences/fast-mode',
+    security,
+    summary: 'Whether model calls ask the provider for its faster tier, and whether the chosen model has one',
+    responses: { 200: json(FastModeSchema, 'The fast mode switch'), 401: refused[401] }
+  }),
+  saveFastMode: createRoute({
+    method: 'put',
+    path: '/preferences/fast-mode',
+    security,
+    summary: 'Turn fast mode on or off; off by default',
+    request: { body: { required: true, content: { 'application/json': { schema: SaveFastModeSchema } } } },
+    responses: { 200: json(FastModeSchema, 'What was stored'), ...refused }
   }),
   reportApplyFailure: createRoute({
     method: 'post',

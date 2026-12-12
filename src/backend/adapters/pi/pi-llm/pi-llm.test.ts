@@ -256,6 +256,186 @@ describe('createPiLlm', () => {
     await expect(llm.structuredCall(request)).rejects.toThrow(/did not answer within 0\.02 s/)
   })
 
+  describe('fast mode', () => {
+    const answer = fauxAssistantMessage(fauxToolCall('submit', { verdict: 'ok', notes: [] }))
+    const failure = fauxAssistantMessage([], {
+      stopReason: 'error',
+      errorMessage: 'speed is not supported\nfor this model'
+    })
+    const codex = {
+      ...modelOf('openai-codex-responses'),
+      provider: 'openai-codex',
+      id: 'gpt-6.1-sol'
+    } as Model<Api>
+    const opus = {
+      ...modelOf('anthropic-messages'),
+      provider: 'anthropic',
+      id: 'claude-opus-5-5'
+    } as Model<Api>
+
+    /** The options of the n-th model call. */
+    const optionsOf = (fn: ReturnType<typeof answering>, n = 0) => fn.mock.calls[n]?.[2]
+
+    /** A response that ends in an abort when its signal does, as a hung provider call does. */
+    const hanging = (options: Parameters<StreamFn>[2]) => {
+      const response = createAssistantMessageEventStream()
+      options?.signal?.addEventListener('abort', () =>
+        response.push({
+          type: 'error',
+          reason: 'aborted',
+          error: { ...fauxAssistantMessage(fauxText('')), stopReason: 'aborted' }
+        })
+      )
+      return response
+    }
+
+    it('asks for the faster tier of a model that has one, when the switch is on', async () => {
+      const fn = answering(answer)
+      const llm = createPiLlm({ stream: fn, getModel: async () => codex, fastMode: () => true })
+
+      await llm.structuredCall(request)
+
+      expect(optionsOf(fn)).toMatchObject({ serviceTier: 'priority' })
+    })
+
+    it('rewrites the payload for a provider whose fast tier is a payload field', async () => {
+      const fn = answering(answer)
+      const llm = createPiLlm({ stream: fn, getModel: async () => opus, fastMode: () => true })
+
+      await llm.structuredCall(request)
+
+      const onPayload = optionsOf(fn)?.onPayload as (payload: unknown, model: Model<Api>) => unknown
+      expect(onPayload({ model: 'claude-opus-5-5' }, opus)).toEqual({
+        model: 'claude-opus-5-5',
+        speed: 'fast'
+      })
+    })
+
+    it('sends the request as before when the switch is off, and reads the switch on every call', async () => {
+      const fn = answering(answer)
+      let on = false
+      const llm = createPiLlm({ stream: fn, getModel: async () => codex, fastMode: async () => on })
+
+      await llm.structuredCall(request)
+      on = true
+      await llm.structuredCall(request)
+
+      expect(optionsOf(fn, 0)).not.toHaveProperty('serviceTier')
+      expect(optionsOf(fn, 0)).not.toHaveProperty('onPayload')
+      expect(optionsOf(fn, 1)).toMatchObject({ serviceTier: 'priority' })
+    })
+
+    it('sends the request as before without a switch, and for a model with no faster tier', async () => {
+      const fn = answering(answer)
+      const plain = createPiLlm({ stream: fn, getModel: async () => codex })
+      const other = createPiLlm({
+        stream: fn,
+        getModel: async () => modelOf('anthropic-messages'),
+        fastMode: () => true
+      })
+
+      await plain.structuredCall(request)
+      await other.structuredCall(request)
+
+      for (const n of [0, 1]) {
+        expect(optionsOf(fn, n)).not.toHaveProperty('serviceTier')
+        expect(optionsOf(fn, n)).not.toHaveProperty('onPayload')
+      }
+    })
+
+    it('retries once at the standard tier when a fast call fails, and stops asking for fast for that model', async () => {
+      const fn = vi
+        .fn<StreamFn>()
+        .mockImplementationOnce(() => playing(failure))
+        .mockImplementation(() => playing(answer))
+      const log = vi.fn()
+      const llm = createPiLlm({ stream: fn, getModel: async () => codex, fastMode: () => true, log })
+
+      await expect(llm.structuredCall(request)).resolves.toEqual({ verdict: 'ok', notes: [] })
+      await llm.structuredCall(request)
+
+      expect(fn).toHaveBeenCalledTimes(3)
+      expect(optionsOf(fn, 0)).toMatchObject({ serviceTier: 'priority' })
+      expect(optionsOf(fn, 1)).not.toHaveProperty('serviceTier')
+      expect(optionsOf(fn, 2)).not.toHaveProperty('serviceTier')
+      expect(log).toHaveBeenCalledTimes(1)
+      expect(log).toHaveBeenCalledWith(
+        'fast mode failed for openai-codex/gpt-6.1-sol (speed is not supported for this model); retrying at the standard tier and not asking for fast again until the server restarts'
+      )
+    })
+
+    it('keeps asking for fast on the other models after one failed', async () => {
+      const fn = vi
+        .fn<StreamFn>()
+        .mockImplementationOnce(() => playing(failure))
+        .mockImplementation(() => playing(answer))
+      let model = codex
+      const llm = createPiLlm({ stream: fn, getModel: async () => model, fastMode: () => true, log: vi.fn() })
+
+      await llm.structuredCall(request)
+      model = opus
+      await llm.structuredCall(request)
+
+      expect(optionsOf(fn, 2)).toHaveProperty('onPayload')
+    })
+
+    it("reports the standard retry's failure when both attempts fail", async () => {
+      const fn = vi
+        .fn<StreamFn>()
+        .mockImplementationOnce(() => playing(failure))
+        .mockImplementation(() =>
+          playing(fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'overloaded' }))
+        )
+      const llm = createPiLlm({ stream: fn, getModel: async () => codex, fastMode: () => true, log: vi.fn() })
+
+      await expect(llm.structuredCall(request)).rejects.toThrow(/overloaded/)
+      expect(fn).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not retry when the caller's signal aborted the call", async () => {
+      const caller = new AbortController()
+      const fn = vi.fn<StreamFn>(() => {
+        caller.abort()
+        return playing(fauxAssistantMessage([], { stopReason: 'aborted' }))
+      })
+      const log = vi.fn()
+      const llm = createPiLlm({ stream: fn, getModel: async () => codex, fastMode: () => true, log })
+
+      await expect(llm.structuredCall({ ...request, signal: caller.signal })).rejects.toThrow(
+        /The model request failed: aborted/
+      )
+      expect(fn).toHaveBeenCalledTimes(1)
+      expect(log).not.toHaveBeenCalled()
+    })
+
+    it('does not retry a fast call that timed out, and fails with the usual message', async () => {
+      const stream = vi.fn<StreamFn>((_model, _context, options) => hanging(options))
+      const llm = createPiLlm({ stream, getModel: async () => codex, fastMode: () => true, timeoutMs: 20 })
+
+      await expect(llm.structuredCall(request)).rejects.toThrow(
+        /openai-codex\/gpt-6\.1-sol did not answer within 0\.02 s/
+      )
+      expect(stream).toHaveBeenCalledTimes(1)
+    })
+
+    it('lets one overall timeout cover the fast attempt and its standard retry', async () => {
+      const stream = vi
+        .fn<StreamFn>()
+        .mockImplementationOnce(() => playing(failure))
+        .mockImplementation((_model, _context, options) => hanging(options))
+      const llm = createPiLlm({
+        stream,
+        getModel: async () => codex,
+        fastMode: () => true,
+        log: vi.fn(),
+        timeoutMs: 30
+      })
+
+      await expect(llm.structuredCall(request)).rejects.toThrow(/did not answer within 0\.03 s/)
+      expect(stream).toHaveBeenCalledTimes(2)
+    })
+  })
+
   describe('images', () => {
     const reading = { ...modelOf('anthropic-messages'), input: ['text', 'image'] } as Model<Api>
     const blind = { ...modelOf('anthropic-messages'), input: ['text'] } as Model<Api>

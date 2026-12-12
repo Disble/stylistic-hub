@@ -20,4 +20,11 @@ export interface PiLlmDeps {
   getModel(): Promise<Model<Api> | undefined>
   /** How long one call may take before it is abandoned; a hung call would hold a worker slot. */
   timeoutMs?: number
+  /**
+   * Whether to ask the provider for its faster tier, read on every call (the user's switch). Without it
+   * every request goes out at the standard tier.
+   */
+  fastMode?(): boolean | Promise<boolean>
+  /** Where the one warning goes when a fast call fails and is retried; the backend's stderr by default. */
+  log?(message: string): void
 }

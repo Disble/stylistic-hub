@@ -21,6 +21,7 @@ export async function checkProvider(
   model: Model<Api>,
   runtime: Awaited<ReturnType<typeof createChosenModel>>['runtime']
 ): Promise<boolean> {
+  // The standard tier, so a PASS or FAIL says what the provider does without fast mode, which would otherwise retry a failure at the standard tier.
   const llm = createPiLlm({ stream: (m, c, o) => runtime.stream(m, c, o), getModel: async () => model })
   try {
     const answer = await llm.structuredCall({

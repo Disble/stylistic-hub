@@ -91,7 +91,8 @@ export function useApiV1() {
     progress = [],
     hang = false,
     throws,
-    images = true
+    images = true,
+    fast = { supported: false, model: `${FLASH.provider}/${FLASH.id}` }
   }: {
     model?: ChosenModel | null
     fail?: string
@@ -99,6 +100,8 @@ export function useApiV1() {
     hang?: boolean
     throws?: Error
     images?: boolean
+    /** What the chosen model offers for fast mode: whether it has a faster tier, and its `provider/id`. */
+    fast?: { supported: boolean; model: string | null }
   } = {}) {
     const documents = new SqliteDocumentRepository(db)
     const analyses = new SqliteAnalysisRepository(db)
@@ -177,6 +180,7 @@ export function useApiV1() {
       profile,
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences: new SqlitePreferencesRepository(db),
+      fastSupport: async () => fast,
       suggestions: analyses,
       reportApplyFailure: (line) => reported.push(line),
       modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }]
