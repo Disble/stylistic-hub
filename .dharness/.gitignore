@@ -11,3 +11,4 @@
 !eslint.config.cjs
 !coverage-tiers.mjs
 !vitest.coverage.mjs
+!coverage-tiers.d.mts

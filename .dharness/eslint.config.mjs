@@ -26,6 +26,7 @@ export default function dharnessLayer({ plugin }) {
         "dharness/require-jsdoc": "error",
         "dharness/require-variable-jsdoc": "error",
         "dharness/role-file-shape": "error",
+        "dharness/strict-colocation": "error",
       },
     },
   ];
