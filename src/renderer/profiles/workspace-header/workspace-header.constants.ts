@@ -21,7 +21,9 @@ export const useStyles = makeStyles({
   // row, right-aligned, instead of wrapping one button at a time.
   headerGroup: { display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 },
   actions: { marginLeft: 'auto', flexShrink: 0 },
-  viewToggle: { display: 'flex', flexShrink: 0 },
+  // The design's buttons are as wide as their label; Fluent's default is 96px at least.
+  button: { minWidth: 0 },
+  idle: { '&:disabled': { backgroundColor: '#f3f2f1', border: '1px solid #e1dfdd', color: '#8a8886' } },
   status: {
     display: 'flex',
     alignItems: 'center',
@@ -30,12 +32,12 @@ export const useStyles = makeStyles({
     whiteSpace: 'nowrap',
     fontSize: tokens.fontSizeBase200
   },
-  unsaved: { color: tokens.colorPaletteDarkOrangeForeground1 },
-  savedNote: { color: tokens.colorPaletteGreenForeground1 },
+  unsaved: { color: '#835c00' },
+  savedNote: { color: '#0e700e' },
   dot: {
     width: '8px',
     height: '8px',
     borderRadius: '50%',
-    backgroundColor: tokens.colorPaletteMarigoldBackground3
+    backgroundColor: '#e9a100'
   }
 })

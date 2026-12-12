@@ -1,5 +1,5 @@
 import type { ProfileDocument } from '../../../shared/bridge'
-import { GENRE_NAMES, MONTHS } from './document-label.constants'
+import { GENRE_NAMES, MONTHS, UNTITLED } from './document-label.constants'
 import type { DocumentLabel } from './document-label.types'
 
 /** Whole days between the calendar day of `date` and that of `now`. */
@@ -18,6 +18,11 @@ function profileMeta(document: ProfileDocument, now: Date): string {
   if (days <= 0) return `${genre} · updated today`
   if (days === 1) return `${genre} · updated yesterday`
   return `${genre} · updated ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
+/** How the picker shows the open document: its title (or "Untitled document") on the left, its genre and last update on the right. */
+export function documentFace(document: ProfileDocument, now: Date = new Date()): DocumentLabel {
+  return { title: document.title?.trim() || UNTITLED, meta: profileMeta(document, now) }
 }
 
 /** The picker's name for a document: its title, or its genre and last update when it has none. */

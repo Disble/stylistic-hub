@@ -1,7 +1,7 @@
-import { Button, Input, Select } from '@fluentui/react-components'
+import { Button, Input } from '@fluentui/react-components'
 import { Edit16Regular } from '@fluentui/react-icons'
 import { useState } from 'react'
-import { documentLabel } from '../document-label'
+import { documentFace, documentLabel } from '../document-label'
 import { useStyles } from './document-picker.constants'
 import type { DocumentPickerProps } from './document-picker.types'
 
@@ -37,23 +37,36 @@ export function DocumentPicker({ documents, selectedId, onSelect, onRename }: Do
     )
   }
 
+  const label = selected ? documentFace(selected) : undefined
   return (
     <div className={styles.root}>
-      <Select
-        aria-label="Document"
-        className={styles.select}
-        value={selectedId}
-        onChange={(_event, data) => onSelect(data.value)}
-      >
-        {documents.map((document) => {
-          const { title, meta } = documentLabel(document)
-          return (
-            <option key={document.id} value={document.id}>
-              {meta ? `${title} · ${meta}` : title}
-            </option>
-          )
-        })}
-      </Select>
+      {/* The design's picker is drawn here; the native select over it opens the list and keeps the keyboard and screen reader behaviour. */}
+      <div className={styles.field}>
+        <span aria-hidden className={styles.face}>
+          <span>{label?.title}</span>
+          <span className={styles.meta}>
+            {label?.meta}
+            <svg aria-hidden viewBox="0 0 24 24" className={styles.chevron}>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </span>
+        </span>
+        <select
+          aria-label="Document"
+          className={styles.native}
+          value={selectedId}
+          onChange={(event) => onSelect(event.target.value)}
+        >
+          {documents.map((document) => {
+            const { title, meta } = documentLabel(document)
+            return (
+              <option key={document.id} value={document.id}>
+                {meta ? `${title} · ${meta}` : title}
+              </option>
+            )
+          })}
+        </select>
+      </div>
       <Button
         appearance="subtle"
         icon={<Edit16Regular />}

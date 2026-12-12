@@ -1,6 +1,8 @@
+import { PiActions } from '../pi-actions'
 import { PiAnswer } from '../pi-answer'
 import { PiComposer } from '../pi-composer'
 import { PiIdle } from '../pi-idle'
+import { PiRequest } from '../pi-request'
 import { BLOCKING_STATUSES, useStyles } from './pi-panel.constants'
 import type { PiPanelProps } from './pi-panel.types'
 
@@ -9,6 +11,8 @@ export function PiPanel({ pi, fresh, disabled }: PiPanelProps) {
   const styles = useStyles()
   const { thread } = pi
   const busy = disabled || BLOCKING_STATUSES.includes(thread.status)
+  // A follow-up that came back with nothing new leaves the proposal open: its Keep and Undo stay in reach.
+  const open = pi.preview !== undefined && thread.status !== 'proposal' && thread.status !== 'asking'
 
   return (
     <aside aria-label="Pi" className={styles.root}>
@@ -21,12 +25,19 @@ export function PiPanel({ pi, fresh, disabled }: PiPanelProps) {
           <PiIdle fresh={fresh} busy={busy} onSend={pi.ask} />
         ) : (
           <>
-            <p className={styles.request}>{thread.request}</p>
+            {pi.history.map((past) => (
+              <div key={past.id} className={styles.exchange}>
+                <PiRequest request={past.request} quote={past.quote} />
+                <PiAnswer thread={past} />
+              </div>
+            ))}
+            <PiRequest request={thread.request} quote={thread.quote} />
             <PiAnswer thread={thread} onKeep={pi.keep} onUndo={pi.undo} />
+            {open && <PiActions onKeep={pi.keep} onUndo={pi.undo} />}
           </>
         )}
       </div>
-      <PiComposer disabled={busy} onSend={pi.ask} />
+      <PiComposer disabled={busy} quote={pi.quote} onRemoveQuote={pi.removeQuote} onSend={pi.ask} />
     </aside>
   )
 }

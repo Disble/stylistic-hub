@@ -20,7 +20,14 @@ export function PiIdle({ fresh, busy, onSend }: PiIdleProps) {
       </p>
       <div className={styles.chips}>
         {SUGGESTIONS.map(({ label, request }) => (
-          <Button key={label} size="small" shape="circular" disabled={busy} onClick={() => onSend(request)}>
+          <Button
+            key={label}
+            size="small"
+            shape="circular"
+            className={styles.chip}
+            disabled={busy}
+            onClick={() => onSend(request)}
+          >
             {label}
           </Button>
         ))}

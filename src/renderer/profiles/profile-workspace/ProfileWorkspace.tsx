@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { EditorColumn } from '../editor-column'
-import type { RevealRequest } from '../markdown-editor'
 import { extractOutline, firstRuleLine } from '../outline'
 import { PiPanel } from '../pi-panel'
 import { SectionIndex } from '../section-index'
 import { usePiThread } from '../use-pi-thread'
 import { useProfileDocument } from '../use-profile-document'
+import { useSectionNav } from '../use-section-nav'
 import { WorkspaceHeader } from '../workspace-header'
 import { useStyles } from './profile-workspace.constants'
-import { markedSections } from './profile-workspace.helpers'
+import { headerStatus, markedSections } from './profile-workspace.helpers'
 import type { ProfileWorkspaceProps } from './profile-workspace.types'
 
 /** One document's profile: the picker and the save controls on top, the section index, the editor and Pi's panel. */
@@ -24,7 +24,6 @@ export function ProfileWorkspace({
   const profile = useProfileDocument(documentId, onStored)
   const pi = usePiThread(documentId, profile.text, profile.setText)
   const [mode, setMode] = useState<'live' | 'source'>('live')
-  const [reveal, setReveal] = useState<RevealRequest>()
 
   const preview = pi.preview ?? profile.merge
   const shown = preview?.text ?? profile.text
@@ -32,7 +31,11 @@ export function ProfileWorkspace({
   const marked = useMemo(() => markedSections(outline, preview), [outline, preview])
   const fresh = profile.loaded?.profile.updatedAt === null
   const placeholderLine = useMemo(() => (fresh ? firstRuleLine(shown) : undefined), [fresh, shown])
-  const merging = profile.merge !== undefined && pi.preview === undefined
+  const nav = useSectionNav(outline)
+  const revert = () => {
+    profile.revert()
+    if (pi.preview) pi.undo()
+  }
 
   return (
     <div className={styles.root}>
@@ -41,19 +44,15 @@ export function ProfileWorkspace({
           picker={{ documents, selectedId: documentId, onSelect, onRename }}
           mode={mode}
           onModeChange={setMode}
-          status={{ dirty: profile.dirty, saved: profile.saved, saving: profile.saving, merging }}
-          onRevert={profile.revert}
+          status={headerStatus(profile, pi.preview !== undefined)}
+          onRevert={revert}
           onSave={profile.save}
         />
         <div className={styles.body}>
-          <SectionIndex
-            outline={outline}
-            marked={marked}
-            onSelect={(item) => setReveal({ line: item.line, nonce: (reveal?.nonce ?? 0) + 1 })}
-          />
+          <SectionIndex outline={outline} marked={marked} activeId={nav.active?.id} onSelect={nav.select} />
           <EditorColumn
             error={profile.error ?? error}
-            merging={merging}
+            merging={profile.merge !== undefined && pi.preview === undefined}
             onKeepBoth={profile.keepBoth}
             fresh={fresh}
             ready={profile.loaded !== undefined}
@@ -63,8 +62,10 @@ export function ProfileWorkspace({
               mode,
               preview,
               placeholderLine,
-              reveal,
-              label: 'Profile'
+              reveal: nav.reveal,
+              label: 'Profile',
+              onQuote: pi.addQuote,
+              onTopLine: nav.setTopLine
             }}
           />
         </div>

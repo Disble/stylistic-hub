@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractOutline, firstRuleLine, sectionAtLine } from './outline.helpers'
+import { extractOutline, firstRuleLine, sectionAtLine, spyTarget } from './outline.helpers'
 
 /** A profile shaped like the ones the workflows write. */
 const MARKDOWN = `# Perfil estilístico del documento
@@ -58,6 +58,24 @@ describe('sectionAtLine', () => {
 
   it('finds none before the first section', () => {
     expect(sectionAtLine(outline, 0)).toBeUndefined()
+  })
+})
+
+describe('spyTarget', () => {
+  const outline = extractOutline(MARKDOWN)
+
+  it('marks the first subsection while the view is at the top, not the section that holds it', () => {
+    expect(spyTarget(outline, 0)?.heading).toBe('Puntuación')
+    expect(spyTarget(outline, 2)?.heading).toBe('Puntuación')
+  })
+
+  it('marks the deepest heading reached, and a section that has no subsections', () => {
+    expect(spyTarget(outline, 7)?.heading).toBe('Puntuación')
+    expect(spyTarget(outline, 13)?.heading).toBe('CRITERIOS DE INTERVENCIÓN')
+  })
+
+  it('marks nothing in a text without sections', () => {
+    expect(spyTarget([], 0)).toBeUndefined()
   })
 })
 
