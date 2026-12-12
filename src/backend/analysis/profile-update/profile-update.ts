@@ -37,9 +37,12 @@ ${JSON.stringify(input.suggestions, null, 2)}
 
 Patrones encontrados limpios (evidencia positiva):
 ${JSON.stringify(input.cleanPatterns, null, 2)}
+
+Convenciones que el texto sigue, según el corrector:
+${JSON.stringify(input.conventions, null, 2)}
 </datos>
 
 <respuesta-final>
-Devuelve el documento markdown completo actualizado y un change summary breve indicando agregados, podas o transiciones logradas, o explica por qué descartaste cambios si no corresponde actualizar.
+Devuelve el documento markdown completo actualizado y un change summary breve indicando agregados, podas, transiciones o convenciones registradas, o explica por qué descartaste cambios si no corresponde actualizar.
 </respuesta-final>`
 }

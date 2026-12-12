@@ -140,7 +140,8 @@ export function useApiV1() {
             severity: 'high'
           }
         ],
-        cleanPatterns: []
+        cleanPatterns: [],
+        conventions: []
       })
     }
     const llm: LlmPort = {
