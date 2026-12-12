@@ -1,0 +1,15 @@
+/** Where the hub keeps its state, all under Electron's per-user `userData` folder. */
+export interface HubPaths {
+  /** Pi's agent directory: `auth.json`, `models.json` and settings. */
+  piDir: string
+  /** The single embedded SQLite database. */
+  database: string
+  /** Local CA and the localhost certificate used to serve the task pane. */
+  certificates: string
+  /** This install's hub token, the secret the task pane presents to the API. */
+  token: string
+  /** The CA certificate the backend writes, the one Windows is asked to trust. */
+  caCert: string
+  /** The localhost leaf certificate the backend writes, pinned by health checks only. */
+  leafCert: string
+}

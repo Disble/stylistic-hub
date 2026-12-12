@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createModuleSwitch } from '../module-switch'
-import { ADDON_PUBLISHER, makeRelease, makeWorld, type World } from '../updates/test-fixtures'
+import { ADDON_PUBLISHER, makeRelease, makeWorld, type World } from '../updates/__tests__/test-fixtures'
 import { createWordIntegration, type RunCommand } from '../word-integration'
 
 /** The production add-in id the staged installer and the signed module releases share. */
