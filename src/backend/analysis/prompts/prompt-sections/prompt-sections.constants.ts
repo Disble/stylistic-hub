@@ -23,9 +23,8 @@ export const GENRE_RULES: Partial<Record<PromptGenre, string>> = {
 Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). Es tu referencia: no corrijas nada que la cumpla.
 - Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «—Está bien —dijo Carlos—; lo haré».
 - Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe».
-- Aunque el inciso tenga varias oraciones, se cierra igual: raya y, después, punto.
-- Dos puntos tras el inciso: también después de la raya de cierre, y lo que sigue empieza con mayúscula: «—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes».
-- El punto nunca va antes de la raya de cierre: «⊗ gesto decidido.— No hace falta» es incorrecto.
+- Dos puntos tras el inciso: también después de la raya de cierre. Como anuncian las palabras del personaje, lo que sigue empieza con mayúscula (DPD, «mayúsculas», 3.4b): «—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes».
+- En estos incisos, el punto nunca va antes de la raya de cierre: «⊗ gesto decidido.— No hace falta» es incorrecto.
 </puntuacion-dialogo>`,
   'ensayo-academico': `<criterios-genero>
 - Prioriza la precisión conceptual, el rigor argumentativo y el uso correcto de los conectores lógicos.
@@ -56,7 +55,7 @@ Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`suggestedText\`, \`justi
 
 Ejemplo válido de reemplazo normal:
 \`\`\`json
-{ "type": "track-change", "context": "Recogió al niño del colegio, jugando un rato en el parque.", "anchor": ", jugando", "suggestedText": " y jugaron", "justification": "Este gerundio cuenta algo que pasa después y sin relación con lo anterior: primero lo recoge y, más tarde, juegan. Con «y jugaron» el lector sigue el orden sin tropezar.", "category": "gramatica", "severity": "high" }
+{ "type": "track-change", "context": "Recogió al niño del colegio, jugando un rato en el parque.", "anchor": ", jugando", "suggestedText": " y jugaron", "justification": "Este gerundio cuenta algo que pasa después, y no se ve qué lo une a lo anterior: primero lo recoge y, más tarde, juegan. Con «y jugaron» el lector sigue el orden sin tropezar.", "category": "gramatica", "severity": "medium" }
 \`\`\`
 
 Ejemplo válido de borrado puro:
@@ -66,7 +65,7 @@ Ejemplo válido de borrado puro:
 
 Ejemplo válido de cursiva:
 \`\`\`json
-{ "type": "track-change", "context": "Ese era el inicio del post mortem reportado por PRIME.", "anchor": "post mortem", "suggestedText": "*post mortem*", "justification": "Las expresiones latinas como «post mortem» van en cursiva, igual que las palabras de otros idiomas: así el lector ve que no son español.", "category": "tipografia", "severity": "medium" }
+{ "type": "track-change", "context": "Ese era el inicio del post mortem reportado por PRIME.", "anchor": "post mortem", "suggestedText": "*post mortem*", "justification": "Las expresiones latinas como «post mortem» se escriben preferentemente en cursiva, igual que las palabras de otros idiomas: así el lector ve que no son español.", "category": "tipografia", "severity": "medium" }
 \`\`\`
 
 Ejemplo válido de negrita:
