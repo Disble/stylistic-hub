@@ -25,9 +25,9 @@ Assumptions (mine, marked): no per-provider settings, no cost display, no tier i
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 backend: tier, fallback, storage, routes, docs | S1 S2 S3 S5 | delegated (parallel units, disjoint surfaces) | in progress | |
-| T2 hub: IPC + client + Provider switch | S4 | delegated (parallel with T1) | done (wiring in app.ts + fake-hub by parent; copy in English) | |
-| T3 independent verifier (Risk item 1: migration) + real-call probe | S1-S4 | delegated verifier; probe inline | pending | |
+| T1 backend: tier, fallback, storage, routes, docs | S1 S2 S3 S5 | delegated (parallel units, disjoint surfaces) | done | 92da9db |
+| T2 hub: IPC + client + Provider switch | S4 | delegated (parallel with T1) | done (wiring in app.ts + fake-hub by parent; copy in English) | bf6eaa5 |
+| T3 independent verifier (Risk item 1: migration) + real-call probe | S1-S4 | delegated verifier; probe inline | in progress | |
 | T4 beta release (server + hub) | — | inline, `release` skill | pending | |
 
 ## Log
@@ -37,3 +37,5 @@ Assumptions (mine, marked): no per-provider settings, no cost display, no tier i
 - **L3** Hypothesis (falsifiable): with fast on, a tiny call per signed-in eligible provider succeeds and the response reports the fast tier (OpenAI `service_tier`, Anthropic `usage.speed`); a forced failure falls back to standard. Probe in T3.
 - **L4** (2026-12-12, user, verbatim): "Ah, cuesta el doble. Ok. Si cuesta el doble, pues vamos a tratar de ser un poco cuidadosos con el dinero de los usuarios. Y no, déjalo desactivado por defecto. Pero pues dale la opción para que lo active cuando quiera, obviamente." → S3 and S4 rewritten to default off; T1 and T2 told mid-flight (both still in progress).
 - **L5** T2 done: 94 hub tests green (provider, fake-hub, ipc-provider, hub-api, preload). Parent wired `createFastModeApi` into `registerProviderIpc` (app.ts) and fake-hub; switched copy to English to match the hub UI ("Fast mode"). T2 did not observe RED for the preload test.
+- **L6** T1 done (92da9db): 1294 tests green, typecheck clean. Parent fixed the gate: split `fast-tier.ts` into types/constants/helpers (strict colocation) and replaced the if-chain with a per-provider rule table `FAST_RULES` (fallow complexity). Google verified statically: `@google/genai` 2.21 copies `config.serviceTier` into the body. T3 verifier launched. Pi 1.10.0 update (chore/update-pi, fdfa5c0) handed over from another session: merge it into dev first, then rebase this branch and re-check fast-tier against 1.10 (its verifier checks the same onPayload behaviors).
+- **L7** T3 verifier: S1-S5 PASS, no blockers; real SQLite probes: base-schema database upgrades with fast off, an older server still reads/writes preferences on schema 6, OpenAPI diff only adds `/preferences/fast-mode` + `FastMode`. Advisories kept as designed: any fast failure (429 included) drops fast for that model until restart; progress events of a failed fast attempt are not retracted; `profiles-api.ts` refactored to share `hub-client/` (reuse). Probe added: rate-limited fast call. Pending: real call (Anthropic beta-header question, OpenAI service_tier echo).

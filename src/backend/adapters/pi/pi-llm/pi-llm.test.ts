@@ -298,6 +298,27 @@ describe('createPiLlm', () => {
       expect(optionsOf(fn)).toMatchObject({ serviceTier: 'priority' })
     })
 
+    it('retries a rate-limited fast call once at the standard tier and stops asking for fast for that model', async () => {
+      const limited = fauxAssistantMessage([], { stopReason: 'error', errorMessage: '429 rate limited' })
+      const fn = vi
+        .fn<StreamFn>()
+        .mockImplementationOnce(() => playing(limited))
+        .mockImplementation(() => playing(answer))
+      const llm = createPiLlm({
+        stream: fn,
+        getModel: async () => codex,
+        fastMode: () => true,
+        log: () => {}
+      })
+
+      await llm.structuredCall(request)
+      await llm.structuredCall(request)
+
+      expect(optionsOf(fn, 0)).toMatchObject({ serviceTier: 'priority' })
+      expect(optionsOf(fn, 1)?.serviceTier).toBeUndefined()
+      expect(optionsOf(fn, 2)?.serviceTier).toBeUndefined()
+    })
+
     it('rewrites the payload for a provider whose fast tier is a payload field', async () => {
       const fn = answering(answer)
       const llm = createPiLlm({ stream: fn, getModel: async () => opus, fastMode: () => true })
