@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.3...hub-v1.7.0-beta.4) (2026-12-12)
+
+### Features
+
+* **hub:** find in the profile with Ctrl+F ([d9ec634](https://github.com/Disble/stylistic-hub/commit/d9ec634938340c5a9bfea2bee5f2124c32e22761))
+
 ## [1.7.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.2...hub-v1.7.0-beta.3) (2026-12-12)
 
 ### Bug Fixes
