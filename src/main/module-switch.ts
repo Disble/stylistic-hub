@@ -14,7 +14,7 @@ import { readInstalled } from './updates/install'
 
 /**
  * The API scopes the backend accepts in `STYLISTIC_MODULES` (`API_SCOPES` in
- * src/backend/adapters/http/module-tokens.ts; the shell may not import the backend, and a test compares the two).
+ * src/backend/adapters/http/module-tokens/module-tokens.constants.ts; the shell may not import the backend, and a test compares the two).
  * The backend drops an unknown scope with a log line, so a module's other declared scopes are left out here.
  */
 export const MODULE_SCOPES = [

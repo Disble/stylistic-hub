@@ -1,0 +1,45 @@
+import type { AnalysisRepository } from '../../ports/analysis-repository'
+import type { DocumentRepository } from '../../ports/document-repository'
+import type { LlmPort } from '../../ports/llm'
+import type { DocumentGenre } from '../../profile/document-context'
+import type { ProfileUpdater } from '../../profile/profile-updater'
+import type { WorkflowSuggestion } from '../schemas'
+
+/** What the analysis workflow is started with; the chunks are already split into parts. */
+export interface AnalysisInput {
+  analysisId: string
+  documentId: string
+  genre: DocumentGenre
+  chunks: { id: string; parts: string[] }[]
+}
+
+/** What one part's workflow is started with. */
+export interface PartInput {
+  analysisId: string
+  documentId: string
+  genre: DocumentGenre
+  chunkId: string
+  part: number
+  text: string
+}
+
+/** What a part hands back to the analysis for the profile update; null when it did not run. */
+export type PartOutput = { suggestions: WorkflowSuggestion[]; cleanPatterns: string[] } | null
+
+/** What the profile update learns from: every part's suggestions and clean patterns. */
+export interface ProfileInput {
+  analysisId: string
+  documentId: string
+  suggestions: WorkflowSuggestion[]
+  cleanPatterns: string[]
+}
+
+/** What the analysis workflows need. */
+export interface AnalysisWorkflowDeps {
+  llm: LlmPort
+  documents: DocumentRepository
+  analyses: AnalysisRepository
+  profile: ProfileUpdater
+  /** The user's standing correction instructions, when there are any. */
+  correctionInstructions(): Promise<string | undefined>
+}

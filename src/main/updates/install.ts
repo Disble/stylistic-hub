@@ -65,7 +65,7 @@ function apis(value: unknown): string[] {
   return [value].flat().filter((api): api is string => typeof api === 'string')
 }
 
-/** The APIs the built-in backend serves (`/api/v1`, src/backend/adapters/http/app.ts), when no server is installed. */
+/** The APIs the built-in backend serves (`/api/v1`, src/backend/adapters/http/app/app.ts), when no server is installed. */
 const BUILT_IN_API = ['v1']
 
 /**

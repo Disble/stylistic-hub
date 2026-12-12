@@ -234,7 +234,7 @@ describe('MODULE_SCOPES', () => {
   it('lists the scopes the backend accepts in STYLISTIC_MODULES', () => {
     // The shell may not import the backend, so the list is compared with the backend's source.
     const source = readFileSync(
-      join(import.meta.dirname, '../backend/adapters/http/module-tokens.ts'),
+      join(import.meta.dirname, '../backend/adapters/http/module-tokens/module-tokens.constants.ts'),
       'utf8'
     )
     const listed = /API_SCOPES = \[([^\]]+)\]/.exec(source)?.[1]
