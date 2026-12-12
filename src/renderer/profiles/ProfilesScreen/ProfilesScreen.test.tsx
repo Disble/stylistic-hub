@@ -483,7 +483,8 @@ describe('ProfilesScreen: Pi', () => {
     ask('undo that')
 
     expect(await screen.findByText('Back as it was.')).toBeTruthy()
-    expect(document.querySelector('.cm-del')).toBeNull()
+    // The editor drops the marks when it syncs, which can land just after the summary renders.
+    await waitFor(() => expect(document.querySelector('.cm-del')).toBeNull())
     expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
   })
 })
