@@ -6,9 +6,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createModuleSwitch } from './module-switch'
-import { ADDON_PUBLISHER, makeRelease, makeWorld, type World } from './updates/test-fixtures'
-import { createWordIntegration, type RunCommand } from './word-integration'
+import { createModuleSwitch } from '../module-switch'
+import { ADDON_PUBLISHER, makeRelease, makeWorld, type World } from '../updates/test-fixtures'
+import { createWordIntegration, type RunCommand } from '../word-integration'
 
 /** The production add-in id the staged installer and the signed module releases share. */
 const PRODUCTION_ID = '5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e'
@@ -139,7 +139,7 @@ function legacyManifest(): string {
 
 describe('module readiness notifications', () => {
   it('notifies mounted screens after the module-change Word sync settles', () => {
-    const source = readFileSync('src/main/app.ts', 'utf8')
+    const source = readFileSync('src/main/app/app.ts', 'utf8')
     const callback = source.slice(
       source.indexOf('onChange: () =>'),
       source.indexOf('report: status.setReason')
@@ -156,7 +156,7 @@ describe('module readiness notifications', () => {
 
 describe('startup ordering', () => {
   it('tidies Word only after the served modules resolved', () => {
-    const source = readFileSync('src/main/app.ts', 'utf8')
+    const source = readFileSync('src/main/app/app.ts', 'utf8')
     // The cleanup rides the resolution chain between module resolution and server start, so a failing
     // cleanup still starts the server. Plain markers: the chain is Electron wiring, untestable by import.
     const chain = source.slice(

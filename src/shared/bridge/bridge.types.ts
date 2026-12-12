@@ -1,10 +1,4 @@
-import type { LoginAuthType, LoginEvent } from './login/login'
-
-/**
- * The catalog component id of Stylistic for Word (catalog/catalog.source.json): Home and Word install it
- * through the Library, and the Word integration names it when nothing is downloaded.
- */
-export const WORD_MODULE_ID = 'stylistic-word-addin'
+import type { LoginAuthType, LoginEvent } from '../login/login'
 
 /** A Pi provider as the Provider screen shows it. */
 export interface ProviderSummary {
@@ -134,6 +128,33 @@ export interface Library {
   components: LibraryComponent[]
 }
 
+/** The writing genre of a document, which picks the rules its analyses start from. */
+type DocumentGenre = 'narrativa-literaria' | 'ensayo-academico' | 'periodismo-cultural' | 'general'
+
+/** A document and its style profile, as the Profiles screen shows it (API v1 `Document`). */
+export interface ProfileDocument {
+  id: string
+  /** The name the user or Word gave it; null while it has none. */
+  title: string | null
+  genre: DocumentGenre
+  profile: {
+    markdown: string
+    /** When the profile was last written; null before the first analysis or save. */
+    updatedAt: string | null
+  }
+}
+
+/** The answer to a save: written, or refused because the profile changed since it was loaded. */
+export type SaveProfileResult =
+  { status: 'saved'; document: ProfileDocument } | { status: 'conflict'; current: ProfileDocument }
+
+/** The model's revision of a profile, not yet written anywhere. */
+export interface ProfileProposal {
+  markdown: string
+  /** What the model changed, in a sentence or two. */
+  summary: string
+}
+
 /** The API the preload script exposes to the renderer as `window.hub`. */
 export interface HubBridge {
   versions: {
@@ -183,6 +204,21 @@ export interface HubBridge {
     restart(): Promise<void>
     /** Subscribes to the end of each catalog check; returns the unsubscribe function. */
     onChecked(listener: () => void): () => void
+  }
+  profiles: {
+    /** Every document the hub knows, newest analysis first as the API orders them. */
+    list(): Promise<ProfileDocument[]>
+    get(id: string): Promise<ProfileDocument>
+    /**
+     * Writes the profile when it is still the version the editor loaded (`expectedUpdatedAt`, null for a
+     * profile never written). When an analysis wrote in between, nothing is saved and the current document
+     * comes back so the editor can merge.
+     */
+    save(id: string, markdown: string, expectedUpdatedAt: string | null): Promise<SaveProfileResult>
+    /** Sets the document's title; null clears it. */
+    rename(id: string, title: string | null): Promise<ProfileDocument>
+    /** Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes. */
+    propose(id: string, markdown: string, request: string): Promise<ProfileProposal>
   }
   word: {
     status(): Promise<WordStatus>

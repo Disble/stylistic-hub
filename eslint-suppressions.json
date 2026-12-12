@@ -249,11 +249,6 @@
       "count": 1
     }
   },
-  "src/main/app.ts": {
-    "dharness/strict-colocation": {
-      "count": 5
-    }
-  },
   "src/main/apply-failure-log.ts": {
     "dharness/strict-colocation": {
       "count": 2
@@ -274,11 +269,6 @@
       "count": 1
     }
   },
-  "src/main/health-request.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
-    }
-  },
   "src/main/hub-paths.ts": {
     "dharness/strict-colocation": {
       "count": 1
@@ -290,11 +280,6 @@
     }
   },
   "src/main/ipc-provider.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
-    }
-  },
-  "src/main/ipc-screens.ts": {
     "dharness/strict-colocation": {
       "count": 1
     }
@@ -409,11 +394,6 @@
       "count": 2
     }
   },
-  "src/preload/bridge.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
-    }
-  },
   "src/renderer/App.tsx": {
     "dharness/strict-colocation": {
       "count": 2
@@ -422,11 +402,6 @@
   "src/renderer/StepList.tsx": {
     "dharness/strict-colocation": {
       "count": 2
-    }
-  },
-  "src/renderer/fake-hub.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
     }
   },
   "src/renderer/home/HomeScreen.tsx": {
@@ -492,11 +467,6 @@
   "src/shared/backend-messages.ts": {
     "dharness/strict-colocation": {
       "count": 1
-    }
-  },
-  "src/shared/bridge.ts": {
-    "dharness/strict-colocation": {
-      "count": 15
     }
   },
   "src/shared/hub-origin.ts": {

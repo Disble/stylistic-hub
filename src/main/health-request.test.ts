@@ -199,6 +199,15 @@ describe('hubStatusRequest', () => {
     expect(seen).toEqual([{ authorization: `Bearer ${token}`, host: `localhost:${port}` }])
   })
 
+  it('resolves the status of any answer, whatever its body, so module probes keep working', async () => {
+    const { caFile, leafFile, key } = await certified()
+    const { port } = await serve({ key, cert: readFileSync(leafFile, 'utf8') })
+
+    const code = await hubStatusRequest({ port, token, caFile, path: '/m/x/taskpane.html' })()
+
+    expect(code).toBe(200)
+  })
+
   it('trusts the exact managed leaf in leaf mode', async () => {
     const { caFile, leafFile, key } = await certified()
     const { port } = await serve({ key, cert: readFileSync(leafFile, 'utf8') })

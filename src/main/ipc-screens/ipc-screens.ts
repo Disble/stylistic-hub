@@ -1,19 +1,19 @@
 import { mkdir } from 'node:fs/promises'
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
-import { exportDiagnostics, type DiagnosticsSources } from './diagnostics'
-import type { createServerStatus } from './server-status'
-import type { createLibrary } from './library'
-import type { Supervisor } from './supervisor'
-import type { channelControls } from './updates/channels'
-import type { createWordIntegration } from './word-integration'
-
-/** The save dialog's title: Windows shows no message in it, so the title says what the bundle holds. */
-const DIAGNOSTICS_TITLE =
-  "Export diagnostics (includes the hub's logs, which may hold excerpts of analyzed text)"
+import { ipcMain, shell } from 'electron'
+import type { HubBridge } from '../../shared/bridge'
+import { registerProfilesIpc } from '../hub-api'
+import { askDiagnosticsPath } from './ipc-screens.helpers'
+import { exportDiagnostics, type DiagnosticsSources } from '../diagnostics'
+import type { createServerStatus } from '../server-status'
+import type { createLibrary } from '../library'
+import type { Supervisor } from '../supervisor'
+import type { channelControls } from '../updates/channels'
+import type { createWordIntegration } from '../word-integration'
 
 /**
  * Serves the Server screen (status, restart, logs, channels, diagnostics), the Word screen (status, connect,
- * disconnect) and the Library screen (list, install, uninstall, check; its channels use the Server screen's call).
+ * disconnect), the Library screen (list, install, uninstall, check; its channels use the Server screen's call)
+ * and the Profiles screen (`profiles` answers its calls).
  */
 export function registerScreenIpc(
   server: ReturnType<typeof createServerStatus>,
@@ -23,8 +23,10 @@ export function registerScreenIpc(
   channels: ReturnType<typeof channelControls>,
   diagnostics: DiagnosticsSources,
   library: ReturnType<typeof createLibrary>,
+  profiles: HubBridge['profiles'],
   restartAllowed: () => boolean = () => true
 ): void {
+  registerProfilesIpc(profiles)
   ipcMain.handle('hub:server:status', () => server.get())
   ipcMain.handle('hub:server:restart', () => {
     if (!restartAllowed()) return
@@ -37,25 +39,11 @@ export function registerScreenIpc(
     if (failure) throw new Error(failure)
   })
   ipcMain.handle('hub:server:channels', () => channels.get())
-  ipcMain.handle('hub:server:set-channel', (_event, target: string, channel: string) =>
-    channels.set(target, channel)
+  ipcMain.handle('hub:server:set-channel', (_event, ...change: [target: string, channel: string]) =>
+    channels.set(...change)
   )
   ipcMain.handle('hub:server:export-diagnostics', (event) =>
-    exportDiagnostics({
-      ...diagnostics,
-      choosePath: async () => {
-        const options = {
-          title: DIAGNOSTICS_TITLE,
-          defaultPath: 'stylistic-diagnostics.zip',
-          filters: [{ name: 'Zip', extensions: ['zip'] }]
-        }
-        const window = BrowserWindow.fromWebContents(event.sender)
-        const result = await (window
-          ? dialog.showSaveDialog(window, options)
-          : dialog.showSaveDialog(options))
-        return result.canceled ? undefined : result.filePath
-      }
-    })
+    exportDiagnostics({ ...diagnostics, choosePath: () => askDiagnosticsPath(event.sender) })
   )
   ipcMain.handle('hub:library:list', () => library.list())
   ipcMain.handle('hub:library:install', (_event, id: string) => library.install(id))

@@ -2,93 +2,36 @@ import { arch, release, type } from 'node:os'
 import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, nativeImage, shell, Tray } from 'electron'
-import { isApplyFailureMessage } from '../shared/backend-messages'
-import { WORD_MODULE_ID } from '../shared/bridge'
-import { safeExternalUrl } from '../shared/login/external-link'
-import { HUB_ORIGIN, HUB_PORT } from '../shared/hub-origin'
-import { SERVER_VERSION } from '../shared/versions'
-import { BUILT_IN_ENTRY, createBackend } from './backend-host'
-import { waitUntilHealthy } from './health-check'
-import { hubStatusRequest } from './health-request'
-import { hubPaths } from './hub-paths'
-import { createLocalModel } from './local-model'
-import { loadOrCreateHubToken } from './hub-token'
-import { createLibrary } from './library'
-import { createApplyFailureLog } from './apply-failure-log'
-import { registerProviderIpc } from './ipc-provider'
-import { registerScreenIpc } from './ipc-screens'
-import { createPiProvider } from './pi-provider'
-import { createModuleSwitch, moduleDirFlags, wordTriggerOf } from './module-switch'
-import { createServerStatus } from './server-status'
-import { createServerSwitch, serverDirFlag } from './server-switch'
-import { channelControls } from './updates/channels'
-import { startUpdateChecks } from './updates/schedule'
-import { startSelfUpdate } from './updates/self-update-electron'
-import { createWordIntegration } from './word-integration'
-import { createWordSession } from './word-session'
-
-/**
- * The Word directory: the session loader plus its trigger document, staged by `bun scripts/stage-word.ts`
- * (run it once for development). Both stay outside the asar archive because PowerShell and Word read them
- * from real file paths. The installer carries no add-in: Word loads the downloaded module (S1).
- */
-const WORD_DIR = app.isPackaged ? join(process.resourcesPath, 'word') : join(app.getAppPath(), 'out', 'word')
-
-/**
- * Where earlier hubs kept their bundled manifest. No file is shipped there any more, but the path is still
- * passed to the Word integration so a registration an earlier hub left behind is removed, not kept (S1).
- */
-const LEGACY_ADDIN_MANIFEST = app.isPackaged
-  ? join(process.resourcesPath, 'addin', 'manifest.xml')
-  : join(app.getAppPath(), 'resources', 'addin', 'manifest.xml')
-
-/** Windows starts the hub with this flag at sign-in; it then runs in the tray without opening a window. */
-const BACKGROUND_FLAG = '--background'
+import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron'
+import { isApplyFailureMessage } from '../../shared/backend-messages'
+import { WORD_MODULE_ID } from '../../shared/bridge'
+import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
+import { SERVER_VERSION } from '../../shared/versions'
+import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
+import { waitUntilHealthy } from '../health-check'
+import { hubStatusRequest } from '../health-request'
+import { createProfilesApi } from '../hub-api'
+import { hubPaths } from '../hub-paths'
+import { createLocalModel } from '../local-model'
+import { loadOrCreateHubToken } from '../hub-token'
+import { createLibrary } from '../library'
+import { createApplyFailureLog } from '../apply-failure-log'
+import { registerProviderIpc } from '../ipc-provider'
+import { registerScreenIpc } from '../ipc-screens'
+import { createPiProvider } from '../pi-provider'
+import { createModuleSwitch, moduleDirFlags, wordTriggerOf } from '../module-switch'
+import { createServerStatus } from '../server-status'
+import { createServerSwitch, serverDirFlag } from '../server-switch'
+import { channelControls } from '../updates/channels'
+import { startUpdateChecks } from '../updates/schedule'
+import { startSelfUpdate } from '../updates/self-update-electron'
+import { createWordIntegration } from '../word-integration'
+import { createWordSession } from '../word-session'
+import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, WORD_DIR } from './app.constants'
+import { createWindow } from './app.helpers'
 
 /** False when another hub is already running for this Windows user; this one then quits. */
-const isSingleInstance = app.requestSingleInstanceLock()
-
-/** Opens the hub window with an isolated, sandboxed renderer. */
-function createWindow(): BrowserWindow {
-  const window = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 640,
-    title: 'Stylistic Hub',
-    backgroundColor: '#f1efed',
-    show: false,
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: join(import.meta.dirname, '../preload/index.cjs'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false
-    }
-  })
-
-  window.once('ready-to-show', () => window.show())
-
-  // External links open in the default browser, never inside the hub window, and only http(s):
-  // sign-in pages come from providers, so a `file:` or custom-scheme link is never opened.
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    const safe = safeExternalUrl(url)
-    if (safe) void shell.openExternal(safe)
-    return { action: 'deny' }
-  })
-
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  if (devServerUrl) {
-    void window.loadURL(devServerUrl)
-  } else {
-    void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
-  }
-
-  return window
-}
-
-if (!isSingleInstance) {
+if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   let mainWindow: BrowserWindow | undefined
@@ -348,6 +291,7 @@ if (!isSingleInstance) {
         wordStatus: word.status
       },
       library,
+      createProfilesApi({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert }),
       serverSwitch.restartAllowed
     )
 

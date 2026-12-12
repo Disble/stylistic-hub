@@ -1,0 +1,8 @@
+/** How long an ordinary API call may take before it counts as failed. */
+export const CALL_TIMEOUT_MS = 30_000
+
+/**
+ * How long a profile proposal may take: the backend gives the model 180 s, so the hub waits a little longer
+ * and the backend's own timeout is what the user sees.
+ */
+export const PROPOSAL_TIMEOUT_MS = 200_000

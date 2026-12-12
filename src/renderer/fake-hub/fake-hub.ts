@@ -1,12 +1,5 @@
-import type { HubBridge, ServerStatus } from '../shared/bridge'
-
-/** A running server, as most screen tests need it. */
-export const RUNNING: ServerStatus = {
-  state: 'running',
-  version: '0.0.1',
-  address: 'https://localhost:41730',
-  crashes: 0
-}
+import type { HubBridge } from '../../shared/bridge'
+import { RUNNING } from './fake-hub.constants'
 
 /** A `window.hub` for renderer tests: every call answers with an empty, healthy hub unless overridden. */
 export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[K]> } = {}): HubBridge {
@@ -45,6 +38,22 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       restart: async () => undefined,
       onChecked: () => () => undefined,
       ...overrides.library
+    },
+    profiles: {
+      list: async () => [],
+      get: async (id) => ({ id, title: null, genre: 'general', profile: { markdown: '', updatedAt: null } }),
+      save: async (id, markdown) => ({
+        status: 'saved',
+        document: { id, title: null, genre: 'general', profile: { markdown, updatedAt: null } }
+      }),
+      rename: async (id, title) => ({
+        id,
+        title,
+        genre: 'general',
+        profile: { markdown: '', updatedAt: null }
+      }),
+      propose: async (_id, markdown) => ({ markdown, summary: '' }),
+      ...overrides.profiles
     },
     word: {
       status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),
