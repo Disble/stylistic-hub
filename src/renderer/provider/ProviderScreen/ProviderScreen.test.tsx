@@ -14,6 +14,8 @@ let models: ModelSummary[]
 let api: HubBridge['provider']
 /** What the fake server says about the fast mode; undefined is a server from before the switch. */
 let fastMode: FastModeState | undefined
+/** The chosen model Pi no longer offers, if any. */
+let retired: { provider: string; id: string } | undefined
 /** Pushes a login event to the screen, as the main process would. */
 let emit: (event: LoginEvent) => void
 
@@ -43,12 +45,14 @@ beforeEach(() => {
     { provider: 'anthropic', id: 'claude-b', name: 'Claude B' }
   ]
   fastMode = { enabled: false, supported: true, model: 'anthropic/claude-a' }
+  retired = undefined
   const listeners = new Set<(event: LoginEvent) => void>()
   emit = (event) => act(() => listeners.forEach((l) => l(event)))
   api = {
     list: vi.fn(async () => providers),
     listModels: vi.fn(async () => models),
     getModel: vi.fn(async () => models[0]),
+    getRetiredModel: vi.fn(async () => retired),
     setModel: vi.fn(async (provider: string, id: string) => ({ provider, id, name: id })),
     logout: vi.fn(async () => undefined),
     getLocal: vi.fn(async () => undefined),
@@ -69,6 +73,10 @@ beforeEach(() => {
 })
 
 afterEach(cleanup)
+
+/** The warning for a chosen model Pi no longer offers. */
+const RETIRED =
+  'Pi no longer offers openai/o4-mini, the model you chose. Choose another model for corrections.'
 
 /** The privacy notice (odd/tasks/readiness.md S1); the add-in team gets the same sentence for the task pane. */
 const PRIVACY =
@@ -125,6 +133,21 @@ describe('ProviderScreen', () => {
     fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
 
     await waitFor(() => expect(api.setModel).toHaveBeenCalledWith('anthropic', 'claude-b'))
+  })
+
+  it('says the chosen model is no longer offered and asks for another one', async () => {
+    retired = { provider: 'openai', id: 'o4-mini' }
+    api.getModel = vi.fn(async () => undefined)
+    await renderScreen()
+
+    expect(await screen.findByText(RETIRED)).toBeTruthy()
+  })
+
+  it('says nothing about a retired model while the chosen one is offered', async () => {
+    await renderScreen()
+    await waitFor(() => expect(api.getRetiredModel).toHaveBeenCalled())
+
+    expect(screen.queryByText(RETIRED)).toBeNull()
   })
 
   it('asks to sign in first when no model is available', async () => {
