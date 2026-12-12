@@ -1,5 +1,16 @@
 # Local server changelog
 
+## [server-v1.4.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0-beta.1...server-v1.4.0-beta.2) (2026-12-12)
+
+### Features
+
+* **analysis:** restore the Bustos corrector and stop it inventing norms ([97a1888](https://github.com/Disble/stylistic-hub/commit/97a18883b4f42f791357f296d99f197aff8966b4))
+
+### Bug Fixes
+
+* **analysis:** keep the corrector's examples within what the DPD states ([2cb4230](https://github.com/Disble/stylistic-hub/commit/2cb4230024d5bd99e29b86ba180ee7edaaa813a2))
+* **profile:** let the author's feedback correct a hallucinated live pattern ([e47ff2e](https://github.com/Disble/stylistic-hub/commit/e47ff2eaeadf063b1c2d8d93ef2df5d00b156867))
+
 ## [server-v1.4.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.3.0...server-v1.4.0-beta.1) (2026-12-12)
 
 ### Features
