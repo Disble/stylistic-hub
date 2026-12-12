@@ -16,9 +16,9 @@ Branch: fix/profile-refutation (worktree stylistic-hub-worktrees/profile-refutat
 
 ## Tasks
 
-- T1 S1,S2,S4,S5,S6 — rewrite stylistic-agent instructions and shared prompt sections — inline — done; tests 292 pass
-- T2 S3 — preferences into the integrated correction, with a workflow test — inline — done; RED 2 failing → GREEN
-- T3 S7 — extend the eval; run dev vs branch — inline — done
+- T1 S1,S2,S4,S5,S6 — rewrite stylistic-agent instructions and shared prompt sections — inline — done — 97a1888, 2cb4230
+- T2 S3 — preferences into the integrated correction, with a workflow test — inline — done — 97a1888 (RED 2 failing → GREEN)
+- T3 S7 — extend the eval; run dev vs branch — inline — done — eval in scratchpad, not committed
 
 ## Log
 
@@ -31,3 +31,4 @@ Branch: fix/profile-refutation (worktree stylistic-hub-worktrees/profile-refutat
 - L4: point 7 evidence: all 6 local documents are `narrativa-literaria`; genres live in add-in Profile.types.ts and DEFAULT_PROFILES (also `general`, which has no prompt rules), hub DOCUMENT_GENRES, API GenreSchema, SQLite CHECK constraint (removal = migration), renderer document-label.
 - L8: the stored context of suggestion 433 starts at «Entonces», without the inciso's opening dash, so the first extended run judged a fragment; the eval now uses the full paragraph. With it, dev and branch both leave the user's paragraph alone; on correct dialogue with no profile BOTH invent «punto antes de la raya» (dev 2 high; branch 1 high + «Por»→«por» after «añadió—:», which DPD «raya» 2.3.f shows is correct). Certainty rules alone do not stop a confident wrong belief, so a `<puntuacion-dialogo>` block quoting DPD «raya» 2.3 was added to the literary genre rules. Branch, two runs: 14/14 PASS each; correct dialogue 0 suggestions in all four corrector runs; feedback corrects the pattern; dev 5 FAILED. Risk: item 6 (prompt behavior; covered by the real-model eval, not by a committed test).
 - L9: independent verifier on e47ff2e..97a1888: S1-S7 PASS; blockers B1 (gerund example marked high although DPD «gerundio» 5 only says "debe evitarse" without immediacy or logical link) and B2 («varias oraciones» line not in DPD «raya» 2.3); nits: Latin italics are "preferentemente", absolute "nunca", colon capital unsourced. One correction batch: gerund example medium with "no se ve qué lo une", B2 line removed, "preferentemente en cursiva", "En estos incisos", colon capital cited to DPD «mayúsculas» 3.4b (checked with dlexa). Verifier probes added as prompt-sections.test.ts. Real-model eval after the fix, two runs: ALL PASS each; correct dialogue 0 suggestions in all four corrector runs.
+- L10: commits e47ff2e, 97a1888, 2cb4230. Native assess on f047d9e..HEAD (committed-only): risk medium, review_due false (under_budget); not escalated, since item 6 is covered by the independent verifier, the real-model eval and prompt-sections.test.ts. Pre-existing load-sensitive tests seen failing once and passing on rerun with the same code: live-preview, source-preview (CodeMirror syntaxTree time budget), server-switch, ProfilesScreen.server. Next: point 7 (drop non-literary genres) with the add-in team; merge decision is the user's.
