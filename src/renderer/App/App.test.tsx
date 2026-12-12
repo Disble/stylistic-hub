@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import { fakeHub } from './fake-hub'
+import { fakeHub } from '../fake-hub'
 
 describe('App', () => {
   beforeEach(() => {
@@ -18,8 +18,8 @@ describe('App', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main' })
     expect(within(navigation).getByRole('img', { name: 'Stylistic' })).toBeTruthy()
     const tabs = within(navigation).getAllByRole('tab')
-    expect(tabs).toHaveLength(5)
-    for (const [index, name] of ['Home', 'Word', 'Server', 'Provider', 'Library'].entries())
+    expect(tabs).toHaveLength(6)
+    for (const [index, name] of ['Home', 'Word', 'Server', 'Provider', 'Library', 'Profiles'].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
   })
@@ -28,7 +28,8 @@ describe('App', () => {
     ['Word', 'Stylistic for Word'],
     ['Server', 'Local server'],
     ['Provider', 'AI provider'],
-    ['Library', 'Library']
+    ['Library', 'Library'],
+    ['Profiles', 'Profiles']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
     render(<App />)
 

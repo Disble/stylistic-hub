@@ -129,7 +129,7 @@ export interface Library {
 }
 
 /** The writing genre of a document, which picks the rules its analyses start from. */
-type DocumentGenre = 'narrativa-literaria' | 'ensayo-academico' | 'periodismo-cultural' | 'general'
+export type DocumentGenre = 'narrativa-literaria' | 'ensayo-academico' | 'periodismo-cultural' | 'general'
 
 /** A document and its style profile, as the Profiles screen shows it (API v1 `Document`). */
 export interface ProfileDocument {

@@ -394,11 +394,6 @@
       "count": 2
     }
   },
-  "src/renderer/App.tsx": {
-    "dharness/strict-colocation": {
-      "count": 2
-    }
-  },
   "src/renderer/StepList.tsx": {
     "dharness/strict-colocation": {
       "count": 2
@@ -407,11 +402,6 @@
   "src/renderer/home/HomeScreen.tsx": {
     "dharness/strict-colocation": {
       "count": 13
-    }
-  },
-  "src/renderer/hub-state.ts": {
-    "dharness/strict-colocation": {
-      "count": 3
     }
   },
   "src/renderer/library/LibraryScreen.tsx": {

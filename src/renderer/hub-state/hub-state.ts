@@ -2,18 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   Library,
   LibraryComponent,
-  ModelSummary,
   ProviderSummary,
   ServerStatus,
-  WordStatus,
-  WORD_MODULE_ID as SharedWordModuleId
-} from '../shared/bridge'
-
-/** The bridge pins this literal at compile time; renderer dependencies on shared stay type-only. */
-export const WORD_MODULE_ID: typeof SharedWordModuleId = 'stylistic-word-addin'
-
-/** The hub's screens, in navigation order. */
-export type Screen = 'home' | 'word' | 'server' | 'provider' | 'library'
+  WordStatus
+} from '../../shared/bridge'
+import { WORD_MODULE_ID } from './hub-state.constants'
+import type { ProviderState } from './hub-state.types'
 
 /** The local server's status, kept current by the main process's notifications. */
 export function useServerStatus(): ServerStatus | undefined {
@@ -52,15 +46,6 @@ export function useWordStatus(): { status: WordStatus | undefined; refresh: () =
   useEffect(() => window.hub.library.onChecked(refresh), [refresh])
 
   return { status, refresh }
-}
-
-/** The signed-in providers and the model the corrections use. */
-export interface ProviderState {
-  /** Signed in with a credential that works. */
-  connected: ProviderSummary[]
-  /** Signed in, but the credential stopped working (`authError`): they need a new sign-in. */
-  expired: ProviderSummary[]
-  model: ModelSummary | undefined
 }
 
 /** Reads which providers are signed in and the chosen model, once per mount. */
