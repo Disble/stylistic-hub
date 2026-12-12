@@ -1,7 +1,16 @@
+import type { ProposalStageName } from '../../../shared/bridge'
 import type { EditorPreview } from '../editor-state'
+import type { PiImage } from '../image-prepare'
 
 /** Where the conversation with Pi stands. `replaced` marks a proposal a follow-up has since revised. */
 export type PiStatus = 'idle' | 'asking' | 'proposal' | 'kept' | 'unchanged' | 'error' | 'replaced'
+
+/** A stage Pi went through: when it began and, once Pi moved on or finished, when it ended (ms since the epoch). */
+export interface PiStageRecord {
+  stage: ProposalStageName
+  startedAt: number
+  endedAt?: number
+}
 
 /** One exchange: a request, with the text it quotes if any, and Pi's answer to it. */
 export interface PiThread {
@@ -12,12 +21,18 @@ export interface PiThread {
   request: string
   /** The part of the profile the request is about, if the user quoted one. */
   quote?: string | undefined
+  /** The pictures the user sent with the request; they live only in this open conversation. */
+  images: PiImage[]
   /** Pi's account of what it changed. */
   summary: string
   /** The message of a failed request. */
   error: string
   /** How many lines the proposal changes. */
   changes: number
+  /** The stages Pi went through, in order; the last has no end while Pi is still in it. */
+  stages: PiStageRecord[]
+  /** What the model said while thinking, when its provider sends it. */
+  thinking: string
 }
 
 /** Text the user picked in the editor to talk about with Pi; a new `nonce` for each pick. */
@@ -36,8 +51,8 @@ export interface PiState {
   preview: EditorPreview | undefined
   /** The quote waiting to go with the next request. */
   quote: PiQuote | undefined
-  /** Asks Pi; while a proposal is open it asks for a revision of the proposed text. */
-  ask: (request: string) => void
+  /** Asks Pi, with pictures if the model reads them; while a proposal is open it asks for a revision of the proposed text. */
+  ask: (request: string, images?: PiImage[]) => void
   keep: () => void
   undo: () => void
   addQuote: (text: string) => void

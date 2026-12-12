@@ -17,7 +17,7 @@ export interface ApiV1Options {
   /** Writes a profile the user edited in the hub, in turn with the analyses' own updates. */
   profile: Pick<ProfileUpdater, 'save'>
   /** Asks the model to revise the profile open in the editor, writing nothing. */
-  proposals: Pick<ProfileProposer, 'propose'>
+  proposals: Pick<ProfileProposer, 'propose' | 'prepare' | 'imageSupport'>
   preferences: SqlitePreferencesRepository
   /** The stored suggestions an apply failure is joined with. */
   suggestions: Pick<AnalysisRepository, 'suggestion'>

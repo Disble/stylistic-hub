@@ -34,6 +34,23 @@ The hub's Profiles section reads and edits the same profile the analyses update.
 
 `title` on a document is the hub's own title, else the Word name an analysis sent, else null.
 
+### Following a proposal as it works
+
+`POST /documents/{documentId}/profile/proposal/stream` takes the same body as the plain proposal, plus an optional `images` array of at most 4 items, each `{ mimeType, data }` with `mimeType` one of `image/png`, `image/jpeg`, `image/webp` or `image/gif` and `data` the picture in base64 (at most 2,000,000 characters). Images need a chosen model that reads them: otherwise the answer is `400` `validation_failed`. Images are passed to the model and never stored. An unknown document is `404` and no chosen model is `409` `no_model`, as for the plain proposal, and both answer before the stream opens.
+
+Once those checks pass, the answer is `200` with `text/event-stream`. Each event has a JSON `data`, in this order:
+
+| Event | `data` | When |
+|---|---|---|
+| `stage` | `{ "stage": "reading" \| "waiting" \| "thinking" \| "writing" \| "checking" }` | The proposal enters a stage the model or the hub really reached; a stage the model never reaches (`thinking` for a model that sends none) is not sent |
+| `thinking` | `{ "text": string }` | A piece of what the model thought |
+| `result` | `{ "markdown": string, "summary": string }` | The proposal, as in the plain route; exactly one of `result` or `problem` ends the stream |
+| `problem` | `{ "code": string, "detail": string }` | The proposal failed after the stream opened, with a code from [Errors](#errors) |
+
+Closing the connection abandons the model call. The overall limit of the plain proposal applies.
+
+`GET /profile/proposal/capabilities` answers `200` with `{ stream: true, images: boolean, imagesReason?: string }`: `images` says whether the chosen model reads images, and `imagesReason` says why not, in words for the user. It belongs to no module scope, so only the hub's own token reaches it. A hub whose server lacks this route (a server from before the stream) uses the plain proposal route and sends no images.
+
 ### Sending the Word name
 
 `POST /documents/{documentId}/analyses` takes an optional `title`: the Word document's name, 1 to 255 characters. The hub stores it as the document's Word name; a title set in the hub still wins. The request body is strict, so a hub older than this field refuses an analysis that carries `title` with `400 validation_failed`. An add-in that sends `title` must check the server version in `GET /status` first and leave `title` out for older hubs.
@@ -63,7 +80,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | Scope | Routes |
 |---|---|
 | `status` | `GET /status` |
-| `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `PUT /documents/{documentId}/title` |
+| `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `POST /documents/{documentId}/profile/proposal/stream`, `PUT /documents/{documentId}/title` |
 | `analyses` | `POST /documents/{documentId}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel` |
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
 | `preferences` | `GET /preferences`, `PUT /preferences` |

@@ -14,6 +14,5 @@ export const useStyles = makeStyles({
     justifyContent: 'center'
   },
   spark: { width: '15px', height: '15px', stroke: 'currentColor', fill: 'none', strokeWidth: '1.5' },
-  body: { display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' },
-  text: { margin: 0 }
+  body: { display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start', minWidth: 0 }
 })

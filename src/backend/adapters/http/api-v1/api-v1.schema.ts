@@ -5,7 +5,14 @@ import {
 } from '../../../analysis/schemas'
 import { DOCUMENT_GENRES } from '../../../profile/document-context'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '../../../profile/preferences'
-import { PROFILE_MAX_LENGTH, PROPOSAL_REQUEST_MAX_LENGTH, TITLE_MAX_LENGTH } from './api-v1.constants'
+import {
+  PROFILE_MAX_LENGTH,
+  PROPOSAL_IMAGE_MAX_LENGTH,
+  PROPOSAL_IMAGE_TYPES,
+  PROPOSAL_MAX_IMAGES,
+  PROPOSAL_REQUEST_MAX_LENGTH,
+  TITLE_MAX_LENGTH
+} from './api-v1.constants'
 
 /** A document's id: the UUID the add-in keeps in the document's settings. */
 export const DocumentIdSchema = z
@@ -219,6 +226,30 @@ export const ProfileProposalRequestSchema = z
   .strict()
   .openapi('ProfileProposalRequest')
 
+/** A picture attached to a proposal request: what it is and its bytes in base64. */
+const ProposalImageSchema = z
+  .object({
+    mimeType: z.enum(PROPOSAL_IMAGE_TYPES),
+    data: z
+      .string()
+      .min(1)
+      .max(PROPOSAL_IMAGE_MAX_LENGTH)
+      .openapi({ description: 'The image bytes in base64.' })
+  })
+  .strict()
+  .openapi('ProposalImage')
+
+/** The streamed proposal's request: the plain one, and pictures for a model that reads them; unknown fields are refused. */
+export const ProfileProposalStreamRequestSchema = z
+  .object({
+    ...ProfileProposalRequestSchema.shape,
+    images: z.array(ProposalImageSchema).max(PROPOSAL_MAX_IMAGES).optional().openapi({
+      description: 'Pictures the request refers to. The chosen model must read images.'
+    })
+  })
+  .strict()
+  .openapi('ProfileProposalStreamRequest')
+
 /** The revised profile the model proposes; nothing is stored until the user saves it. */
 export const ProfileProposalSchema = z
   .object({
@@ -228,6 +259,21 @@ export const ProfileProposalSchema = z
     })
   })
   .openapi('ProfileProposal')
+
+/** What this server's profile proposal can do, so a hub built for a newer server knows what to offer. */
+export const ProposalCapabilitiesSchema = z
+  .object({
+    stream: z.literal(true).openapi({
+      description: 'The proposal can be streamed: `POST .../profile/proposal/stream` reports its stages.'
+    }),
+    images: z.boolean().openapi({
+      description: 'The chosen model reads images, so the streamed proposal accepts `images`.'
+    }),
+    imagesReason: z.string().optional().openapi({
+      description: 'Why `images` is false, in words for the user; absent when it is true.'
+    })
+  })
+  .openapi('ProposalCapabilities')
 
 /** A new title for a document, or null to go back to the Word name; unknown fields are refused. */
 export const RenameSchema = z

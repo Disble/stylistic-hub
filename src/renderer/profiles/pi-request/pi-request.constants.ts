@@ -12,6 +12,7 @@ export const useStyles = makeStyles({
     overflowWrap: 'anywhere',
     whiteSpace: 'pre-wrap'
   },
+  images: { marginTop: '8px' },
   quote: {
     display: '-webkit-box',
     margin: '0 0 6px',

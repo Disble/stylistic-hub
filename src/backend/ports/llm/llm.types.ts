@@ -1,5 +1,30 @@
 import type { ZodType } from 'zod'
 
+/**
+ * What the model does while a call runs, as it happens: the provider's own events, never a guess from
+ * elapsed time. A provider that sends no thinking events never produces the first two.
+ */
+export type LlmProgress =
+  | { type: 'thinking-start' }
+  | { type: 'thinking-delta'; text: string }
+  /** The model started writing its answer (the `submit` tool's arguments). */
+  | { type: 'writing' }
+  /** The model finished; the answer is being checked against its schema. */
+  | { type: 'checking' }
+
+/** A picture that goes to the model with the prompt: its type and its bytes in base64. */
+export interface LlmImage {
+  mimeType: string
+  data: string
+}
+
+/** Whether the model chosen on the Provider screen reads images, and its name for saying why not. */
+interface ImageSupport {
+  supported: boolean
+  /** The chosen model's name; nothing while none is chosen. */
+  model: string | undefined
+}
+
 /** One request whose answer must match `schema`. */
 export interface StructuredCallInput<T> {
   system: string
@@ -7,9 +32,15 @@ export interface StructuredCallInput<T> {
   schema: ZodType<T>
   temperature?: number
   signal?: AbortSignal
+  /** Pictures the prompt refers to; the model must read images, or the call fails. */
+  images?: LlmImage[]
+  /** Called with each event of the model's response, in order, before the call settles. */
+  onProgress?: (progress: LlmProgress) => void
 }
 
 /** The language model as the workflows use it: a prompt in, a validated object out. */
 export interface LlmPort {
   structuredCall<T>(input: StructuredCallInput<T>): Promise<T>
+  /** Whether the chosen model reads images, so a caller refuses them before it asks. */
+  imageSupport(): Promise<ImageSupport>
 }

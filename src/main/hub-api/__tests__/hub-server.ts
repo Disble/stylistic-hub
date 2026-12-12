@@ -28,6 +28,13 @@ export interface Answer {
   body?: unknown
   /** Holds the answer for this long, to exercise timeouts. */
   delayMs?: number
+  /**
+   * Answers as an event stream instead of `body`: one write per piece, `streamGapMs` apart (the pieces may cut
+   * a frame in two), and keeps the connection open `streamKeepOpenMs` after the last.
+   */
+  stream?: (string | Buffer)[]
+  streamGapMs?: number
+  streamKeepOpenMs?: number
 }
 
 /** A running fixture server and the connection that reaches it. */
@@ -87,7 +94,13 @@ export async function startFixtureServer(
         body: Buffer.concat(chunks).toString('utf8')
       }
       seen.push(request)
-      const { status, body, delayMs = 0 } = answer(request)
+      const { status, body, delayMs = 0, stream, streamGapMs = 5, streamKeepOpenMs = 0 } = answer(request)
+      if (stream) {
+        res.writeHead(status, { 'content-type': 'text/event-stream' })
+        stream.forEach((piece, index) => setTimeout(() => res.write(piece), index * streamGapMs))
+        setTimeout(() => res.end(), stream.length * streamGapMs + streamKeepOpenMs)
+        return
+      }
       setTimeout(() => {
         res.writeHead(status, { 'content-type': typeof body === 'string' ? 'text/html' : 'application/json' })
         res.end(body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body))

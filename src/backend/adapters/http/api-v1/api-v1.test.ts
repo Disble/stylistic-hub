@@ -376,11 +376,13 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/documents/{documentId}/analyses',
       '/documents/{documentId}/profile',
       '/documents/{documentId}/profile/proposal',
+      '/documents/{documentId}/profile/proposal/stream',
       '/documents/{documentId}/title',
       '/feedback',
       '/feedback/{feedbackId}',
       '/modules',
       '/preferences',
+      '/profile/proposal/capabilities',
       '/status'
     ])
     for (const operations of Object.values(doc.paths)) {
