@@ -1,3 +1,4 @@
+export * from './fast-mode-api'
 export * from './hub-api.constants'
 export * from './hub-api.types'
 export * from './hub-call'

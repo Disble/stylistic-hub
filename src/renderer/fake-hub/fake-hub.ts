@@ -18,6 +18,8 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       answerPrompt: async () => undefined,
       cancelLogin: async () => undefined,
       onLoginEvent: () => () => undefined,
+      getFastMode: async () => undefined,
+      setFastMode: async (enabled) => ({ enabled, supported: false, model: null }),
       ...overrides.provider
     },
     server: {
