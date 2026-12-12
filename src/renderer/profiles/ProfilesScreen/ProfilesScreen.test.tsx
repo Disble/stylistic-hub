@@ -414,7 +414,10 @@ describe('ProfilesScreen: an analysis writes while the user edits', () => {
         'An analysis updated this profile while you were editing. Your changes are still here; the new rule is marked in blue.'
       )
     ).toBeTruthy()
-    expect(document.querySelector('.cm-tag-analysis')?.textContent).toBe('Changed by the analysis')
+    // CodeMirror paints the mark after the banner shows.
+    await waitFor(() =>
+      expect(document.querySelector('.cm-tag-analysis')?.textContent).toBe('Changed by the analysis')
+    )
     expect(screen.getByText('Changed since you opened it')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
 
