@@ -87,6 +87,13 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     kind: 'expand',
     sql: 'ALTER TABLE document ADD COLUMN custom_title TEXT'
+  },
+  // The fast-mode switch: whether model calls ask the provider for its faster tier. Off by default, also for the
+  // row that already exists: the user turns it on. Expand: a new column with a default that schema-5 servers never
+  // read, and whose inserts (id and instructions only) still succeed.
+  {
+    kind: 'expand',
+    sql: 'ALTER TABLE preferences ADD COLUMN fast_mode INTEGER NOT NULL DEFAULT 0 CHECK (fast_mode IN (0, 1))'
   }
 ]
 

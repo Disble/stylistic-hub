@@ -14,6 +14,7 @@ import type {
 import { randomUUID } from 'node:crypto'
 import { z, type ZodType } from 'zod'
 import type { LlmImage, LlmProgress, StructuredCallInput } from '../../../ports/llm'
+import type { FastTier } from '../fast-tier'
 import { FORCED_TOOL_CHOICE, SUBMIT } from './pi-llm.constants'
 
 /** The answer schema as tool parameters, without the `$schema` marker providers do not need. */
@@ -124,7 +125,8 @@ function userContent(prompt: string, images: readonly LlmImage[] | undefined): U
 export function requestOf<T>(
   { system, prompt, schema, temperature, signal, images }: StructuredCallInput<T>,
   model: Model<Api>,
-  timeout: AbortSignal
+  timeout: AbortSignal,
+  fast?: FastTier
 ): [Context, ProviderStreamOptions] {
   const tool: Tool = {
     name: SUBMIT,
@@ -145,9 +147,16 @@ export function requestOf<T>(
       // Each call is its own conversation. OpenCode refuses a request without one (Pi turns it
       // into x-opencode-session); other providers use it only for cache affinity.
       sessionId: randomUUID(),
-      ...(toolChoice === undefined ? {} : { toolChoice })
+      ...(toolChoice === undefined ? {} : { toolChoice }),
+      ...fast
     } as ProviderStreamOptions
   ]
+}
+
+/** One line for the log from a provider's error: its text on a single line, cut at 200 characters. */
+export function oneLine(text: string | undefined): string {
+  const flat = (text ?? 'no message').replace(/\s+/g, ' ').trim()
+  return flat.length > 200 ? `${flat.slice(0, 200)}...` : flat
 }
 
 /** Passes each event of Pi's response on as progress, as it arrives, and returns the final message. */

@@ -26,4 +26,22 @@ export class SqlitePreferencesRepository {
       .run({ value: stored })
     return stored
   }
+
+  /** Whether model calls ask for the provider's faster tier; off until the user switches it on, so also with no row yet. */
+  getFastMode(): boolean {
+    const row = this.db.prepare('SELECT fast_mode FROM preferences WHERE id = 1').get() as
+      { fast_mode: number } | undefined
+    return row?.fast_mode === 1
+  }
+
+  /** Saves the switch and returns what was stored. */
+  setFastMode(enabled: boolean): boolean {
+    this.db
+      .prepare(
+        `INSERT INTO preferences (id, fast_mode) VALUES (1, :value)
+         ON CONFLICT (id) DO UPDATE SET fast_mode = excluded.fast_mode`
+      )
+      .run({ value: enabled ? 1 : 0 })
+    return enabled
+  }
 }

@@ -5,6 +5,7 @@ import type { LoginAuthType } from '../../../shared/login/login'
 import { errorMessage } from '../../hub-state'
 import { Page } from '../../ui/layout'
 import { ApiKeyCard } from '../api-key-card'
+import { FastModeSection } from '../fast-mode-section'
 import { LocalModelCard } from '../local-model-card'
 import { LoginDialog } from '../LoginDialog'
 import { loginStarted, reduceLogin, type LoginState } from '../login-state'
@@ -102,6 +103,7 @@ export function ProviderScreen() {
         The text you analyze and the document’s style profile go only to the provider you choose here; the hub
         sends nothing else anywhere (no telemetry).
       </Text>
+      <FastModeSection model={model && `${model.provider}/${model.id}`} />
       {error && (
         <MessageBar intent="error">
           <MessageBarBody>{error}</MessageBarBody>

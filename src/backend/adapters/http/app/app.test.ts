@@ -47,6 +47,7 @@ function services() {
       imageSupport: async () => ({ supported: false, model: undefined })
     },
     preferences: new SqlitePreferencesRepository(db),
+    fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
     modules: []
@@ -129,6 +130,30 @@ describe('createHttpApp', () => {
       detail: 'Send the hub token as "Authorization: Bearer <token>".',
       code: 'unauthorized'
     })
+  })
+
+  it('requires the hub token on the fast mode switch, to read and to save it', async () => {
+    const send = (method: string, authorization: string) =>
+      app.request(
+        '/api/v1/preferences/fast-mode',
+        {
+          method,
+          headers: {
+            host: `localhost:${port}`,
+            origin: `https://localhost:${port}`,
+            'content-type': 'application/json',
+            authorization
+          },
+          ...(method === 'PUT' && { body: '{"enabled":false}' })
+        },
+        fromPeer('127.0.0.1')
+      )
+
+    expect((await send('GET', '')).status).toBe(401)
+    expect((await send('PUT', '')).status).toBe(401)
+    expect((await send('PUT', `Bearer ${'b'.repeat(64)}`)).status).toBe(401)
+    expect((await send('GET', `Bearer ${token}`)).status).toBe(200)
+    expect((await send('PUT', `Bearer ${token}`)).status).toBe(200)
   })
 
   it('only grants CORS to the task pane origin', async () => {
@@ -357,6 +382,7 @@ describe('createHttpApp', () => {
     it.each([
       ['the documents scope', '/api/v1/documents/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'],
       ['the preferences scope', '/api/v1/preferences'],
+      ['the preferences scope, on its fast mode route', '/api/v1/preferences/fast-mode'],
       ['the modules scope', '/api/v1/modules'],
       ['the feedback scope', '/api/v1/feedback/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'],
       ['the diagnostics scope', '/api/v1/diagnostics/apply-failures'],

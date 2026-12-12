@@ -80,6 +80,16 @@ describe('preload bridge', () => {
     expect(electron.listeners.get('hub:profiles:progress')).toEqual([])
   })
 
+  it('asks and sets the fast mode on its own provider channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.provider.getFastMode()
+    await hub.provider.setFastMode(false)
+
+    expect(electron.invoked).toEqual([['hub:provider:get-fast-mode'], ['hub:provider:set-fast-mode', false]])
+  })
+
   it('exposes the voice area on its own channels and streams the model status until unsubscribed', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0

@@ -7,8 +7,8 @@ import type {
   SaveProfileResult
 } from '../../shared/bridge'
 import { CALL_TIMEOUT_MS, CAPABILITIES_PATH, PROPOSAL_TIMEOUT_MS } from './hub-api.constants'
-import type { HubCall, HubConnection, HubResponse } from './hub-api.types'
-import { hubCall } from './hub-call'
+import type { HubConnection, HubResponse } from './hub-api.types'
+import { createHubClient } from './hub-client'
 import { capabilitiesOf, OLD_SERVER_IMAGES, proposalOf, readProposalStream } from './proposal-stream'
 
 /**
@@ -17,49 +17,12 @@ import { capabilitiesOf, OLD_SERVER_IMAGES, proposalOf, readProposalStream } fro
  * a plain sentence when the server cannot be reached or does not answer.
  */
 export function createProfilesApi(connection: HubConnection): HubBridge['profiles'] {
-  /** Calls the API, turning a network failure into a sentence for the user. */
-  const send = async (call: HubCall, onData?: (text: string) => void): Promise<HubResponse> => {
-    try {
-      return await hubCall(connection, call, onData)
-    } catch (error) {
-      // A refused connection to `localhost` is an AggregateError (IPv6 and IPv4) with an empty message.
-      const reason =
-        error instanceof Error
-          ? error.message || (error as NodeJS.ErrnoException).code || error.name
-          : String(error)
-      throw new Error(
-        reason === 'timeout'
-          ? 'The hub server did not answer in time.'
-          : `The hub server could not be reached (${reason}).`,
-        { cause: error }
-      )
-    }
-  }
-
-  /** The JSON of an answer, or undefined when the body is not JSON. */
-  const parse = (response: HubResponse): unknown => {
-    try {
-      return JSON.parse(response.body)
-    } catch {
-      return undefined
-    }
-  }
+  const { send, parse, succeed } = createHubClient(connection)
 
   /** The `code` of a problem answer, when it carries one. */
   const codeOf = (response: HubResponse): unknown => {
     const body = parse(response)
     return typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined
-  }
-
-  /** The body of a successful answer; anything else rejects with the problem's `detail`. */
-  const succeed = <T>(response: HubResponse): T => {
-    if (response.status >= 200 && response.status < 300) return parse(response) as T
-    const body = parse(response)
-    const detail =
-      typeof body === 'object' && body !== null && 'detail' in body && typeof body.detail === 'string'
-        ? body.detail
-        : undefined
-    throw new Error(detail ?? `The hub server answered ${response.status}.`)
   }
 
   /** The path of one document, with its id made safe for a URL. */

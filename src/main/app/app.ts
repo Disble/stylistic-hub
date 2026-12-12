@@ -10,7 +10,7 @@ import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
 import { waitUntilHealthy } from '../health-check'
 import { hubStatusRequest } from '../health-request'
-import { createProfilesApi } from '../hub-api'
+import { createFastModeApi, createProfilesApi } from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
@@ -263,7 +263,8 @@ if (!app.requestSingleInstanceLock()) {
     registerProviderIpc(
       await createPiProvider(paths.piDir),
       createLocalModel({ modelsFile: join(paths.piDir, 'models.json'), fetch }),
-      () => mainWindow?.webContents
+      () => mainWindow?.webContents,
+      createFastModeApi({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert })
     )
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.

@@ -5,12 +5,14 @@ import { authUrlToOpen, createLoginManager } from '../../shared/login/login'
 import type { createLocalModel } from '../local-model'
 import type { PiProvider } from '../pi-provider'
 import { STALE_MS } from './ipc-provider.constants'
+import type { FastModeSource } from './ipc-provider.types'
 
-/** Serves the Provider screen: Pi sign-ins, sign-outs, the local model and the model choice. */
+/** Serves the Provider screen: Pi sign-ins, sign-outs, the local model, the model choice and the fast mode. */
 export function registerProviderIpc(
   provider: PiProvider,
   local: ReturnType<typeof createLocalModel>,
-  getContents: () => WebContents | undefined
+  getContents: () => WebContents | undefined,
+  fastMode: FastModeSource
 ): void {
   const logins = createLoginManager({
     run: (providerId, type, interaction) => provider.login(providerId, type, interaction),
@@ -45,6 +47,8 @@ export function registerProviderIpc(
     await local.disconnect()
     await provider.reload()
   })
+  ipcMain.handle('hub:provider:get-fast-mode', () => fastMode.get())
+  ipcMain.handle('hub:provider:set-fast-mode', (_e, enabled: boolean) => fastMode.set(enabled))
   ipcMain.handle('hub:login:start', (_e, providerId: string, type: LoginAuthType) =>
     logins.start(providerId, type)
   )
