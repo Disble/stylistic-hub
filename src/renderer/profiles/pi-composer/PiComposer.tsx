@@ -1,63 +1,48 @@
-import { Button } from '@fluentui/react-components'
+import { Button, mergeClasses } from '@fluentui/react-components'
 import { Dismiss12Regular } from '@fluentui/react-icons'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AttachButton } from '../attach-button'
+import { DraftNotes } from '../draft-notes'
+import { PiImageStrip } from '../pi-image-strip'
+import { useImageDraft } from '../use-image-draft'
+import { useImageIntake } from '../use-image-intake'
+import { useMessageBox } from '../use-message-box'
 import { useVoiceInput } from '../use-voice-input'
 import { VoiceButton } from '../voice-button'
 import { VoiceStrip } from '../voice-strip'
-import { MAX_HEIGHT, useStyles } from './pi-composer.constants'
-import { insertAtCaret } from './pi-composer.helpers'
+import { NO_IMAGES, useStyles } from './pi-composer.constants'
 import type { PiComposerProps } from './pi-composer.types'
 
 /** The box where the user types a request to Pi: it grows with the text, Enter sends and Shift+Enter breaks the line. */
-export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiComposerProps) {
+export function PiComposer({
+  disabled,
+  quote,
+  images: access = NO_IMAGES,
+  onRemoveQuote,
+  onSend
+}: PiComposerProps) {
   const styles = useStyles()
-  const [draft, setDraft] = useState('')
-  const box = useRef<HTMLTextAreaElement>(null)
-  /** Where the caret goes once a transcript is in the box. */
-  const caret = useRef<number>(undefined)
+  const { draft, setDraft, box, insertTranscript } = useMessageBox(quote !== undefined)
+  const pictures = useImageDraft(access)
+  const intake = useImageIntake(pictures.add, disabled)
+  // The transcript goes into the box, never sent from here.
+  const voice = useVoiceInput({ onTranscript: insertTranscript })
   const empty = draft.trim() === ''
-  // The transcript goes where the caret was when the microphone was pressed, never sent from here.
-  const voice = useVoiceInput({
-    onTranscript: (text) => {
-      const element = box.current
-      const start = element?.selectionStart ?? draft.length
-      const inserted = insertAtCaret(draft, start, element?.selectionEnd ?? start, text)
-      caret.current = inserted.caret
-      setDraft(inserted.value)
-    }
-  })
-
-  // The box is as tall as its text, up to MAX_HEIGHT; past that it scrolls.
-  useLayoutEffect(() => {
-    const element = box.current
-    if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`
-    element.style.overflowY = element.scrollHeight > MAX_HEIGHT ? 'auto' : 'hidden'
-  }, [draft])
-
-  useLayoutEffect(() => {
-    const element = box.current
-    if (caret.current === undefined || !element) return
-    element.focus()
-    element.setSelectionRange(caret.current, caret.current)
-    caret.current = undefined
-  }, [draft])
-
-  // Choosing "Ask Pi" in the editor brings the user here, ready to say what about it.
-  useEffect(() => {
-    if (quote) box.current?.focus()
-  }, [quote])
 
   const send = () => {
-    if (empty || disabled) return
+    // A picture still being resized would be left behind.
+    if (empty || disabled || pictures.preparing > 0) return
     setDraft('')
-    onSend(draft.trim())
+    if (pictures.images.length > 0) onSend(draft.trim(), pictures.images)
+    else onSend(draft.trim())
+    pictures.clear()
   }
 
   return (
     <form
-      className={styles.composer}
+      className={mergeClasses(styles.composer, intake.dragging && styles.dragging)}
+      onDragOver={intake.onDragOver}
+      onDragLeave={intake.onDragLeave}
+      onDrop={intake.onDrop}
       onSubmit={(event) => {
         event.preventDefault()
         send()
@@ -76,8 +61,11 @@ export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiCompose
           />
         </div>
       )}
+      <PiImageStrip images={pictures.images} size="small" onRemove={pictures.remove} />
+      <DraftNotes preparing={pictures.preparing} problem={pictures.problem} />
       <VoiceStrip input={voice} />
       <div className={styles.row}>
+        <AttachButton access={access} disabled={disabled} onFiles={pictures.add} />
         <textarea
           ref={box}
           rows={1}
@@ -87,6 +75,7 @@ export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiCompose
           value={draft}
           disabled={disabled}
           onChange={(event) => setDraft(event.target.value)}
+          onPaste={intake.onPaste}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
             event.preventDefault()

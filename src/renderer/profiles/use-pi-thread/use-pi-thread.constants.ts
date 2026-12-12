@@ -1,7 +1,17 @@
 import type { PiThread } from './use-pi-thread.types'
 
 /** A conversation that has not started. */
-export const NEW_THREAD: PiThread = { id: 0, status: 'idle', request: '', summary: '', error: '', changes: 0 }
+export const NEW_THREAD: PiThread = {
+  id: 0,
+  status: 'idle',
+  request: '',
+  summary: '',
+  error: '',
+  changes: 0,
+  stages: [],
+  thinking: '',
+  images: []
+}
 
 /** The tag on the lines Pi changed. */
 export const PI_TAG = 'Pi'

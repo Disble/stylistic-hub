@@ -1,7 +1,15 @@
-import type { HubBridge, ProfileDocument, ProfileProposal, SaveProfileResult } from '../../shared/bridge'
-import { CALL_TIMEOUT_MS, PROPOSAL_TIMEOUT_MS } from './hub-api.constants'
+import type {
+  HubBridge,
+  ProfileDocument,
+  ProfileProposal,
+  ProposalImage,
+  ProposeOptions,
+  SaveProfileResult
+} from '../../shared/bridge'
+import { CALL_TIMEOUT_MS, CAPABILITIES_PATH, PROPOSAL_TIMEOUT_MS } from './hub-api.constants'
 import type { HubCall, HubConnection, HubResponse } from './hub-api.types'
 import { hubCall } from './hub-call'
+import { capabilitiesOf, OLD_SERVER_IMAGES, proposalOf, readProposalStream } from './proposal-stream'
 
 /**
  * The profiles area of the bridge, answered by API v1 (docs/api.md) through the hub's HTTPS client. Every
@@ -10,9 +18,9 @@ import { hubCall } from './hub-call'
  */
 export function createProfilesApi(connection: HubConnection): HubBridge['profiles'] {
   /** Calls the API, turning a network failure into a sentence for the user. */
-  const send = async (call: HubCall): Promise<HubResponse> => {
+  const send = async (call: HubCall, onData?: (text: string) => void): Promise<HubResponse> => {
     try {
-      return await hubCall(connection, call)
+      return await hubCall(connection, call, onData)
     } catch (error) {
       // A refused connection to `localhost` is an AggregateError (IPv6 and IPv4) with an empty message.
       const reason =
@@ -57,9 +65,59 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
   /** The path of one document, with its id made safe for a URL. */
   const documentPath = (id: string) => `/api/v1/documents/${encodeURIComponent(id)}`
 
+  /** What this server's proposal can do; a server from before the stream has no such route. */
+  const capabilities = async () =>
+    capabilitiesOf(await send({ path: CAPABILITIES_PATH, timeoutMs: CALL_TIMEOUT_MS }))
+
   /** One document as the API has it now. */
   const get = async (id: string) =>
     succeed<ProfileDocument>(await send({ path: documentPath(id), timeoutMs: CALL_TIMEOUT_MS }))
+
+  /** The proposal of a server with a stream: its stages come as it works, the answer at the end. */
+  const proposeStreamed = async (
+    id: string,
+    markdown: string,
+    request: string,
+    images: ProposalImage[],
+    onProgress: ProposeOptions['onProgress']
+  ) => {
+    const body = { markdown, request, ...(images.length > 0 ? { images } : {}) }
+    const stream = readProposalStream(onProgress)
+    const response = await send(
+      {
+        path: `${documentPath(id)}/profile/proposal/stream`,
+        method: 'POST',
+        body,
+        timeoutMs: PROPOSAL_TIMEOUT_MS,
+        deadlineMs: PROPOSAL_TIMEOUT_MS
+      },
+      stream.feed
+    )
+    // A refusal before the stream (no document, no model) is an ordinary problem answer.
+    if (response.status < 200 || response.status >= 300) return succeed<ProfileProposal>(response)
+    return proposalOf(response, stream.outcome)
+  }
+
+  /** The proposal of an older server, which has no stream: one JSON answer at the end, reported as one step. */
+  const proposePlain = async (
+    id: string,
+    markdown: string,
+    request: string,
+    images: ProposalImage[],
+    onProgress: ProposeOptions['onProgress']
+  ) => {
+    // It would refuse pictures (its request is strict), so they are never sent to it.
+    if (images.length > 0) throw new Error(OLD_SERVER_IMAGES)
+    onProgress?.({ type: 'stage', stage: 'working' })
+    return succeed<ProfileProposal>(
+      await send({
+        path: `${documentPath(id)}/profile/proposal`,
+        method: 'POST',
+        body: { markdown, request },
+        timeoutMs: PROPOSAL_TIMEOUT_MS
+      })
+    )
+  }
 
   return {
     list: async () =>
@@ -89,14 +147,16 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
           timeoutMs: CALL_TIMEOUT_MS
         })
       ),
-    propose: async (id, markdown, request) =>
-      succeed<ProfileProposal>(
-        await send({
-          path: `${documentPath(id)}/profile/proposal`,
-          method: 'POST',
-          body: { markdown, request },
-          timeoutMs: PROPOSAL_TIMEOUT_MS
-        })
-      )
+    propose: async (id, markdown, request, options) => {
+      const images = options?.images ?? []
+      const { stream: streams } = await capabilities()
+      return streams
+        ? proposeStreamed(id, markdown, request, images, options?.onProgress)
+        : proposePlain(id, markdown, request, images, options?.onProgress)
+    },
+    capabilities: async () => {
+      const { images, imagesReason } = await capabilities()
+      return { images, ...(imagesReason === undefined ? {} : { imagesReason }) }
+    }
   }
 }

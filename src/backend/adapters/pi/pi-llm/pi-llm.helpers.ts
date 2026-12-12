@@ -1,9 +1,23 @@
-import type { Api, AssistantMessage, Model, Tool } from '@earendil-works/pi-ai'
+import type {
+  Api,
+  AssistantMessage,
+  AssistantMessageEvent,
+  AssistantMessageEventStream,
+  Context,
+  ImageContent,
+  Model,
+  ProviderStreamOptions,
+  TextContent,
+  Tool,
+  UserMessage
+} from '@earendil-works/pi-ai'
+import { randomUUID } from 'node:crypto'
 import { z, type ZodType } from 'zod'
+import type { LlmImage, LlmProgress, StructuredCallInput } from '../../../ports/llm'
 import { FORCED_TOOL_CHOICE, SUBMIT } from './pi-llm.constants'
 
 /** The answer schema as tool parameters, without the `$schema` marker providers do not need. */
-export function parametersOf(schema: ZodType): Tool['parameters'] {
+function parametersOf(schema: ZodType): Tool['parameters'] {
   const parameters: Record<string, unknown> = z.toJSONSchema(schema)
   delete parameters['$schema']
   return parameters as Tool['parameters']
@@ -14,7 +28,7 @@ export function parametersOf(schema: ZodType): Tool['parameters'] {
  * always sends adaptive thinking to `supportsMidConvoEffort` models, and models it marks `off: null`
  * cannot turn thinking off, as DeepSeek on OpenCode Go.
  */
-export function forcedToolChoice(model: Model<Api>): unknown {
+function forcedToolChoice(model: Model<Api>): unknown {
   const adaptive = (model.compat as { supportsMidConvoEffort?: boolean } | undefined)?.supportsMidConvoEffort
   const alwaysOn = model.reasoning && model.thinkingLevelMap?.off === null
   return adaptive || alwaysOn ? undefined : FORCED_TOOL_CHOICE[model.api]
@@ -66,4 +80,86 @@ export function parseSubmitted<T>(schema: ZodType<T>, submitted: unknown): T {
     throw new Error(`The submitted answer does not match the schema: ${z.prettifyError(parsed.error)}`)
   }
   return parsed.data
+}
+
+/**
+ * What one event of Pi's response tells the caller, or nothing for the events that change no stage (text,
+ * tool-call arguments after the first, the start). The answer's first tool-call event is the model starting
+ * to write; `done` is the model finishing, after which the answer is checked.
+ */
+function progressOf(event: AssistantMessageEvent, writing: boolean): LlmProgress | undefined {
+  switch (event.type) {
+    case 'thinking_start':
+      return { type: 'thinking-start' }
+    case 'thinking_delta':
+      return { type: 'thinking-delta', text: event.delta }
+    case 'toolcall_start':
+      return writing ? undefined : { type: 'writing' }
+    case 'done':
+      return { type: 'checking' }
+    default:
+      return undefined
+  }
+}
+
+/** Whether Pi lists images among what the model takes in. */
+export function readsImages(model: Model<Api>): boolean {
+  return model.input.includes('image')
+}
+
+/** Why a call with images is refused for a model that does not read them. */
+export function imagesRefusal(model: Model<Api>): string {
+  return `${model.provider}/${model.id} does not read images`
+}
+
+/** The user's message: the prompt alone, or the prompt followed by its pictures. */
+function userContent(prompt: string, images: readonly LlmImage[] | undefined): UserMessage['content'] {
+  if (!images?.length) return prompt
+  const text: TextContent = { type: 'text', text: prompt }
+  const pictures = images.map(({ data, mimeType }): ImageContent => ({ type: 'image', data, mimeType }))
+  return [text, ...pictures]
+}
+
+/** What `structuredCall` sends to Pi: the context with the forced `submit` tool, and the options of this one call. */
+export function requestOf<T>(
+  { system, prompt, schema, temperature, signal, images }: StructuredCallInput<T>,
+  model: Model<Api>,
+  timeout: AbortSignal
+): [Context, ProviderStreamOptions] {
+  const tool: Tool = {
+    name: SUBMIT,
+    description: 'Submit your final answer. Call this exactly once.',
+    parameters: parametersOf(schema),
+    constrainedSampling: { type: 'json_schema', strict: 'prefer' }
+  }
+  const toolChoice = forcedToolChoice(model)
+  return [
+    {
+      systemPrompt: `${system}\n\nAnswer only by calling the ${SUBMIT} tool.`,
+      messages: [{ role: 'user', content: userContent(prompt, images), timestamp: Date.now() }],
+      tools: [tool]
+    },
+    {
+      ...(temperature === undefined ? {} : { temperature }),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      // Each call is its own conversation. OpenCode refuses a request without one (Pi turns it
+      // into x-opencode-session); other providers use it only for cache affinity.
+      sessionId: randomUUID(),
+      ...(toolChoice === undefined ? {} : { toolChoice })
+    } as ProviderStreamOptions
+  ]
+}
+
+/** Passes each event of Pi's response on as progress, as it arrives, and returns the final message. */
+export async function follow(
+  response: AssistantMessageEventStream,
+  onProgress: ((progress: LlmProgress) => void) | undefined
+): Promise<AssistantMessage> {
+  let writing = false
+  for await (const event of response) {
+    const progress = progressOf(event, writing)
+    if (progress?.type === 'writing') writing = true
+    if (progress) onProgress?.(progress)
+  }
+  return response.result()
 }

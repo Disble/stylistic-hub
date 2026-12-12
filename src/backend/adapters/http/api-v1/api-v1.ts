@@ -9,6 +9,7 @@ import {
   registerPreferenceRoutes,
   registerStatusRoutes
 } from './api-v1.routes.helpers'
+import { registerProposalRoutes } from './api-v1.proposal.helpers'
 import type { ApiV1Options } from './api-v1.types'
 
 /**
@@ -39,6 +40,7 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
 
   registerStatusRoutes(api, options)
   registerDocumentRoutes(api, options)
+  registerProposalRoutes(api, options)
   registerAnalysisRoutes(api, options)
   registerPreferenceRoutes(api, options)
 

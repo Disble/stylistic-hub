@@ -46,6 +46,40 @@ describe('preload bridge', () => {
     ])
   })
 
+  it("hears a proposal's progress only for its own request, and stops listening when it settles", async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+    const heard: unknown[] = []
+
+    const settled = hub.profiles.propose('a', '# m', 'req', {
+      onProgress: (progress) => heard.push(progress)
+    })
+    const [, , , , requestId] = electron.invoked[0] ?? []
+    const [listener] = electron.listeners.get('hub:profiles:progress') ?? []
+    listener?.({}, { requestId, progress: { type: 'stage', stage: 'thinking' } })
+    listener?.({}, { requestId: 'someone else', progress: { type: 'stage', stage: 'writing' } })
+    await settled
+
+    expect(electron.invoked[0]?.slice(0, 4)).toEqual(['hub:profiles:propose', 'a', '# m', 'req'])
+    expect(requestId).toEqual(expect.any(String))
+    expect(heard).toEqual([{ type: 'stage', stage: 'thinking' }])
+    expect(electron.listeners.get('hub:profiles:progress')).toEqual([])
+  })
+
+  it('sends the pictures of a request and asks what the proposal can do on its own channel', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+    const picture = { mimeType: 'image/png', data: 'iVBORw0KGgo=' }
+
+    await hub.profiles.propose('a', '# m', 'req', { images: [picture] })
+    await hub.profiles.capabilities()
+
+    expect(electron.invoked[0]?.slice(0, 4)).toEqual(['hub:profiles:propose', 'a', '# m', 'req'])
+    expect(electron.invoked[0]?.[5]).toEqual([picture])
+    expect(electron.invoked[1]).toEqual(['hub:profiles:capabilities'])
+    expect(electron.listeners.get('hub:profiles:progress')).toEqual([])
+  })
+
   it('exposes the voice area on its own channels and streams the model status until unsubscribed', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0

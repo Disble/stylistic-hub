@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { conflictResponse, problemResponse } from '../problem'
-import { refused, security } from './api-v1.constants'
+import { refused, security, STREAM_DESCRIPTION } from './api-v1.constants'
 import { documentBodyRoute, json, resourceRoute } from './api-v1.helpers'
 import {
   AnalysisRequestSchema,
@@ -14,7 +14,9 @@ import {
   ModulesSchema,
   PreferencesSchema,
   ProfileProposalRequestSchema,
+  ProfileProposalStreamRequestSchema,
   ProfileProposalSchema,
+  ProposalCapabilitiesSchema,
   ProfileSaveSchema,
   RenameSchema,
   SavePreferencesSchema,
@@ -68,6 +70,38 @@ export const routes = {
     errors: {
       404: problemResponse('No such document'),
       409: problemResponse('No AI model is chosen in the hub')
+    }
+  }),
+  proposalCapabilities: createRoute({
+    method: 'get',
+    path: '/profile/proposal/capabilities',
+    security,
+    summary: 'What the profile proposal of this server can do',
+    responses: { 200: json(ProposalCapabilitiesSchema, 'The capabilities'), 401: refused[401] }
+  }),
+  streamProposal: createRoute({
+    method: 'post',
+    path: '/documents/{documentId}/profile/proposal/stream',
+    security,
+    summary:
+      'Like the proposal, but reports each stage as it happens, as server-sent events; nothing is stored',
+    description: STREAM_DESCRIPTION,
+    request: {
+      params: z.object({ documentId: DocumentIdSchema }),
+      body: {
+        required: true,
+        content: { 'application/json': { schema: ProfileProposalStreamRequestSchema } }
+      }
+    },
+    responses: {
+      200: {
+        description: 'A `text/event-stream` that ends with a `result` or a `problem` event',
+        content: { 'text/event-stream': { schema: z.string() } }
+      },
+      ...refused,
+      404: problemResponse('No such document'),
+      409: problemResponse('No AI model is chosen in the hub'),
+      413: problemResponse('The request is too large')
     }
   }),
   renameDocument: documentBodyRoute({

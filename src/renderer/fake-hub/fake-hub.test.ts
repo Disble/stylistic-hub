@@ -62,6 +62,7 @@ describe('fakeHub', () => {
       document: { ...empty, profile: { markdown: '# m', updatedAt: null } }
     })
     expect(await profiles.propose('a', '# m', 'req')).toEqual({ markdown: '# m', summary: '' })
+    expect(await profiles.capabilities()).toEqual({ images: true })
   })
 
   it('lets a test override single calls and keeps the rest of the area', async () => {

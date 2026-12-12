@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../hub-state'
 import type { EditorPreview } from '../editor-state'
+import type { PiImage } from '../image-prepare'
 import { buildDiffView, keepEnding, markedLines } from '../profile-diff'
 import { NEW_THREAD, PI_TAG, STALE_MESSAGE } from './use-pi-thread.constants'
-import { earlier, requestText } from './use-pi-thread.helpers'
+import { earlier, requestText, withProgress, withStagesEnded } from './use-pi-thread.helpers'
 import type { PiQuote, PiState, PiThread, Proposal } from './use-pi-thread.types'
 
 /**
@@ -26,25 +27,39 @@ export function usePiThread(id: string, text: string, setText: (text: string) =>
   })
 
   const ask = useCallback(
-    (message: string) => {
+    (message: string, images: PiImage[] = []) => {
       const origin = proposal?.before ?? current.current
       const sent = proposal?.markdown ?? current.current
       const quoted = quote?.text
       exchanges.current += 1
+      const exchange = exchanges.current
+      // The request is on its way to the server: Pi is reading the profile until it says otherwise.
       const asked: PiThread = {
         ...NEW_THREAD,
-        id: exchanges.current,
+        id: exchange,
         status: 'asking',
         request: message,
-        quote: quoted
+        quote: quoted,
+        images,
+        stages: [{ stage: 'reading', startedAt: Date.now() }]
       }
+      /** The exchange as Pi's progress has made it so far. */
+      let latest = asked
       setQuote(undefined)
       setHistory((past) => (proposal ? [...past, earlier(thread)] : []))
       setThread(asked)
       // With nothing new to offer, the open proposal stays and the exchange is only recorded.
-      const settle = (result: Partial<PiThread>) => setThread({ ...asked, ...result })
+      const settle = (result: Partial<PiThread>) =>
+        setThread({ ...withStagesEnded(latest, Date.now()), ...result })
       window.hub.profiles
-        .propose(id, sent, requestText(message, quoted))
+        .propose(id, sent, requestText(message, quoted), {
+          ...(images.length ? { images: images.map(({ mimeType, data }) => ({ mimeType, data })) } : {}),
+          onProgress: (progress) => {
+            latest = withProgress(latest, progress, Date.now())
+            // A newer request has taken the panel: this one's progress is nobody's now.
+            if (exchanges.current === exchange) setThread(latest)
+          }
+        })
         .then((answer) => {
           if (current.current !== origin) return settle({ status: 'error', error: STALE_MESSAGE })
           const markdown = keepEnding(origin, answer.markdown)

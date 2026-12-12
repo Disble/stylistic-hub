@@ -53,6 +53,8 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
         profile: { markdown: '', updatedAt: null }
       }),
       propose: async (_id, markdown) => ({ markdown, summary: '' }),
+      // A hub whose server and chosen model read images, so the attach controls are on unless a test says otherwise.
+      capabilities: async () => ({ images: true }),
       ...overrides.profiles
     },
     voice: {

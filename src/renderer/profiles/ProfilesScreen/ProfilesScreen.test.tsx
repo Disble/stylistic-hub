@@ -270,7 +270,12 @@ describe('ProfilesScreen: Pi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Merge similar rules' }))
 
     await waitFor(() =>
-      expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, expect.stringContaining('Merge the rules'))
+      expect(propose).toHaveBeenCalledWith(
+        'd1',
+        MARKDOWN,
+        expect.stringContaining('Merge the rules'),
+        expect.any(Object)
+      )
     )
     expect(await screen.findByText('I found nothing to change.')).toBeTruthy()
   })
@@ -281,7 +286,12 @@ describe('ProfilesScreen: Pi', () => {
     await open([HOUSE], { propose })
 
     ask('El punto va después de la raya de cierre.')
-    expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, 'El punto va después de la raya de cierre.')
+    expect(propose).toHaveBeenCalledWith(
+      'd1',
+      MARKDOWN,
+      'El punto va después de la raya de cierre.',
+      expect.any(Object)
+    )
     expect(screen.getByText('Reading the profile…')).toBeTruthy()
     expect((screen.getByRole('textbox', { name: 'Message to Pi' }) as HTMLTextAreaElement).disabled).toBe(
       true
@@ -428,15 +438,21 @@ describe('ProfilesScreen: Pi', () => {
     ask('The first part, yes; the criterion, no.')
 
     // The follow-up carries the proposed text, not the one in the document.
-    expect(propose).toHaveBeenLastCalledWith('d1', PROPOSED, 'The first part, yes; the criterion, no.')
+    expect(propose).toHaveBeenLastCalledWith(
+      'd1',
+      PROPOSED,
+      'The first part, yes; the criterion, no.',
+      expect.any(Object)
+    )
     expect(await screen.findByText('Only the dialogue rule.')).toBeTruthy()
     // The thread keeps both exchanges.
     expect(screen.getByText('fix')).toBeTruthy()
     expect(screen.getByText('First try.')).toBeTruthy()
     expect(screen.getByText('The first part, yes; the criterion, no.')).toBeTruthy()
     // The proposal is the new one, still marked against the text before Pi's first change.
+    // The editor swaps its marks a moment after the reply shows.
+    await waitFor(() => expect(document.querySelectorAll('.cm-tag-pi')).toHaveLength(1))
     expect(document.querySelector('.cm-del')?.textContent).toBe('antes')
-    expect(document.querySelectorAll('.cm-tag-pi')).toHaveLength(1)
     expect(editorView().state.doc.toString()).not.toContain('Callar')
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }))

@@ -18,7 +18,7 @@ export async function startBackend(): Promise<void> {
   const db = openDatabase(options.db)
   const pi = await createChosenModel(options.pi)
   /** Structured calls to the model chosen on the Provider screen. */
-  const llm = createPiLlm({ complete: (m, c, o) => pi.runtime.complete(m, c, o), getModel: pi.getModel })
+  const llm = createPiLlm({ stream: (m, c, o) => pi.runtime.stream(m, c, o), getModel: pi.getModel })
   const tls = await ensureCertificates(options.certs)
   const repositories = createRepositories(db)
   const engine = await createWorkflowRuntime(options.db, llm, repositories)

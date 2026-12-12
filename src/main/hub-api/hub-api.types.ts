@@ -16,8 +16,10 @@ export interface HubCall {
   method?: string
   /** Sent as JSON when present. */
   body?: unknown
-  /** Longer than this counts as a failed call. */
+  /** Longer than this without a byte counts as a failed call. */
   timeoutMs: number
+  /** Longer than this in all counts as a failed call, however much it still sends. */
+  deadlineMs?: number
 }
 
 /** What the backend answered: the status and the raw body text. */

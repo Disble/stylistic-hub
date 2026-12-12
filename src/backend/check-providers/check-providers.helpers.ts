@@ -21,7 +21,7 @@ export async function checkProvider(
   model: Model<Api>,
   runtime: Awaited<ReturnType<typeof createChosenModel>>['runtime']
 ): Promise<boolean> {
-  const llm = createPiLlm({ complete: (m, c, o) => runtime.complete(m, c, o), getModel: async () => model })
+  const llm = createPiLlm({ stream: (m, c, o) => runtime.stream(m, c, o), getModel: async () => model })
   try {
     const answer = await llm.structuredCall({
       system: 'You are a Spanish copy editor.',

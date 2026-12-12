@@ -99,7 +99,7 @@ describe('ProfilesScreen: the composer', () => {
     expect(propose).not.toHaveBeenCalled()
 
     expect(fireEvent.keyDown(box(), { key: 'Enter' })).toBe(false)
-    expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, 'uno\ndos')
+    expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, 'uno\ndos', expect.any(Object))
     expect(box().value).toBe('')
   })
 
@@ -165,7 +165,8 @@ describe('ProfilesScreen: quoting the text to Pi', () => {
     expect(propose).toHaveBeenCalledWith(
       'd1',
       MARKDOWN,
-      'About this part of the profile: «Acciones narrativas»\n\n¿Por qué esta regla?'
+      'About this part of the profile: «Acciones narrativas»\n\n¿Por qué esta regla?',
+      expect.any(Object)
     )
     // The thread shows the quote with the message, and the box has let go of it.
     expect(screen.getByText('Acciones narrativas').tagName).toBe('BLOCKQUOTE')
@@ -184,7 +185,7 @@ describe('ProfilesScreen: quoting the text to Pi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(screen.queryByText('Acciones narrativas')).toBeNull()
-    expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, 'Hola')
+    expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, 'Hola', expect.any(Object))
   })
 
   it('drops the offer when focus moves to the message box', async () => {

@@ -1,8 +1,9 @@
+import { PiMarkdown } from '../pi-markdown'
 import { useStyles } from './pi-reply.constants'
 import type { PiReplyProps } from './pi-reply.types'
 
 /** One message from Pi: its avatar, its words and whatever goes under them (buttons, a badge). */
-export function PiReply({ text, status, children }: PiReplyProps) {
+export function PiReply({ text, status, activity, children }: PiReplyProps) {
   const styles = useStyles()
   return (
     <div className={styles.reply} role={status ? 'status' : undefined}>
@@ -12,7 +13,8 @@ export function PiReply({ text, status, children }: PiReplyProps) {
         </svg>
       </span>
       <div className={styles.body}>
-        {text !== undefined && <p className={styles.text}>{text}</p>}
+        {activity}
+        {text !== undefined && <PiMarkdown text={text} />}
         {children}
       </div>
     </div>

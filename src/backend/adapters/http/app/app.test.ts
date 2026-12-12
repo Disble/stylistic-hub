@@ -41,7 +41,11 @@ function services() {
     feedback: createFeedbackService({ analyses, feedback: new SqliteFeedbackRepository(db), engine }),
     documents,
     profile: createProfileUpdater(documents),
-    proposals: { propose: async () => ({ markdown: '', summary: '' }) },
+    proposals: {
+      propose: async () => ({ markdown: '', summary: '' }),
+      prepare: async () => async () => ({ markdown: '', summary: '' }),
+      imageSupport: async () => ({ supported: false, model: undefined })
+    },
     preferences: new SqlitePreferencesRepository(db),
     suggestions: analyses,
     reportApplyFailure: () => {},

@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
+import type { ImageAccess } from '../use-image-draft'
 
 /** The most lines the message box grows to before it scrolls. */
 const MAX_LINES = 8
@@ -8,6 +9,9 @@ const LINE_HEIGHT = 20
 
 /** The height the box stops growing at: its lines and the padding above and below them. */
 export const MAX_HEIGHT = MAX_LINES * LINE_HEIGHT + 12
+
+/** Attaching is off until the composer is told otherwise. */
+export const NO_IMAGES: ImageAccess = { allowed: false, reason: 'Pi cannot read images right now.' }
 
 /** Griffel classes of the composer. */
 export const useStyles = makeStyles({
@@ -21,6 +25,11 @@ export const useStyles = makeStyles({
     padding: '6px 6px 6px 12px',
     ':focus-within': { border: `1px solid ${tokens.colorBrandStroke1}` }
   },
+  dragging: {
+    border: `1px dashed ${tokens.colorBrandStroke1}`,
+    backgroundColor: tokens.colorBrandBackground2
+  },
+
   row: { display: 'flex', alignItems: 'flex-end', gap: '8px' },
   quote: {
     display: 'flex',

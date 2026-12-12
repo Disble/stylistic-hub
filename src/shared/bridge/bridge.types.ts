@@ -156,6 +156,40 @@ export interface ProfileProposal {
 }
 
 /**
+ * Where a proposal stands while it runs, each stage from something that really happened: `reading` while the
+ * hub prepares the request, `waiting` for the model to start, `thinking` and `writing` as the model's own
+ * events say, `checking` while the answer is validated. `working` is only for a server too old to report its
+ * stages: the whole call is one step.
+ */
+export type ProposalStageName = 'reading' | 'waiting' | 'working' | 'thinking' | 'writing' | 'checking'
+
+/** What a proposal reports while it runs: the stage it entered, or a piece of the model's thinking. */
+export type ProposalProgress =
+  { type: 'stage'; stage: ProposalStageName } | { type: 'thinking'; text: string }
+
+/** A picture that goes to the model with a request: its type and its bytes in base64, already resized to fit. */
+export interface ProposalImage {
+  mimeType: string
+  data: string
+}
+
+/** What the hub server's profile proposal can do for the model chosen now. */
+export interface ProposalCapabilities {
+  /** The chosen model reads images, and the server accepts them with a request. */
+  images: boolean
+  /** Why not, in words for the user; present when `images` is false. */
+  imagesReason?: string
+}
+
+/** What a request for a proposal can carry besides its words. */
+export interface ProposeOptions {
+  /** Pictures the request refers to; only for a server and a model that read images (`capabilities`). */
+  images?: ProposalImage[]
+  /** Called with each progress event in order, before the proposal settles. */
+  onProgress?: (progress: ProposalProgress) => void
+}
+
+/**
  * Where the speech model Pi's voice input runs on stands: not on this computer yet, downloading (bytes of the
  * whole model), ready to transcribe, or why the last download failed (the next one starts again).
  */
@@ -227,8 +261,13 @@ export interface HubBridge {
     save(id: string, markdown: string, expectedUpdatedAt: string | null): Promise<SaveProfileResult>
     /** Sets the document's title; null clears it. */
     rename(id: string, title: string | null): Promise<ProfileDocument>
-    /** Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes. */
-    propose(id: string, markdown: string, request: string): Promise<ProfileProposal>
+    /**
+     * Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes, and
+     * `options.onProgress` hears the stages it goes through (a server that cannot report them gives one).
+     */
+    propose(id: string, markdown: string, request: string, options?: ProposeOptions): Promise<ProfileProposal>
+    /** What a proposal can take now: whether the chosen model and the hub server read images, and why not. */
+    capabilities(): Promise<ProposalCapabilities>
   }
   voice: {
     status(): Promise<VoiceStatus>

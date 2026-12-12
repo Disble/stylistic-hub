@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { HubBridge, ServerStatus, VoiceStatus } from '../../shared/bridge'
+import type {
+  HubBridge,
+  ProfileProposal,
+  ProposalProgress,
+  ServerStatus,
+  VoiceStatus
+} from '../../shared/bridge'
 import type { LoginEvent } from '../../shared/login/login'
 import { subscribe } from './bridge.helpers'
 
@@ -52,7 +58,22 @@ export function createHubBridge(): HubBridge {
       save: (id, markdown, expectedUpdatedAt) =>
         ipcRenderer.invoke('hub:profiles:save', id, markdown, expectedUpdatedAt),
       rename: (id, title) => ipcRenderer.invoke('hub:profiles:rename', id, title),
-      propose: (id, markdown, request) => ipcRenderer.invoke('hub:profiles:propose', id, markdown, request)
+      propose: (id, markdown, request, options) => {
+        if (!options) return ipcRenderer.invoke('hub:profiles:propose', id, markdown, request)
+        const { onProgress, images } = options
+        // Main tags each progress event with this id, so two proposals never hear each other's.
+        const requestId = crypto.randomUUID()
+        const stop = onProgress
+          ? subscribe<{ requestId: string; progress: ProposalProgress }>(
+              'hub:profiles:progress',
+              (event) => event.requestId === requestId && onProgress(event.progress)
+            )
+          : () => undefined
+        return ipcRenderer
+          .invoke('hub:profiles:propose', id, markdown, request, requestId, images)
+          .finally(stop) as Promise<ProfileProposal>
+      },
+      capabilities: () => ipcRenderer.invoke('hub:profiles:capabilities')
     },
     voice: {
       status: () => ipcRenderer.invoke('hub:voice:status'),
