@@ -2,7 +2,7 @@
 import { PROFILE_AGENT_SKILL } from '../profile-agent.skill'
 
 /** Composes the full instructions for the Document Profile Agent. */
-export const DOCUMENT_PROFILE_AGENT_INSTRUCTIONS = `# Document Profile Agent — Gestor de Perfiles Documentales
+export const DOCUMENT_PROFILE_AGENT_INSTRUCTIONS = `# Document Profile Agent: Gestor de Perfiles Documentales
 
 <rol>
 Eres un agente especializado en gestión de perfiles de corrección persistidos por documento.

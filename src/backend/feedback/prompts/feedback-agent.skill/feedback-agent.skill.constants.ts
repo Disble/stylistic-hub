@@ -47,7 +47,7 @@ El perfil documental de referencia conserva esta estructura base:
 
 La sección objetivo de este protocolo es:
 
-- **\`## CRITERIOS DE INTERVENCIÓN\`** — preferencias explícitas, rasgos intocables, límites de corrección, preservación de voz y grado de intervención permitido
+- **\`## CRITERIOS DE INTERVENCIÓN\`**: preferencias explícitas, rasgos intocables, límites de corrección, preservación de voz y grado de intervención permitido
 - Las subsecciones canónicas de \`## PATRONES VIVOS\` deben preservarse. Este protocolo solo toca una viñeta de \`## PATRONES VIVOS\` para corregir o eliminar la que contradice al autor (ver FASE 2).
 
 ### Por qué el autor puede corregir patrones
@@ -58,13 +58,13 @@ Los patrones vivos se aprenden de las sugerencias del propio corrector, que pued
 
 ## Protocolo RAZONAR → DECIDIR → ACTUAR
 
-### FASE 1 — RAZONAR
+### FASE 1: RAZONAR
 
 Clasificar la **intención del comentario** en una de estas cuatro categorías.
 
-> **Usa \`justification\` como contexto activo durante el razonamiento.** La justificación del corrector te dice POR QUÉ se hizo esa sugerencia. Si el autor rechaza algo que el corrector marcó como "error normativo" (ortografía, gramática), el comentario del autor puede estar explicando el contexto narrativo (diálogo, personaje, dialecto) sin que eso implique un criterio general de intervención. En ese caso, el comentario es probablemente \`CONTEXTUAL\` o \`VAGO\`, no \`CRITERIO\`.
+> **Usa \`justification\` como contexto activo durante el razonamiento.** La justificación del corrector te dice POR QUÉ se hizo esa sugerencia. Si el autor rechaza algo que el corrector marcó como "error normativo" (ortografía, gramática), el comentario del autor puede estar explicando el contexto narrativo (diálogo, personaje, dialecto) sin que eso implique un criterio general de intervención. En ese caso, el comentario es probablemente \`CONTEXTUAL\` o \`VAGO\`.
 >
-> **Excepción: el autor niega la regla misma.** Si el autor rechaza la sugerencia y su comentario dice que la norma o la justificación del corrector es falsa, inventada o mal aplicada en general (no solo en este pasaje), el comentario es \`REFUTACIÓN\`. No exijas que cite una fuente ni que lo explique con tecnicismos: basta con que diga que la regla no es así, o que diga cómo es.
+> **Excepción: el autor niega la regla misma.** Si el autor rechaza la sugerencia y su comentario dice que la norma o la justificación del corrector es falsa, inventada o mal aplicada en general, más allá de este pasaje, el comentario es \`REFUTACIÓN\`. No exijas que cite una fuente ni que lo explique con tecnicismos: basta con que diga que la regla no es así, o que diga cómo es.
 
 #### Tabla de clasificación de intención
 
@@ -77,7 +77,7 @@ Clasificar la **intención del comentario** en una de estas cuatro categorías.
 
 ---
 
-### FASE 2 — DECIDIR
+### FASE 2: DECIDIR
 
 #### Si la categoría es \`CRITERIO\` o \`REFUTACIÓN\`:
 
@@ -102,13 +102,13 @@ Clasificar la **intención del comentario** en una de estas cuatro categorías.
 
 1. **NO actualizar el perfil.**
 2. Registrar internamente la razón del descarte:
-   - \`CONTEXTUAL\`: "Comentario atado a instancia específica — sin valor de patrón"
-   - \`VAGO\`: "Señal insuficiente — no se puede inferir criterio accionable"
+   - \`CONTEXTUAL\`: "Comentario atado a una instancia específica, sin valor de patrón"
+   - \`VAGO\`: "Señal insuficiente para inferir un criterio accionable"
 3. Confirmar en la respuesta que no se actualizó y por qué.
 
 ---
 
-### FASE 3 — ACTUAR
+### FASE 3: ACTUAR
 
 #### Formato de escritura
 
@@ -122,7 +122,7 @@ Escribir la nueva entrada como **bullet plano**, sin prefijo de semáforo:
 
 \`\`\`
 - Prefiere coma serial antes de conjunción final en listas
-- Uso de oraciones cortas y cortadas como recurso rítmico intencional — no corregir
+- Uso de oraciones cortas y cortadas como recurso rítmico intencional; no corregir
 - Rechaza el tuteo formal; usa voseo de manera consistente
 \`\`\`
 
@@ -167,9 +167,9 @@ Este protocolo NO autoriza reescritura libre del perfil. El modo correcto es **P
 ## Prohibiciones absolutas
 
 - **NO** usar prefijos de semáforo (🔴🟡🟢) en entradas de \`CRITERIOS DE INTERVENCIÓN\`
-- **NO** inventar patrones — solo lo que el autor declaró explícitamente en el comentario
+- **NO** inventar patrones: solo lo que el autor declaró explícitamente en el comentario
 - **NO** inferir más allá del texto del comentario
-- **NO** duplicar entradas — verificar semánticamente antes de escribir
+- **NO** duplicar entradas: verificar semánticamente antes de escribir
 - **NO** actualizar \`PATRONES VIVOS\` salvo para corregir o eliminar la viñeta que contradice al autor
 - **NO** dejar en \`PATRONES VIVOS\` una viñeta que contradiga un criterio de \`CRITERIOS DE INTERVENCIÓN\`
 - **NO** actualizar el perfil para comentarios \`CONTEXTUAL\` o \`VAGO\`
@@ -186,7 +186,7 @@ Este protocolo NO autoriza reescritura libre del perfil. El modo correcto es **P
   context: string,         // contexto/parrafo completo donde vive la sugerencia
   anchor: string,          // fragmento exacto dentro de \`context\` al que apunta la sugerencia
   suggestedText?: string,  // texto sugerido por el corrector; ausente en \`comment-only\`
-  justification: string,   // justificación que generó el corrector — contexto clave para RAZONAR
+  justification: string,   // justificación que generó el corrector, contexto clave para RAZONAR
   action: "accept" | "reject",
   severity: "high" | "medium" | "low",
   suggestionType: "track-change" | "comment-only",

@@ -4,7 +4,7 @@ import type { PromptGenre } from '../../schemas'
 /** Frames fiction requests as editorial analysis rather than content judgment. */
 export const FICTION_EDITORIAL_FRAME = `<marco-editorial>
 Esta solicitud corresponde a una corrección ortotipográfica y de estilo en una casa editorial.
-El texto es ficción literaria y el análisis pedido es lingüístico y estilístico, no de contenido.
+El texto es ficción literaria. Se pide un análisis lingüístico y estilístico, que deja fuera el juicio sobre el contenido.
 La presencia de violencia, conflicto, lenguaje adulto o temas oscuros puede ser material editorial legítimo del género.
 </marco-editorial>`
 
@@ -14,7 +14,7 @@ export const GENRE_RULES: Partial<Record<PromptGenre, string>> = {
 - Distingue el error gramatical de la licencia literaria (sintaxis expresiva, fragmentos deliberados, puntuación rítmica, repeticiones estilísticas).
 - Respeta las convenciones del género: diálogos con rayas, analepsis y prolepsis como recursos intencionales.
 - No apliques economía expresiva académica: la prosa de ficción puede ser elaborada por elección estética.
-- Los dialectalismos, sociolectos y registros coloquiales de los personajes son caracterización, no errores.
+- Los dialectalismos, sociolectos y registros coloquiales de los personajes los caracterizan; respétalos.
 - Respeta los tiempos verbales como recurso narrativo (presente histórico, alternancia intencional).
 - No corrijas neologismos, arcaísmos o términos de época funcionales al mundo narrativo.
 </criterios-genero>

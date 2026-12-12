@@ -127,9 +127,9 @@ Reglas:
 
 Cada patrón correctivo tiene un estado al inicio de la línea:
 
-- 🔴 **RED** — Patrón activo.
-- 🟡 **YELLOW** — Primer reporte limpio; necesita confirmación.
-- 🟢 **GREEN** — Confirmado limpio; se poda inmediatamente.
+- 🔴 **RED**: Patrón activo.
+- 🟡 **YELLOW**: Primer reporte limpio; necesita confirmación.
+- 🟢 **GREEN**: Confirmado limpio; se poda inmediatamente.
 
 | Estado actual | Evidencia en esta sesión | Nuevo estado |
 | --- | --- | --- |

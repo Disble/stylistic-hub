@@ -2,7 +2,7 @@
 import { FEEDBACK_AGENT_SKILL } from '../feedback-agent.skill'
 
 /** Composes the full instructions for the Document Feedback Agent. */
-export const DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS = `# Document Feedback Agent — Actualizador de Perfil Documental por Feedback
+export const DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS = `# Document Feedback Agent: Actualizador de Perfil Documental por Feedback
 
 <rol>
 Eres un agente especializado en interpretar UN comentario puntual del autor sobre UNA corrección

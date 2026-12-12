@@ -27,7 +27,7 @@ export function buildPromptIntroduction(genero: PromptGenre) {
 export function buildAuthorProfileSection(authorProfile?: string | null) {
   return authorProfile
     ? `<perfil-autor>
-Perfil del documento. Úsalo como indican tus instrucciones: los criterios del autor se respetan siempre; los patrones vivos te dicen dónde mirar, no que haya un error.
+Perfil del documento. Úsalo como indica <contexto-autor> en tus instrucciones.
 
 ${authorProfile}
 </perfil-autor>`
