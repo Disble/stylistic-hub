@@ -1,5 +1,17 @@
 # Stylistic Hub changelog
 
+## [1.6.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.5.1...hub-v1.6.0-beta.1) (2026-12-12)
+
+### Features
+
+* **api:** list, edit, rename and propose document profiles ([81cdc1d](https://github.com/Disble/stylistic-hub/commit/81cdc1dc46a6e61d43d417bb252889f5ed777b1f))
+* **hub:** reach the profile routes from the renderer ([932691f](https://github.com/Disble/stylistic-hub/commit/932691f9a19564e89e6299d8c2a92015285e2e42))
+* **hub:** view and edit each document's style profile ([7d32043](https://github.com/Disble/stylistic-hub/commit/7d3204374b2861c901b9987dba32869be795c15b))
+
+### Bug Fixes
+
+* **release:** restore the build-server import lost in the role-file split ([70e3a1b](https://github.com/Disble/stylistic-hub/commit/70e3a1b73aea74d02ef4e35a05acc06615526629))
+
 ## [1.5.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.5.0...hub-v1.5.1) (2026-12-11)
 
 ### Bug Fixes
