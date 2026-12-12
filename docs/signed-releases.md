@@ -4,7 +4,7 @@ How the server and the modules are published as signed artifacts, and how the ca
 
 ## Documents
 
-All signatures are ed25519 over the document's canonical JSON: object keys sorted at every depth, no whitespace. Ids, kinds, publishers and key scopes match `^[a-z][a-z0-9-]{1,40}$`; versions are semver with an optional `-beta.N`. The zod schemas are in `src/shared/signing/documents.ts`.
+All signatures are ed25519 over the document's canonical JSON: object keys sorted at every depth, no whitespace. Ids, kinds, publishers and key scopes match `^[a-z][a-z0-9-]{1,40}$`; versions are semver with an optional `-beta.N`. The zod schemas are in `src/shared/signing/documents/`.
 
 | File | Signed by | Signature file | Content |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Formats evolve only by adding optional fields. The schemas keep fields they do n
 
 ## Verification
 
-`src/shared/signing/verify.ts` holds pure functions over parsed documents (`node:crypto` and zod only, coverage tier `core`). Each returns `'ok'` or the reason:
+`src/shared/signing/verify/verify.ts` holds pure functions over parsed documents (`node:crypto` and zod only, coverage tier `core`). Each returns `'ok'` or the reason:
 
 | Function | Inputs | Rejections, in the order checked |
 |---|---|---|

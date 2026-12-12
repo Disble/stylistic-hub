@@ -1,0 +1,236 @@
+import type { LoginAuthType, LoginEvent } from '../login/login'
+
+/** A Pi provider as the Provider screen shows it. */
+export interface ProviderSummary {
+  id: string
+  name: string
+  /** True once the provider has a credential. */
+  configured: boolean
+  /**
+   * Why the stored credential no longer works, such as a subscription sign-in that expired and could not
+   * be refreshed. Absent while it works or when there is none; the provider then needs a new sign-in.
+   */
+  authError?: string
+  /** The sign-in methods Pi offers for this provider. */
+  authMethods: { type: LoginAuthType; label: string }[]
+}
+
+/** A model of a signed-in provider. */
+export interface ModelSummary {
+  provider: string
+  id: string
+  name: string
+}
+
+/** A local, OpenAI-compatible model server and the models it lists. */
+export interface LocalModel {
+  baseUrl: string
+  models: string[]
+}
+
+/** Where Word stands with this hub. */
+export interface WordStatus {
+  /**
+   * A downloaded Word module is served and the backend has written its CA, so Word can be connected.
+   * False before the first download: install "stylistic-word-addin" from the Library, which downloads nothing by itself.
+   */
+  available: boolean
+  caTrusted: boolean
+  addinRegistered: boolean
+  /** The add-in's version, from its manifest, once it is bundled. */
+  version?: string
+}
+
+/** The local server process as the Server screen shows it. */
+export interface ServerStatus {
+  /**
+   * `restarting`: it exited unexpectedly and the hub starts it again after `restartInMs`. `rolled-back`: a
+   * server version failed its health check or kept crashing, and the hub went back (or stopped); see `reason`.
+   */
+  state: 'starting' | 'running' | 'restarting' | 'rolled-back'
+  version: string
+  /** Where the task pane and the API are served. */
+  address: string
+  /** Unexpected exits since the hub opened. */
+  crashes: number
+  lastExitCode?: number
+  restartInMs?: number
+  /** Why the hub rolled back or stopped the server, kept for as long as the hub runs. */
+  reason?: string
+}
+
+/** A release stream: `stable`, or `beta` prereleases. */
+export type Channel = 'stable' | 'beta'
+
+/** The channels the Server screen chooses: the server's and the hub's own. */
+export interface Channels {
+  server: Channel
+  hub: Channel
+}
+
+/** One line of a component's update history, as the Library screen shows it. */
+export interface HistoryLine {
+  time: string
+  from: string | null
+  to: string | null
+  outcome: 'installed' | 'failed' | 'disabled' | 'marked_bad' | 'switched'
+  reason: string | null
+}
+
+/**
+ * The hub's own update: none newer offered; the installer downloading and being verified; downloaded and verified,
+ * installing when the hub restarts; or why the last attempt failed (the next check tries again).
+ */
+export type HubUpdateStatus =
+  | { state: 'up-to-date' }
+  | { state: 'downloading' | 'ready'; version: string }
+  | { state: 'failed'; version: string; reason: string }
+
+/** The last catalog check since the hub opened: when it ended and `ok` or why it failed. */
+export interface LastCheck {
+  time: string
+  result: string
+}
+
+/** One card of the Library screen (odd/tasks/module-library.md S5). */
+export interface LibraryComponent {
+  id: string
+  kind: 'server' | 'hub' | 'module'
+  /** The running version; null when none is installed. */
+  installed: string | null
+  /** A module the user asked for, which the next catalog check installs. */
+  requested: boolean
+  channel: Channel
+  /** The version the last verified catalog offers this install on the component's channel. */
+  available: string | null
+  /**
+   * What each channel would install, by the update engine's rules (rollout, pulled, versions marked bad on this
+   * install); null when that channel offers nothing or no catalog check has verified yet.
+   */
+  offers: Record<Channel, string | null>
+  /** Hub card only: where the hub's own update stands, once a catalog check verified. */
+  update?: HubUpdateStatus
+  /** The newest history lines first. */
+  history: HistoryLine[]
+}
+
+/** What the Library screen shows. */
+export interface Library {
+  /** No server component is installed yet: the hub downloads it at each catalog check. */
+  firstRun: boolean
+  /** A catalog check succeeded since the hub opened, so `available` is known. */
+  catalog: boolean
+  /** A check the Library asked for (Check now, an install or uninstall) is running. */
+  checking?: boolean
+  /** The last check that ended since the hub opened. */
+  lastCheck?: LastCheck
+  /** The server, the hub, then the modules by id. */
+  components: LibraryComponent[]
+}
+
+/** The writing genre of a document, which picks the rules its analyses start from. */
+export type DocumentGenre = 'narrativa-literaria' | 'ensayo-academico' | 'periodismo-cultural' | 'general'
+
+/** A document and its style profile, as the Profiles screen shows it (API v1 `Document`). */
+export interface ProfileDocument {
+  id: string
+  /** The name the user or Word gave it; null while it has none. */
+  title: string | null
+  genre: DocumentGenre
+  profile: {
+    markdown: string
+    /** When the profile was last written; null before the first analysis or save. */
+    updatedAt: string | null
+  }
+}
+
+/** The answer to a save: written, or refused because the profile changed since it was loaded. */
+export type SaveProfileResult =
+  { status: 'saved'; document: ProfileDocument } | { status: 'conflict'; current: ProfileDocument }
+
+/** The model's revision of a profile, not yet written anywhere. */
+export interface ProfileProposal {
+  markdown: string
+  /** What the model changed, in a sentence or two. */
+  summary: string
+}
+
+/** The API the preload script exposes to the renderer as `window.hub`. */
+export interface HubBridge {
+  versions: {
+    electron: string
+    node: string
+  }
+  provider: {
+    list(): Promise<ProviderSummary[]>
+    listModels(): Promise<ModelSummary[]>
+    getModel(): Promise<ModelSummary | undefined>
+    setModel(provider: string, modelId: string): Promise<ModelSummary>
+    logout(providerId: string): Promise<void>
+    /** The local model server Pi uses, if one is connected. */
+    getLocal(): Promise<LocalModel | undefined>
+    /** Lists the server's models and adds them to Pi; rejects with the reason it cannot. */
+    connectLocal(baseUrl: string): Promise<LocalModel>
+    disconnectLocal(): Promise<void>
+    /** Starts a sign-in; its progress arrives through `onLoginEvent`. */
+    startLogin(providerId: string, type: LoginAuthType): Promise<string>
+    answerPrompt(loginId: string, promptId: string, value: string): Promise<void>
+    cancelLogin(loginId: string): Promise<void>
+    /** Subscribes to sign-in events; returns the unsubscribe function. */
+    onLoginEvent(listener: (event: LoginEvent) => void): () => void
+  }
+  server: {
+    status(): Promise<ServerStatus>
+    /** Stops the server and starts it again; not counted as a crash. */
+    restart(): Promise<void>
+    /** Opens the hub's logs folder in Explorer. */
+    openLogs(): Promise<void>
+    /** Asks where to save the diagnostics zip and writes it; resolves to its path, or undefined when canceled. */
+    exportDiagnostics(): Promise<string | undefined>
+    /** Subscribes to status changes; returns the unsubscribe function. */
+    onStatus(listener: (status: ServerStatus) => void): () => void
+    channels(): Promise<Channels>
+    /** Sets the channel of the server, the hub (`hub`) or an installed module (its id), then runs a catalog check. */
+    setChannel(target: string, channel: Channel): Promise<void>
+  }
+  library: {
+    list(): Promise<Library>
+    /** Asks for module `id`, then runs a catalog check, which installs it. */
+    install(id: string): Promise<void>
+    uninstall(id: string): Promise<void>
+    /** Runs a catalog check now. */
+    check(): Promise<void>
+    /** Quits the hub and installs its `ready` update, which starts the hub again. */
+    restart(): Promise<void>
+    /** Subscribes to the end of each catalog check; returns the unsubscribe function. */
+    onChecked(listener: () => void): () => void
+  }
+  profiles: {
+    /** Every document the hub knows, newest analysis first as the API orders them. */
+    list(): Promise<ProfileDocument[]>
+    get(id: string): Promise<ProfileDocument>
+    /**
+     * Writes the profile when it is still the version the editor loaded (`expectedUpdatedAt`, null for a
+     * profile never written). When an analysis wrote in between, nothing is saved and the current document
+     * comes back so the editor can merge.
+     */
+    save(id: string, markdown: string, expectedUpdatedAt: string | null): Promise<SaveProfileResult>
+    /** Sets the document's title; null clears it. */
+    rename(id: string, title: string | null): Promise<ProfileDocument>
+    /** Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes. */
+    propose(id: string, markdown: string, request: string): Promise<ProfileProposal>
+  }
+  word: {
+    status(): Promise<WordStatus>
+    /** Trusts the hub certificate (Windows asks the user) and adds Stylistic to Word. */
+    connect(): Promise<void>
+    disconnect(): Promise<void>
+  }
+}
+
+/** Types `window.hub` for the renderer. */
+declare global {
+  interface Window {
+    hub: HubBridge
+  }
+}

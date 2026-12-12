@@ -6,15 +6,12 @@ import { join } from 'node:path'
 import { createUpdateEngine, type CheckReport, type UpdateEngine } from './engine'
 import { ROOT_KEYS } from './trust'
 
-/** Six hours between catalog checks. */
-const SIX_HOURS = 6 * 60 * 60 * 1000
-
 /** Starts the periodic checks over `<userData>/components`; returns the engine, a check now and a stop function. */
 export function startUpdateChecks({
   userData,
   database,
   fetch,
-  intervalMs = SIX_HOURS,
+  intervalMs = 6 * 60 * 60 * 1000, // six hours between catalog checks
   log = console.error,
   onChecked = () => undefined,
   onReport

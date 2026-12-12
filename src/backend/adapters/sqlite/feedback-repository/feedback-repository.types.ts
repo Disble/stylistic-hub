@@ -1,0 +1,14 @@
+import type { Feedback, FeedbackOutcome, FeedbackStatus } from '../../../feedback/feedback'
+
+/** A row of the `feedback` table. */
+export interface FeedbackRow {
+  id: string
+  suggestion_id: string
+  action: Feedback['action']
+  comment: string | null
+  status: FeedbackStatus
+  outcome: FeedbackOutcome | null
+  summary: string | null
+  error: string | null
+  created_at: string
+}

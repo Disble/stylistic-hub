@@ -53,12 +53,12 @@
           "reason": "Pure re-export barrel"
         },
         {
-          "path": "src/main/app.ts",
+          "path": "src/main/app/",
           "tier": "infrastructure",
-          "reason": "Electron lifecycle wiring, exercised by launching the app"
+          "reason": "Electron lifecycle wiring and the hub window, exercised by launching the app"
         },
         {
-          "path": "src/main/backend-host.ts",
+          "path": "src/main/backend-host/",
           "tier": "infrastructure",
           "reason": "Forks the utilityProcess; exercised by launching the app"
         },
@@ -68,12 +68,7 @@
           "reason": "The node:https call of the health check to the running backend; exercised by launching the app"
         },
         {
-          "path": "src/main/ipc-provider.ts",
-          "tier": "infrastructure",
-          "reason": "Electron IPC wiring, exercised by launching the app"
-        },
-        {
-          "path": "src/main/ipc-screens.ts",
+          "path": "src/main/ipc-provider/",
           "tier": "infrastructure",
           "reason": "Electron IPC wiring, exercised by launching the app"
         },
@@ -93,14 +88,9 @@
           "reason": "Wiring of the hub's self-update to electron-updater's autoUpdater; exercised by a packaged hub updating itself"
         },
         {
-          "path": "src/main/updates/test-fixtures.ts",
+          "path": "src/main/updates/__tests__/",
           "tier": "infrastructure",
-          "reason": "Signed test fixtures and the fake fetch, imported only by the update engine's tests"
-        },
-        {
-          "path": "src/main/updates/zip-fixtures.ts",
-          "tier": "infrastructure",
-          "reason": "Zip fixtures for the update engine's tests (yazl and a byte patch), imported only by tests"
+          "reason": "Signed and zip test fixtures and the fake fetch, imported only by the update engine's tests"
         }
       ]
     },
@@ -116,7 +106,7 @@
           "reason": "React mount point"
         },
         {
-          "path": "src/renderer/fake-hub.ts",
+          "path": "src/renderer/fake-hub/",
           "tier": "infrastructure",
           "reason": "Test double of window.hub, imported only by renderer tests"
         }
