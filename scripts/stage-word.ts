@@ -5,9 +5,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { PRODUCTION_ADDIN_ID, writeTriggerDocument } from './addin-document'
-
-/** Where electron-builder packs the Word directory from (`word` in the installed hub's resources). */
-const DEFAULT_TARGET = 'out/word'
+import { DEFAULT_TARGET } from './stage-word/stage-word.constants'
 
 /**
  * Writes the loader and the trigger document into `target` and returns the directory it used. The destination
@@ -24,6 +22,4 @@ export function stageWord(target: string): string {
 
 // Bun runs this file as the command in `bun run dist`; a test imports it instead and stages into its own
 // scratch directory, so a test never decides where the release directory goes.
-/** The file name Bun reports when it runs this module as the command, in `bun run dist`. */
-const command = (process.argv[1] ?? '').split(/[\\/]/).pop()
-if (command === 'stage-word.ts') stageWord(DEFAULT_TARGET)
+if ((process.argv[1] ?? '').split(/[\\/]/).pop() === 'stage-word.ts') stageWord(DEFAULT_TARGET)

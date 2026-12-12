@@ -4,58 +4,16 @@
 // hub's NSIS installer): no zip, and `maxUncompressedSize` is the file's size. Usage:
 //   bun scripts/release/pack-component.ts (--dir <dir> | --file <file>) --out <dir> --id <id> --kind <kind>
 //     --version <version> --channel <stable|beta> --release-notes <url> [--requires <json>] [--provides <json>]
-import { createWriteStream, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { createHash, type KeyObject } from 'node:crypto'
+import { createWriteStream, mkdirSync, readdirSync, statSync } from 'node:fs'
+import type { KeyObject } from 'node:crypto'
 import { join, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { parseArgs } from 'node:util'
 import { ZipFile } from 'yazl'
-import { componentSchema, type Component } from '../../src/shared/signing/documents'
-import { keyFromEnv, signEnvelope } from '../keys/key-list'
-
-/** What `component.json` says about a release besides what packing measures, and where it is written. */
-type ReleaseOptions = Pick<
-  Component,
-  'id' | 'kind' | 'version' | 'channel' | 'requires' | 'provides' | 'releaseNotes'
-> & {
-  /** Where `component.json` and `component.json.sig` (and the zip) are written. */
-  out: string
-}
-
-/** A directory to pack as a zip. */
-export type PackOptions = ReleaseOptions & {
-  /** The directory whose files the zip holds, at its root. */
-  dir: string
-}
-
-/** One file to describe as it is. */
-type FileOptions = ReleaseOptions & {
-  /** The artifact itself, such as the hub installer. */
-  file: string
-}
-
-/** Writes the signed `component.json` pinning `artifact` into `out`; returns it. */
-function describeArtifact(
-  { out, ...release }: ReleaseOptions,
-  artifact: string,
-  maxUncompressedSize: number,
-  privateKey: KeyObject
-): Component {
-  const bytes = readFileSync(artifact)
-  const component = componentSchema.parse({
-    ...release,
-    sha256: createHash('sha256').update(bytes).digest('hex'),
-    size: bytes.length,
-    maxUncompressedSize
-  })
-  mkdirSync(out, { recursive: true })
-  writeFileSync(join(out, 'component.json'), `${JSON.stringify(component, null, 2)}\n`)
-  writeFileSync(
-    join(out, 'component.json.sig'),
-    `${JSON.stringify(signEnvelope(component, privateKey), null, 2)}\n`
-  )
-  return component
-}
+import type { Component } from '../../src/shared/signing/documents'
+import { keyFromEnv } from '../keys/key-list'
+import { describeArtifact } from './pack-component/pack-component.helpers'
+import type { FileOptions, PackOptions, ReleaseOptions } from './pack-component/pack-component.types'
 
 /** Zips `options.dir` and writes the signed `component.json` beside the zip. */
 export async function packComponent(

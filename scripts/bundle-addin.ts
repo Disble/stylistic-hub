@@ -8,18 +8,21 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildScript, stageAddin } from './addin-bundle-contract'
+import { DEFAULT_ADDON_CHECKOUT, HUB_ADDIN_TARGET } from './bundle-addin/bundle-addin.constants'
 
-/** The add-in checkout to build. */
-const addon = resolve(process.argv[2] ?? '../stylistic-addon')
-/** Where the hub serves the add-in from in development and packs it from. */
-const target = resolve('resources/addin')
+/** Builds the add-in checkout at `checkout` and stages its output into resources/addin. */
+export function bundleAddin(checkout: string = DEFAULT_ADDON_CHECKOUT): void {
+  const addon = resolve(checkout)
+  const target = resolve(HUB_ADDIN_TARGET)
+  // The checkout's script that builds it for the hub.
+  const script = buildScript(readFileSync(join(addon, 'package.json'), 'utf8'))
+  execFileSync('bun', ['run', script], {
+    cwd: addon,
+    stdio: 'inherit',
+    shell: process.platform === 'win32'
+  })
+  stageAddin(join(addon, 'dist'), target)
+  console.log(`Bundled ${addon} (bun run ${script}) into ${target}`)
+}
 
-/** The checkout's script that builds it for the hub. */
-const script = buildScript(readFileSync(join(addon, 'package.json'), 'utf8'))
-execFileSync('bun', ['run', script], {
-  cwd: addon,
-  stdio: 'inherit',
-  shell: process.platform === 'win32'
-})
-stageAddin(join(addon, 'dist'), target)
-console.log(`Bundled ${addon} (bun run ${script}) into ${target}`)
+bundleAddin(process.argv[2])
