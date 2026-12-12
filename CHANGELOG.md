@@ -1,5 +1,17 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.5](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.4...hub-v1.7.0-beta.5) (2026-12-12)
+
+### Features
+
+* **hub:** show what Pi is doing, send it images and render its Markdown ([e302fb9](https://github.com/Disble/stylistic-hub/commit/e302fb979690c30f5182f0daf6dab6703a20e4da))
+
+### Bug Fixes
+
+* **hub:** drop proposal progress for a window that has closed ([57754c9](https://github.com/Disble/stylistic-hub/commit/57754c9aa05bae1591546ada18d196e2f0db3326))
+* **hub:** keep the hub window on its own page ([8a60178](https://github.com/Disble/stylistic-hub/commit/8a60178170821396952738caaf8867a5db4957b6))
+* **hub:** refresh the latest-value ref in the same commit as the screen ([9bfa1b1](https://github.com/Disble/stylistic-hub/commit/9bfa1b17da23b18000d2758be41735a4a838b8c2))
+
 ## [1.7.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.3...hub-v1.7.0-beta.4) (2026-12-12)
 
 ### Features
