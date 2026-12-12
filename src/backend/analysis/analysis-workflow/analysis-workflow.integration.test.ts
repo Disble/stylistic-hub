@@ -316,7 +316,7 @@ describe('analysis workflows', () => {
     expect(calls[0]).toMatchObject({ system: STYLISTIC_AGENT_INSTRUCTIONS, temperature: 0 })
     expect(calls[0]?.prompt).toContain('Ayer fuistes al mercado.')
     expect(calls[0]?.prompt).toContain('PATRONES VIVOS')
-    expect(calls[0]?.prompt).not.toContain('<correcion-previa>')
+    expect(calls[0]?.prompt).not.toContain('<correccion-previa>')
   })
 
   it('runs a preference pass first when the user has correction instructions', async () => {
@@ -325,7 +325,24 @@ describe('analysis workflows', () => {
     await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
 
     expect(calls[0]?.prompt).toContain('Prefiero comillas angulares.')
-    expect(calls[1]?.prompt).toContain('<correcion-previa>')
+    expect(calls[1]?.prompt).toContain('<correccion-previa>')
+  })
+
+  it("gives the integrated correction the user's preferences too, not only the preference pass", async () => {
+    const { run, calls } = setup({ instructions: 'Prefiero comillas angulares.' })
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(calls[1]?.prompt).toContain('<preferencias-usuario>')
+    expect(calls[1]?.prompt).toContain('Prefiero comillas angulares.')
+  })
+
+  it('names no user preferences when the user has none', async () => {
+    const { run, calls } = setup()
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(calls[0]?.prompt).not.toContain('<preferencias-usuario>')
   })
 
   it('frames literary fiction as editorial work', async () => {
@@ -386,6 +403,6 @@ fuera de la sección`
 
     await run([{ id: '0', parts: ['Texto.'] }])
 
-    expect(calls[0]?.prompt).toContain('No hay perfil previo disponible para este autor.')
+    expect(calls[0]?.prompt).toContain('Este documento todavía no tiene perfil.')
   })
 })
