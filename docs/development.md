@@ -45,6 +45,14 @@ The project uses [dharness](https://github.com/Disble/dharness) as its developme
 - `commit-msg`: Conventional Commits (`feat:`, `fix:`, `docs:`…).
 - `pre-push`: the test suite.
 
+## Testing screens that read from the local server
+
+The window and the local server start independently, and the server restarts on updates and crashes, so a screen that reads from it cannot assume it is up when it mounts. Such a screen loads through `useServerLoad` (`src/renderer/server-ready/`): it loads only while `ServerStatus.state` is `running`, loads again when the server comes back, and treats "could not be reached" as "not ready" rather than as an answer.
+
+- `fakeHub` always reports a running server. To test a server that is starting or restarting, use `serverLifecycle(STARTING)` from `src/renderer/fake-hub/` and move it with `set(...)`.
+- **Every screen that reads from the server must be listed in `BACKEND_SCREENS` in `src/renderer/server-ready/server-ready.guard.test.tsx`.** The guard mounts each one while the server is not running yet and asserts that it waits without an error and loads once the server runs. Screens served by the main process alone (Library, Word, Provider, Server) do not need it.
+- `window.hub.*` errors reach the renderer with Electron's `Error invoking remote method…` prefix; show them through `errorMessage`, which removes it.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main`, `dev`, `feature/**`, `release/**` and `hotfix/**`, and on pull requests to `main` and `dev`. The dharness gate is local only (it is not built for CI); CI sets `LEFTHOOK=0` and runs the checks as steps:
