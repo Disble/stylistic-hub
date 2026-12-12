@@ -155,6 +155,16 @@ export interface ProfileProposal {
   summary: string
 }
 
+/**
+ * Where the speech model Pi's voice input runs on stands: not on this computer yet, downloading (bytes of the
+ * whole model), ready to transcribe, or why the last download failed (the next one starts again).
+ */
+export type VoiceStatus =
+  | { state: 'absent' }
+  | { state: 'downloading'; receivedBytes: number; totalBytes: number }
+  | { state: 'ready' }
+  | { state: 'failed'; reason: string }
+
 /** The API the preload script exposes to the renderer as `window.hub`. */
 export interface HubBridge {
   versions: {
@@ -219,6 +229,22 @@ export interface HubBridge {
     rename(id: string, title: string | null): Promise<ProfileDocument>
     /** Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes. */
     propose(id: string, markdown: string, request: string): Promise<ProfileProposal>
+  }
+  voice: {
+    status(): Promise<VoiceStatus>
+    /**
+     * Downloads the speech model once, when it is not on this computer yet, and resolves with where it ended:
+     * `ready`, `absent` when `cancelDownload` stopped it, or `failed`. Progress arrives through `onStatus`.
+     */
+    download(): Promise<VoiceStatus>
+    cancelDownload(): Promise<void>
+    /** Subscribes to status changes; returns the unsubscribe function. */
+    onStatus(listener: (status: VoiceStatus) => void): () => void
+    /**
+     * Turns a recording (16 kHz mono samples, at most two minutes) into text on this computer; rejects when
+     * the model is missing or decoding fails.
+     */
+    transcribe(pcm: Float32Array): Promise<string>
   }
   word: {
     status(): Promise<WordStatus>

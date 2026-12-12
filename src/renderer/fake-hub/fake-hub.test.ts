@@ -15,6 +15,7 @@ describe('fakeHub', () => {
     expect(await hub.library.list()).toEqual({ firstRun: false, catalog: false, components: [] })
     expect(await hub.word.status()).toMatchObject({ available: true, addinRegistered: false })
     expect(await hub.profiles.list()).toEqual([])
+    expect(await hub.voice.status()).toEqual({ state: 'absent' })
   })
 
   it('answers the remaining calls with nothing to do', async () => {
@@ -36,6 +37,7 @@ describe('fakeHub', () => {
       hub.library.uninstall('m'),
       hub.library.check(),
       hub.library.restart(),
+      hub.voice.cancelDownload(),
       hub.word.connect(),
       hub.word.disconnect(),
       hub.provider.getLocal()
@@ -44,6 +46,9 @@ describe('fakeHub', () => {
     expect(hub.provider.onLoginEvent(() => undefined)()).toBeUndefined()
     expect(hub.server.onStatus(() => undefined)()).toBeUndefined()
     expect(hub.library.onChecked(() => undefined)()).toBeUndefined()
+    expect(hub.voice.onStatus(() => undefined)()).toBeUndefined()
+    expect(await hub.voice.download()).toEqual({ state: 'ready' })
+    expect(await hub.voice.transcribe(new Float32Array(1))).toBe('')
   })
 
   it('answers the profile calls with an empty general document', async () => {

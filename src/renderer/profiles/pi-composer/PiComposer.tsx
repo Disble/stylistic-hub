@@ -1,7 +1,11 @@
 import { Button } from '@fluentui/react-components'
 import { Dismiss12Regular } from '@fluentui/react-icons'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useVoiceInput } from '../use-voice-input'
+import { VoiceButton } from '../voice-button'
+import { VoiceStrip } from '../voice-strip'
 import { MAX_HEIGHT, useStyles } from './pi-composer.constants'
+import { insertAtCaret } from './pi-composer.helpers'
 import type { PiComposerProps } from './pi-composer.types'
 
 /** The box where the user types a request to Pi: it grows with the text, Enter sends and Shift+Enter breaks the line. */
@@ -9,7 +13,19 @@ export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiCompose
   const styles = useStyles()
   const [draft, setDraft] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
+  /** Where the caret goes once a transcript is in the box. */
+  const caret = useRef<number>(undefined)
   const empty = draft.trim() === ''
+  // The transcript goes where the caret was when the microphone was pressed, never sent from here.
+  const voice = useVoiceInput({
+    onTranscript: (text) => {
+      const element = box.current
+      const start = element?.selectionStart ?? draft.length
+      const inserted = insertAtCaret(draft, start, element?.selectionEnd ?? start, text)
+      caret.current = inserted.caret
+      setDraft(inserted.value)
+    }
+  })
 
   // The box is as tall as its text, up to MAX_HEIGHT; past that it scrolls.
   useLayoutEffect(() => {
@@ -18,6 +34,14 @@ export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiCompose
     element.style.height = 'auto'
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`
     element.style.overflowY = element.scrollHeight > MAX_HEIGHT ? 'auto' : 'hidden'
+  }, [draft])
+
+  useLayoutEffect(() => {
+    const element = box.current
+    if (caret.current === undefined || !element) return
+    element.focus()
+    element.setSelectionRange(caret.current, caret.current)
+    caret.current = undefined
   }, [draft])
 
   // Choosing "Ask Pi" in the editor brings the user here, ready to say what about it.
@@ -52,6 +76,7 @@ export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiCompose
           />
         </div>
       )}
+      <VoiceStrip input={voice} />
       <div className={styles.row}>
         <textarea
           ref={box}
@@ -68,6 +93,7 @@ export function PiComposer({ disabled, quote, onRemoveQuote, onSend }: PiCompose
             send()
           }}
         />
+        <VoiceButton phase={voice.phase} disabled={disabled} onToggle={voice.toggle} />
         {/* Like the design's, the button stays blue while the box is empty; pressing it then does nothing. */}
         <Button
           type="submit"

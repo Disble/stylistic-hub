@@ -1,6 +1,8 @@
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { BrowserWindow, shell } from 'electron'
 import { safeExternalUrl } from '../../shared/login/external-link'
+import { restrictPermissions } from '../voice'
 
 /** Opens the hub window with an isolated, sandboxed renderer. */
 export function createWindow(): BrowserWindow {
@@ -32,10 +34,16 @@ export function createWindow(): BrowserWindow {
   })
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+  const rendererFile = join(import.meta.dirname, '../renderer/index.html')
+  // Only this page, in this window, may use the microphone, and for audio alone; see restrictPermissions.
+  restrictPermissions(window.webContents.session, {
+    contentsId: window.webContents.id,
+    url: devServerUrl ?? pathToFileURL(rendererFile).href
+  })
   if (devServerUrl) {
     void window.loadURL(devServerUrl)
   } else {
-    void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+    void window.loadFile(rendererFile)
   }
 
   return window

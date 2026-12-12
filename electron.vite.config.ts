@@ -5,7 +5,8 @@ import { mainExternals } from './scripts/build-config/electron-vite'
 export default defineConfig({
   main: {
     build: {
-      rollupOptions: { external: mainExternals }
+      // sherpa-onnx-node is an N-API addon beside its platform DLLs: it loads from node_modules at runtime.
+      rollupOptions: { external: [...mainExternals, 'sherpa-onnx-node'] }
     }
   },
   preload: {

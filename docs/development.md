@@ -54,6 +54,15 @@ The project uses [dharness](https://github.com/Disble/dharness) as its developme
 - **release-server** and **release-hub**: only on a push to `dev` (beta prereleases) or `main` (stable), after the two checks pass. They run `release:server` and `release:hub`; semantic-release decides from the commits whether there is anything to release, pushes the release commit and tag, and creates the GitHub Release (the hub's with its installer). The hub release builds the add-in from `Disble/stylistic-addon`'s `main` and is skipped with a notice while that branch has no `build:hub`.
 - **catalog-entry**: after **release-hub**, writes the released server and hub versions into `catalog/catalog.source.json` on `main` through one pull request per channel: the job merges a beta one and dispatches the Catalog workflow; a stable one waits for review ([signed releases](signed-releases.md#workflows-and-urls)).
 
+## Voice input (Pi)
+
+The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).
+
+- **Where the model lives:** `%APPDATA%/stylistic-hub/voice/models/parakeet-tdt-0.6b-v3-int8-<commit>/` (Electron's `userData`, `src/main/hub-paths/hub-paths.ts`). It downloads once, on first use, after the writer agrees (~670 MB); a failed or cancelled download is deleted. It is never part of the installer. Delete the folder to see the first-use prompt again.
+- **Try it locally:** `bun run dev`, open Profiles, press the microphone in the Pi panel. The first press offers the download. To skip it while developing, copy an already downloaded model folder (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`) into the folder above under the same name; the hub checks sizes on start.
+- **Engine check without the UI:** `bun run build`, then fork `out/main/worker-*.js` from a small Electron main script, post `{ type: 'load', files, numThreads: 2 }` and then `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono `Float32Array` samples; it replies `loaded`, then `text`. Unit tests never load the real model.
+- **Packaging:** `sherpa-onnx-node` and its platform package hold native DLLs, so `electron-builder.yml` unpacks them from the asar (`asarUnpack`) and `electron.vite.config.ts` keeps them external. `THIRD_PARTY_NOTICES.md` (the model's CC-BY-4.0 attribution) is packed beside the app's resources.
+
 ## Layout
 
 ```

@@ -12,4 +12,6 @@ export interface HubPaths {
   caCert: string
   /** The localhost leaf certificate the backend writes, pinned by health checks only. */
   leafCert: string
+  /** The speech models Pi's voice input runs on, one folder each; downloaded on first use, never bundled. */
+  voiceModels: string
 }

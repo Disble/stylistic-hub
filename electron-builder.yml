@@ -15,10 +15,17 @@ files:
   # Word reads the loader from a real path, so it stays outside the asar archive.
   - '!resources/word/**'
   - package.json
+# sherpa-onnx's addon and the DLLs beside it (onnxruntime) must be real files: Windows loads them by path.
+asarUnpack:
+  - node_modules/sherpa-onnx-node/**
+  - node_modules/sherpa-onnx-win-x64/**
 extraResources:
   # The staged Word directory from scripts/stage-word.ts: the loader plus its trigger document.
   - from: out/word
     to: word
+  # The CC-BY-4.0 attribution of the speech model and the notices of the voice engine.
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
 win:
   target:
     - target: nsis
