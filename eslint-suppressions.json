@@ -1,24 +1,4 @@
 {
-  "src/renderer/provider/LoginDialog.tsx": {
-    "dharness/strict-colocation": {
-      "count": 3
-    }
-  },
-  "src/renderer/provider/ProviderCards.tsx": {
-    "dharness/strict-colocation": {
-      "count": 4
-    }
-  },
-  "src/renderer/provider/ProviderScreen.tsx": {
-    "dharness/strict-colocation": {
-      "count": 2
-    }
-  },
-  "src/renderer/provider/login-state.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
-    }
-  },
   "src/renderer/word/WordScreen.tsx": {
     "dharness/strict-colocation": {
       "count": 11

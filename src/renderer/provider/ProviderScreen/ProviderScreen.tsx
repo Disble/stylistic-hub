@@ -1,28 +1,17 @@
-import { makeStyles, MessageBar, MessageBarBody, Text, tokens } from '@fluentui/react-components'
+import { MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LocalModel, ModelSummary, ProviderSummary } from '../../shared/bridge'
-import type { LoginAuthType } from '../../shared/login/login'
-import { LoginDialog } from './LoginDialog'
-import { loginStarted, reduceLogin, type LoginState } from './login-state'
-import { Page } from '../ui/layout'
-import { errorMessage } from '../hub-state'
-import { ApiKeyCard, LocalModelCard, ModelPicker, SubscriptionCard } from './ProviderCards'
-
-/** Griffel classes from the Stylistic theme tokens. */
-const useStyles = makeStyles({
-  options: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-    gap: '12px',
-    alignItems: 'stretch'
-  },
-  privacy: { margin: 0, color: tokens.colorNeutralForeground2 }
-})
-
-/** True when the provider offers this sign-in method. */
-function offers(provider: ProviderSummary, type: LoginAuthType): boolean {
-  return provider.authMethods.some((m) => m.type === type)
-}
+import type { LocalModel, ModelSummary, ProviderSummary } from '../../../shared/bridge'
+import type { LoginAuthType } from '../../../shared/login/login'
+import { errorMessage } from '../../hub-state'
+import { Page } from '../../ui/layout'
+import { ApiKeyCard } from '../api-key-card'
+import { LocalModelCard } from '../local-model-card'
+import { LoginDialog } from '../LoginDialog'
+import { loginStarted, reduceLogin, type LoginState } from '../login-state'
+import { ModelPicker } from '../model-picker'
+import { SubscriptionCard } from '../subscription-card'
+import { useStyles } from './provider-screen.constants'
+import { offers } from './provider-screen.helpers'
 
 /** Sign in to the providers Pi offers and choose the model the corrections use. */
 export function ProviderScreen() {

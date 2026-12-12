@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { LoginEvent } from '../../shared/login/login'
-import { loginStarted, reduceLogin, type LoginState } from './login-state'
+import type { LoginEvent } from '../../../shared/login/login'
+import { loginStarted, reduceLogin } from './login-state'
+import type { LoginState } from './login-state.types'
 
 /** A sign-in that just started. */
 const started: LoginState = loginStarted('l1', 'openai', 'OpenAI')

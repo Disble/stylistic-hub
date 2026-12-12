@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HubBridge, ModelSummary, ProviderSummary } from '../../shared/bridge'
-import type { LoginEvent } from '../../shared/login/login'
-import { fakeHub } from '../fake-hub'
+import type { HubBridge, ModelSummary, ProviderSummary } from '../../../shared/bridge'
+import type { LoginEvent } from '../../../shared/login/login'
+import { fakeHub } from '../../fake-hub'
 import { ProviderScreen } from './ProviderScreen'
 
 /** Providers the fake bridge reports. */
