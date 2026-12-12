@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { LibraryComponent, WordStatus } from '../../shared/bridge'
-import { WORD_MODULE_ID } from '../hub-state'
-import { fakeHub } from '../fake-hub'
+import type { LibraryComponent, WordStatus } from '../../../shared/bridge'
+import { WORD_MODULE_ID } from '../../hub-state'
+import { fakeHub } from '../../fake-hub'
 import { WordScreen } from './WordScreen'
 
 afterEach(cleanup)
