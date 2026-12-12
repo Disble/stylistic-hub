@@ -33,8 +33,8 @@
     "prepare": "lefthook install"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "1.2.0",
-    "@earendil-works/pi-coding-agent": "1.2.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@hono/node-server": "2.1.5",
     "@hono/zod-openapi": "1.6.3",
     "@peculiar/asn1-schema": "2.11.0",
