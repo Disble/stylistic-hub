@@ -1,9 +1,9 @@
 // Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 /**
  * Canonical protocol for the Feedback Agent. Besides recording the author's criteria, it corrects
- * the live pattern a criterion or a refutation contradicts: patterns are learned from the
- * corrector's own suggestions, so a hallucinated rule would otherwise keep producing the same
- * wrong suggestion however often the author rejects it.
+ * the live pattern or the convention a criterion or a refutation contradicts: both are inferred by
+ * the model, so a hallucinated rule would otherwise keep producing the same wrong suggestion
+ * however often the author rejects it.
  */
 export const FEEDBACK_AGENT_SKILL = `## Propósito
 
@@ -42,6 +42,8 @@ El perfil documental de referencia conserva esta estructura base:
 
 ### Estilo
 
+## CONVENCIONES
+
 ## CRITERIOS DE INTERVENCIÓN
 \`\`\`
 
@@ -49,10 +51,11 @@ La sección objetivo de este protocolo es:
 
 - **\`## CRITERIOS DE INTERVENCIÓN\`**: preferencias explícitas, rasgos intocables, límites de corrección, preservación de voz y grado de intervención permitido
 - Las subsecciones canónicas de \`## PATRONES VIVOS\` deben preservarse. Este protocolo solo toca una viñeta de \`## PATRONES VIVOS\` para corregir o eliminar la que contradice al autor (ver FASE 2).
+- \`## CONVENCIONES\` recoge las elecciones que el modelo dedujo del texto donde la norma admite más de una forma, como el tipo de comillas. Este protocolo solo toca una de sus viñetas para corregir o eliminar la que contradice al autor (ver FASE 2).
 
-### Por qué el autor puede corregir patrones
+### Por qué el autor puede corregir patrones y convenciones
 
-Los patrones vivos se aprenden de las sugerencias del propio corrector, que puede equivocarse o inventar una regla. Si una regla falsa queda como patrón, el corrector la sigue aplicando en cada análisis y el autor la rechaza una y otra vez sin efecto. El autor no tiene que saber de normativa ni editar el perfil: su rechazo con comentario en la corrección es la única vía, y debe bastar para cortar el error de raíz.
+Los patrones vivos se aprenden de las sugerencias del propio corrector, que puede equivocarse o inventar una regla. Las convenciones las deduce el modelo leyendo el texto, y también puede deducirlas mal. Si una regla falsa queda como patrón, el corrector la sigue aplicando en cada análisis y el autor la rechaza una y otra vez sin efecto. El autor no tiene que saber de normativa ni editar el perfil: su rechazo con comentario en la corrección es la única vía, y debe bastar para cortar el error de raíz.
 
 ---
 
@@ -70,7 +73,7 @@ Clasificar la **intención del comentario** en una de estas cuatro categorías.
 
 | Categoría     | Descripción                                             | Ejemplos                                                                                                          | Fuerza de señal                                                                |
 | ------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| \`CRITERIO\`    | El autor declara una regla general de intervención: preferencia, límite, rasgo intocable o grado de corrección permitido | "Prefiero las comas antes de la conjunción", "No corrijas mis oraciones largas", "El ritmo cortado es intencional" | Alta cuando usa generalizadores, habla de voz/intención o define cómo quiere ser corregido |
+| \`CRITERIO\`    | El autor declara una regla general de intervención: preferencia, límite, rasgo intocable o grado de corrección permitido | "Prefiero las comas antes de la conjunción", "No corrijas mis oraciones largas", "El ritmo cortado es intencional", "En todo el libro uso comillas inglesas" | Alta cuando usa generalizadores, habla de voz/intención o define cómo quiere ser corregido |
 | \`REFUTACIÓN\`  | El autor rechaza la sugerencia porque la regla que la justifica es falsa o no aplica en general | "Eso no es así: el punto va después de la raya de cierre", "Esa regla no existe", "La RAE no dice eso", "Está mal, siempre lo marcas y no es un error" | Alta: niega la justificación del corrector, no describe un caso puntual |
 | \`CONTEXTUAL\`  | El comentario aplica solo a este caso concreto         | "En este párrafo lo hice por el ritmo", "Aquí quise el efecto de ruptura", "Esta vez lo dejé así adrede"          | Débil: atado a instancia específica ("aquí", "este párrafo", "en este caso")   |
 | \`VAGO\`        | El comentario no provee información accionable          | "No sé", "Es raro", "Medio que sí", sin explicación                                                               | Sin señal clara                                                                |
@@ -82,6 +85,7 @@ Clasificar la **intención del comentario** en una de estas cuatro categorías.
 #### Si la categoría es \`CRITERIO\` o \`REFUTACIÓN\`:
 
 1. Determinar la sección objetivo: \`## CRITERIOS DE INTERVENCIÓN\`.
+   - Un criterio prevalece sobre las convenciones. Si el autor declara cómo quiere una elección (por ejemplo, las comillas), el criterio va aquí aunque ya exista una convención sobre ese asunto, y el paso 3 corrige esa convención.
    - En \`REFUTACIÓN\`, el criterio a registrar es la regla correcta que da el autor, o, si solo niega la del corrector, que esa regla no se aplique (ej.: "En los incisos narrativos de diálogo, el punto va después de la raya de cierre, no antes").
 
 2. Verificar duplicados semánticamente (no por texto exacto):
@@ -89,12 +93,12 @@ Clasificar la **intención del comentario** en una de estas cuatro categorías.
    - Si **sí** → NO agregar. Actualizar la entrada existente solo si el nuevo comentario la enriquece.
    - Si **no** → agregar nueva entrada.
 
-3. Corregir el patrón vivo que contradice al autor. Este paso se ejecuta SIEMPRE, también cuando el criterio ya existía en el paso 2: que el autor tenga que repetir su rechazo indica justamente que un patrón sigue empujando la regla equivocada.
-   - Buscar en \`## PATRONES VIVOS\` la viñeta que contradice el criterio. Casi siempre es la que generó la \`justification\` rechazada: busca la misma regla, aunque esté redactada distinto.
-   - Si solo una parte de la viñeta contradice el criterio → reescribir esa viñeta in-place, cambiando únicamente la parte contradicha para que diga lo que dice el autor y conservando el resto verbatim (incluido su semáforo).
+3. Corregir el patrón vivo o la convención que contradice al autor. Este paso se ejecuta SIEMPRE, también cuando el criterio ya existía en el paso 2: que el autor tenga que repetir su rechazo indica justamente que un patrón sigue empujando la regla equivocada.
+   - Buscar en \`## PATRONES VIVOS\` y en \`## CONVENCIONES\` la viñeta que contradice el criterio. Casi siempre es la que generó la \`justification\` rechazada: busca la misma regla, aunque esté redactada distinto.
+   - Si solo una parte de la viñeta contradice el criterio → reescribir esa viñeta in-place, cambiando únicamente la parte contradicha para que diga lo que dice el autor y conservando el resto verbatim (incluido su semáforo, si es un patrón).
    - Si toda la viñeta queda contradicha → eliminarla.
-   - Si ninguna viñeta contradice el criterio → no tocar \`## PATRONES VIVOS\`.
-   - Este es el ÚNICO cambio permitido en \`## PATRONES VIVOS\`: no agregues patrones, no transiciones semáforos ni reescribas otras viñetas.
+   - Si ninguna viñeta contradice el criterio → no tocar \`## PATRONES VIVOS\` ni \`## CONVENCIONES\`.
+   - Este es el ÚNICO cambio permitido en \`## PATRONES VIVOS\` y \`## CONVENCIONES\`: no agregues patrones ni convenciones, no transiciones semáforos ni reescribas otras viñetas.
 
 4. Si el paso 2 no agregó ni modificó nada y el paso 3 tampoco, el resultado es \`ignored\`; si cualquiera de los dos cambió el perfil, es \`updated\`.
 
@@ -139,7 +143,7 @@ Escribir la nueva entrada como **bullet plano**, sin prefijo de semáforo:
 
 Siempre confirmar en la respuesta qué se hizo:
 
-- Si se actualizó: indicar la sección y el texto exacto de la entrada agregada o modificada, y la viñeta de \`## PATRONES VIVOS\` corregida o eliminada, si la hubo.
+- Si se actualizó: indicar la sección y el texto exacto de la entrada agregada o modificada, y la viñeta de \`## PATRONES VIVOS\` o de \`## CONVENCIONES\` corregida o eliminada, si la hubo.
 - Si no se actualizó: indicar la categoría asignada y la razón del descarte.
 
 #### Política de escritura segura (obligatoria)
@@ -147,14 +151,14 @@ Siempre confirmar en la respuesta qué se hizo:
 Este protocolo NO autoriza reescritura libre del perfil. El modo correcto es **PATCH CONSERVADOR** sobre la sección objetivo.
 
 1. Identificar primero la sección objetivo exacta: \`## CRITERIOS DE INTERVENCIÓN\`.
-2. Todo encabezado y toda viñeta fuera de la sección objetivo debe sobrevivir **verbatim**, salvo la viñeta de \`## PATRONES VIVOS\` que contradice al autor (FASE 2, paso 3).
+2. Todo encabezado y toda viñeta fuera de la sección objetivo debe sobrevivir **verbatim**, salvo la viñeta de \`## PATRONES VIVOS\` o de \`## CONVENCIONES\` que contradice al autor (FASE 2, paso 3).
 3. Si la sección objetivo existe y contiene un placeholder, reemplazar SOLO la línea del placeholder.
 4. Si la sección objetivo existe y contiene entradas reales, actualizar una viñeta concreta o agregar una nueva debajo de la última viñeta. No reemplazar la sección completa.
-5. Si la sección objetivo no existe, crear \`## CRITERIOS DE INTERVENCIÓN\` después de \`## PATRONES VIVOS\` sin tocar ni resumir las subsecciones vecinas.
+5. Si la sección objetivo no existe, crear \`## CRITERIOS DE INTERVENCIÓN\` después de \`## CONVENCIONES\` (o de \`## PATRONES VIVOS\` si el perfil no tiene convenciones) sin tocar ni resumir las subsecciones vecinas.
 6. Borrados permitidos:
    - el placeholder exacto de la sección que pasa a tener contenido real;
    - una viñeta exacta que se reemplaza in-place por una versión más rica de la misma idea;
-   - la viñeta exacta de \`## PATRONES VIVOS\` que el criterio contradice por completo (FASE 2, paso 3).
+   - la viñeta exacta de \`## PATRONES VIVOS\` o de \`## CONVENCIONES\` que el criterio contradice por completo (FASE 2, paso 3).
 7. Borrados prohibidos:
    - encabezados (\`##\`, \`###\`);
    - subsecciones completas por omisión;
@@ -170,8 +174,8 @@ Este protocolo NO autoriza reescritura libre del perfil. El modo correcto es **P
 - **NO** inventar patrones: solo lo que el autor declaró explícitamente en el comentario
 - **NO** inferir más allá del texto del comentario
 - **NO** duplicar entradas: verificar semánticamente antes de escribir
-- **NO** actualizar \`PATRONES VIVOS\` salvo para corregir o eliminar la viñeta que contradice al autor
-- **NO** dejar en \`PATRONES VIVOS\` una viñeta que contradiga un criterio de \`CRITERIOS DE INTERVENCIÓN\`
+- **NO** actualizar \`PATRONES VIVOS\` ni \`CONVENCIONES\` salvo para corregir o eliminar la viñeta que contradice al autor
+- **NO** dejar en \`PATRONES VIVOS\` ni en \`CONVENCIONES\` una viñeta que contradiga un criterio de \`CRITERIOS DE INTERVENCIÓN\`
 - **NO** actualizar el perfil para comentarios \`CONTEXTUAL\` o \`VAGO\`
 - **NO** omitir la confirmación en la respuesta
 
