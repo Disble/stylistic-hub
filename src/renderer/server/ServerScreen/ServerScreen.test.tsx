@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ServerStatus } from '../../shared/bridge'
-import { fakeHub, RUNNING } from '../fake-hub'
+import type { ServerStatus } from '../../../shared/bridge'
+import { fakeHub, RUNNING } from '../../fake-hub'
 import { ServerScreen } from './ServerScreen'
 
 afterEach(cleanup)

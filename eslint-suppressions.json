@@ -1,9 +1,4 @@
 {
-  "src/renderer/home/HomeScreen.tsx": {
-    "dharness/strict-colocation": {
-      "count": 13
-    }
-  },
   "src/renderer/library/LibraryScreen.tsx": {
     "dharness/strict-colocation": {
       "count": 15
@@ -27,11 +22,6 @@
   "src/renderer/provider/login-state.ts": {
     "dharness/strict-colocation": {
       "count": 1
-    }
-  },
-  "src/renderer/server/ServerScreen.tsx": {
-    "dharness/strict-colocation": {
-      "count": 7
     }
   },
   "src/renderer/word/WordScreen.tsx": {
