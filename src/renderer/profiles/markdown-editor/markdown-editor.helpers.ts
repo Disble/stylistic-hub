@@ -13,6 +13,7 @@ import {
   setPreview
 } from '../editor-state'
 import type { EditorPreview } from '../editor-state'
+import { findBar } from '../find-bar'
 import { livePreview } from '../live-preview/live-preview'
 import { sourcePreview } from '../source-preview'
 import { ACTION_HEIGHT } from '../selection-action'
@@ -142,13 +143,14 @@ export function modeExtension(mode: 'live' | 'source'): Extension {
   return mode === 'live' ? livePreview() : sourceExtensions()
 }
 
-/** The editor state: Markdown with undo and the theme, reporting the user's edits and every change of what is selected. */
+/** The editor state: Markdown with undo, find and the theme, reporting the user's edits and every change of what is selected. */
 export function createEditorState({ text, mode, label, report, selected }: EditorStateOptions): EditorState {
   return EditorState.create({
     doc: text,
     extensions: [
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
+      findBar(),
       markdown(),
       EditorView.lineWrapping,
       editorTheme(),
