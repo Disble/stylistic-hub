@@ -1,9 +1,4 @@
 {
-  "src/renderer/library/LibraryScreen.tsx": {
-    "dharness/strict-colocation": {
-      "count": 15
-    }
-  },
   "src/renderer/provider/LoginDialog.tsx": {
     "dharness/strict-colocation": {
       "count": 3
