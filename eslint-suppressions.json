@@ -1,9 +1,4 @@
 {
-  "src/renderer/StepList.tsx": {
-    "dharness/strict-colocation": {
-      "count": 2
-    }
-  },
   "src/renderer/home/HomeScreen.tsx": {
     "dharness/strict-colocation": {
       "count": 13
@@ -12,11 +7,6 @@
   "src/renderer/library/LibraryScreen.tsx": {
     "dharness/strict-colocation": {
       "count": 15
-    }
-  },
-  "src/renderer/main.tsx": {
-    "dharness/strict-colocation": {
-      "count": 1
     }
   },
   "src/renderer/provider/LoginDialog.tsx": {
@@ -42,16 +32,6 @@
   "src/renderer/server/ServerScreen.tsx": {
     "dharness/strict-colocation": {
       "count": 7
-    }
-  },
-  "src/renderer/theme.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
-    }
-  },
-  "src/renderer/ui/layout.tsx": {
-    "dharness/strict-colocation": {
-      "count": 2
     }
   },
   "src/renderer/word/WordScreen.tsx": {
