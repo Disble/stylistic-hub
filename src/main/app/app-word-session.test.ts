@@ -59,7 +59,7 @@ vi.mock('electron', () => ({
     setLoginItemSettings: hub.login
   },
   BrowserWindow: class {
-    webContents = { send: vi.fn(), setWindowOpenHandler: vi.fn() }
+    webContents = { id: 1, session: {}, send: vi.fn(), setWindowOpenHandler: vi.fn() }
     once = vi.fn()
     on = vi.fn()
     loadFile = vi.fn()
@@ -72,7 +72,8 @@ vi.mock('electron', () => ({
     setContextMenu = vi.fn()
     on = vi.fn()
   },
-  shell: {}
+  shell: {},
+  utilityProcess: { fork: vi.fn() }
 }))
 vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token' }))
 vi.mock('../backend-host', () => ({ BUILT_IN_ENTRY: 'entry.js', createBackend: () => hub.backend }))
@@ -86,6 +87,15 @@ vi.mock('../local-model', () => ({ createLocalModel: () => ({}) }))
 vi.mock('../ipc-provider', () => ({ registerProviderIpc: vi.fn() }))
 vi.mock('../ipc-screens', () => ({ registerScreenIpc: hub.registerScreens }))
 vi.mock('../library', () => ({ createLibrary: () => ({}) }))
+vi.mock('../voice', () => ({
+  createTranscriber: () => ({ stop: vi.fn() }),
+  createVoiceModel: () => ({ files: vi.fn() }),
+  restrictPermissions: vi.fn(),
+  registerVoiceIpc: vi.fn(),
+  IDLE_MS: 1,
+  PARAKEET_MANIFEST: {}
+}))
+vi.mock('../voice/worker-path.constants', () => ({ VOICE_WORKER_ENTRY: 'voice-worker.js' }))
 vi.mock('../updates/channels', () => ({ channelControls: () => ({}) }))
 vi.mock('../updates/schedule', () => ({ startUpdateChecks: () => ({ engine: {}, check: vi.fn() }) }))
 vi.mock('../updates/self-update-electron', () => ({ startSelfUpdate: () => ({ status: () => undefined }) }))

@@ -91,6 +91,31 @@
           "path": "src/main/updates/__tests__/",
           "tier": "infrastructure",
           "reason": "Signed and zip test fixtures and the fake fetch, imported only by the update engine's tests"
+        },
+        {
+          "path": "src/main/voice/permissions/",
+          "tier": "core",
+          "reason": "The microphone permission boundary: a miss lets another page, window or media kind record the writer"
+        },
+        {
+          "path": "src/main/voice/model/",
+          "tier": "core",
+          "reason": "Downloads and verifies the speech model fed to the native recognizer: a miss runs an unverified or partial file"
+        },
+        {
+          "path": "src/main/voice/worker.ts",
+          "tier": "infrastructure",
+          "reason": "Entry of the voice utility process: one call, exercised by launching the app"
+        },
+        {
+          "path": "src/main/voice/worker-path.constants.ts",
+          "tier": "infrastructure",
+          "reason": "Build-time path of the voice worker bundle for utilityProcess.fork"
+        },
+        {
+          "path": "src/main/voice/worker/sherpa/",
+          "tier": "infrastructure",
+          "reason": "Binds the sherpa-onnx native addon to the model's files; needs the real model, so it is exercised by the manual smoke run"
         }
       ]
     },
@@ -109,6 +134,11 @@
           "path": "src/renderer/fake-hub/",
           "tier": "infrastructure",
           "reason": "Test double of window.hub, imported only by renderer tests"
+        },
+        {
+          "path": "src/renderer/profiles/voice-capture/voice-capture.ts",
+          "tier": "infrastructure",
+          "reason": "getUserMedia and the audio worklet, which jsdom-like test environments do not implement; its sample handling lives in voice-capture.helpers.ts"
         }
       ]
     },

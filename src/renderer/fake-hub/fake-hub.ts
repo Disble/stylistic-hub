@@ -55,6 +55,14 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       propose: async (_id, markdown) => ({ markdown, summary: '' }),
       ...overrides.profiles
     },
+    voice: {
+      status: async () => ({ state: 'absent' }),
+      download: async () => ({ state: 'ready' }),
+      cancelDownload: async () => undefined,
+      onStatus: () => () => undefined,
+      transcribe: async () => '',
+      ...overrides.voice
+    },
     word: {
       status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),
       connect: async () => undefined,

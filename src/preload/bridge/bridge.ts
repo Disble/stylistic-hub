@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { HubBridge, ServerStatus } from '../../shared/bridge'
+import type { HubBridge, ServerStatus, VoiceStatus } from '../../shared/bridge'
 import type { LoginEvent } from '../../shared/login/login'
+import { subscribe } from './bridge.helpers'
 
 /** Builds the renderer-facing API, which the preload exposes as `window.hub`. */
 export function createHubBridge(): HubBridge {
@@ -22,11 +23,7 @@ export function createHubBridge(): HubBridge {
       answerPrompt: (loginId, promptId, value) =>
         ipcRenderer.invoke('hub:login:answer', loginId, promptId, value),
       cancelLogin: (loginId) => ipcRenderer.invoke('hub:login:cancel', loginId),
-      onLoginEvent: (listener) => {
-        const handler = (_event: unknown, event: LoginEvent) => listener(event)
-        ipcRenderer.on('hub:login-event', handler)
-        return () => void ipcRenderer.removeListener('hub:login-event', handler)
-      }
+      onLoginEvent: (listener) => subscribe<LoginEvent>('hub:login-event', listener)
     },
     server: {
       status: () => ipcRenderer.invoke('hub:server:status'),
@@ -35,11 +32,7 @@ export function createHubBridge(): HubBridge {
       channels: () => ipcRenderer.invoke('hub:server:channels'),
       setChannel: (target, channel) => ipcRenderer.invoke('hub:server:set-channel', target, channel),
       exportDiagnostics: () => ipcRenderer.invoke('hub:server:export-diagnostics'),
-      onStatus: (listener) => {
-        const handler = (_event: unknown, status: ServerStatus) => listener(status)
-        ipcRenderer.on('hub:server-status', handler)
-        return () => void ipcRenderer.removeListener('hub:server-status', handler)
-      }
+      onStatus: (listener) => subscribe<ServerStatus>('hub:server-status', listener)
     },
     library: {
       list: () => ipcRenderer.invoke('hub:library:list'),
@@ -60,6 +53,13 @@ export function createHubBridge(): HubBridge {
         ipcRenderer.invoke('hub:profiles:save', id, markdown, expectedUpdatedAt),
       rename: (id, title) => ipcRenderer.invoke('hub:profiles:rename', id, title),
       propose: (id, markdown, request) => ipcRenderer.invoke('hub:profiles:propose', id, markdown, request)
+    },
+    voice: {
+      status: () => ipcRenderer.invoke('hub:voice:status'),
+      download: () => ipcRenderer.invoke('hub:voice:download'),
+      cancelDownload: () => ipcRenderer.invoke('hub:voice:cancel-download'),
+      transcribe: (pcm) => ipcRenderer.invoke('hub:voice:transcribe', pcm),
+      onStatus: (listener) => subscribe<VoiceStatus>('hub:voice-status', listener)
     },
     word: {
       status: () => ipcRenderer.invoke('hub:word:status'),

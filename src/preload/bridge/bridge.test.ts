@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 /** The `electron` stand-in: what the preload exposed and every IPC invoke it made. */
 const electron = vi.hoisted(() => ({
   exposed: new Map<string, unknown>(),
-  invoked: [] as unknown[][]
+  invoked: [] as unknown[][],
+  /** The listeners on each event channel, as `ipcRenderer.on` registered them. */
+  listeners: new Map<string, ((...args: unknown[]) => void)[]>()
 }))
 
 vi.mock('electron', () => ({
@@ -12,8 +14,13 @@ vi.mock('electron', () => ({
     invoke: async (...args: unknown[]) => {
       electron.invoked.push(args)
     },
-    on: () => undefined,
-    removeListener: () => undefined
+    on: (channel: string, listener: (...args: unknown[]) => void) =>
+      electron.listeners.set(channel, [...(electron.listeners.get(channel) ?? []), listener]),
+    removeListener: (channel: string, listener: (...args: unknown[]) => void) =>
+      electron.listeners.set(
+        channel,
+        (electron.listeners.get(channel) ?? []).filter((registered) => registered !== listener)
+      )
   }
 }))
 
@@ -39,9 +46,65 @@ describe('preload bridge', () => {
     ])
   })
 
+  it('exposes the voice area on its own channels and streams the model status until unsubscribed', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+    const pcm = new Float32Array([0.25])
+
+    await hub.voice.status()
+    await hub.voice.download()
+    await hub.voice.cancelDownload()
+    await hub.voice.transcribe(pcm)
+    const seen: unknown[] = []
+    const unsubscribe = hub.voice.onStatus((status) => seen.push(status))
+    const [listener] = electron.listeners.get('hub:voice-status') ?? []
+    listener?.({}, { state: 'ready' })
+    unsubscribe()
+
+    expect(electron.invoked).toEqual([
+      ['hub:voice:status'],
+      ['hub:voice:download'],
+      ['hub:voice:cancel-download'],
+      ['hub:voice:transcribe', pcm]
+    ])
+    expect(seen).toEqual([{ state: 'ready' }])
+    expect(electron.listeners.get('hub:voice-status')).toEqual([])
+  })
+
+  it('passes listeners only the payload, and unsubscribes with the identical handler', () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    const seen: unknown[] = []
+    const subscriptions = [
+      ['hub:login-event', hub.provider.onLoginEvent, { type: 'done' }],
+      ['hub:server-status', hub.server.onStatus, { state: 'running' }],
+      ['hub:voice-status', hub.voice.onStatus, { state: 'ready' }]
+    ] as const
+
+    for (const [channel, subscribe, payload] of subscriptions) {
+      const unsubscribe = (subscribe as (listener: (value: unknown) => void) => () => void)((value) =>
+        seen.push(value)
+      )
+      const [handler] = electron.listeners.get(channel) ?? []
+      handler?.({ sender: 'ignored' }, payload)
+      unsubscribe()
+
+      expect(seen.at(-1)).toBe(payload)
+      expect(electron.listeners.get(channel)).toEqual([])
+    }
+    expect(seen).toHaveLength(3)
+  })
+
   it('keeps the existing areas', () => {
     const hub = electron.exposed.get('hub') as HubBridge
 
-    expect(Object.keys(hub).sort()).toEqual(['library', 'profiles', 'provider', 'server', 'versions', 'word'])
+    expect(Object.keys(hub).sort()).toEqual([
+      'library',
+      'profiles',
+      'provider',
+      'server',
+      'versions',
+      'voice',
+      'word'
+    ])
   })
 })
