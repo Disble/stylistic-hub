@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.4.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.3.0...server-v1.4.0-beta.1) (2026-12-12)
+
+### Features
+
+* **hub:** show what Pi is doing, send it images and render its Markdown ([e302fb9](https://github.com/Disble/stylistic-hub/commit/e302fb979690c30f5182f0daf6dab6703a20e4da))
+
 ## [server-v1.3.0](https://github.com/Disble/stylistic-hub/compare/server-v1.2.1...server-v1.3.0) (2026-12-12)
 
 ### Features
