@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.4.0-beta.3](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0-beta.2...server-v1.4.0-beta.3) (2026-12-12)
+
+### Features
+
+* **server:** ask providers for their fast tier when the user turns it on ([92da9db](https://github.com/Disble/stylistic-hub/commit/92da9db35c318e732b1430b34a208f302b16e16b))
+
 ## [server-v1.4.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0-beta.1...server-v1.4.0-beta.2) (2026-12-12)
 
 ### Features
