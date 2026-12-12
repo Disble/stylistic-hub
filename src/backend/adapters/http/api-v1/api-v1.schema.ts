@@ -46,6 +46,19 @@ const ChunkSchema = z
   })
   .openapi('Chunk')
 
+/** What a running part is doing: which correction pass, and which section of it. */
+const ProgressSchema = z
+  .object({
+    pass: z.enum(['instructions', 'correction']).openapi({
+      description:
+        '`instructions` is the pass guided by the user’s preferences; `correction` is the correct-text pass.'
+    }),
+    section: z.enum(['reading', 'writing', 'checking']).openapi({
+      description: 'What the model is doing in that pass, from its own streaming signals.'
+    })
+  })
+  .openapi('AnalysisProgress')
+
 /** An analysis and every chunk's state; poll it until `status` is no longer `running`. */
 export const AnalysisSchema = z
   .object({
@@ -53,7 +66,14 @@ export const AnalysisSchema = z
     documentId: z.string(),
     status: z.enum(['running', 'completed', 'partial', 'failed', 'canceled']),
     chunks: z.array(ChunkSchema),
-    profile: z.enum(['pending', 'updated', 'unchanged', 'failed']),
+    profile: z.enum(['pending', 'updated', 'unchanged', 'failed']).openapi({
+      description:
+        'What became of the document’s style profile. It updates after the analysis settles, so it stays `pending` for a while once `status` is no longer `running`.'
+    }),
+    progress: ProgressSchema.nullable().optional().openapi({
+      description:
+        'Where a running analysis is, for display only: the least advanced running part. `null` when no part is running; absent in older hubs.'
+    }),
     createdAt: z.string(),
     finishedAt: z.string().optional()
   })

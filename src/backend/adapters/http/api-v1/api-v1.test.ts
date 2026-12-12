@@ -32,7 +32,7 @@ describe('API v1', { timeout: 30_000 }, () => {
   })
 
   it('analyzes a document: 202, then the suggestions under hub ids and the profile updated once', async () => {
-    const { send, settle } = await setup()
+    const { send, settleProfile: settle } = await setup()
 
     const started = await send('POST', `/documents/${DOC}/analyses`, {
       genre: 'narrativa-literaria',
@@ -74,7 +74,7 @@ describe('API v1', { timeout: 30_000 }, () => {
   })
 
   it('reports a provider failure on its chunk, with the provider message', async () => {
-    const { send, settle } = await setup({ fail: 'Huérfana' })
+    const { send, settleProfile: settle } = await setup({ fail: 'Huérfana' })
 
     const { id } = (await (
       await send('POST', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK] })
@@ -87,6 +87,29 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect((analysis['chunks'] as { error: string }[])[0]?.error).toBe(
       'The model request failed: 400 {"type":"MissingSessionID"}'
     )
+  })
+
+  it('settles the analysis before its profile, and reports the live progress of a running one', async () => {
+    const { send, settle, settleProfile, release } = await setup({
+      hold: true,
+      correctionProgress: [{ type: 'thinking-start' }, { type: 'writing' }, { type: 'checking' }]
+    })
+    const started = await send('POST', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK] })
+    const { id, progress: first } = (await started.json()) as { id: string; progress: unknown }
+    expect(first).toBeNull()
+
+    let running: Record<string, unknown> = {}
+    for (let i = 0; i < 100 && !running['progress']; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      running = (await (await send('GET', `/analyses/${id}`)).json()) as Record<string, unknown>
+    }
+    expect(running).toMatchObject({ status: 'running', profile: 'pending' })
+    expect(running['progress']).toEqual({ pass: 'correction', section: 'checking' })
+
+    release()
+    const settled = await settle(`/analyses/${id}`)
+    expect(settled).toMatchObject({ status: 'completed', progress: null })
+    expect(await settleProfile(`/analyses/${id}`)).toMatchObject({ profile: 'updated', progress: null })
   })
 
   it('refuses to analyze without a model, with a no_model problem', async () => {

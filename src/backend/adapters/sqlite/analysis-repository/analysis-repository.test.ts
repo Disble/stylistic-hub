@@ -242,4 +242,47 @@ describe('SqliteAnalysisRepository', () => {
     ])
     db.close()
   })
+
+  it('exposes the least advanced running part as progress, and only while the analysis runs', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 2 }] })
+    expect(analyses.get('a1')?.progress).toBeNull()
+
+    analyses.setProgress('a1', '0', 0, { pass: 'correction', section: 'writing' })
+    analyses.setProgress('a1', '0', 1, { pass: 'instructions', section: 'checking' })
+    expect(analyses.get('a1')?.progress).toEqual({ pass: 'instructions', section: 'checking' })
+
+    analyses.clearProgress('a1', '0', 1)
+    expect(analyses.get('a1')?.progress).toEqual({ pass: 'correction', section: 'writing' })
+
+    analyses.finish('a1')
+    expect(analyses.get('a1')?.progress).toBeNull()
+    db.close()
+  })
+
+  it.each([
+    ['canceled', (a: SqliteAnalysisRepository) => a.cancel('a1')],
+    ['failed', (a: SqliteAnalysisRepository) => a.fail('a1', 'The hub stopped')]
+  ])('drops the progress of an analysis that is %s', (_status, end) => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.setProgress('a1', '0', 0, { pass: 'correction', section: 'reading' })
+
+    end(analyses)
+
+    expect(analyses.get('a1')?.progress).toBeNull()
+    db.close()
+  })
+
+  it('takes the profile outcome after the analysis finished, but never once it is canceled', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.completePart('a1', '0', 0, [FIX], 0)
+    analyses.finish('a1')
+
+    analyses.setProfile('a1', 'updated')
+
+    expect(analyses.get('a1')).toMatchObject({ status: 'completed', profile: 'updated' })
+    db.close()
+  })
 })

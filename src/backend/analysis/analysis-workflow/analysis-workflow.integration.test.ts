@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
 import { openDatabase } from '../../adapters/sqlite/database'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
-import type { LlmPort, StructuredCallInput } from '../../ports/llm'
+import type { LlmPort, LlmProgress, StructuredCallInput } from '../../ports/llm'
 import type { Step, WorkflowBody } from '../../ports/workflow-engine'
 import { INITIAL_STYLE_PROFILE } from '../../profile/document-context'
 import { createProfileUpdater } from '../../profile/profile-updater'
@@ -19,6 +19,7 @@ import {
   updateProfileWorkflow,
   type AnalysisInput
 } from './index'
+import type { Analysis } from '../analysis'
 import { messageOf } from '../errors'
 import { DOCUMENT_PROFILE_AGENT_INSTRUCTIONS } from '../prompts/document-profile-agent.prompt'
 import { STYLISTIC_AGENT_INSTRUCTIONS } from '../prompts/stylistic-agent.prompt'
@@ -87,13 +88,16 @@ function setup({
   profile = INITIAL_STYLE_PROFILE,
   fail,
   failProfile = false,
-  profileAnswer = '# Perfil actualizado'
+  profileAnswer = '# Perfil actualizado',
+  progress = []
 }: {
   instructions?: string
   profile?: string
   fail?: string
   failProfile?: boolean
   profileAnswer?: string
+  /** What the model reports while it answers each correction call. */
+  progress?: LlmProgress[]
 } = {}) {
   const documents = new SqliteDocumentRepository(db)
   documents.resolve({ documentKey: DOC })
@@ -101,11 +105,20 @@ function setup({
   const analyses = new SqliteAnalysisRepository(db)
   const steps: string[] = []
   const calls: StructuredCallInput<unknown>[] = []
+  /** The analysis as the API would read it each time the model starts or reports, and when the profile call starts. */
+  const seen: Analysis['progress'][] = []
+  let atProfile: Analysis | undefined
   const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
     calls.push(input)
     if (input.schema === updateDocumentStyleProfileResultSchema) {
+      atProfile = analyses.get('a1')
       if (failProfile) throw new Error('The model request failed: 529 overloaded')
       return { profileMarkdown: profileAnswer, changeSummary: 'Añadido un patrón.' }
+    }
+    seen.push(analyses.get('a1')?.progress)
+    for (const event of progress) {
+      input.onProgress?.(event)
+      seen.push(analyses.get('a1')?.progress)
     }
     if (fail && input.prompt.includes(fail)) throw new Error('The model request failed: 400 bad request')
     return input.schema.parse(correctionFor(input.prompt))
@@ -147,7 +160,7 @@ function setup({
     })
     return analyses.get('a1')
   }
-  return { run, steps, calls, documents, analyses, bodies, step }
+  return { run, steps, calls, documents, analyses, bodies, step, seen, profileSeen: () => atProfile }
 }
 
 describe('analysis workflows', () => {
@@ -171,9 +184,81 @@ describe('analysis workflows', () => {
       'preference-guided-correction',
       'correct-text',
       'save',
-      'update-profile',
-      'finish'
+      'finish',
+      'update-profile'
     ])
+  })
+
+  it('settles the analysis before it updates the profile, which then reports its outcome', async () => {
+    const { run, profileSeen } = setup()
+
+    const analysis = await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(profileSeen()).toMatchObject({ status: 'completed', profile: 'pending' })
+    expect(profileSeen()?.finishedAt).toBeDefined()
+    expect(analysis).toMatchObject({ status: 'completed', profile: 'updated' })
+  })
+
+  it('settles a partial analysis before the profile update too', async () => {
+    const { run, profileSeen } = setup({ fail: 'Otro texto.' })
+
+    await run([
+      { id: '0', parts: ['Ayer fuistes al mercado.'] },
+      { id: '1', parts: ['Otro texto.'] }
+    ])
+
+    expect(profileSeen()).toMatchObject({ status: 'partial', profile: 'pending' })
+  })
+
+  it('reports where each pass is as the model works, and nothing once the analysis settles', async () => {
+    const { run, seen } = setup({
+      instructions: 'Prefiero comillas angulares.',
+      progress: [
+        { type: 'thinking-start' },
+        { type: 'thinking-delta', text: 'hm' },
+        { type: 'writing' },
+        { type: 'checking' }
+      ]
+    })
+
+    const analysis = await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    const pass = (name: 'instructions' | 'correction') => (section: 'reading' | 'writing' | 'checking') => ({
+      pass: name,
+      section
+    })
+    const [first, second] = [pass('instructions'), pass('correction')]
+    // Reading when the call starts, since some providers send no thinking events.
+    expect(seen).toEqual([
+      first('reading'),
+      first('reading'),
+      first('reading'),
+      first('writing'),
+      first('checking'),
+      second('reading'),
+      second('reading'),
+      second('reading'),
+      second('writing'),
+      second('checking')
+    ])
+    expect(analysis?.progress).toBeNull()
+  })
+
+  it('reports reading as soon as a call starts, with a provider that sends no events', async () => {
+    const { run, seen } = setup()
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(seen).toEqual([{ pass: 'correction', section: 'reading' }])
+  })
+
+  it('forgets the progress of a part that failed', async () => {
+    const { run, analyses } = setup({ fail: 'Ayer' })
+
+    const analysis = await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(analysis?.status).toBe('failed')
+    expect(analyses.get('a1')?.progress).toBeNull()
   })
 
   it('updates the profile once for the whole analysis, from every part', async () => {

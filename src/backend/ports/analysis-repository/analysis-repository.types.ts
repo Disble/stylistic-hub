@@ -1,4 +1,4 @@
-import type { Analysis, ProfileStatus, Suggestion } from '../../analysis/analysis'
+import type { Analysis, AnalysisProgress, ProfileStatus, Suggestion } from '../../analysis/analysis'
 import type { WorkflowSuggestion } from '../../analysis/schemas'
 
 /** A new analysis: its chunks in the add-in's order, each with the number of parts the hub runs. */
@@ -19,7 +19,8 @@ export interface StoredSuggestion {
 /**
  * The hub's record of each analysis, written by the workflow steps and read by the API. Once an
  * analysis is canceled or finished, writes to it are ignored, so a step that ends late changes
- * nothing.
+ * nothing; the profile outcome is the exception, as the profile updates after the analysis finished,
+ * and only a canceled analysis refuses it.
  */
 export interface AnalysisRepository {
   create(analysis: NewAnalysis): Analysis
@@ -36,7 +37,12 @@ export interface AnalysisRepository {
     suggestions: WorkflowSuggestion[],
     dropped: number
   ): void
+  /** Records where a part is now, for the live progress of a running analysis; kept in memory only. */
+  setProgress(id: string, chunkId: string, part: number, progress: AnalysisProgress): void
+  /** Forgets a part's progress once it saved or failed. */
+  clearProgress(id: string, chunkId: string, part: number): void
   failChunk(id: string, chunkId: string, error: string): void
+  /** Records what became of the profile; ignored once the analysis is canceled. */
   setProfile(id: string, status: ProfileStatus): void
   /** Settles the analysis from its chunks: completed, partial or failed. */
   finish(id: string): Analysis

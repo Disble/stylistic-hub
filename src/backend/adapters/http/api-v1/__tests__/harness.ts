@@ -83,7 +83,8 @@ export function useApiV1() {
    * The API over the real services, repositories and OpenWorkflow engine; only the model is fake.
    * A prompt containing `fail` makes the model fail as a provider does; `progress` is what the model reports
    * while it works on a profile proposal, and `hang` makes that call wait until its signal aborts, `throws` makes it fail with that error, and
-   * `images: false` is a model that does not read images.
+   * `images: false` is a model that does not read images. `correctionProgress` is what the model reports while it
+   * corrects a part, and `hold` keeps that call waiting until `release()`, so a test can read the live progress.
    */
   async function setup({
     model = FLASH,
@@ -91,7 +92,9 @@ export function useApiV1() {
     progress = [],
     hang = false,
     throws,
-    images = true
+    images = true,
+    correctionProgress = [],
+    hold = false
   }: {
     model?: ChosenModel | null
     fail?: string
@@ -99,6 +102,8 @@ export function useApiV1() {
     hang?: boolean
     throws?: Error
     images?: boolean
+    correctionProgress?: LlmProgress[]
+    hold?: boolean
   } = {}) {
     const documents = new SqliteDocumentRepository(db)
     const analyses = new SqliteAnalysisRepository(db)
@@ -108,6 +113,9 @@ export function useApiV1() {
     const calls: StructuredCallInput<unknown>[] = []
     /** One entry for each model call that was abandoned through its signal. */
     const aborted: boolean[] = []
+    /** Lets the held correction calls answer. */
+    let release: () => void = () => {}
+    const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined
     const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
       calls.push(input)
       if (fail && input.prompt.includes(fail))
@@ -128,6 +136,8 @@ export function useApiV1() {
           profileMarkdown: '# Perfil con voseo'
         }
       }
+      for (const event of correctionProgress) input.onProgress?.(event)
+      await held
       return input.schema.parse({
         suggestions: [
           {
@@ -198,9 +208,30 @@ export function useApiV1() {
       }
       throw new Error(`${path} did not settle`)
     }
+    /** Settles the analysis, then waits for its profile update, which runs after it. */
+    const settleProfile = async (path: string) => {
+      const analysis = await settle(path)
+      for (let i = 0; i < 300 && analysis['profile'] === 'pending'; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        Object.assign(analysis, await (await send('GET', path)).json())
+      }
+      return analysis
+    }
     /** The `document` table as stored, to prove a request wrote nothing. */
     const documentRows = () => db.prepare('SELECT * FROM document ORDER BY document_key').all()
-    return { api, send, settle, reported, documents, calls, aborted, profile, documentRows }
+    return {
+      api,
+      send,
+      settle,
+      settleProfile,
+      release,
+      reported,
+      documents,
+      calls,
+      aborted,
+      profile,
+      documentRows
+    }
   }
 
   return setup
