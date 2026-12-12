@@ -1,5 +1,12 @@
 # Local server changelog
 
+## [server-v1.4.0-beta.4](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0-beta.3...server-v1.4.0-beta.4) (2026-12-12)
+
+### Features
+
+* **analysis:** carry the conventions a text keeps into the profile update ([d55e608](https://github.com/Disble/stylistic-hub/commit/d55e608a4fc9acb3ad952a889d0751d6f48331cf))
+* **prompts:** keep a text consistent with the conventions its profile learns ([e9759c5](https://github.com/Disble/stylistic-hub/commit/e9759c51d271e52c7da3dd6bb3505deeb3aa348b))
+
 ## [server-v1.4.0-beta.3](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0-beta.2...server-v1.4.0-beta.3) (2026-12-12)
 
 ### Features
