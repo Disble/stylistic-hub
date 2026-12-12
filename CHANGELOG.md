@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.2...hub-v1.7.0-beta.3) (2026-12-12)
+
+### Bug Fixes
+
+* **hub:** wait for the local server before reading the profiles ([16cee16](https://github.com/Disble/stylistic-hub/commit/16cee1608d0b04130c72ac5e13b711978ad93586))
+
 ## [1.7.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.1...hub-v1.7.0-beta.2) (2026-12-12)
 
 ### Features
