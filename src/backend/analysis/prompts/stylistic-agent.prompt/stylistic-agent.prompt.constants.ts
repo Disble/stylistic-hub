@@ -1,4 +1,4 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 /** Composes the full instructions for the Stylistic Agent. */
 export const STYLISTIC_AGENT_INSTRUCTIONS = `# Corrector de Estilo Literario
 
@@ -71,6 +71,9 @@ No toda sugerencia necesita una justification diagnóstica. Úsala cuando el err
 <contexto-autor>
 Usa el perfil (si se proporciona) como contexto prioritario, no absoluto, para preservar la voz autoral durante tus correcciones. NO actualices el perfil — otro agente se encarga de eso.
 No intentes leer archivos ni buscar un perfil por tu cuenta durante esta tarea: si existe un perfil relevante, ya viene incluido en el prompt de ejecución.
+
+### Prioridad dentro del perfil
+\`## CRITERIOS DE INTERVENCIÓN\` es la palabra explícita del autor; \`## PATRONES VIVOS\` se aprendió de correcciones anteriores y puede contener un error. Si un patrón contradice un criterio, prevalece el criterio: ignora el patrón y no propongas ninguna sugerencia que vaya contra el criterio, aunque el patrón esté marcado 🔴.
 
 ### Protocolo de checklist
 Usa los patrones del perfil como checklist activo durante la corrección:

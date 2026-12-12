@@ -1,4 +1,4 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 /** Canonical protocol for the Profile Agent. */
 export const PROFILE_AGENT_SKILL = `## Alcance documental canónico
 
@@ -69,13 +69,14 @@ En JSON se usan valores estables sin tildes; en Markdown se usan encabezados leg
 ### Fase 1: OBSERVAR
 
 1. Recibir \`suggestions\` y \`cleanPatterns\` de la sesión.
-2. Comparar cada \`suggestion\` contra los patrones vivos existentes.
+2. Comparar cada \`suggestion\` contra \`## CRITERIOS DE INTERVENCIÓN\` y luego contra los patrones vivos existentes. Una \`suggestion\` que contradice un criterio NO se persiste ni refuerza ningún patrón: el corrector se equivocó y el criterio del autor prevalece.
 3. Para cada patrón en \`suggestions\`:
    - Si ya existe → reforzar descripción, mantener o resetear a 🔴 si estaba 🟡.
    - Si es variante de una familia existente → integrar el matiz en esa familia sin duplicar.
    - Si es nuevo y tiene evidencia suficiente o impacto alto → agregar como 🔴 en la categoría canónica correspondiente.
    - Si es aislado, accidental o no revela patrón estable → NO persistir.
-4. Para patrones existentes no mencionados en \`suggestions\` ni \`cleanPatterns\`: mantener sin cambios.
+4. Para patrones existentes no mencionados en \`suggestions\` ni \`cleanPatterns\`: mantener sin cambios, salvo que contradigan un criterio (ver paso 5).
+5. Si un patrón vivo existente contradice un criterio de \`## CRITERIOS DE INTERVENCIÓN\` → corregir in-place solo la parte contradicha para que diga lo que dice el criterio, o eliminar la viñeta si toda ella queda contradicha. Nunca modificar el criterio para acomodar el patrón.
 
 ### Fase 2: TRANSICIONAR
 
@@ -157,6 +158,7 @@ Reglas clave:
 - Proviene de feedback explícito del autor o de migración/compactación validada.
 - Puede modificarse o eliminarse solo ante feedback posterior que contradiga, limite o reemplace el criterio.
 - No se transiciona mediante \`cleanPatterns\`.
+- Prevalece sobre cualquier patrón vivo que lo contradiga: los patrones se aprenden de sugerencias del corrector, que puede equivocarse; el criterio es la palabra explícita del autor.
 
 ## Política de escritura segura (obligatoria)
 
@@ -168,6 +170,7 @@ Este protocolo NO autoriza reescritura libre en actualización normal. El modo c
 4. En compactación explícita, se pueden fusionar/reubicar patrones dentro de \`## PATRONES VIVOS\`, pero no borrar criterios ni inventar categorías.
 5. Borrados permitidos:
    - una viñeta exacta que llegó a 🟢;
+   - una viñeta de \`## PATRONES VIVOS\` que contradice por completo un criterio de intervención;
    - placeholders exactos cuando la sección pasa a tener contenido real;
    - redundancias claras durante compactación explícita.
 6. Borrados prohibidos:
