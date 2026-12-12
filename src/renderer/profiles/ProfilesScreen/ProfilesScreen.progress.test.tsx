@@ -49,10 +49,11 @@ function stages() {
 describe('ProfilesScreen: what Pi is doing', () => {
   it('moves through the stages Pi reports and keeps the finished ones, with how long each took', async () => {
     const gate = await openWithGate()
+    // Freeze the clock before the request starts, so the first stage's time is only the 400 ms below.
+    vi.useFakeTimers({ now: Date.now() })
     ask('Quita lo repetido')
     expect(screen.getByRole('status').textContent).toContain('Reading the profile…')
 
-    vi.useFakeTimers({ now: Date.now() })
     act(() => {
       vi.advanceTimersByTime(400)
       gate.report({ type: 'stage', stage: 'waiting' })
