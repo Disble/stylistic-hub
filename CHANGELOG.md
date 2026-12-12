@@ -1,5 +1,15 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.7](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.6...hub-v1.7.0-beta.7) (2026-12-12)
+
+### Features
+
+* **analysis:** carry the conventions a text keeps into the profile update ([d55e608](https://github.com/Disble/stylistic-hub/commit/d55e608a4fc9acb3ad952a889d0751d6f48331cf))
+* **hub:** adopt the new brand logo ([8fbf225](https://github.com/Disble/stylistic-hub/commit/8fbf225ac71e9537513deb5c2717226cf96df548))
+* **hub:** let the user turn on fast mode on the provider screen ([bf6eaa5](https://github.com/Disble/stylistic-hub/commit/bf6eaa5feb591e1c5c55702b2010dd1f325a5a9d))
+* **prompts:** keep a text consistent with the conventions its profile learns ([e9759c5](https://github.com/Disble/stylistic-hub/commit/e9759c51d271e52c7da3dd6bb3505deeb3aa348b))
+* **server:** ask providers for their fast tier when the user turns it on ([92da9db](https://github.com/Disble/stylistic-hub/commit/92da9db35c318e732b1430b34a208f302b16e16b))
+
 ## [1.7.0-beta.6](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.5...hub-v1.7.0-beta.6) (2026-12-12)
 
 ### Features
