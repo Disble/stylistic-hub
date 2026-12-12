@@ -39,9 +39,10 @@ export function useEditorView({
 
   useEffect(() => {
     if (!host.current) return undefined
+    // The text the find bar selects as it steps through the matches is not a selection to ask about.
     const offer = (editor: EditorView) =>
       setAnchor(
-        latest.current.quoting && card.current
+        latest.current.quoting && card.current && !editor.dom.querySelector('.cm-find input:focus')
           ? quoteAnchor(editor, card.current.getBoundingClientRect(), latest.current.removed)
           : undefined
       )
