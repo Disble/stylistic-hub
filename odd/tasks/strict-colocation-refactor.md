@@ -67,3 +67,7 @@ Branch `refactor/strict-colocation` from `feature/profiles-section` (it needs th
   - `ecb3c12`: the profile conflict test waits for CodeMirror's analysis mark.
   - One `word-session` spawn test timed out once at 20 s; the retry passed.
 - **L10** (commits): built in the temp worktree `../stylistic-hub-worktrees/colocation`, area by area, each through the full hook. The renderer is split into 5 commits because dharness received 168 staged paths in one command line, past the Windows limit.
+- **L11** (review and verification):
+  - Native review: `assess` over `7d32043..HEAD` (escalated, item 5) returned `review_due` high_risk; START stopped with `lens_context_budget_exceeded`, so no review authority exists for this range.
+  - Independent verifier (item 5, release and signing scripts in `c7a7611`): a differential run of every entry script, old (`ecb3c12`) against new, with frozen time and throwaway keys. All scripts matched byte for byte except `build-server.ts`, whose header comment had swallowed the `node:child_process` import (`bun run build:server` failed with "execFileSync is not defined"). Fixed in `70e3a1b`; `bun run build:server` exits 0.
+  - Gap: `tsconfig.node.json` does not include `scripts/`, so no typecheck covers them. Adding it now reports 6 errors that also exist on the base (`catalog-entry` types, missing `yazl` types); left as a follow-up.
