@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.3.0](https://github.com/Disble/stylistic-hub/compare/server-v1.2.1...server-v1.3.0) (2026-12-12)
+
+### Features
+
+* **api:** list, edit, rename and propose document profiles ([81cdc1d](https://github.com/Disble/stylistic-hub/commit/81cdc1dc46a6e61d43d417bb252889f5ed777b1f))
+
 ## [server-v1.3.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.2.1...server-v1.3.0-beta.1) (2026-12-12)
 
 ### Features
