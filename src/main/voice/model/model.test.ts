@@ -281,6 +281,37 @@ describe('createVoiceModel', () => {
     }
   })
 
+  it('refuses redirects that look pinned but are not, fetching nothing from them', async () => {
+    const targets = [
+      'https://cdn.test:8443/blobs/a',
+      'https://cdn.test/blobs/../secret',
+      'http://cdn.test/blobs/a',
+      'https://cdn.test.evil.example/blobs/a',
+      'file:///C:/Windows/win.ini'
+    ]
+    for (const target of targets) {
+      const fetch = vi.fn(async () => new Response(null, { status: 302, headers: { location: target } }))
+      const result = await createVoiceModel({ root, manifest: MANIFEST, fetch }).download()
+
+      expect(result).toMatchObject({ state: 'failed' })
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect((fetch.mock.calls as unknown[][]).map((call) => String(call[0]))).not.toContain(target)
+      expect(readdirSync(root)).toEqual([])
+    }
+  })
+
+  it('fails when a body is one byte longer than the pinned size', async () => {
+    const longer = Buffer.concat([BODIES['encoder.int8.onnx'], Buffer.from('x')])
+    const model = createVoiceModel({
+      root,
+      manifest: MANIFEST,
+      fetch: serverOf({ ...BODIES, 'encoder.int8.onnx': longer })
+    })
+
+    expect(await model.download()).toMatchObject({ state: 'failed' })
+    expect(readdirSync(root)).toEqual([])
+  })
+
   it('fails on a redirect with no location, on too many redirects and on an empty body', async () => {
     const noWhere = vi.fn(async () => new Response(null, { status: 302 }))
     expect(await createVoiceModel({ root, manifest: MANIFEST, fetch: noWhere }).download()).toMatchObject({

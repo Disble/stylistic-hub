@@ -73,6 +73,31 @@ describe('registerVoiceIpc', () => {
     expect(transcriber.transcribe).toHaveBeenCalledTimes(1)
   })
 
+  it('rejects every typed array and buffer that is not Float32 samples, and a fake with a length', async () => {
+    const { model, transcriber } = services()
+    registerVoiceIpc({ model, transcriber }, () => undefined)
+
+    for (const bad of [
+      new Float64Array(4),
+      new Int16Array(4),
+      new Uint8Array(4),
+      new ArrayBuffer(16),
+      Buffer.alloc(16),
+      { length: 3 }
+    ]) {
+      await expect(invoke('hub:voice:transcribe', bad)).rejects.toThrow('Float32Array')
+    }
+    expect(transcriber.transcribe).not.toHaveBeenCalled()
+  })
+
+  it('accepts exactly the longest recording and rejects one sample more', async () => {
+    const { model, transcriber } = services()
+    registerVoiceIpc({ model, transcriber }, () => undefined)
+
+    expect(await invoke('hub:voice:transcribe', new Float32Array(1_936_000))).toBe('hello')
+    await expect(invoke('hub:voice:transcribe', new Float32Array(1_936_001))).rejects.toThrow('longer')
+  })
+
   it('rejects anything that is not a recording, and one longer than a recording can be', async () => {
     const { model, transcriber } = services()
     registerVoiceIpc({ model, transcriber }, () => undefined)

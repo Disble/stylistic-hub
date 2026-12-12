@@ -71,6 +71,29 @@ describe('preload bridge', () => {
     expect(electron.listeners.get('hub:voice-status')).toEqual([])
   })
 
+  it('passes listeners only the payload, and unsubscribes with the identical handler', () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    const seen: unknown[] = []
+    const subscriptions = [
+      ['hub:login-event', hub.provider.onLoginEvent, { type: 'done' }],
+      ['hub:server-status', hub.server.onStatus, { state: 'running' }],
+      ['hub:voice-status', hub.voice.onStatus, { state: 'ready' }]
+    ] as const
+
+    for (const [channel, subscribe, payload] of subscriptions) {
+      const unsubscribe = (subscribe as (listener: (value: unknown) => void) => () => void)((value) =>
+        seen.push(value)
+      )
+      const [handler] = electron.listeners.get(channel) ?? []
+      handler?.({ sender: 'ignored' }, payload)
+      unsubscribe()
+
+      expect(seen.at(-1)).toBe(payload)
+      expect(electron.listeners.get(channel)).toEqual([])
+    }
+    expect(seen).toHaveLength(3)
+  })
+
   it('keeps the existing areas', () => {
     const hub = electron.exposed.get('hub') as HubBridge
 

@@ -97,6 +97,45 @@ describe('restrictPermissions', () => {
     }
   })
 
+  it('denies every permission kind other than media from the own page, in the check', () => {
+    const hub = install(PACKAGED)
+    const own: PermissionDetails = { requestingUrl: PACKAGED.url, isMainFrame: true, mediaType: 'audio' }
+
+    for (const kind of [
+      'clipboard-read',
+      'notifications',
+      'midi',
+      'openExternal',
+      'display-capture',
+      'geolocation'
+    ]) {
+      expect(hub.checks(3, kind, own)).toBe(false)
+    }
+  })
+
+  it('denies a check from a subframe, with no frame information, or with no URL', () => {
+    const hub = install(PACKAGED)
+
+    expect(
+      hub.checks(3, 'media', { requestingUrl: PACKAGED.url, isMainFrame: false, mediaType: 'audio' })
+    ).toBe(false)
+    expect(hub.checks(3, 'media', { requestingUrl: PACKAGED.url, mediaType: 'audio' })).toBe(false)
+    expect(hub.checks(3, 'media', { isMainFrame: true, mediaType: 'audio' })).toBe(false)
+  })
+
+  it('denies look-alike origins of the dev server', () => {
+    const hub = install(DEV)
+
+    for (const requestingUrl of [
+      'http://localhost:5173@evil.example/',
+      'https://localhost:5173/',
+      'http://localhost.evil.example:5173/'
+    ]) {
+      expect(hub.checks(3, 'media', { requestingUrl, isMainFrame: true, mediaType: 'audio' })).toBe(false)
+      expect(hub.asks(3, 'media', { requestingUrl, isMainFrame: true, mediaTypes: ['audio'] })).toBe(false)
+    }
+  })
+
   it('answers the permission checks the same way: audio for the hub window only', () => {
     const hub = install(PACKAGED)
     const audio: PermissionDetails = { requestingUrl: PACKAGED.url, isMainFrame: true, mediaType: 'audio' }
