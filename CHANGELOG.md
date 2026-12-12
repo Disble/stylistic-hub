@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.1...hub-v1.7.0-beta.2) (2026-12-12)
+
+### Features
+
+* **hub:** talk to Pi with the microphone, transcribed on this computer ([e6cb40d](https://github.com/Disble/stylistic-hub/commit/e6cb40dc577e88943b83d14045990ad2aad1a19a))
+
 ## [1.7.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.6.0...hub-v1.7.0-beta.1) (2026-12-12)
 
 ### Features
