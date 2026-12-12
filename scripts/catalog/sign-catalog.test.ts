@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { catalogSchema } from '../../src/shared/signing/documents'
 import { verifyCatalog } from '../../src/shared/signing/verify'
 import { createKeyList, entryFor, generateKey } from '../keys/key-list'
-import { signCatalog, type CatalogSource } from './sign-catalog'
+import { signCatalog } from './sign-catalog'
+import type { CatalogSource } from './sign-catalog/sign-catalog.types'
 
 /** A catalog source with one entry. */
 const SOURCE: CatalogSource = {

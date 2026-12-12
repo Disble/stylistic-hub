@@ -25,7 +25,7 @@ Delivery strategy: `ask-on-risk`; forecast well over 400 authored lines, so publ
 | T4 | S1, S2, S6, S7 , S8 | delegated with T5–T6 as one unit (parallel with T1) | done | the feat(hub) screen commit |
 | T5 | S3 , S8 | delegated (with T4) | done | the feat(hub) screen commit |
 | T6 | S5 , S8 | delegated (with T4) | done | the feat(hub) screen commit |
-| T7 | S7 | add-in team session | pending | — |
+| T7 | S7 | add-in team session | done in stylistic-addon, not committed there yet (L19) | — |
 
 - **T0** gates: preview plugin with `strict-colocation` (`file:` the dharness-eslint-plugin worktree; swap to the published version before pushing), project layer in `eslint.config.js`, legacy violations suppressed (117 files, 561).
 - **T1** backend API: list documents (id, title, genre, updatedAt); `PUT` profile with the `updatedAt` the editor loaded, answering 409 when an analysis wrote in between, serialized through `profile-updater.ts`; `PUT` title (hub-set title kept over Word's); optional `title` on the analysis request. Docs `docs/api.md`.
@@ -69,3 +69,7 @@ Delivery strategy: `ask-on-risk`; forecast well over 400 authored lines, so publ
 - **L18** (commits and review): the work landed as four commits, each passing the full pre-commit hook in its own tree: `6a811e8` build (gates); `81cdc1d` feat(api) (T1, T2, the verifier's probes as regression tests, and `resolve` returning the hub title); `932691f` feat(hub) bridge (T3); and the screen (T4–T6).
   - **Native review:** RDD is on. The assessment is high (item 1, escalated), so review is due. START refused with `lens_context_budget_exceeded` for 24792d1..HEAD and again for the backend commit alone, because the module moves make that commit too large; no review authority was created. Native review is unavailable for this feature as committed. The high-risk item is covered by the independent verifier (L17).
   - **Gate incident:** react-doctor@latest failed with a corrupt bunx cache (`oxlint/dist/index.js` missing locally, although the published 1.81.0 tarball has it). Clearing that one cache folder fixed it.
+- **L19** (2026-12-12, T7, add-in session report): the add-in sends the Word file name without its extension (user's choice: "Chapter 3.docx" is sent as `title: "Chapter 3"`), cut to 255 characters.
+  - Gate: it reads `version` from `GET /status` and sends `title` only at or above `HUB_ANALYSIS_TITLE_MIN_VERSION = "1.3.0"` (`src/adapters/hub/HubAnalysisAdapter.constants.ts` in stylistic-addon). A lower version, a pre-release such as `1.3.0-beta.1`, an unreadable version or an unsaved document leaves `title` out, and the analysis starts as before.
+  - Its tests go through `HubAnalysisAdapter.startAnalysis` (a 1.3.0 hub gets `{ genre, title, chunks }`, a 1.2.1 hub gets no `title`); its suite (864), typecheck and lint pass. Its `docs/api-contract.md` documents the field.
+  - Pending: confirm the server version of the first release with this field and update that constant; check `GET /documents/{id}` returns the title against a live hub. The add-in changes are uncommitted; delivery is the user's decision.

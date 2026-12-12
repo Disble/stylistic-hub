@@ -15,9 +15,6 @@ import type { CheckReport, UpdateEngine } from './engine'
 import { HUB_ID } from './install'
 import { createSelfUpdate, type SelfUpdate } from './self-update'
 
-/** electron-updater's singleton for this platform (NsisUpdater on Windows). */
-const { autoUpdater } = electronUpdater
-
 /**
  * Starts the self-update of a hub running `currentVersion`; `onStatus` hears each change of its status. Returns the
  * report handler, the status, the restart into a downloaded update and a stop function.
@@ -36,6 +33,8 @@ export function startSelfUpdate({
   onReport: (report: CheckReport, engine: UpdateEngine) => Promise<void>
   stop: () => void
 } & Pick<SelfUpdate, 'status' | 'restart'> {
+  /** electron-updater's singleton for this platform (NsisUpdater on Windows). */
+  const { autoUpdater } = electronUpdater
   const configFile = join(userData, 'components', HUB_ID, 'app-update.yml')
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true

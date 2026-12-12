@@ -8,15 +8,9 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { catalogSchema, type Catalog, type Envelope } from '../../src/shared/signing/documents'
 import { keyFromEnv, signEnvelope } from '../keys/key-list'
-
-/** `catalog/catalog.source.json`: the catalog without what signing stamps. */
-export type CatalogSource = Omit<Catalog, 'serial' | 'expires'>
-
-/** The schema of the catalog source. */
-const catalogSourceSchema = catalogSchema.omit({ serial: true, expires: true })
-
-/** How long a signed catalog stays valid; the daily job re-signs it long before. */
-const VALID_DAYS = 14
+import { VALID_DAYS } from './sign-catalog/sign-catalog.constants'
+import { catalogSourceSchema } from './sign-catalog/sign-catalog.schema'
+import type { CatalogSource } from './sign-catalog/sign-catalog.types'
 
 /** The catalog for `source` as signed at `now`, and its signature envelope. */
 export function signCatalog(

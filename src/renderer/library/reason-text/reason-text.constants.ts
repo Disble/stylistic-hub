@@ -1,0 +1,25 @@
+/** Why something happened, in plain words, for the reasons the update engine records; any other reason as it is. */
+export const REASONS: Record<string, string> = {
+  health_check_failed: 'it did not start correctly',
+  network: 'the download failed',
+  invalid_document: 'its files did not pass the signature check',
+  binding_mismatch: 'its files did not match the catalog',
+  revoked_key: 'its signing key was revoked',
+  no_catalog: 'the catalog could not be read',
+  no_hub_entry: 'the catalog does not list this hub',
+  crash_loop: 'it kept crashing',
+  bad_signature: 'its signature did not verify',
+  unknown_key: 'it was signed by a key the hub does not know',
+  wrong_role: 'it was signed by a key that may not sign it',
+  writes_since_upgrade_lost: 'the changes made since the upgrade were lost, and the hub restored a backup',
+  wrong_scope: 'its signing key may not publish it',
+  sha256_mismatch: 'the download was damaged',
+  size_mismatch: 'the download was incomplete',
+  bad_zip: 'the download was damaged',
+  symlink: 'its package was refused as unsafe',
+  reserved_name: 'its package was refused as unsafe',
+  too_large: 'its package was too large',
+  already_installed: 'it is already installed',
+  not_newer: 'it is not newer than the installed version',
+  already_served: 'that version is already running'
+}

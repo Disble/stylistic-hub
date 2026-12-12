@@ -13,9 +13,6 @@ export default [
   // dharness:eslint-layer begin — rewritten by `dharness sync`; edits here are lost.
   ...dharnessLayer({ plugin: dharnessPlugin }),
   // dharness:eslint-layer end
-  // dharness's strict-colocation and folder-ownership are errors here (split modules are published by an
-  // index.ts barrel). Violations older than them are listed in eslint-suppressions.json until the refactor
-  // removes them; a new or touched file must pass with no suppression left.
   {
     ignores: [
       'out/**',

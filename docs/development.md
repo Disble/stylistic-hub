@@ -60,10 +60,12 @@ The project uses [dharness](https://github.com/Disble/dharness) as its developme
 src/
   main/       # Electron main process: window, tray, supervisor (desktop shell); index.ts only re-exports app.ts
   preload/    # contextBridge API exposed to the renderer as window.hub
-  renderer/   # React + Fluent UI v9 screens (Home, Word, Server, Provider); main.tsx is the entry
+  renderer/   # React + Fluent UI v9 screens (Home, Word, Server, Provider, Library, Profiles); main.tsx is the entry
   backend/    # local server in a utilityProcess; hexagonal, see architecture.md
   shared/     # types shared across processes
 ```
+
+Every module follows dharness strict-colocation, which ESLint enforces with no suppression baseline: a module file holds only its exported functions and classes, and its types, constants, schemas and helpers live in role files beside it (`x.types.ts`, `x.constants.ts`, `x.schema.ts`, `x.helpers.ts`). A split module lives in its own folder `x/` with its tests, and its `index.ts` only re-exports, so importers keep `./x`. An entry script keeps its path and calls one exported function; its role files sit in a sibling folder named after it.
 
 ## Pinned toolchain
 

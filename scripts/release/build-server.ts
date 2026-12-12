@@ -5,12 +5,15 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { SERVER_DIR } from './build-server/build-server.constants'
 
-/** Where vite wrote the server bundle. */
-const SERVER_DIR = 'out/server'
+/** Installs the production dependencies beside the bundled server, from the hub's lockfile. */
+export function buildServer(): void {
+  for (const file of ['package.json', 'bun.lock']) copyFileSync(file, join(SERVER_DIR, file))
+  execFileSync('bun', ['install', '--production', '--frozen-lockfile', '--ignore-scripts'], {
+    cwd: SERVER_DIR,
+    stdio: 'inherit'
+  })
+}
 
-for (const file of ['package.json', 'bun.lock']) copyFileSync(file, join(SERVER_DIR, file))
-execFileSync('bun', ['install', '--production', '--frozen-lockfile', '--ignore-scripts'], {
-  cwd: SERVER_DIR,
-  stdio: 'inherit'
-})
+buildServer()

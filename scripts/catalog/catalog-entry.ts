@@ -8,13 +8,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { format, resolveConfig } from 'prettier'
 import { catalogSchema, componentSchema, type Component } from '../../src/shared/signing/documents'
-import type { CatalogSource } from './sign-catalog'
-
-/** One entry of the catalog source. */
-type Entry = CatalogSource['components'][number]
-
-/** The files every release carries beside its artifact. */
-const SIGNED_FILES = new Set(['component.json', 'component.json.sig'])
+import { SIGNED_FILES } from './catalog-entry/catalog-entry.constants'
+import type { Entry } from './catalog-entry/catalog-entry.types'
+import type { CatalogSource } from './sign-catalog/sign-catalog.types'
 
 /**
  * The catalog entry of the release at `release` (its download folder URL) with `assets`: the sha256 and size its

@@ -2,12 +2,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 
-/** Mount point declared in index.html. */
-const root = document.getElementById('root')
-if (!root) throw new Error('Missing #root element')
+/** Mounts the app on the `#root` element declared in index.html. */
+export function mount(): void {
+  const root = document.getElementById('root')
+  if (!root) throw new Error('Missing #root element')
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-)
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  )
+}
+
+mount()

@@ -3,7 +3,7 @@ import { check, resolveConfig } from 'prettier'
 import { describe, expect, it } from 'vitest'
 import type { Component } from '../../src/shared/signing/documents'
 import { catalogEntry, formatSource, upsertEntry } from './catalog-entry'
-import type { CatalogSource } from './sign-catalog'
+import type { CatalogSource } from './sign-catalog/sign-catalog.types'
 
 /** The release folder of the hub 1.1.1-beta.2. */
 const RELEASE = 'https://github.com/Disble/stylistic-hub/releases/download/hub-v1.1.1-beta.2/'

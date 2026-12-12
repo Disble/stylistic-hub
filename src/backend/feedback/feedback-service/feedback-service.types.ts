@@ -1,0 +1,22 @@
+import type { AnalysisRepository } from '../../ports/analysis-repository'
+import type { FeedbackRepository } from '../../ports/feedback-repository'
+import type { WorkflowEngine } from '../../ports/workflow-engine'
+import type { Feedback } from '../feedback'
+import type { createFeedbackService } from './feedback-service'
+
+/** What the feedback service needs. */
+export interface FeedbackServiceDeps {
+  analyses: AnalysisRepository
+  feedback: FeedbackRepository
+  engine: WorkflowEngine
+}
+
+/** The author's verdict on a suggestion, as the add-in sends it. */
+export interface FeedbackRequest {
+  suggestionId: string
+  action: Feedback['action']
+  comment?: string | undefined
+}
+
+/** The feedback service as the API sees it. */
+export type FeedbackService = ReturnType<typeof createFeedbackService>
