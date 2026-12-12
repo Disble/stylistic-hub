@@ -1,33 +1,33 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 import type { StylisticWorkflowInput, StylisticWorkflowOutput } from '../../schemas'
 import { SUGGESTION_TYPES_SECTION } from '../prompt-sections'
 import { buildAuthorProfileSection, buildPromptIntroduction } from '../stylistic-correction-prompt'
-import { buildPreviousCorrectionSection } from './correct-text.prompt.helpers'
+import { buildPreviousCorrectionSection, buildUserPreferencesSection } from './correct-text.prompt.helpers'
 
 /**
  * Builds the correction prompt from workflow input while keeping the genre-
- * specific editorial framing in one place.
+ * specific editorial framing in one place. The user's explicit preferences go in too: the
+ * preference pass only finds what they point at, so without them this correction could undo them.
  */
 export function buildPrompt(
   input: StylisticWorkflowInput,
   authorProfile?: string | null,
-  previousCorrection?: StylisticWorkflowOutput | null
+  previousCorrection?: StylisticWorkflowOutput | null,
+  correctionInstructions?: string | null
 ) {
   const promptIntroduction = buildPromptIntroduction(input.genero)
   const authorProfileSection = buildAuthorProfileSection(authorProfile)
-  const correctionInstruction =
-    'Aplica correccion ortotipografica y de estilo integrada respetando la voz autoral y usando el perfil provisto solo si aparece en este prompt.'
   const previousCorrectionSection = buildPreviousCorrectionSection(previousCorrection)
+  const userPreferencesSection = buildUserPreferencesSection(correctionInstructions)
 
   return `${promptIntroduction}<contrato>
-${correctionInstruction}
-No leas archivos ni busques perfiles por tu cuenta durante esta tarea.
-Usa las instrucciones del agente como protocolo canónico y este prompt solo como payload de ejecución.
+Aplica una corrección ortotipográfica y de estilo integrada que respete la voz del autor.
+Tus instrucciones de agente son el protocolo; este prompt solo trae lo que hay que corregir.
 </contrato>
 
 ${SUGGESTION_TYPES_SECTION}
 
-${previousCorrectionSection ? `${previousCorrectionSection}\n\n` : ''}${authorProfileSection}
+${userPreferencesSection ? `${userPreferencesSection}\n\n` : ''}${previousCorrectionSection ? `${previousCorrectionSection}\n\n` : ''}${authorProfileSection}
 
 <genero>
 ${input.genero}
@@ -38,6 +38,6 @@ ${input.text}
 </texto-corregir>
 
 <respuesta-final>
-Devuelve únicamente la salida estructurada solicitada por el workflow.
+Devuelve únicamente la salida estructurada solicitada.
 </respuesta-final>`
 }

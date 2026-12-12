@@ -59,7 +59,7 @@ flowchart LR
 4. **Run:** an OpenWorkflow run splits each chunk into parts that fit one model call, analyzes the parts in parallel as child workflows (each a forced structured call through Pi to the chosen provider), drops suggestions whose anchor is not in their context, stores the rest in the read model, and updates the document's style profile once.
 5. **Poll:** the add-in polls `GET /api/v1/analyses/{id}` until the analysis is `completed`, `partial`, `failed` or `canceled`; a provider's error arrives in the failed chunk's `error`, not as an HTTP error.
 6. **Apply:** the task pane locates each suggestion's anchor in the document and applies it as a track change or a comment, which the user then accepts or rejects.
-7. **Learn:** each accept or reject is sent to `POST /api/v1/feedback`, which updates the profile in the background for the next analysis.
+7. **Learn:** each accept or reject is sent to `POST /api/v1/feedback`, which updates the profile in the background for the next analysis. The profile's live patterns are learned from the model's own suggestions, so they can hold a rule the model made up; the author's criteria, which only the author's comments write, prevail over them. A rejection whose comment states a criterion or says the corrector's rule is wrong also corrects or removes the live pattern that contradicts it, so the author fixes a wrong rule from Word without opening the hub or knowing the norm behind it.
 
 The request and response shapes live in [API v1](api.md); what an add-in build must provide lives in the [add-in contract](addin-contract.md).
 

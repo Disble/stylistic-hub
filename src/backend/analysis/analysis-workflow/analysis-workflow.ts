@@ -64,8 +64,10 @@ export function analyzePartWorkflow({
       return correct(buildPreferenceGuidedCorrectionPrompt(request, profile, instructions))
     })
 
-    const output = await step.run('correct-text', () =>
-      correct(buildPrompt(request, profile, previousCorrection))
+    // The instructions are read again here, not returned by the preference step: a run persisted
+    // before this change replays that step's stored output, whose shape must stay the same.
+    const output = await step.run('correct-text', async () =>
+      correct(buildPrompt(request, profile, previousCorrection, await correctionInstructions()))
     )
 
     return step.run('save', async () => {
