@@ -59,7 +59,7 @@ vi.mock('electron', () => ({
     setLoginItemSettings: hub.login
   },
   BrowserWindow: class {
-    webContents = { id: 1, session: {}, send: vi.fn(), setWindowOpenHandler: vi.fn() }
+    webContents = { id: 1, session: {}, send: vi.fn(), on: vi.fn(), setWindowOpenHandler: vi.fn() }
     once = vi.fn()
     on = vi.fn()
     loadFile = vi.fn()
