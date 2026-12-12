@@ -19,4 +19,18 @@ describe('agent instructions', () => {
     )
     expect(STYLISTIC_AGENT_INSTRUCTIONS).not.toContain('si la frase se sostiene, era un inciso')
   })
+
+  it('has the corrector keep the profile conventions and report the ones it observes', () => {
+    expect(STYLISTIC_AGENT_INSTRUCTIONS).toContain('## CONVENCIONES')
+    expect(STYLISTIC_AGENT_INSTRUCTIONS).toContain('Reporta en conventions')
+    expect(STYLISTIC_AGENT_INSTRUCTIONS).toContain('Un error que se repite va a suggestions')
+  })
+
+  it.each([
+    ['profile agent', PROFILE_AGENT_SKILL],
+    ['feedback agent', FEEDBACK_AGENT_SKILL]
+  ])('the %s knows the conventions section and that criteria prevail over it', (_, text) => {
+    expect(text).toContain('## CONVENCIONES')
+    expect(text).toMatch(/criterio[^.]*prevalece|prevalece el criterio/i)
+  })
 })

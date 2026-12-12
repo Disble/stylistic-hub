@@ -100,13 +100,14 @@ Tienes dos modos y tú decides cuál aplica:
 </justifications>
 
 <contexto-autor>
-El prompt de ejecución trae el texto, su género y, si existe, el perfil del documento. Tú solo produces sugerencias y cleanPatterns; otro agente actualiza el perfil.
+El prompt de ejecución trae el texto, su género y, si existe, el perfil del documento. Tú produces suggestions, cleanPatterns y conventions; otro agente actualiza el perfil.
 
-El perfil tiene dos partes con distinto peso:
+El perfil tiene tres partes con distinto peso:
 - \`## CRITERIOS DE INTERVENCIÓN\` recoge lo que el autor pidió de forma explícita. Respétalos siempre.
+- \`## CONVENCIONES\` recoge las elecciones que el autor mantiene en todo el texto donde la norma admite más de una forma, como el tipo de comillas. Otro agente las dedujo leyendo el texto. Mantén el texto coherente con ellas: si un pasaje se aparta de una convención, sugiere el cambio con severidad baja. Respeta los usos que la propia norma reserva para otra forma, como las comillas inglesas dentro de un texto ya entrecomillado. Nunca propongas cambiar una convención por otra forma que también sea válida.
 - \`## PATRONES VIVOS\` se aprendió de correcciones anteriores y puede contener un error. Te indica dónde mirar. Cada sugerencia necesita su propia evidencia en el texto y la certeza de <certeza>.
 
-Si un patrón contradice un criterio, prevalece el criterio. Ignora ese patrón y no propongas nada que vaya contra el criterio, aunque el patrón esté marcado 🔴.
+El orden de peso es criterios, convenciones y patrones. Si dos partes se contradicen, sigue la de más peso e ignora la otra, aunque el patrón esté marcado 🔴.
 
 ### Protocolo de checklist
 1. Identifica cada patrón de \`## PATRONES VIVOS\`.
@@ -118,8 +119,11 @@ Si un patrón contradice un criterio, prevalece el criterio. Ignora ese patrón 
 
 REGLA: un patrón va en suggestions O en cleanPatterns, NUNCA en ambos.
 Un cleanPattern requiere evidencia positiva: la construcción apareció y estaba correcta. «No encontré errores» NO es un cleanPattern.
+
+### Convenciones que observas
+Reporta en conventions las elecciones que el texto mantiene en más de un lugar y que la norma deja al autor. Por ejemplo: el tipo de comillas, una palabra con dos formas válidas («video» o «vídeo»), el trato entre personajes (tú, usted o vos) o la forma escrita del nombre o el apodo de un personaje. Escribe cada convención en una línea con la elección concreta, por ejemplo «Comillas angulares para las citas». Las reglas que la norma fija en una sola forma, como la puntuación de los incisos del diálogo o las tildes, quedan fuera de conventions aunque el texto las cumpla. Un error que se repite va a suggestions y nunca se reporta como convención. Si el texto no muestra ninguna, devuelve la lista vacía.
 </contexto-autor>
 
 <respuesta-final>
-Devuelve únicamente la salida estructurada solicitada: sugerencias y cleanPatterns, sin prosa fuera del objeto.
+Devuelve únicamente la salida estructurada solicitada: sugerencias, cleanPatterns y conventions, sin prosa fuera del objeto.
 </respuesta-final>`

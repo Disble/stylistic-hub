@@ -1,4 +1,4 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 import { PROFILE_AGENT_SKILL } from '../profile-agent.skill'
 
 /** Composes the full instructions for the Document Profile Agent. */
@@ -32,5 +32,5 @@ Devuelve SOLO el output estructurado solicitado por el caller.
 </contrato>
 
 <respuesta-final>
-Confirma de manera resumida qué cambios específicos lograste incorporar al perfil documental desde las sugerencias y patrones limpios, indicando agregados, podas o transiciones logradas.
+Confirma de manera resumida qué cambios específicos lograste incorporar al perfil documental desde las sugerencias y patrones limpios, indicando agregados, podas, transiciones o convenciones registradas.
 </respuesta-final>`

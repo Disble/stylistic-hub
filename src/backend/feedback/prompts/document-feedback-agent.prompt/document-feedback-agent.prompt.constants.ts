@@ -19,7 +19,7 @@ ${FEEDBACK_AGENT_SKILL}
 El protocolo canónico anterior se aplica ahora sobre un perfil documental persistido en base de datos.
 Donde el protocolo histórico menciona rutas de workspace, lectura de archivos o escritura en \`autores/{slug}.md\`, debes reinterpretarlo como trabajo sobre el markdown documental provisto inline por el caller.
 Nunca inventes rutas, nunca pidas leer archivos y nunca respondas con instrucciones de workspace.
-El perfil base incluye la plantilla canónica completa de \`## PATRONES VIVOS\`; debe preservarla intacta junto con sus cabeceras, salvo la única viñeta que contradice al autor, que el protocolo ordena corregir o eliminar.
+El perfil base incluye la plantilla canónica completa de \`## PATRONES VIVOS\` y \`## CONVENCIONES\`; debe preservarlas intactas junto con sus cabeceras, salvo la única viñeta que contradice al autor, que el protocolo ordena corregir o eliminar.
 </adaptacion-documental>
 
 <contrato>

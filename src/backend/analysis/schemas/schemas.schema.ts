@@ -71,7 +71,12 @@ export const portableStylisticWorkflowOutputSchema = z.object({
     .describe('Corrections to apply. Each item must describe one localized change only.'),
   cleanPatterns: z
     .array(z.string())
-    .describe('Profile patterns found in the text with positive evidence of correct usage.')
+    .describe('Profile patterns found in the text with positive evidence of correct usage.'),
+  conventions: z
+    .array(z.string())
+    .describe(
+      'Choices the text keeps consistently where the norm allows more than one, e.g. its quotation marks. One line each.'
+    )
 })
 
 /** Describes the normalized workflow output returned to correction callers. */
@@ -81,7 +86,12 @@ export const stylisticWorkflowOutputSchema = z.object({
     .describe('Corrections to apply. Each item must describe one localized change only.'),
   cleanPatterns: z
     .array(z.string())
-    .describe('Profile patterns found in the text with positive evidence of correct usage.')
+    .describe('Profile patterns found in the text with positive evidence of correct usage.'),
+  conventions: z
+    .array(z.string())
+    .describe(
+      'Choices the text keeps consistently where the norm allows more than one, e.g. its quotation marks. One line each.'
+    )
 })
 
 /** Structured result expected from the document-profile agent. */
