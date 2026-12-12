@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { INITIAL_STYLE_PROFILE } from '../../profile/document-context'
-import { openDatabase } from './database'
+import { INITIAL_STYLE_PROFILE } from '../../../profile/document-context'
+import { openDatabase } from '../database'
 import { SqliteDocumentRepository } from './document-repository'
 
 /** Fresh folder for each test's database file. */
@@ -100,6 +100,7 @@ describe('SqliteDocumentRepository', () => {
     repository.resolve({ documentKey: KEY, genre: 'narrativa-literaria' })
     expect(repository.get(KEY)).toEqual({
       documentKey: KEY,
+      title: null,
       genre: 'narrativa-literaria',
       profileMarkdown: INITIAL_STYLE_PROFILE,
       profileUpdatedAt: null
@@ -116,6 +117,58 @@ describe('SqliteDocumentRepository', () => {
     const { db, repository } = open()
 
     expect(repository.get(KEY)).toBeUndefined()
+    db.close()
+  })
+
+  it('shows the title set in the hub over the Word name, and keeps it through later analyses', () => {
+    const { db, repository } = open()
+    repository.resolve({ documentKey: KEY, title: 'Documento1.docx' })
+    expect(repository.get(KEY)?.title).toBe('Documento1.docx')
+
+    expect(repository.setCustomTitle(KEY, 'Mi novela')).toBe(true)
+    repository.resolve({ documentKey: KEY, title: 'Documento1 (copia).docx' })
+
+    expect(repository.get(KEY)?.title).toBe('Mi novela')
+    expect(repository.setCustomTitle(KEY, null)).toBe(true)
+    expect(repository.get(KEY)?.title).toBe('Documento1 (copia).docx')
+    db.close()
+  })
+
+  it('resolves the same title get shows once the hub has set one', () => {
+    const { db, repository } = open()
+    repository.resolve({ documentKey: KEY, title: 'Documento1.docx' })
+    repository.setCustomTitle(KEY, 'Mi novela')
+
+    expect(repository.resolve({ documentKey: KEY }).title).toBe('Mi novela')
+    expect(repository.resolve({ documentKey: KEY, title: 'Otro.docx' }).title).toBe('Mi novela')
+    expect(repository.resolve({ documentKey: KEY }).title).toBe(repository.get(KEY)?.title)
+    db.close()
+  })
+
+  it('cannot title a document it never saw', () => {
+    const { db, repository } = open()
+
+    expect(repository.setCustomTitle(KEY, 'Mi novela')).toBe(false)
+    db.close()
+  })
+
+  it('lists every document, the most recently changed profile first and unchanged ones last', () => {
+    const { db, repository } = open()
+    const keys = ['b-untouched', 'a-untouched', 'older', 'newer']
+    for (const documentKey of keys) repository.resolve({ documentKey })
+    db.prepare(
+      "UPDATE document SET profile_updated_at = '2026-01-01T00:00:00.000Z' WHERE document_key = 'older'"
+    ).run()
+    db.prepare(
+      "UPDATE document SET profile_updated_at = '2026-02-01T00:00:00.000Z' WHERE document_key = 'newer'"
+    ).run()
+
+    expect(repository.list().map((document) => document.documentKey)).toEqual([
+      'newer',
+      'older',
+      'a-untouched',
+      'b-untouched'
+    ])
     db.close()
   })
 })

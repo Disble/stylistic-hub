@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MIGRATIONS, SCHEMA_VERSION, openDatabase } from './database'
+import { openDatabase } from './database'
+import { MIGRATIONS, SCHEMA_VERSION } from './database.constants'
 
 /** Fresh folder for each test's database file. */
 let dir: string
@@ -95,7 +96,7 @@ describe('openDatabase', () => {
     })
     expect(db.prepare('SELECT count(*) AS n FROM analysis').get()).toEqual({ n: 0 })
     db.close()
-    expect(userVersion(file)).toBe(4)
+    expect(userVersion(file)).toBe(5)
   })
 
   it('refuses a database written by a newer hub', () => {
@@ -130,14 +131,14 @@ describe('openDatabase', () => {
     expect(() => openDatabase(file)).toThrow(`this hub reads schema ${SCHEMA_VERSION}`)
   })
 
-  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part an expand', () => {
+  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part and custom_title expands', () => {
     const file = join(dir, 'stylistic.db')
 
     openDatabase(file).close()
 
-    expect(SCHEMA_VERSION).toBe(4)
-    expect(MIGRATIONS.map((m) => m.kind)).toEqual(['contract', 'contract', 'contract', 'expand'])
-    expect(readSchemaState(file)).toEqual({ userVersion: 4, minReaderSchema: 3 })
+    expect(SCHEMA_VERSION).toBe(5)
+    expect(MIGRATIONS.map((m) => m.kind)).toEqual(['contract', 'contract', 'contract', 'expand', 'expand'])
+    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
   })
 
   it('takes no backup of a brand-new database or of one with no migration pending', () => {
@@ -170,7 +171,7 @@ describe('openDatabase', () => {
     ])
     expect(backup.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
     backup.close()
-    expect(readSchemaState(file)).toEqual({ userVersion: 4, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
   })
 
   it('opens a 0.0.1 database, backs it up, keeps every row and reports minReaderSchema 3', () => {
@@ -193,8 +194,39 @@ describe('openDatabase', () => {
     db.close()
 
     expect(counts).toEqual([1, 1, 1, 1, 1, 1])
-    expect(readSchemaState(file)).toEqual({ userVersion: 4, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
     expect(existsSync(join(dir, 'backups'))).toBe(true)
+  })
+
+  it('adds custom_title to a schema-4 database as an expand: data kept, minReaderSchema 3, one schema-4 backup', () => {
+    const file = join(dir, 'stylistic.db')
+    const raw = new DatabaseSync(file)
+    for (const migration of MIGRATIONS.slice(0, 4)) raw.exec(migration.sql)
+    raw.exec(`CREATE TABLE schema_meta (id INTEGER PRIMARY KEY CHECK (id = 1), min_reader_schema INTEGER NOT NULL) STRICT;
+    INSERT INTO schema_meta VALUES (1, 3);
+    INSERT INTO document (document_key, title, genre, processing_config, profile_markdown, profile_updated_at)
+      VALUES ('k1', 'Word name', 'general', '{}', '# P', '2026-01-01T00:00:00.000Z');
+    PRAGMA user_version = 4;`)
+    raw.close()
+
+    const db = openDatabase(file)
+    const row = db.prepare('SELECT * FROM document').get()
+    db.close()
+
+    expect(row).toEqual({
+      document_key: 'k1',
+      title: 'Word name',
+      genre: 'general',
+      processing_config: '{}',
+      profile_markdown: '# P',
+      profile_updated_at: '2026-01-01T00:00:00.000Z',
+      custom_title: null
+    })
+    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
+    const backups = readdirSync(join(dir, 'backups'))
+    expect(backups).toHaveLength(1)
+    expect(backups[0]).toMatch(/^stylistic-schema4-\d{14}\.db$/)
+    expect(userVersion(join(dir, 'backups', backups[0]!))).toBe(4)
   })
 
   it('uses WAL', () => {

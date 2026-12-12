@@ -1,159 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createAnalysisService, type ChosenModel } from '../../analysis/analysis-service'
-import {
-  ANALYSIS_WORKFLOW,
-  analysisWorkflow,
-  analyzePartWorkflow,
-  PART_WORKFLOW,
-  PROFILE_WORKFLOW,
-  updateProfileWorkflow
-} from '../../analysis/analysis-workflow'
-import { updateDocumentStyleProfileResultSchema } from '../../analysis/schemas'
-import { createFeedbackService } from '../../feedback/feedback-service'
-import {
-  FEEDBACK_WORKFLOW,
-  feedbackWorkflow,
-  PROCESS_FEEDBACK_WORKFLOW,
-  processFeedbackWorkflow
-} from '../../feedback/feedback-workflow'
-import { processFeedbackResultSchema } from '../../feedback/schemas'
-import type { LlmPort, StructuredCallInput } from '../../ports/llm'
-import { createProfileUpdater } from '../../profile/profile-updater'
-import { createOpenWorkflowEngine } from '../openworkflow/engine'
-import { SqliteAnalysisRepository } from '../sqlite/analysis-repository'
-import { openDatabase } from '../sqlite/database'
-import { SqliteDocumentRepository } from '../sqlite/document-repository'
-import { SqliteFeedbackRepository } from '../sqlite/feedback-repository'
-import { SqlitePreferencesRepository } from '../sqlite/preferences-repository'
-import { apiV1 } from './api-v1'
-
-/** A document id as the add-in stores it. */
-const DOC = '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'
-/** The model chosen on the Provider screen. */
-const FLASH: ChosenModel = { provider: 'opencode-go', id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' }
-
-/** Fresh folder for each test's databases. */
-let dir: string
-/** This test's hub database. */
-let db: DatabaseSync
-/** Stops this test's engine. */
-let stop: () => Promise<void>
-
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-api-v1-'))
-  db = openDatabase(join(dir, 'stylistic.db'))
-})
-
-afterEach(async () => {
-  await stop()
-  db.close()
-  rmSync(dir, { recursive: true, force: true })
-})
-
-/**
- * The API over the real services, repositories and OpenWorkflow engine; only the model is fake.
- * A prompt containing `fail` makes the model fail as a provider does.
- */
-async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail?: string } = {}) {
-  const documents = new SqliteDocumentRepository(db)
-  const analyses = new SqliteAnalysisRepository(db)
-  const feedback = new SqliteFeedbackRepository(db)
-  const profile = createProfileUpdater(documents)
-  const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
-    if (fail && input.prompt.includes(fail))
-      throw new Error('The model request failed: 400 {"type":"MissingSessionID"}')
-    if (input.schema === updateDocumentStyleProfileResultSchema) {
-      return { profileMarkdown: '# Perfil actualizado', changeSummary: 'Añadido un patrón.' }
-    }
-    if (input.schema === processFeedbackResultSchema) {
-      return {
-        status: 'updated',
-        decisionSummary: 'El autor usa voseo.',
-        profileMarkdown: '# Perfil con voseo'
-      }
-    }
-    return input.schema.parse({
-      suggestions: [
-        {
-          type: 'track-change',
-          context: 'ni persona mayores que',
-          anchor: 'persona mayores',
-          suggestedText: 'personas mayores',
-          justification: 'Concordancia de número.',
-          category: 'gramatica',
-          severity: 'high'
-        }
-      ],
-      cleanPatterns: []
-    })
-  }
-  const llm = { structuredCall } as LlmPort
-  const deps = { llm, documents, analyses, profile, correctionInstructions: async () => undefined }
-  const feedbackDeps = { llm, analyses, feedback, profile }
-  const engine = await createOpenWorkflowEngine({
-    file: join(dir, 'workflows.db'),
-    stepAttempts: 1,
-    workflows: {
-      [ANALYSIS_WORKFLOW]: analysisWorkflow(deps),
-      [PART_WORKFLOW]: analyzePartWorkflow(deps),
-      [PROFILE_WORKFLOW]: updateProfileWorkflow(deps),
-      [FEEDBACK_WORKFLOW]: feedbackWorkflow(feedbackDeps),
-      [PROCESS_FEEDBACK_WORKFLOW]: processFeedbackWorkflow(feedbackDeps)
-    }
-  })
-  stop = () => engine.stop()
-  /** What the API reported as apply failures, in order. */
-  const reported: unknown[] = []
-  const api = apiV1({
-    serverVersion: '0.0.1',
-    analyses: createAnalysisService({ documents, analyses, engine, model: async () => model ?? undefined }),
-    feedback: createFeedbackService({ analyses, feedback, engine }),
-    documents,
-    preferences: new SqlitePreferencesRepository(db),
-    suggestions: analyses,
-    reportApplyFailure: (line) => reported.push(line),
-    modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }]
-  })
-  /** Sends a request with a JSON body. */
-  const send = (method: string, path: string, body?: unknown) =>
-    api.request(path, {
-      method,
-      ...(body === undefined
-        ? {}
-        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    })
-  /** Polls a resource until its status leaves `running` or `pending`. */
-  const settle = async (path: string) => {
-    for (let i = 0; i < 300; i += 1) {
-      const body = (await (await send('GET', path)).json()) as { status: string }
-      if (body.status !== 'running' && body.status !== 'pending') return body as Record<string, unknown>
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    throw new Error(`${path} did not settle`)
-  }
-  return { send, settle, reported }
-}
-
-/** A suggestion the add-in could not apply in Word, as its task pane reports it. */
-const APPLY_FAILURE = {
-  suggestionId: '0123456789abcdef',
-  documentId: DOC,
-  reason: 'not-found',
-  stage: 'anchor',
-  message: 'No encontrado',
-  observedText: 'ni personas mayores que',
-  addinVersion: '1.4.2',
-  host: { platform: 'PC', version: '16.0.18129' }
-}
-
-/** One chunk of the user's novel. */
-const CHUNK = { id: '0', text: 'Huérfana, sin techo, ni persona mayores que cuidaran de ella.' }
+import { describe, expect, it } from 'vitest'
+import { APPLY_FAILURE, CHUNK, DOC, FLASH, useApiV1 } from './__tests__/harness'
 
 describe('API v1', { timeout: 30_000 }, () => {
+  const setup = useApiV1()
+
   it('says the hub can analyze, with the chosen model', async () => {
     const { send } = await setup()
 
@@ -218,6 +68,7 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect(document).toEqual({
       id: DOC,
       genre: 'narrativa-literaria',
+      title: null,
       profile: { markdown: '# Perfil actualizado', updatedAt: expect.stringMatching(/^\d{4}-/) }
     })
   })
@@ -263,7 +114,7 @@ describe('API v1', { timeout: 30_000 }, () => {
     ['an unknown genre', `/documents/${DOC}/analyses`, { genre: 'poesia', chunks: [CHUNK] }],
     ['no chunks', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [] }],
     ['repeated chunk ids', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK, CHUNK] }],
-    ['an unknown field', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK], title: 'x' }],
+    ['an unknown field', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK], colour: 'x' }],
     [
       'an unknown chunk field',
       `/documents/${DOC}/analyses`,
@@ -520,8 +371,12 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/analyses/{analysisId}',
       '/analyses/{analysisId}/cancel',
       '/diagnostics/apply-failures',
+      '/documents',
       '/documents/{documentId}',
       '/documents/{documentId}/analyses',
+      '/documents/{documentId}/profile',
+      '/documents/{documentId}/profile/proposal',
+      '/documents/{documentId}/title',
       '/feedback',
       '/feedback/{feedbackId}',
       '/modules',

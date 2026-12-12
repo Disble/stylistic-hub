@@ -54,11 +54,6 @@
       "count": 3
     }
   },
-  "scripts/openapi-doc.ts": {
-    "dharness/strict-colocation": {
-      "count": 4
-    }
-  },
   "scripts/release/build-server.ts": {
     "dharness/strict-colocation": {
       "count": 1
@@ -89,11 +84,6 @@
       "count": 4
     }
   },
-  "src/backend/adapters/http/api-v1.ts": {
-    "dharness/strict-colocation": {
-      "count": 24
-    }
-  },
   "src/backend/adapters/http/app.ts": {
     "dharness/strict-colocation": {
       "count": 2
@@ -102,11 +92,6 @@
   "src/backend/adapters/http/module-tokens.ts": {
     "dharness/strict-colocation": {
       "count": 4
-    }
-  },
-  "src/backend/adapters/http/problem.ts": {
-    "dharness/strict-colocation": {
-      "count": 3
     }
   },
   "src/backend/adapters/openworkflow/engine.ts": {
@@ -124,16 +109,6 @@
       "count": 4
     }
   },
-  "src/backend/adapters/sqlite/database.ts": {
-    "dharness/strict-colocation": {
-      "count": 7
-    }
-  },
-  "src/backend/adapters/sqlite/document-repository.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
-    }
-  },
   "src/backend/adapters/sqlite/feedback-repository.ts": {
     "dharness/strict-colocation": {
       "count": 1
@@ -144,11 +119,6 @@
       "count": 20
     }
   },
-  "src/backend/analysis/analysis-service.ts": {
-    "dharness/strict-colocation": {
-      "count": 6
-    }
-  },
   "src/backend/analysis/analysis-workflow.ts": {
     "dharness/strict-colocation": {
       "count": 8
@@ -157,11 +127,6 @@
   "src/backend/analysis/analysis.ts": {
     "dharness/strict-colocation": {
       "count": 6
-    }
-  },
-  "src/backend/analysis/errors.ts": {
-    "dharness/strict-colocation": {
-      "count": 1
     }
   },
   "src/backend/analysis/normalize.ts": {
@@ -219,11 +184,6 @@
       "count": 8
     }
   },
-  "src/backend/entry.ts": {
-    "dharness/strict-colocation": {
-      "count": 18
-    }
-  },
   "src/backend/feedback/feedback-service.ts": {
     "dharness/strict-colocation": {
       "count": 3
@@ -264,11 +224,6 @@
       "count": 3
     }
   },
-  "src/backend/ports/document-repository.ts": {
-    "dharness/strict-colocation": {
-      "count": 2
-    }
-  },
   "src/backend/ports/feedback-repository.ts": {
     "dharness/strict-colocation": {
       "count": 2
@@ -292,11 +247,6 @@
   "src/backend/profile/preferences.ts": {
     "dharness/strict-colocation": {
       "count": 1
-    }
-  },
-  "src/backend/profile/profile-updater.ts": {
-    "dharness/strict-colocation": {
-      "count": 2
     }
   },
   "src/main/app.ts": {

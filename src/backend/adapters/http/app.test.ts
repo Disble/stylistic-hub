@@ -11,6 +11,7 @@ import { openDatabase } from '../sqlite/database'
 import { SqliteDocumentRepository } from '../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../sqlite/preferences-repository'
+import { createProfileUpdater } from '../../profile/profile-updater'
 import { createHttpApp } from './app'
 
 /** Token the app under test expects. */
@@ -39,6 +40,8 @@ function services() {
     }),
     feedback: createFeedbackService({ analyses, feedback: new SqliteFeedbackRepository(db), engine }),
     documents,
+    profile: createProfileUpdater(documents),
+    proposals: { propose: async () => ({ markdown: '', summary: '' }) },
     preferences: new SqlitePreferencesRepository(db),
     suggestions: analyses,
     reportApplyFailure: () => {},

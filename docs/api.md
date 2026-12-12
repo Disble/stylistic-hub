@@ -20,7 +20,23 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
    - `canceled`: `POST /analyses/{analysisId}/cancel` was called.
 4. Apply each chunk's `suggestions`. Each has an `id` of 16 hexadecimal characters that is unique for good; its `anchor`, `context` and `justification` are never blank, its `anchor` is always inside its `context`, and a `track-change` always has `suggestedText`. Suggestions that break these rules are dropped by the hub and counted in the chunk's `dropped`.
 
-`profile` on the analysis says what became of the document's style profile, which the hub updates once per analysis from every chunk: `pending`, `updated`, `unchanged` or `failed`. A failed profile update does not affect the suggestions. `GET /documents/{documentId}` returns the genre and the profile as Markdown.
+`profile` on the analysis says what became of the document's style profile, which the hub updates once per analysis from every chunk: `pending`, `updated`, `unchanged` or `failed`. A failed profile update does not affect the suggestions. `GET /documents/{documentId}` returns the title, the genre and the profile as Markdown.
+
+## Documents and profiles
+
+The hub's Profiles section reads and edits the same profile the analyses update. Every document answer has the shape `{ id, title, genre, profile: { markdown, updatedAt } }`; `updatedAt` is null while the profile is still the initial template.
+
+- `GET /documents` lists every document the hub has seen, the most recently changed profile first and the untouched ones last.
+- `PUT /documents/{documentId}/profile` with `{ markdown, expectedUpdatedAt }` saves a profile the user edited and answers `200` with the document. `expectedUpdatedAt` is the `profile.updatedAt` the editor loaded (null for the template). If an analysis or feedback wrote the profile since, the hub saves nothing and answers `409` with a `conflict` problem, so the editor can reload and merge. The save runs in the same per-document queue as the analyses' own profile updates, so it never overwrites one that is still running. `markdown` is at most 200,000 characters. An unknown document is `404`.
+- `PUT /documents/{documentId}/title` with `{ title }` sets the title the hub shows, kept over the Word name on later analyses; `null` goes back to the Word name. A title is 1 to 255 characters after trimming. Answers `200` with the document, or `404` for an unknown document.
+
+- `POST /documents/{documentId}/profile/proposal` with `{ markdown, request }` asks the model to revise the profile the user has open and answers `200` with `{ markdown, summary }`. `markdown` is the editor's current text, not the stored one (at most 200,000 characters); `request` is what the user asks for, 1 to 4000 characters. The hub makes one model call with the profile agent's rules, applies only what the request asks, and writes nothing: a request that asks for no change (an explanation, say) returns the Markdown unchanged and answers in `summary`, and an empty template with a description of how the author writes gets its first rules drafted under the right sections. `summary` is in the language of the request. Only saving with `PUT .../profile` stores anything. An unknown document is `404` and no chosen model is `409` `no_model`; the body is strict.
+
+`title` on a document is the hub's own title, else the Word name an analysis sent, else null.
+
+### Sending the Word name
+
+`POST /documents/{documentId}/analyses` takes an optional `title`: the Word document's name, 1 to 255 characters. The hub stores it as the document's Word name; a title set in the hub still wins. The request body is strict, so a hub older than this field refuses an analysis that carries `title` with `400 validation_failed`. An add-in that sends `title` must check the server version in `GET /status` first and leave `title` out for older hubs.
 
 ## Feedback
 
@@ -47,7 +63,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | Scope | Routes |
 |---|---|
 | `status` | `GET /status` |
-| `documents` | `GET /documents/{documentId}` |
+| `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `PUT /documents/{documentId}/title` |
 | `analyses` | `POST /documents/{documentId}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel` |
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
 | `preferences` | `GET /preferences`, `PUT /preferences` |
@@ -65,7 +81,8 @@ Every error is `application/problem+json` (RFC 9457): `{ type, title, status, de
 | `unauthorized` | 401 | The token is missing, empty or wrong, the header is not `Bearer`, or a module's token is outside the module's scopes |
 | `validation_failed` | 400, 415 | The body or a path parameter does not match the contract, or the body is malformed JSON (400) or not JSON (415); `detail` names what is wrong. The analysis request and its chunks refuse fields the contract does not name |
 | `not_found` | 404 | No such analysis, document, feedback or suggestion, or no such route |
-| `no_model` | 409 | An analysis was requested before a model was chosen in the hub |
+| `no_model` | 409 | An analysis or a profile proposal was requested before a model was chosen in the hub |
+| `conflict` | 409 | A profile save used an `expectedUpdatedAt` that is no longer current: the profile changed since the editor loaded it |
 | `payload_too_large` | 413 | The body is over 10 MB |
 | `internal_error` | 500 | The hub failed; `detail` carries the message |
 

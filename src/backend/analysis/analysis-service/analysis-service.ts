@@ -1,40 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { AnalysisRepository } from '../ports/analysis-repository'
-import type { DocumentRepository } from '../ports/document-repository'
-import type { WorkflowEngine } from '../ports/workflow-engine'
-import type { DocumentGenre } from '../profile/document-context'
-import type { Analysis } from './analysis'
-import { ANALYSIS_WORKFLOW, type AnalysisInput } from './analysis-workflow'
-import { messageOf, Problem } from './errors'
-import { splitIntoParts } from './parts'
-
-/** The model corrections run on, as the Provider screen chose it. */
-export interface ChosenModel {
-  provider: string
-  id: string
-  name: string
-}
-
-/** Whether the hub can analyze now, and why not when it cannot. */
-export type Readiness = { ready: true; model: ChosenModel } | { ready: false; reason: string }
-
-/** Why the hub cannot analyze without a model, and where to fix it. */
-const NO_MODEL = 'Choose an AI provider and a model in the Stylistic Hub first.'
-
-/** What the analysis service needs. */
-export interface AnalysisServiceDeps {
-  documents: DocumentRepository
-  analyses: AnalysisRepository
-  engine: WorkflowEngine
-  /** The chosen model, or nothing when none is chosen. */
-  model(): Promise<ChosenModel | undefined>
-}
-
-/** A request to analyze a document, as the add-in sends it. */
-export interface AnalysisRequest {
-  genre: DocumentGenre
-  chunks: { id: string; text: string }[]
-}
+import type { Analysis } from '../analysis'
+import { ANALYSIS_WORKFLOW, type AnalysisInput } from '../analysis-workflow'
+import { messageOf, Problem } from '../errors'
+import { splitIntoParts } from '../parts'
+import { NO_MODEL } from './analysis-service.constants'
+import type { AnalysisRequest, AnalysisServiceDeps, Readiness } from './analysis-service.types'
 
 /** Starts, reads and cancels analyses; the API's only way in to them. */
 export function createAnalysisService({ documents, analyses, engine, model }: AnalysisServiceDeps) {
@@ -61,9 +31,9 @@ export function createAnalysisService({ documents, analyses, engine, model }: An
   return {
     readiness,
 
-    async start(documentId: string, { genre, chunks }: AnalysisRequest): Promise<Analysis> {
+    async start(documentId: string, { genre, title, chunks }: AnalysisRequest): Promise<Analysis> {
       if (!(await readiness()).ready) throw new Problem('no_model', NO_MODEL)
-      documents.resolve({ documentKey: documentId, genre })
+      documents.resolve({ documentKey: documentId, genre, ...(title !== undefined && { title }) })
       const split = chunks.map((chunk) => ({ id: chunk.id, parts: splitIntoParts(chunk.text) }))
       const id = randomUUID()
       const created = analyses.create({
@@ -99,6 +69,3 @@ export function createAnalysisService({ documents, analyses, engine, model }: An
     }
   }
 }
-
-/** The analysis service as the API sees it. */
-export type AnalysisService = ReturnType<typeof createAnalysisService>

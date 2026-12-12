@@ -6,17 +6,11 @@ import {
   type DocumentContext,
   type DocumentGenre,
   type ResolveDocumentInput
-} from '../../profile/document-context'
-import type { DocumentRepository, StoredDocument } from '../../ports/document-repository'
-
-/** A row of the `document` table. */
-interface DocumentRow {
-  document_key: string
-  title: string | null
-  genre: string
-  processing_config: string
-  profile_markdown: string
-}
+} from '../../../profile/document-context'
+import type { DocumentRepository, StoredDocument } from '../../../ports/document-repository'
+import { SELECT_STORED } from './document-repository.constants'
+import { stored } from './document-repository.helpers'
+import type { DocumentRow, StoredRow } from './document-repository.types'
 
 /** Document contexts kept in the hub's SQLite database. */
 export class SqliteDocumentRepository implements DocumentRepository {
@@ -32,7 +26,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
            title = coalesce(:title, title),
            genre = coalesce(:genre, genre),
            processing_config = coalesce(:config, processing_config)
-         RETURNING *`
+         RETURNING document_key, coalesce(custom_title, title) AS title, genre, processing_config,
+           profile_markdown`
       )
       .get({
         key: documentKey,
@@ -53,25 +48,23 @@ export class SqliteDocumentRepository implements DocumentRepository {
   }
 
   get(documentKey: string): StoredDocument | undefined {
-    const row = this.db
-      .prepare(
-        'SELECT document_key, genre, profile_markdown, profile_updated_at FROM document WHERE document_key = ?'
-      )
-      .get(documentKey) as
-      | {
-          document_key: string
-          genre: DocumentGenre
-          profile_markdown: string
-          profile_updated_at: string | null
-        }
-      | undefined
-    if (!row) return undefined
-    return {
-      documentKey: row.document_key,
-      genre: row.genre,
-      profileMarkdown: row.profile_markdown,
-      profileUpdatedAt: row.profile_updated_at
-    }
+    const row = this.db.prepare(`${SELECT_STORED} WHERE document_key = ?`).get(documentKey) as
+      StoredRow | undefined
+    return row && stored(row)
+  }
+
+  list(): StoredDocument[] {
+    const rows = this.db
+      .prepare(`${SELECT_STORED} ORDER BY profile_updated_at IS NULL, profile_updated_at DESC, document_key`)
+      .all() as unknown as StoredRow[]
+    return rows.map(stored)
+  }
+
+  setCustomTitle(documentKey: string, title: string | null): boolean {
+    const { changes } = this.db
+      .prepare('UPDATE document SET custom_title = ? WHERE document_key = ?')
+      .run(title, documentKey)
+    return changes > 0
   }
 
   /** Replaces the style profile and records when; the document must exist. */
