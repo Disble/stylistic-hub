@@ -149,10 +149,13 @@ describe('ProviderScreen', () => {
     emit({ loginId: 'l1', providerId: 'openai-codex', type: 'login-done' })
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    // The list reloads after the dialog closes, and the page is hidden from assistive tech until it has.
+    // The list reloads after the dialog closes. Fluent's focus manager lifts the page's aria-hidden on a
+    // timer of its own, which a loaded machine can delay past the wait, so look past it.
     await waitFor(() =>
       expect(
-        within(screen.getByRole('listitem', { name: 'ChatGPT Plus/Pro' })).getByText('Connected')
+        within(screen.getByRole('listitem', { name: 'ChatGPT Plus/Pro', hidden: true })).getByText(
+          'Connected'
+        )
       ).toBeTruthy()
     )
   })

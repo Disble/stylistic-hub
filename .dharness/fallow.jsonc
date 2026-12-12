@@ -52,7 +52,7 @@
     ],
     "coverage": {
       "requireAllFiles": true,
-      "allowUnmatched": ["*.config.ts", "*.config.js", "resources/**"]
+      "allowUnmatched": ["*.config.ts", "*.config.js", "vitest.setup.ts", "resources/**"]
     }
   }
 }
