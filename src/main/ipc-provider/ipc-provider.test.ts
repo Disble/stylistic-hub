@@ -21,7 +21,10 @@ function register(fastMode: {
   get: () => Promise<FastModeState | undefined>
   set: (on: boolean) => Promise<FastModeState>
 }) {
-  const provider = { getModel: vi.fn(async () => 'model') }
+  const provider = {
+    getModel: vi.fn(async () => 'model'),
+    getRetiredModel: vi.fn(async () => ({ provider: 'openai', id: 'o4-mini' }))
+  }
   registerProviderIpc(provider as never, {} as never, () => undefined, fastMode)
   return provider
 }
@@ -58,5 +61,14 @@ describe('registerProviderIpc', () => {
     await expect(handlers.get('hub:provider:get-model')?.({})).resolves.toBe('model')
 
     expect(provider.getModel).toHaveBeenCalledOnce()
+  })
+
+  it('names a chosen model Pi no longer offers on its own channel', async () => {
+    register({ get: vi.fn(), set: vi.fn() })
+
+    await expect(handlers.get('hub:provider:get-retired-model')?.({})).resolves.toEqual({
+      provider: 'openai',
+      id: 'o4-mini'
+    })
   })
 })

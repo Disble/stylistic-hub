@@ -20,6 +20,7 @@ export function createHubBridge(): HubBridge {
       list: () => ipcRenderer.invoke('hub:provider:list'),
       listModels: () => ipcRenderer.invoke('hub:provider:list-models'),
       getModel: () => ipcRenderer.invoke('hub:provider:get-model'),
+      getRetiredModel: () => ipcRenderer.invoke('hub:provider:get-retired-model'),
       setModel: (provider, modelId) => ipcRenderer.invoke('hub:provider:set-model', provider, modelId),
       logout: (providerId) => ipcRenderer.invoke('hub:provider:logout', providerId),
       getLocal: () => ipcRenderer.invoke('hub:provider:get-local'),

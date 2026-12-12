@@ -65,6 +65,15 @@ export async function createPiProvider(agentDir: string): Promise<PiProvider> {
       return (await listModels()).find((m) => m.provider === provider && m.id === id)
     },
 
+    async getRetiredModel() {
+      const provider = settings.getDefaultProvider()
+      const id = settings.getDefaultModel()
+      if (!provider || !id) return undefined
+      // The whole catalog, signed in or not: a signed-out provider keeps its models, a retired one does not.
+      await runtime.getAvailable()
+      return runtime.getModel(provider, id) ? undefined : { provider, id }
+    },
+
     async setModel(provider, modelId) {
       const model = (await listModels()).find((m) => m.provider === provider && m.id === modelId)
       if (!model)

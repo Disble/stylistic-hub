@@ -33,6 +33,7 @@ export function registerProviderIpc(
   ipcMain.handle('hub:provider:list', () => provider.listProviders())
   ipcMain.handle('hub:provider:list-models', () => provider.listModels())
   ipcMain.handle('hub:provider:get-model', () => provider.getModel())
+  ipcMain.handle('hub:provider:get-retired-model', () => provider.getRetiredModel())
   ipcMain.handle('hub:provider:set-model', (_e, providerId: string, modelId: string) =>
     provider.setModel(providerId, modelId)
   )

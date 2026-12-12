@@ -218,6 +218,8 @@ export interface HubBridge {
     list(): Promise<ProviderSummary[]>
     listModels(): Promise<ModelSummary[]>
     getModel(): Promise<ModelSummary | undefined>
+    /** The chosen model when Pi no longer offers it at all (retired by an update), so the screen can say why none is chosen. */
+    getRetiredModel(): Promise<{ provider: string; id: string } | undefined>
     setModel(provider: string, modelId: string): Promise<ModelSummary>
     logout(providerId: string): Promise<void>
     /** The local model server Pi uses, if one is connected. */

@@ -9,6 +9,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       list: async () => [],
       listModels: async () => [],
       getModel: async () => undefined,
+      getRetiredModel: async () => undefined,
       setModel: async () => ({ provider: '', id: '', name: '' }),
       logout: async () => undefined,
       getLocal: async () => undefined,
