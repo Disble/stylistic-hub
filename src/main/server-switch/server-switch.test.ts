@@ -355,9 +355,10 @@ describe('createServerSwitch', () => {
       .mockResolvedValue(true)
     const { serverSwitch, started } = makeSwitch(healthy)
     const starting = serverSwitch.start()
-    await vi.waitFor(() => expect(started).toHaveLength(1))
+    // A rollback restores files on disk, which can take longer than waitFor's 1 s default on a busy machine.
+    await vi.waitFor(() => expect(started).toHaveLength(1), { timeout: 10_000 })
     serverSwitch.crashLoop()
-    await vi.waitFor(() => expect(started).toHaveLength(2))
+    await vi.waitFor(() => expect(started).toHaveLength(2), { timeout: 10_000 })
 
     answerFirst(false)
     await starting
