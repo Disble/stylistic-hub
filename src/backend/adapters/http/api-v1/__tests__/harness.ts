@@ -200,7 +200,7 @@ export function useApiV1() {
     }
     /** The `document` table as stored, to prove a request wrote nothing. */
     const documentRows = () => db.prepare('SELECT * FROM document ORDER BY document_key').all()
-    return { send, settle, reported, documents, calls, aborted, profile, documentRows }
+    return { api, send, settle, reported, documents, calls, aborted, profile, documentRows }
   }
 
   return setup

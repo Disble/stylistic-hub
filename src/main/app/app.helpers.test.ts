@@ -50,6 +50,38 @@ describe('leavesApp', () => {
   })
 })
 
+describe('keepInWindow: what each address does', () => {
+  it.each([
+    ['http://example.com/', true],
+    ['https://example.com/a?b=1#c', true]
+  ])('sends %s to the default browser and stops the window', (url) => {
+    const navigate = navigating()
+
+    expect(navigate(url)).toHaveBeenCalledOnce()
+    expect(openExternal).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    'file:///C:/Windows/win.ini',
+    'javascript:alert(1)',
+    'data:text/html,<b>x</b>',
+    'mailto:someone@example.com',
+    'file:///D:/hub/resources/app/out/renderer/other.html'
+  ])('stops %s and opens nothing', (url) => {
+    const navigate = navigating()
+
+    expect(navigate(url)).toHaveBeenCalledOnce()
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it.each([APP, `${APP}#/profiles`, `${APP}#`, `${APP}?reload=1`])('lets the window go to %s', (url) => {
+    const navigate = navigating()
+
+    expect(navigate(url)).not.toHaveBeenCalled()
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+})
+
 describe('keepInWindow', () => {
   it('stops a navigation to a web page and opens it in the default browser', () => {
     const navigate = navigating()

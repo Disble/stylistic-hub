@@ -1,3 +1,6 @@
+import { serve } from '@hono/node-server'
+import { connect } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { Problem } from '../../../analysis/errors'
 import { DOC, useApiV1 } from './__tests__/harness'
@@ -154,6 +157,35 @@ describe('API v1 streamed profile proposal', { timeout: 30_000 }, () => {
     await reader.cancel()
 
     await expect.poll(() => aborted.length).toBe(1)
+  })
+
+  it('abandons the model call within a second when the client socket is destroyed mid-stream', async () => {
+    const { api, documents, aborted } = await setup({ hang: true })
+    documents.resolve({ documentKey: DOC })
+    // A real socket, not a fetch response: the connection dies as a closed window's would, with no goodbye.
+    const server = serve({ fetch: api.fetch, port: 0, hostname: '127.0.0.1' })
+    await new Promise<void>((resolve) => server.once('listening', resolve))
+    const { port } = server.address() as AddressInfo
+    const socket = connect(port, '127.0.0.1')
+    try {
+      const body = JSON.stringify(BODY)
+      socket.write(
+        `POST ${STREAM} HTTP/1.1\r\nhost: 127.0.0.1\r\ncontent-type: application/json\r\n` +
+          `content-length: ${Buffer.byteLength(body)}\r\n\r\n${body}`
+      )
+      // The first stage frame proves the stream is open and the model call has started.
+      await new Promise<void>((resolve) =>
+        socket.on('data', (chunk) => chunk.toString().includes('event: stage') && resolve())
+      )
+      expect(aborted).toHaveLength(0)
+
+      socket.destroy()
+
+      await expect.poll(() => aborted.length, { timeout: 1000, interval: 20 }).toBe(1)
+    } finally {
+      socket.destroy()
+      server.close()
+    }
   })
 
   it('leaves the plain proposal as it was: one JSON answer, no events', async () => {

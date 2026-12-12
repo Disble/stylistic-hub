@@ -346,6 +346,17 @@ describe('createPiLlm', () => {
       ])
     })
 
+    it('reports each thinking block as it starts: two blocks, two thinking-start events', async () => {
+      const seen = await progressOf([
+        { type: 'thinking_start', contentIndex: 0, partial },
+        { type: 'thinking_end', contentIndex: 0, content: 'First', partial },
+        { type: 'thinking_start', contentIndex: 1, partial },
+        { type: 'thinking_end', contentIndex: 1, content: 'Second', partial }
+      ])
+
+      expect(seen.filter((progress) => progress.type === 'thinking-start')).toHaveLength(2)
+    })
+
     it('reports nothing before the end when the provider sends no thinking and no tool events', async () => {
       expect(await progressOf([{ type: 'start', partial }])).toEqual([{ type: 'checking' }])
     })
