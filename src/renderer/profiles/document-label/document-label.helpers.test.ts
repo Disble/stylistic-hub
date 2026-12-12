@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProfileDocument } from '../../../shared/bridge'
-import { documentLabel } from './document-label.helpers'
+import { documentFace, documentLabel } from './document-label.helpers'
 
 /** A document with a stored profile unless `updatedAt` says otherwise. */
 function doc(
@@ -39,5 +39,18 @@ describe('documentLabel', () => {
   it('names yesterday and older days by date', () => {
     expect(documentLabel(doc({}, '2026-12-10T09:00:00Z'), NOW).meta).toBe('Narrativa · updated yesterday')
     expect(documentLabel(doc({}, '2026-11-02T09:00:00Z'), NOW).meta).toBe('Narrativa · updated 2 Nov 2026')
+  })
+})
+
+describe('documentFace', () => {
+  it('splits a titled document into its title and its genre and update', () => {
+    expect(documentFace(doc(), NOW)).toEqual({ title: 'La casa del río', meta: 'Narrativa · updated today' })
+  })
+
+  it('calls a document without a title "Untitled document", and keeps the meta apart', () => {
+    expect(documentFace(doc({ title: ' ', genre: 'general' }, null), NOW)).toEqual({
+      title: 'Untitled document',
+      meta: 'General · nothing learned yet'
+    })
   })
 })

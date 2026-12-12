@@ -250,43 +250,12 @@ describe('ProfilesScreen: editing', () => {
   })
 })
 
-describe('ProfilesScreen: a profile with nothing learned yet', () => {
-  it('shows the note, the template with its hint, and invites Pi to draft the first rules', async () => {
-    await open([NEW])
-
-    expect(
-      screen.getByText(
-        /This document has no profile yet\. The hub writes one after its first analysis in Word\./
-      )
-    ).toBeTruthy()
-    expect(screen.getByText(/Nothing is saved until you press Save\./)).toBeTruthy()
-    expect(screen.getByRole('textbox', { name: 'Profile' }).textContent).toContain(
-      '### Ortografía'.replace('### ', '')
-    )
-    expect(document.querySelector('.cm-hint')?.textContent).toContain('Type a rule')
-    expect(screen.getByText(/Tell Pi how you write/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Find contradictions' })).toBeNull()
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('drops the note once the first save wrote the profile', async () => {
-    await open([NEW], {
-      save: async (id, markdown) => ({
-        status: 'saved',
-        document: { ...NEW, id, profile: { markdown, updatedAt: REWRITTEN } }
-      })
-    })
-    type('Vocativos')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    await screen.findByText('Saved · used by the next analysis')
-    expect(screen.queryByText(/This document has no profile yet/)).toBeNull()
-  })
-})
-
 describe('ProfilesScreen: Pi', () => {
-  /** What Pi proposes for `HOUSE`: the dialogue rule fixed and the criterion removed. */
-  const PROPOSED = MARKDOWN.replace('antes de', 'después de').replace('\n- No explicitar sujetos.\n', '\n')
+  /** What Pi proposes for `HOUSE`: the dialogue rule fixed and the criterion rewritten. */
+  const PROPOSED = MARKDOWN.replace('antes de', 'después de').replace(
+    'No explicitar sujetos.',
+    'Callar lo evidente.'
+  )
 
   /** Asks Pi `request` through the composer. */
   function ask(request: string) {
@@ -314,7 +283,9 @@ describe('ProfilesScreen: Pi', () => {
     ask('El punto va después de la raya de cierre.')
     expect(propose).toHaveBeenCalledWith('d1', MARKDOWN, 'El punto va después de la raya de cierre.')
     expect(screen.getByText('Reading the profile…')).toBeTruthy()
-    expect((screen.getByRole('textbox', { name: 'Message to Pi' }) as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('textbox', { name: 'Message to Pi' }) as HTMLTextAreaElement).disabled).toBe(
+      true
+    )
 
     await act(async () => answer.resolve({ markdown: PROPOSED, summary: 'I fixed the dialogue rule.' }))
 
@@ -323,7 +294,8 @@ describe('ProfilesScreen: Pi', () => {
     expect(document.querySelector('.cm-ins')?.textContent).toBe('después')
     expect(document.querySelector('.cm-tag-pi')?.textContent).toBe('Pi')
     expect(screen.getByText('Pi changed this section')).toBeTruthy()
-    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    // The open proposal counts as unsaved in the header, as in the design; the text itself is untouched.
+    expect(screen.queryByText('Unsaved changes')).not.toBeNull()
   })
 
   it('applies a kept proposal to the text, still unsaved, and says how many lines changed', async () => {
@@ -383,8 +355,136 @@ describe('ProfilesScreen: Pi', () => {
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Message to Pi' }), { target: { value: '   ' } })
 
-    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true)
+    // Like the design's, the button keeps its look; it just does nothing for an empty message.
+    expect(screen.getByRole('button', { name: 'Send' }).getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(propose).not.toHaveBeenCalled()
+  })
+
+  it('counts an open proposal as an unsaved change: Save keeps it and saves the text as it is', async () => {
+    const save = vi.fn(async (_id: string, markdown: string) => ({
+      status: 'saved' as const,
+      document: { ...HOUSE, profile: { markdown, updatedAt: REWRITTEN } }
+    }))
+    await open([HOUSE], { save, propose: async () => ({ markdown: PROPOSED, summary: 'Done.' }) })
+    ask('fix')
+    await screen.findByRole('button', { name: 'Keep' })
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith('d1', MARKDOWN, WRITTEN))
+    expect(screen.getByRole('button', { name: 'Keep' })).toBeTruthy()
+    expect(document.querySelector('.cm-del')?.textContent).toBe('antes')
+  })
+
+  it('undoes an open proposal on Revert', async () => {
+    await open([HOUSE], { propose: async () => ({ markdown: PROPOSED, summary: 'Done.' }) })
+    ask('fix')
+    await screen.findByRole('button', { name: 'Keep' })
+    fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
+    expect(document.querySelector('.cm-del')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  })
+
+  it('never adds or drops the trailing line break of the profile', async () => {
+    await open([HOUSE], { propose: async () => ({ markdown: PROPOSED.trimEnd(), summary: 'Done.' }) })
+    ask('fix')
+    await screen.findByRole('button', { name: 'Keep' })
+
+    // The preview ends as the text does, and no line of its own carries a mark.
+    expect(editorView().state.doc.toString().endsWith('.\n')).toBe(true)
+    expect(editorView().state.doc.toString().endsWith('\n\n')).toBe(false)
+    expect(document.querySelectorAll('.cm-tag-pi')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(editorView().state.doc.toString()).toBe(PROPOSED)
+  })
+
+  it('finds nothing to change when Pi only changed how the text ends', async () => {
+    await open([HOUSE], { propose: async (_id, markdown) => ({ markdown: `${markdown}\n\n`, summary: '' }) })
+
+    ask('fix')
+
+    expect(await screen.findByText('I found nothing to change.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+  })
+
+  it('lets the user answer a proposal: the follow-up revises it and Keep applies the result', async () => {
+    const PARTIAL = MARKDOWN.replace('antes de', 'después de')
+    const propose = vi
+      .fn()
+      .mockResolvedValueOnce({ markdown: PROPOSED, summary: 'First try.' })
+      .mockResolvedValueOnce({ markdown: PARTIAL, summary: 'Only the dialogue rule.' })
+    await open([HOUSE], { propose })
+    ask('fix')
+    await screen.findByRole('button', { name: 'Keep' })
+    expect((screen.getByRole('textbox', { name: 'Message to Pi' }) as HTMLTextAreaElement).disabled).toBe(
+      false
+    )
+
+    ask('The first part, yes; the criterion, no.')
+
+    // The follow-up carries the proposed text, not the one in the document.
+    expect(propose).toHaveBeenLastCalledWith('d1', PROPOSED, 'The first part, yes; the criterion, no.')
+    expect(await screen.findByText('Only the dialogue rule.')).toBeTruthy()
+    // The thread keeps both exchanges.
+    expect(screen.getByText('fix')).toBeTruthy()
+    expect(screen.getByText('First try.')).toBeTruthy()
+    expect(screen.getByText('The first part, yes; the criterion, no.')).toBeTruthy()
+    // The proposal is the new one, still marked against the text before Pi's first change.
+    expect(document.querySelector('.cm-del')?.textContent).toBe('antes')
+    expect(document.querySelectorAll('.cm-tag-pi')).toHaveLength(1)
+    expect(editorView().state.doc.toString()).not.toContain('Callar')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(editorView().state.doc.toString()).toBe(PARTIAL)
+    expect(screen.getByText('Kept · 1 change')).toBeTruthy()
+  })
+
+  it('keeps the proposal open, with Keep and Undo, when a follow-up fails or changes nothing', async () => {
+    const propose = vi
+      .fn()
+      .mockResolvedValueOnce({ markdown: PROPOSED, summary: 'First try.' })
+      .mockRejectedValueOnce(new Error('The model is busy.'))
+      .mockImplementationOnce(async (_id: string, markdown: string) => ({
+        markdown,
+        summary: 'Nothing more.'
+      }))
+    await open([HOUSE], { propose })
+    ask('fix')
+    await screen.findByRole('button', { name: 'Keep' })
+
+    ask('again')
+    expect(await screen.findByText('The model is busy.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Keep' })).toBeTruthy()
+    expect(document.querySelector('.cm-del')?.textContent).toBe('antes')
+
+    ask('and now?')
+    expect(await screen.findByText('Nothing more.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(editorView().state.doc.toString()).toBe(PROPOSED)
+    // The open proposal's own account is shown once in the thread and once with the badge of what was kept.
+    expect(screen.getAllByText('First try.')).toHaveLength(2)
+    expect(screen.getByText('Kept · 2 changes')).toBeTruthy()
+  })
+
+  it('drops the proposal when a follow-up brings the text back to what it was, and Undo clears the thread', async () => {
+    const propose = vi
+      .fn()
+      .mockResolvedValueOnce({ markdown: PROPOSED, summary: 'First try.' })
+      .mockImplementationOnce(async () => ({ markdown: MARKDOWN, summary: 'Back as it was.' }))
+    await open([HOUSE], { propose })
+    ask('fix')
+    await screen.findByRole('button', { name: 'Keep' })
+
+    ask('undo that')
+
+    expect(await screen.findByText('Back as it was.')).toBeTruthy()
+    expect(document.querySelector('.cm-del')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
   })
 })
 

@@ -8,5 +8,8 @@ export const GENRE_NAMES: Record<DocumentGenre, string> = {
   general: 'General'
 }
 
+/** What the picker calls a document that has no title. */
+export const UNTITLED = 'Untitled document'
+
 /** English month abbreviations, so the date reads the same on every machine. */
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

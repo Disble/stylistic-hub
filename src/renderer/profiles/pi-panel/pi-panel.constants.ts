@@ -1,8 +1,8 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 import type { PiStatus } from '../use-pi-thread'
 
-/** While Pi is answering or its proposal awaits Keep or Undo, the composer is off. */
-export const BLOCKING_STATUSES: PiStatus[] = ['asking', 'proposal']
+/** While Pi is answering, the composer is off; an open proposal can be answered, so it does not turn it off. */
+export const BLOCKING_STATUSES: PiStatus[] = ['asking']
 
 /** Griffel classes of the panel. */
 export const useStyles = makeStyles({
@@ -25,7 +25,7 @@ export const useStyles = makeStyles({
     margin: '2px 0 0',
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,
-    color: tokens.colorNeutralForeground2
+    color: '#605e5c'
   },
   body: {
     flexGrow: 1,
@@ -35,12 +35,5 @@ export const useStyles = makeStyles({
     padding: '16px 18px',
     overflowY: 'auto'
   },
-  request: {
-    alignSelf: 'flex-end',
-    maxWidth: '280px',
-    margin: 0,
-    padding: '8px 12px',
-    backgroundColor: tokens.colorBrandBackground2,
-    borderRadius: `${tokens.borderRadiusXLarge} ${tokens.borderRadiusXLarge} ${tokens.borderRadiusSmall} ${tokens.borderRadiusXLarge}`
-  }
+  exchange: { display: 'flex', flexDirection: 'column', gap: '12px' }
 })

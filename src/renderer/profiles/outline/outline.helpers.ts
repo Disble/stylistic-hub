@@ -41,6 +41,18 @@ export function sectionAtLine(outline: OutlineItem[], line: number): OutlineItem
   return found
 }
 
+/**
+ * The section the index marks while the zero-based `line` is at the top of the view: the deepest heading reached.
+ * A `##` section is marked only while none of its `###` subsections has been reached, and the first subsection
+ * counts as reached from its parent's heading on, because it starts right below it.
+ */
+export function spyTarget(outline: OutlineItem[], line: number): OutlineItem | undefined {
+  const reached = sectionAtLine(outline, line) ?? outline[0]
+  if (!reached || reached.level !== 1) return reached
+  const next = outline[outline.indexOf(reached) + 1]
+  return next?.level === 2 ? next : reached
+}
+
 /** The zero-based empty line where a first rule would go: under the first `###` heading, else under the first `##` heading. */
 export function firstRuleLine(markdown: string): number | undefined {
   const lines = markdown.split('\n')

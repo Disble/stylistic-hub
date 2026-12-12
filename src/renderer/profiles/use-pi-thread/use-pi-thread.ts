@@ -1,44 +1,61 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../hub-state'
 import type { EditorPreview } from '../editor-state'
-import { buildDiffView, markedLines } from '../profile-diff'
+import { buildDiffView, keepEnding, markedLines } from '../profile-diff'
 import { NEW_THREAD, PI_TAG, STALE_MESSAGE } from './use-pi-thread.constants'
-import type { PiState, PiThread } from './use-pi-thread.types'
+import { earlier, requestText } from './use-pi-thread.helpers'
+import type { PiQuote, PiState, PiThread, Proposal } from './use-pi-thread.types'
 
 /**
  * The exchange with Pi about one profile: a request goes out with the current text, the proposal comes
  * back as marked words in the editor, and the user keeps it (the text changes, still unsaved) or undoes it.
- * Pi never saves.
+ * While a proposal is open the user can answer it: the follow-up carries the proposed text, and what Pi
+ * returns replaces the proposal, still marked against the text before Pi's first change. Pi never saves.
  */
 export function usePiThread(id: string, text: string, setText: (text: string) => void): PiState {
   const [thread, setThread] = useState<PiThread>(NEW_THREAD)
-  const [proposal, setProposal] = useState<{ before: string; markdown: string }>()
+  const [history, setHistory] = useState<PiThread[]>([])
+  const [proposal, setProposal] = useState<Proposal>()
+  const [quote, setQuote] = useState<PiQuote>()
   const current = useRef(text)
+  const nonce = useRef(0)
+  const exchanges = useRef(0)
 
   useEffect(() => {
     current.current = text
   })
 
   const ask = useCallback(
-    (request: string) => {
-      const before = current.current
-      setProposal(undefined)
-      setThread({ ...NEW_THREAD, status: 'asking', request })
+    (message: string) => {
+      const origin = proposal?.before ?? current.current
+      const sent = proposal?.markdown ?? current.current
+      const quoted = quote?.text
+      exchanges.current += 1
+      const asked: PiThread = {
+        ...NEW_THREAD,
+        id: exchanges.current,
+        status: 'asking',
+        request: message,
+        quote: quoted
+      }
+      setQuote(undefined)
+      setHistory((past) => (proposal ? [...past, earlier(thread)] : []))
+      setThread(asked)
+      // With nothing new to offer, the open proposal stays and the exchange is only recorded.
+      const settle = (result: Partial<PiThread>) => setThread({ ...asked, ...result })
       window.hub.profiles
-        .propose(id, before, request)
+        .propose(id, sent, requestText(message, quoted))
         .then((answer) => {
-          if (current.current !== before)
-            return setThread({ ...NEW_THREAD, status: 'error', request, error: STALE_MESSAGE })
-          if (answer.markdown === before)
-            return setThread({ ...NEW_THREAD, status: 'unchanged', request, summary: answer.summary })
-          setProposal({ before, markdown: answer.markdown })
-          setThread({ ...NEW_THREAD, status: 'proposal', request, summary: answer.summary })
+          if (current.current !== origin) return settle({ status: 'error', error: STALE_MESSAGE })
+          const markdown = keepEnding(origin, answer.markdown)
+          if (markdown === sent) return settle({ status: 'unchanged', summary: answer.summary })
+          if (markdown === origin) setProposal(undefined)
+          else setProposal({ before: origin, markdown, summary: answer.summary })
+          return settle({ status: markdown === origin ? 'unchanged' : 'proposal', summary: answer.summary })
         })
-        .catch((reason: unknown) =>
-          setThread({ ...NEW_THREAD, status: 'error', request, error: errorMessage(reason) })
-        )
+        .catch((reason: unknown) => settle({ status: 'error', error: errorMessage(reason) }))
     },
-    [id]
+    [id, proposal, quote, thread]
   )
 
   const preview = useMemo<EditorPreview | undefined>(() => {
@@ -51,13 +68,27 @@ export function usePiThread(id: string, text: string, setText: (text: string) =>
     if (!proposal || !preview) return
     setText(proposal.markdown)
     setProposal(undefined)
-    setThread((t) => ({ ...t, status: 'kept', changes: preview.lines.length }))
+    setThread((t) => ({
+      ...t,
+      status: 'kept',
+      summary: proposal.summary,
+      error: '',
+      changes: preview.lines.length
+    }))
   }, [proposal, preview, setText])
 
   const undo = useCallback(() => {
     setProposal(undefined)
+    setHistory([])
     setThread(NEW_THREAD)
   }, [])
 
-  return { thread, preview, ask, keep, undo }
+  const addQuote = useCallback((picked: string) => {
+    nonce.current += 1
+    setQuote({ text: picked, nonce: nonce.current })
+  }, [])
+
+  const removeQuote = useCallback(() => setQuote(undefined), [])
+
+  return { thread, history, preview, quote, ask, keep, undo, addQuote, removeQuote }
 }

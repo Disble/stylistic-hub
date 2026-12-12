@@ -1,4 +1,5 @@
-import { Badge, Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { PiActions } from '../pi-actions'
 import { PiReply } from '../pi-reply'
 import { useStyles } from './pi-answer.constants'
 import type { PiAnswerProps } from './pi-answer.types'
@@ -12,22 +13,17 @@ export function PiAnswer({ thread, onKeep, onUndo }: PiAnswerProps) {
     case 'proposal':
       return (
         <PiReply text={thread.summary || 'I changed the profile. The changes are marked in the text.'}>
-          <div className={styles.actions}>
-            <Button size="small" appearance="primary" onClick={onKeep}>
-              Keep
-            </Button>
-            <Button size="small" onClick={onUndo}>
-              Undo
-            </Button>
-          </div>
+          {onKeep && onUndo && <PiActions onKeep={onKeep} onUndo={onUndo} />}
         </PiReply>
       )
+    case 'replaced':
+      return <PiReply text={thread.summary || 'I changed the profile. The changes are marked in the text.'} />
     case 'kept':
       return (
         <PiReply text={thread.summary || 'I changed the profile.'}>
-          <Badge appearance="tint" color="success">
+          <span className={styles.kept}>
             Kept · {thread.changes} {thread.changes === 1 ? 'change' : 'changes'}
-          </Badge>
+          </span>
         </PiReply>
       )
     case 'unchanged':

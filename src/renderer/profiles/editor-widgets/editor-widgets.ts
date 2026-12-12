@@ -24,22 +24,6 @@ export class TagWidget extends WidgetType {
   }
 }
 
-/** A bullet drawn in place of a list item's `-` while the line is not being edited. */
-export class BulletWidget extends WidgetType {
-  /** Never differs: every bullet is the same. */
-  override eq(): boolean {
-    return true
-  }
-
-  /** The bullet element. */
-  toDOM(): HTMLElement {
-    const bullet = document.createElement('span')
-    bullet.className = 'cm-bullet'
-    bullet.textContent = '•'
-    return bullet
-  }
-}
-
 /** Grey hint text shown on an empty line until something is typed there. */
 export class PlaceholderWidget extends WidgetType {
   /** Builds a hint showing `text`. */
