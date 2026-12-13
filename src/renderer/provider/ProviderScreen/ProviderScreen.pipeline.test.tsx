@@ -158,6 +158,23 @@ describe('ProviderScreen with a pipeline', () => {
     expect(api.setModel).not.toHaveBeenCalled()
   })
 
+  it('keeps the different models when the confirmation is closed with Escape', async () => {
+    const everywhere = withPipeline(MIXED())
+    await renderScreen()
+    await waitFor(() => expect(modelBox().placeholder).toBe('Mixed · 2 models'))
+    chooseModel('Claude A')
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Use Claude A for every AI step?',
+      hidden: true
+    })
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull())
+    expect(everywhere).not.toHaveBeenCalled()
+    expect(api.setModel).not.toHaveBeenCalled()
+  })
+
   it('sets the model everywhere once the confirmation is accepted', async () => {
     const everywhere = withPipeline(MIXED())
     await renderScreen()

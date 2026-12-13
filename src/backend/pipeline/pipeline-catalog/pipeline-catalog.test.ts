@@ -119,6 +119,21 @@ describe('PIPELINE_STEPS', () => {
     ])
   })
 
+  it('lets writers change only these options, never the steps themselves', () => {
+    // Writers may not turn a step off, move, add or remove one (L2): a new option here is a deliberate change.
+    expect(
+      Object.fromEntries(PIPELINE_STEPS.map((step) => [step.id, step.options.map((option) => option.id)]))
+    ).toEqual({
+      manuscript: [],
+      instructions: ['instructions', 'model'],
+      correction: ['model'],
+      suggestions: [],
+      feedback: ['model'],
+      'profile-update': ['model'],
+      'profile-chat': ['model']
+    })
+  })
+
   it('gives the instructions step one text option capped like the stored preference', () => {
     expect(stepById('instructions')?.options).toContainEqual({
       id: 'instructions',

@@ -110,6 +110,23 @@ describe('modelFor', () => {
     }
   })
 
+  it('returns the global model once the provider of the step signs out while the backend runs', async () => {
+    const { pi, first } = await twoModels()
+    const [openai] = pi.runtime.getModels('openai')
+    if (!openai) throw new Error('expected an OpenAI model')
+    const signIn = (providers: string[]) =>
+      writeFileSync(
+        join(agentDir, 'auth.json'),
+        JSON.stringify(Object.fromEntries(providers.map((p) => [p, { type: 'api_key', key: 'sk-test' }])))
+      )
+    signIn(['anthropic', 'openai'])
+    expect(await pi.modelFor(`openai/${openai.id}`)).toMatchObject({ provider: 'openai', id: openai.id })
+
+    signIn(['anthropic'])
+
+    expect(await pi.modelFor(`openai/${openai.id}`)).toMatchObject({ provider: 'anthropic', id: first.id })
+  })
+
   it('returns nothing when there is no global model and the choice is not offered', async () => {
     const pi = await createChosenModel(agentDir)
 
