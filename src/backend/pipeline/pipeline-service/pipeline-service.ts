@@ -5,7 +5,7 @@ import {
   PIPELINE_STEPS,
   type StepDescriptor
 } from '../pipeline-catalog'
-import { validateOptionWrite } from '../pipeline-options'
+import { optionValue, validateOptionWrite } from '../pipeline-options'
 import { buildPipelineView, type ModelResolution, type StepView } from '../pipeline-view'
 import { optionKind, resolveModels, savedModel } from './pipeline-service.helpers'
 import type { PipelineService, PipelineServiceDeps } from './pipeline-service.types'
@@ -39,6 +39,12 @@ export function createPipelineService(
   return {
     view,
     chosenModel: (step) => savedModel(settings.all(), step),
+
+    toggles(step, option) {
+      const descriptor = catalog.find((s) => s.id === step)?.options.find((o) => o.id === option)
+      if (descriptor?.kind !== 'toggles') return {}
+      return optionValue(descriptor, settings.all()[step]?.[option]) as Record<string, boolean>
+    },
 
     async setOption(step, option, value) {
       const checked = validateOptionWrite(step, option, value, catalog)

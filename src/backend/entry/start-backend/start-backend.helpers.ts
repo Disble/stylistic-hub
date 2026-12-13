@@ -34,6 +34,7 @@ import {
   processFeedbackWorkflow
 } from '../../feedback/feedback-workflow'
 import { createPipelineService } from '../../pipeline/pipeline-service'
+import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
@@ -123,10 +124,14 @@ export function languageToolAccess(options: LaunchOptions): LanguageToolAccess {
 }
 
 /**
- * The checks of the `static-check` step, built once per backend process. Both groups are on, the Quick
- * checks mockup's defaults, until workflow-canvas T7 reads the stored switches here.
+ * The checks of the `static-check` step, built once per backend process. The Quick checks switches are
+ * read from the pipeline on each part, so a switch applies to the next analysis, and each group keeps the
+ * catalog's default until someone changes it.
  */
-export function createStaticChecks(languageTool: LanguageToolAccess): StaticChecks {
+export function createStaticChecks(
+  languageTool: LanguageToolAccess,
+  pipeline: Pick<PipelineService, 'toggles'>
+): StaticChecks {
   return {
     languageTool: createLanguageToolChecker({
       access: languageTool,
@@ -134,7 +139,10 @@ export function createStaticChecks(languageTool: LanguageToolAccess): StaticChec
       log: (line) => console.warn(`backend: ${line}`)
     }),
     echoes: createEchoChecker(),
-    groups: async () => ({ spelling: true, styleHabits: true })
+    groups: async () => {
+      const switches = pipeline.toggles(PIPELINE_STEP.staticCheck, STATIC_CHECK_GROUPS_OPTION_ID)
+      return { spelling: switches['spelling'] === true, styleHabits: switches['styleHabits'] === true }
+    }
   }
 }
 
@@ -172,7 +180,8 @@ export function createWorkflowRuntime(
   dbFile: string,
   llm: PiLlm,
   repositories: Repositories,
-  languageTool: LanguageToolAccess
+  languageTool: LanguageToolAccess,
+  pipeline: PipelineService
 ) {
   const { documents, analyses, feedback, profile, preferences } = repositories
   const analysisDeps = {
@@ -181,7 +190,7 @@ export function createWorkflowRuntime(
     analyses,
     profile,
     correctionInstructions: async () => preferences.getCorrectionInstructions() ?? undefined,
-    staticChecks: createStaticChecks(languageTool)
+    staticChecks: createStaticChecks(languageTool, pipeline)
   }
   const feedbackDeps = { llm, analyses, feedback, profile }
   return createOpenWorkflowEngine({

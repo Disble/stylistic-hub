@@ -1,6 +1,6 @@
 import { INSTRUCTIONS_OPTION_ID, NO_MODEL_REASON, PIPELINE_STEP } from '../pipeline-catalog'
 import type { OptionDescriptor, StepDescriptor } from '../pipeline-catalog'
-import { optionDefault, optionSchema } from '../pipeline-options'
+import { optionValue } from '../pipeline-options'
 import type { OptionView, PipelineViewInput, StepView } from './pipeline-view.types'
 
 /** The current value of an option: the stored one when it still fits the option, else its default. */
@@ -11,8 +11,7 @@ function currentValue(stepId: string, option: OptionDescriptor, input: PipelineV
     stepId === PIPELINE_STEP.instructions && option.id === INSTRUCTIONS_OPTION_ID
       ? (instructions ?? '')
       : values[stepId]?.[option.id]
-  const parsed = optionSchema(option).safeParse(stored)
-  return parsed.success ? parsed.data : optionDefault(option)
+  return optionValue(option, stored)
 }
 
 /** One step with its options' values, its model and whether it can run now. */

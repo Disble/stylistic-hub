@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StepDescriptor } from '../pipeline-catalog'
-import { optionDefault, optionSchema, validateOptionWrite } from './pipeline-options'
+import { optionDefault, optionSchema, optionValue, validateOptionWrite } from './pipeline-options'
 
 /** A step with one option of each kind, because today's catalog has no toggles. */
 const CATALOG: StepDescriptor[] = [
@@ -19,8 +19,8 @@ const CATALOG: StepDescriptor[] = [
         kind: 'toggles',
         label: 'Groups',
         groups: [
-          { id: 'spelling', label: 'Spelling' },
-          { id: 'habits', label: 'Habits' }
+          { id: 'spelling', label: 'Spelling', description: 'Misspelled words.', defaultOn: true },
+          { id: 'habits', label: 'Habits', description: 'Repeated words.', defaultOn: false }
         ]
       },
       { id: 'model', kind: 'model', label: 'Model' },
@@ -112,11 +112,27 @@ describe('validateOptionWrite', () => {
 })
 
 describe('optionDefault', () => {
-  it('is no toggle set, the global model and an empty text', () => {
+  it('is every group at its own default, the global model and an empty text', () => {
     const [toggles, model, text] = CATALOG[0]!.options
-    expect(optionDefault(toggles!)).toEqual({})
+    expect(optionDefault(toggles!)).toEqual({ spelling: true, habits: false })
     expect(optionDefault(model!)).toBeNull()
     expect(optionDefault(text!)).toBe('')
+  })
+})
+
+describe('optionValue', () => {
+  const [toggles, , text] = CATALOG[0]!.options
+
+  it('is the stored value, and the default for a toggle group the stored value lacks', () => {
+    expect(optionValue(toggles!, { spelling: false })).toEqual({ spelling: false, habits: false })
+    expect(optionValue(toggles!, { habits: true })).toEqual({ spelling: true, habits: true })
+    expect(optionValue(text!, 'abc')).toBe('abc')
+  })
+
+  it('is the default when nothing is stored or the stored value no longer fits the option', () => {
+    expect(optionValue(toggles!, undefined)).toEqual({ spelling: true, habits: false })
+    expect(optionValue(toggles!, { removed: true })).toEqual({ spelling: true, habits: false })
+    expect(optionValue(text!, 'far too long')).toBe('')
   })
 })
 

@@ -6,7 +6,9 @@ const KnownOptionSchema = z.discriminatedUnion('kind', [
     id: z.string(),
     kind: z.literal('toggles'),
     label: z.string(),
-    groups: z.array(z.object({ id: z.string(), label: z.string() })),
+    groups: z.array(
+      z.object({ id: z.string(), label: z.string(), description: z.string(), defaultOn: z.boolean() })
+    ),
     value: z.record(z.string(), z.boolean())
   }),
   z.object({ id: z.string(), kind: z.literal('model'), label: z.string(), value: z.string().nullable() }),

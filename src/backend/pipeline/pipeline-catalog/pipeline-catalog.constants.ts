@@ -4,6 +4,7 @@ import type { ModelOption, StepDefinition, StepDescriptor } from './pipeline-cat
 /** The id of every step, so a call site never spells one. */
 export const PIPELINE_STEP = {
   manuscript: 'manuscript',
+  staticCheck: 'static-check',
   instructions: 'instructions',
   correction: 'correction',
   suggestions: 'suggestions',
@@ -15,6 +16,7 @@ export const PIPELINE_STEP = {
 /** The pictures a step's card can show; the renderer maps each name to a drawing, so a step never names a component. */
 export const STEP_ICONS = [
   'document',
+  'checks',
   'instructions',
   'sparkle',
   'comment',
@@ -34,6 +36,9 @@ export const NO_MODEL_REASON = 'Sign in to an AI provider to use this step.'
 
 /** The id of the fast-mode switch of the correction step. */
 const FAST_MODE_OPTION_ID = 'fast-mode'
+
+/** The id of the Quick checks option that holds one switch per group of checks. */
+export const STATIC_CHECK_GROUPS_OPTION_ID = 'groups'
 
 /** The id of the text option that holds the correction instructions. */
 export const INSTRUCTIONS_OPTION_ID = 'instructions'
@@ -55,6 +60,39 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     summary: 'Arrives from Word and is read in sections.',
     description:
       'When you press Analyze in Word, the add-in sends the text here. Long chapters are read in sections of about 12,000 characters, so nothing gets skipped and sections can be reviewed at the same time.'
+  },
+  {
+    id: PIPELINE_STEP.staticCheck,
+    group: 'analysis',
+    order: 20,
+    fixed: false,
+    usesModel: false,
+    title: 'Quick checks',
+    icon: 'checks',
+    summary: 'Spelling and common slips, without AI.',
+    description:
+      "Fast checks that run on your computer, without AI. Turn off the ones you don't want to hear about.",
+    options: [
+      {
+        id: STATIC_CHECK_GROUPS_OPTION_ID,
+        kind: 'toggles',
+        label: 'Checks',
+        groups: [
+          {
+            id: 'spelling',
+            label: 'Spelling',
+            description: 'Misspelled words. Example: haiga → haya.',
+            defaultOn: true
+          },
+          {
+            id: 'styleHabits',
+            label: 'Style habits',
+            description: 'The same word repeated close together.',
+            defaultOn: true
+          }
+        ]
+      }
+    ]
   },
   {
     id: PIPELINE_STEP.instructions,

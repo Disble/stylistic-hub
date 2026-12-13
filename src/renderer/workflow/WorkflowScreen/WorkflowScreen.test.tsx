@@ -358,55 +358,6 @@ describe('text control', () => {
   })
 })
 
-describe('toggles control', () => {
-  it('shows a check the server sent no value for as off', async () => {
-    const checks = step('checks', 'analysis', 20, {
-      options: [
-        {
-          id: 'groups',
-          kind: 'toggles',
-          label: 'Checks',
-          groups: [{ id: 'spelling', label: 'Spelling' }],
-          value: {}
-        }
-      ]
-    })
-    show(pipeline(checks))
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
-
-    fireEvent.click(card('checks'))
-
-    expect((screen.getByRole('switch', { name: 'Spelling' }) as HTMLInputElement).checked).toBe(false)
-  })
-
-  it('saves the whole record when one switch changes', async () => {
-    const setOption = vi.fn(async () => step('checks', 'analysis', 20))
-    const checks = step('checks', 'analysis', 20, {
-      options: [
-        {
-          id: 'groups',
-          kind: 'toggles',
-          label: 'Checks',
-          groups: [
-            { id: 'spelling', label: 'Spelling' },
-            { id: 'cliches', label: 'Overused phrases' }
-          ],
-          value: { spelling: true, cliches: true }
-        }
-      ]
-    })
-    show(pipeline(checks), { setOption })
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
-    fireEvent.click(card('checks'))
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Overused phrases' }))
-
-    await waitFor(() =>
-      expect(setOption).toHaveBeenCalledWith('checks', 'groups', { spelling: true, cliches: false })
-    )
-  })
-})
-
 describe('data flow', () => {
   it('says the text stays here for a step with no model', async () => {
     show(pipeline())

@@ -36,6 +36,7 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
     expect(body.fastMode).toBe(true)
     expect(body.steps.map((step) => step.id)).toEqual([
       'manuscript',
+      'static-check',
       'instructions',
       'correction',
       'suggestions',
@@ -48,12 +49,24 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
     )
     expect(body.steps.map((step) => step.icon)).toEqual([
       'document',
+      'checks',
       'instructions',
       'sparkle',
       'comment',
       'feedback',
       'person',
       'assist'
+    ])
+    expect(stepOf(body, 'static-check')?.options).toEqual([
+      expect.objectContaining({
+        id: 'groups',
+        kind: 'toggles',
+        groups: [
+          expect.objectContaining({ id: 'spelling', defaultOn: true, description: expect.any(String) }),
+          expect.objectContaining({ id: 'styleHabits', defaultOn: true, description: expect.any(String) })
+        ],
+        value: { spelling: true, styleHabits: true }
+      })
     ])
     expect(stepOf(body, 'correction')).toMatchObject({
       available: true,

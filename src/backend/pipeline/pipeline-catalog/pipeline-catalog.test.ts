@@ -4,6 +4,12 @@ import { PIPELINE_STEP, PIPELINE_STEPS } from './pipeline-catalog.constants'
 
 /** The copy each step shows on the canvas and in its panel, as the plan words it. */
 const COPY = {
+  'static-check': {
+    title: 'Quick checks',
+    summary: 'Spelling and common slips, without AI.',
+    description:
+      "Fast checks that run on your computer, without AI. Turn off the ones you don't want to hear about."
+  },
   manuscript: {
     title: 'Your manuscript',
     summary: 'Arrives from Word and is read in sections.',
@@ -59,6 +65,7 @@ describe('PIPELINE_STEPS', () => {
 
     expect(ordered).toEqual([
       'manuscript',
+      'static-check',
       'instructions',
       'correction',
       'suggestions',
@@ -69,13 +76,10 @@ describe('PIPELINE_STEPS', () => {
     expect(new Set(PIPELINE_STEPS.map((step) => step.order)).size).toBe(PIPELINE_STEPS.length)
   })
 
-  it('has no Quick checks step until the static checks land', () => {
-    expect(PIPELINE_STEPS.map((step) => step.id)).not.toContain('quick-checks')
-  })
-
   it('places each step in its group', () => {
     expect(Object.fromEntries(PIPELINE_STEPS.map((step) => [step.id, step.group]))).toEqual({
       manuscript: 'input',
+      'static-check': 'analysis',
       instructions: 'analysis',
       correction: 'analysis',
       suggestions: 'output',
@@ -108,6 +112,7 @@ describe('PIPELINE_STEPS', () => {
   it('gives every step the icon its card shows, named after what it is and never after its id', () => {
     expect(Object.fromEntries(PIPELINE_STEPS.map((step) => [step.id, step.icon]))).toEqual({
       manuscript: 'document',
+      'static-check': 'checks',
       instructions: 'instructions',
       correction: 'sparkle',
       suggestions: 'comment',
@@ -137,6 +142,7 @@ describe('PIPELINE_STEPS', () => {
       Object.fromEntries(PIPELINE_STEPS.map((step) => [step.id, step.options.map((option) => option.id)]))
     ).toEqual({
       manuscript: [],
+      'static-check': ['groups'],
       instructions: ['instructions', 'model'],
       correction: ['model', 'fast-mode'],
       suggestions: [],
@@ -167,6 +173,37 @@ describe('PIPELINE_STEPS', () => {
   })
 })
 
+describe('the Quick checks step', () => {
+  it('is named after the analysis step it describes, and calls no model', () => {
+    expect(PIPELINE_STEP.staticCheck).toBe('static-check')
+    expect(stepById('static-check')).toMatchObject({ usesModel: false, fixed: false })
+  })
+
+  it('has one toggles option with the spelling and style habits groups, both on by default', () => {
+    expect(stepById('static-check')?.options).toEqual([
+      {
+        id: 'groups',
+        kind: 'toggles',
+        label: 'Checks',
+        groups: [
+          {
+            id: 'spelling',
+            label: 'Spelling',
+            description: 'Misspelled words. Example: haiga → haya.',
+            defaultOn: true
+          },
+          {
+            id: 'styleHabits',
+            label: 'Style habits',
+            description: 'The same word repeated close together.',
+            defaultOn: true
+          }
+        ]
+      }
+    ])
+  })
+})
+
 describe('PIPELINE_STEP', () => {
   it('names each catalog entry, so call sites never spell a step id', () => {
     expect(Object.values(PIPELINE_STEP).sort()).toEqual(PIPELINE_STEPS.map((step) => step.id).sort())
@@ -176,7 +213,7 @@ describe('PIPELINE_STEP', () => {
 describe('stepById', () => {
   it('finds a step, or nothing for an id the catalog does not know', () => {
     expect(stepById('correction')?.title).toBe('Style review')
-    expect(stepById('quick-checks')).toBeUndefined()
+    expect(stepById('no-such-step')).toBeUndefined()
   })
 
   it('reads another catalog when given one', () => {

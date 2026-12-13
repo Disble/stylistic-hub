@@ -15,10 +15,20 @@ interface OptionBase {
   label: string
 }
 
+/** One switch of a toggles option: a group of checks the user can turn off. */
+interface ToggleGroup {
+  id: string
+  label: string
+  /** What the group checks, in plain words, under its label. */
+  description: string
+  /** Whether the group is on until someone changes it; the recommended setting. */
+  defaultOn: boolean
+}
+
 /** A list of switches, one per group of checks. */
 interface TogglesOption extends OptionBase {
   kind: 'toggles'
-  groups: { id: string; label: string }[]
+  groups: ToggleGroup[]
 }
 
 /** The model a step uses: `provider/id`, or nothing to use the global model. */

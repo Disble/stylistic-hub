@@ -1,5 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createPipelineService } from '../../pipeline/pipeline-service'
 import { createStaticChecks, languageToolAccess, readLaunchOptions } from './start-backend.helpers'
+
+/** The real pipeline service over in-memory step settings, as the backend wires it over SQLite. */
+function pipelineOver(stored: Record<string, Record<string, unknown>> = {}) {
+  return createPipelineService({
+    settings: {
+      all: () => structuredClone(stored),
+      set: (step, option, value) => {
+        ;(stored[step] ??= {})[option] = value
+      },
+      delete: (step, option) => delete stored[step]?.[option],
+      deleteModels: () => undefined
+    },
+    preferences: {
+      getCorrectionInstructions: () => null,
+      setCorrectionInstructions: (value) => value,
+      getFastMode: () => false,
+      setFastMode: (enabled) => enabled
+    },
+    effectiveModel: async (chosen) => chosen
+  })
+}
 
 /** The arguments the main process forks the backend with. */
 const ARGS = ['--certs=c', '--db=d', '--pi=p', '--port=41730']
@@ -51,9 +73,31 @@ describe('languageToolAccess', () => {
 })
 
 describe('createStaticChecks', () => {
-  it('switches spelling and style habits on, as the Quick checks mockup, and checks without LanguageTool when the hub gave no address', async () => {
+  const access = { url: undefined, request: () => undefined }
+
+  it('reads the Quick checks switches each time, so a change applies to the next part', async () => {
+    const pipeline = pipelineOver()
+    const checks = createStaticChecks(access, pipeline)
+
+    await pipeline.setOption('static-check', 'groups', { spelling: false })
+
+    expect(await checks.groups()).toEqual({ spelling: false, styleHabits: true })
+    await pipeline.setOption('static-check', 'groups', { spelling: true, styleHabits: false })
+    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: false })
+  })
+
+  it('keeps a group nobody stored at its default', async () => {
+    const checks = createStaticChecks(
+      access,
+      pipelineOver({ 'static-check': { groups: { styleHabits: false } } })
+    )
+
+    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: false })
+  })
+
+  it('switches spelling and style habits on when nothing is stored, and checks without LanguageTool when the hub gave no address', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const checks = createStaticChecks({ url: undefined, request: () => undefined })
+    const checks = createStaticChecks(access, pipelineOver())
 
     expect(await checks.groups()).toEqual({ spelling: true, styleHabits: true })
     expect(await checks.languageTool.check('Hola.')).toEqual([])

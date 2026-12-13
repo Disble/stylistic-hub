@@ -29,7 +29,13 @@ export async function startBackend(): Promise<void> {
     fastMode: () => repositories.preferences.getFastMode()
   })
   const tls = await ensureCertificates(options.certs)
-  const engine = await createWorkflowRuntime(options.db, llm, repositories, languageToolAccess(options))
+  const engine = await createWorkflowRuntime(
+    options.db,
+    llm,
+    repositories,
+    languageToolAccess(options),
+    pipeline
+  )
   const app = createHub(options, { pi, llm, repositories, pipeline, engine })
   listenOnLoopback(app, options.port, tls)
   console.log(`backend ${SERVER_VERSION} listening on https://localhost:${options.port}`)

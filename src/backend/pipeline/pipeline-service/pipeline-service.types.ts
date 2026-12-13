@@ -32,6 +32,8 @@ export interface PipelineService {
   view(): Promise<PipelineView>
   /** The model a step has chosen, or nothing when it follows the global model. */
   chosenModel(step: string): string | null
+  /** The switches of a toggles option, each group at its saved value or its default; nothing for an option that is not one. Read when asked, so a switch applies to the next call. */
+  toggles(step: string, option: string): Record<string, boolean>
   /** Saves one option of one step, or throws a `Problem` (`not_found`, `invalid_value`), and answers the step. */
   setOption(step: string, option: string, value: unknown): Promise<StepView>
   /** Forgets the model chosen for every step, so all of them follow the global model, and answers the view. */

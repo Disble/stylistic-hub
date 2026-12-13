@@ -10,7 +10,22 @@ export function optionSchema(option: OptionDescriptor): OptionSchema {
 
 /** The value an option holds until someone changes it. */
 export function optionDefault(option: OptionDescriptor): unknown {
+  if (option.kind === 'toggles') {
+    return Object.fromEntries(option.groups.map((group) => [group.id, group.defaultOn]))
+  }
   return structuredClone(OPTION_DEFAULTS[option.kind])
+}
+
+/**
+ * The value an option holds: the stored one when it still fits the option, else its default. A toggles
+ * option keeps the default of each group nobody stored, so a group added later starts at its own default.
+ */
+export function optionValue(option: OptionDescriptor, stored: unknown): unknown {
+  const parsed = optionSchema(option).safeParse(stored)
+  if (!parsed.success) return optionDefault(option)
+  return option.kind === 'toggles'
+    ? { ...(optionDefault(option) as object), ...(parsed.data as object) }
+    : parsed.data
 }
 
 /**

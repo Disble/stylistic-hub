@@ -223,7 +223,7 @@ export type PipelineOption =
       id: string
       kind: 'toggles'
       label: string
-      groups: { id: string; label: string }[]
+      groups: { id: string; label: string; description: string; defaultOn: boolean }[]
       value: Record<string, boolean>
     }
   | { id: string; kind: 'model'; label: string; value: string | null }

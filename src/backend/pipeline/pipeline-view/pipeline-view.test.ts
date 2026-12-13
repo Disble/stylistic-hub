@@ -26,6 +26,7 @@ describe('buildPipelineView', () => {
     expect(view.fastMode).toBe(true)
     expect(view.steps.map((step) => step.id)).toEqual([
       'manuscript',
+      'static-check',
       'instructions',
       'correction',
       'suggestions',
@@ -141,6 +142,10 @@ describe('buildPipelineView', () => {
   })
 
   describe('over a step with every option kind', () => {
+    const GROUPS = [
+      { id: 'spelling', label: 'Spelling', description: 'Misspelled words.', defaultOn: true },
+      { id: 'habits', label: 'Habits', description: 'Repeated words.', defaultOn: false }
+    ]
     const catalog: StepDescriptor[] = [
       {
         id: 'checks',
@@ -152,7 +157,7 @@ describe('buildPipelineView', () => {
         summary: 's',
         description: 'd',
         options: [
-          { id: 'groups', kind: 'toggles', label: 'Groups', groups: [{ id: 'spelling', label: 'Spelling' }] },
+          { id: 'groups', kind: 'toggles', label: 'Groups', groups: GROUPS },
           { id: 'note', kind: 'text', label: 'Note', maxLength: 5 }
         ]
       },
@@ -178,11 +183,17 @@ describe('buildPipelineView', () => {
           id: 'groups',
           kind: 'toggles',
           label: 'Groups',
-          groups: [{ id: 'spelling', label: 'Spelling' }],
-          value: { spelling: false }
+          groups: GROUPS,
+          value: { spelling: false, habits: false }
         },
         { id: 'note', kind: 'text', label: 'Note', maxLength: 5, value: '' }
       ])
+    })
+
+    it('fills a toggle group nobody stored with its default', () => {
+      const view = buildPipelineView(input({ values: { checks: { groups: { habits: true } } } }), catalog)
+
+      expect(view.steps[1]?.options[0]).toMatchObject({ value: { spelling: true, habits: true } })
     })
 
     it('falls back to the default when a stored value no longer fits its option', () => {
@@ -191,7 +202,7 @@ describe('buildPipelineView', () => {
         catalog
       )
 
-      expect(view.steps[1]?.options.map((o) => o.value)).toEqual([{}, ''])
+      expect(view.steps[1]?.options.map((o) => o.value)).toEqual([{ spelling: true, habits: false }, ''])
     })
   })
 })

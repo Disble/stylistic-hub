@@ -17,6 +17,14 @@ export function instructionsLine(step: PipelineStep): string | undefined {
   return text?.kind === 'text' ? instructionsLabel(countInstructions(text.value)) : undefined
 }
 
+/** What a card says about its switches, for a step that has a toggles option: how many of its checks are on. */
+export function togglesLine(step: PipelineStep): string | undefined {
+  const toggles = step.options.find((option) => option.kind === 'toggles')
+  if (toggles?.kind !== 'toggles') return undefined
+  const on = toggles.groups.filter((group) => toggles.value[group.id] ?? group.defaultOn).length
+  return `${on} of ${toggles.groups.length} checks on`
+}
+
 /** The tint of the icon tile: grey for a step the hub handles, warm for one that runs on request, else blue. */
 export function tileTone(step: PipelineStep): TileTone {
   if (step.fixed) return 'neutralTile'

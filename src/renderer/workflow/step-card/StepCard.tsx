@@ -2,7 +2,7 @@ import { mergeClasses } from '@fluentui/react-components'
 import { ChevronRight16Regular, LockClosed16Regular } from '@fluentui/react-icons'
 import { StepIcon } from '../step-icon'
 import { ADJUST, HANDLED, NEEDS_SIGN_IN, useStyles } from './step-card.constants'
-import { instructionsLine, modelLine, tileTone } from './step-card.helpers'
+import { instructionsLine, modelLine, tileTone, togglesLine } from './step-card.helpers'
 import type { StepCardProps } from './step-card.types'
 
 /** A step of the pipeline as a button: picking it opens its details. */
@@ -10,6 +10,7 @@ export function StepCard({ step, models, selected, onSelect }: StepCardProps) {
   const styles = useStyles()
   const model = modelLine(step, models)
   const instructions = instructionsLine(step)
+  const switches = togglesLine(step)
   const adjustable = step.options.length > 0
   return (
     <button
@@ -27,6 +28,7 @@ export function StepCard({ step, models, selected, onSelect }: StepCardProps) {
       <span className={styles.title}>{step.title}</span>
       <span className={styles.text}>{step.summary}</span>
       {instructions && <span className={styles.text}>{instructions}</span>}
+      {switches && <span className={styles.text}>{switches}</span>}
       {model && (
         <span className={mergeClasses(styles.text, model.known ? styles.model : styles.noModel)}>
           {model.text}

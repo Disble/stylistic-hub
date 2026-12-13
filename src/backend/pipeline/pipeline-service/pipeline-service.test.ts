@@ -161,6 +161,26 @@ describe('createPipelineService', () => {
     })
   })
 
+  describe('toggles', () => {
+    it('is the saved switches over the defaults of the catalog, read when asked', async () => {
+      const { service, settings } = setup()
+
+      expect(service.toggles('static-check', 'groups')).toEqual({ spelling: true, styleHabits: true })
+      await service.setOption('static-check', 'groups', { spelling: false })
+      expect(service.toggles('static-check', 'groups')).toEqual({ spelling: false, styleHabits: true })
+      settings.set('static-check', 'groups', { styleHabits: false })
+      expect(service.toggles('static-check', 'groups')).toEqual({ spelling: true, styleHabits: false })
+    })
+
+    it('is nothing for a step or option that is not a toggles option', () => {
+      const { service } = setup()
+
+      expect(service.toggles('no-step', 'groups')).toEqual({})
+      expect(service.toggles('static-check', 'no-option')).toEqual({})
+      expect(service.toggles('correction', 'fast-mode')).toEqual({})
+    })
+  })
+
   describe('setOption', () => {
     it("saves a step's model and answers the updated step", async () => {
       const { service, settings } = setup({ offered: ['a/b'] })
@@ -201,7 +221,14 @@ describe('createPipelineService', () => {
           title: 't',
           summary: 's',
           description: 'd',
-          options: [{ id: 'groups', kind: 'toggles', label: 'G', groups: [{ id: 'spelling', label: 'S' }] }]
+          options: [
+            {
+              id: 'groups',
+              kind: 'toggles',
+              label: 'G',
+              groups: [{ id: 'spelling', label: 'S', description: 'd', defaultOn: true }]
+            }
+          ]
         }
       ]
       const { service, settings } = setup({ catalog })
