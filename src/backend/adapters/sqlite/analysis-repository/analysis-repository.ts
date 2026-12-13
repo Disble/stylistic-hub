@@ -1,13 +1,20 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { Analysis, ProfileStatus, Suggestion } from '../../../analysis/analysis'
+import type { Analysis, AnalysisProgress, ProfileStatus, Suggestion } from '../../../analysis/analysis'
+import { ProgressTracker } from '../../../analysis/analysis-progress'
 import type { WorkflowSuggestion } from '../../../analysis/schemas'
 import type { AnalysisRepository, NewAnalysis, StoredSuggestion } from '../../../ports/analysis-repository'
 import { suggestionId } from './analysis-repository.helpers'
 import type { AnalysisRow, ChunkRow, SuggestionRow } from './analysis-repository.types'
 
-/** Analyses kept in the hub's SQLite database; every write checks the analysis is still running. */
+/**
+ * Analyses kept in the hub's SQLite database; every write checks the analysis is still running, except
+ * the profile outcome, which a finished analysis still takes. Live progress is kept in memory only.
+ */
 export class SqliteAnalysisRepository implements AnalysisRepository {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly progress = new ProgressTracker()
+  ) {}
 
   create({ id, documentId, chunks }: NewAnalysis): Analysis {
     this.transaction(() => {
@@ -44,6 +51,7 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
       documentId: row.document_key,
       status: row.status,
       profile: row.profile_status,
+      progress: row.status === 'running' ? this.progress.of(id) : null,
       createdAt: row.created_at,
       ...(row.finished_at ? { finishedAt: row.finished_at } : {}),
       chunks: chunks.map((c) => ({
@@ -112,6 +120,16 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
     })
   }
 
+  setProgress(id: string, chunkId: string, part: number, progress: AnalysisProgress): void {
+    // A part can still stream after a cancel or the finish; its progress would never be cleared.
+    if (!this.running(id)) return
+    this.progress.set(id, chunkId, part, progress)
+  }
+
+  clearProgress(id: string, chunkId: string, part: number): void {
+    this.progress.clear(id, chunkId, part)
+  }
+
   failChunk(id: string, chunkId: string, error: string): void {
     if (!this.running(id)) return
     this.db
@@ -123,7 +141,7 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
 
   setProfile(id: string, status: ProfileStatus): void {
     this.db
-      .prepare(`UPDATE analysis SET profile_status = ? WHERE id = ? AND status = 'running'`)
+      .prepare(`UPDATE analysis SET profile_status = ? WHERE id = ? AND status <> 'canceled'`)
       .run(status, id)
   }
 
@@ -139,6 +157,7 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
          WHERE id = :id AND status = 'running'`
       )
       .run({ now: new Date().toISOString(), id })
+    this.progress.clearAll(id)
     return this.get(id) as Analysis
   }
 
@@ -165,6 +184,7 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
         .run(status, error, id)
       stopped = true
     })
+    this.progress.clearAll(id)
     return stopped
   }
 

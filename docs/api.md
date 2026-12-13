@@ -18,9 +18,11 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
    - `partial`: some chunks failed; each failed chunk says why in `error`, with the provider's own message; the others have their suggestions.
    - `failed`: no chunk succeeded.
    - `canceled`: `POST /analyses/{analysisId}/cancel` was called.
+
+   While it is `running`, the analysis may carry `progress: { pass, section }`, for display only: `pass` is `instructions` (the pass guided by the user's correction instructions, which runs only when there are any) or `correction` (the correct-text pass), and `section` is `reading`, `writing` or `checking`, taken from the model's own streaming signals. With parallel parts it is the least advanced running part, ordered by pass and then by section. It is `null` when no part is running (before the first part starts, and once the analysis settles), it is kept in memory, and a hub from before it omits the field, so treat it as optional. It is not a counter and says nothing about how long is left.
 4. Apply each chunk's `suggestions`. Each has an `id` of 16 hexadecimal characters that is unique for good; its `anchor`, `context` and `justification` are never blank, its `anchor` is always inside its `context`, and a `track-change` always has `suggestedText`. Suggestions that break these rules are dropped by the hub and counted in the chunk's `dropped`.
 
-`profile` on the analysis says what became of the document's style profile, which the hub updates once per analysis from every chunk: `pending`, `updated`, `unchanged` or `failed`. A failed profile update does not affect the suggestions. `GET /documents/{documentId}` returns the title, the genre and the profile as Markdown.
+`profile` on the analysis says what became of the document's style profile, which the hub updates once per analysis from every chunk: `pending`, `updated`, `unchanged` or `failed`. The analysis settles as soon as its suggestions are saved and the profile is updated afterwards, in the background, so `profile` is still `pending` for a while once `status` is no longer `running`; poll again if you need the outcome. A canceled analysis learns nothing and its profile stays `pending`. A failed profile update does not affect the suggestions. `GET /documents/{documentId}` returns the title, the genre and the profile as Markdown.
 
 ## Documents and profiles
 
