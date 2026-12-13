@@ -112,7 +112,7 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 | T4a | S2 | Hub: workspace wiring (see `packages/stylistic-lint/docs/hub-contract.md`) | done, inline: `5bc58ea`, `622ea37` (L14) |
 | T13 | S2b, S7, S11 | `stylistic-lint` keeps echoes, cacophonies and the gold corpus. Its dictionary, context rules, nspell and RLA-ES go. The echo filters are tuned per S11. The corpus runner measures LanguageTool rules and goes green | delegated (context backstop), parent fixed names in echoes and coverage; done (L21) |
 | T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | delegated (context backstop); done: `ca29c71`, `a339e5e`; status UI moves to T10 (L22) |
-| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | proposed |
+| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `03a33aa`, `fab341b` (L23). Status UI: T10b |
 | T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | proposed |
 | T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | proposed |
 | T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | proposed |
@@ -285,3 +285,16 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
   - **Checks:** the root check passes, 1414 tests.
   - **Manual proof:** the module-installed LanguageTool serves `/v2/check` from the trimmed install.
   - **Not yet done:** a real download from the internet.
+- **L23** (2026-12-13). T10 done: `03a33aa`, with its correction in `fab341b`.
+  - **How it runs:** the main process starts LanguageTool under the existing supervisor when the backend posts `languagetool-wanted`, and stops it after 10 minutes idle.
+    - It listens on 127.0.0.1:41731 only (`--public` is never passed).
+    - The backend reads `STYLISTIC_LANGUAGETOOL_URL` from its env, which older servers ignore.
+  - **Native review** (risk, resilience, reliability): granted by the user, approved and acknowledged as `review-6fa9ebc43624a906`. The text of its advisory findings was not kept: the parent's capture helper saved only the last lens's output. The helper is fixed.
+  - **Independent checker (item 4):**
+    - Passed: races, security, compatibility.
+    - B1, fixed: a java that cannot start (missing or quarantined) raised an uncaught error in main. It is now reported as an exit, so the backoff runs.
+    - Hardening, also fixed: `stop()` is final, and the backend message goes through a holder declared before `createBackend`.
+  - **Checks:** root check 1436 tests, exit 0.
+  - **Follow-ups (not blocking):**
+    - A hard kill of the hub (Task Manager, crash) leaves java running on 41731. The next launch's java then fails to bind and backs off, while the orphan keeps serving. The orphan's file locks could block a future pin's replacement in T9. Candidates: a job object, or killing a stale listener at startup.
+    - T10b: show LanguageTool's state (downloading, ready, failed) in the hub.
