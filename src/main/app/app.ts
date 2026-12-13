@@ -10,12 +10,13 @@ import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
 import { waitUntilHealthy } from '../health-check'
 import { hubStatusRequest } from '../health-request'
-import { createFastModeApi, createProfilesApi } from '../hub-api'
+import { createFastModeApi, createPipelineApi, createProfilesApi } from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
 import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
+import { registerPipelineIpc } from '../ipc-pipeline'
 import { registerProviderIpc } from '../ipc-provider'
 import { registerScreenIpc } from '../ipc-screens'
 import { createPiProvider } from '../pi-provider'
@@ -260,12 +261,15 @@ if (!app.requestSingleInstanceLock()) {
       selfUpdate.stop()
       backend.stop()
     })
+    const piProvider = await createPiProvider(paths.piDir)
+    const hubConnection = { port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert }
     registerProviderIpc(
-      await createPiProvider(paths.piDir),
+      piProvider,
       createLocalModel({ modelsFile: join(paths.piDir, 'models.json'), fetch }),
       () => mainWindow?.webContents,
-      createFastModeApi({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert })
+      createFastModeApi(hubConnection)
     )
+    registerPipelineIpc(createPipelineApi(hubConnection), piProvider)
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.
     const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: PARAKEET_MANIFEST, fetch })

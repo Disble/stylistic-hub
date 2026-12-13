@@ -34,6 +34,12 @@ export function createHubBridge(): HubBridge {
       cancelLogin: (loginId) => ipcRenderer.invoke('hub:login:cancel', loginId),
       onLoginEvent: (listener) => subscribe<LoginEvent>('hub:login-event', listener)
     },
+    pipeline: {
+      get: () => ipcRenderer.invoke('hub:pipeline:get'),
+      setOption: (step, option, value) => ipcRenderer.invoke('hub:pipeline:set-option', step, option, value),
+      useModelEverywhere: (provider, modelId) =>
+        ipcRenderer.invoke('hub:pipeline:use-model-everywhere', provider, modelId)
+    },
     server: {
       status: () => ipcRenderer.invoke('hub:server:status'),
       restart: () => ipcRenderer.invoke('hub:server:restart'),

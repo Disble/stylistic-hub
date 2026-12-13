@@ -85,6 +85,7 @@ vi.mock('../word-session', () => ({ createWordSession: () => hub.session }))
 vi.mock('../pi-provider', () => ({ createPiProvider: async () => ({}) }))
 vi.mock('../local-model', () => ({ createLocalModel: () => ({}) }))
 vi.mock('../ipc-provider', () => ({ registerProviderIpc: vi.fn() }))
+vi.mock('../ipc-pipeline', () => ({ registerPipelineIpc: vi.fn() }))
 vi.mock('../ipc-screens', () => ({ registerScreenIpc: hub.registerScreens }))
 vi.mock('../library', () => ({ createLibrary: () => ({}) }))
 vi.mock('../voice', () => ({
