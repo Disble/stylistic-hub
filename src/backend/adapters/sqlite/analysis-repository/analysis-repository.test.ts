@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ProgressTracker } from '../../../analysis/analysis-progress'
 import type { WorkflowSuggestion } from '../../../analysis/schemas'
 import { SqliteAnalysisRepository } from './analysis-repository'
 import { openDatabase } from '../database'
@@ -43,10 +44,10 @@ const NOTE: WorkflowSuggestion = {
 }
 
 /** Opens the repository on this test's database, with the document already known. */
-function open() {
+function open(tracker = new ProgressTracker()) {
   const db = openDatabase(join(dir, 'stylistic.db'))
   new SqliteDocumentRepository(db).resolve({ documentKey: DOC })
-  return { db, analyses: new SqliteAnalysisRepository(db) }
+  return { db, analyses: new SqliteAnalysisRepository(db, tracker) }
 }
 
 describe('SqliteAnalysisRepository', () => {
@@ -271,6 +272,21 @@ describe('SqliteAnalysisRepository', () => {
     end(analyses)
 
     expect(analyses.get('a1')?.progress).toBeNull()
+    db.close()
+  })
+
+  it.each([
+    ['canceled', (a: SqliteAnalysisRepository) => a.cancel('a1')],
+    ['finished', (a: SqliteAnalysisRepository) => a.finish('a1')]
+  ])('keeps no progress a part reports after the analysis is %s', (_status, end) => {
+    const tracker = new ProgressTracker()
+    const { db, analyses } = open(tracker)
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    end(analyses)
+
+    analyses.setProgress('a1', '0', 0, { pass: 'correction', section: 'writing' })
+
+    expect(tracker.of('a1')).toBeNull()
     db.close()
   })
 

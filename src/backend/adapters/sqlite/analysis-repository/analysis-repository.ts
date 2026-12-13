@@ -121,6 +121,8 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
   }
 
   setProgress(id: string, chunkId: string, part: number, progress: AnalysisProgress): void {
+    // A part can still stream after a cancel or the finish; its progress would never be cleared.
+    if (!this.running(id)) return
     this.progress.set(id, chunkId, part, progress)
   }
 

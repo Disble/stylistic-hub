@@ -1,5 +1,5 @@
 import type { WorkflowBody } from '../../ports/workflow-engine'
-import type { AnalysisPass } from '../analysis'
+import type { AnalysisPass, AnalysisSection } from '../analysis'
 import { sectionOf } from '../analysis-progress'
 import { normalizeWorkflowOutput } from '../normalize'
 import { placeable } from '../placement'
@@ -43,15 +43,21 @@ export function analyzePartWorkflow({
     pass: AnalysisPass,
     prompt: string
   ): Promise<StylisticWorkflowOutput> => {
-    analyses.setProgress(analysisId, chunkId, part, { pass, section: 'reading' })
+    let current: AnalysisSection = 'reading'
+    analyses.setProgress(analysisId, chunkId, part, { pass, section: current })
     return normalizeWorkflowOutput(
       await llm.structuredCall({
         system: STYLISTIC_AGENT_INSTRUCTIONS,
         prompt,
         schema: portableStylisticWorkflowOutputSchema,
         temperature: 0,
-        onProgress: (progress) =>
-          analyses.setProgress(analysisId, chunkId, part, { pass, section: sectionOf(progress) })
+        // Thinking deltas arrive by the hundred; only a new section is worth recording.
+        onProgress: (progress) => {
+          const section = sectionOf(progress)
+          if (section === current) return
+          current = section
+          analyses.setProgress(analysisId, chunkId, part, { pass, section })
+        }
       })
     )
   }

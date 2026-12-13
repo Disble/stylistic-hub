@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
 import { openDatabase } from '../../adapters/sqlite/database'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
@@ -242,6 +242,18 @@ describe('analysis workflows', () => {
       second('checking')
     ])
     expect(analysis?.progress).toBeNull()
+  })
+
+  it('records progress only when the section changes, not on every thinking delta', async () => {
+    const deltas: LlmProgress[] = Array.from({ length: 50 }, () => ({ type: 'thinking-delta', text: 'hm' }))
+    const { run, analyses } = setup({
+      progress: [{ type: 'thinking-start' }, ...deltas, { type: 'writing' }]
+    })
+    const setProgress = vi.spyOn(analyses, 'setProgress')
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(setProgress.mock.calls.map(([, , , progress]) => progress.section)).toEqual(['reading', 'writing'])
   })
 
   it('reports reading as soon as a call starts, with a provider that sends no events', async () => {
