@@ -112,5 +112,87 @@ describe('static-check step', () => {
       expect(steps).toContain('static-check')
       expect(calls.some((c) => c.system === STYLISTIC_AGENT_INSTRUCTIONS)).toBe(false)
     })
+    describe('findings reaching the model', () => {
+      const withReplacement = {
+        ...finding('fuistes', 'languagetool', 'LT'),
+        replacements: ['fuiste'],
+        message: 'Concordancia.'
+      }
+      const answer = (extra: object) => () => ({
+        suggestions: [],
+        cleanPatterns: [],
+        conventions: [],
+        ...extra
+      })
+
+      it('puts the findings in the correction prompt only, and a pass-through comes out as a saved suggestion', async () => {
+        const { run, calls } = setup({
+          staticChecks: checks(false, [withReplacement], []),
+          answer: answer({ passThrough: ['s1'] })
+        })
+
+        const analysis = await run([{ id: '0', parts: [TEXT] }])
+
+        const prompts = calls.map((c) => c.prompt)
+        expect(prompts.filter((p) => p.includes('<hallazgos-estaticos>'))).toHaveLength(1)
+        expect(analysis?.chunks[0]?.suggestions).toEqual([
+          expect.objectContaining({
+            type: 'track-change',
+            anchor: 'fuistes',
+            suggestedText: 'fuiste',
+            justification: 'Concordancia.',
+            category: 'ortografia',
+            severity: 'medium'
+          })
+        ])
+      })
+
+      it('applies nothing for a finding the model discards', async () => {
+        const { run } = setup({
+          staticChecks: checks(false, [withReplacement], []),
+          answer: answer({ discarded: [{ id: 's1', reason: 'r' }] })
+        })
+        expect((await run([{ id: '0', parts: [TEXT] }]))?.chunks[0]?.suggestions).toEqual([])
+      })
+
+      it('skips a passed finding without a replacement and an unknown id', async () => {
+        const { run } = setup({
+          staticChecks: checks(false, [{ ...withReplacement, replacements: [] }], []),
+          answer: answer({ passThrough: ['s1', 's9'] })
+        })
+        expect((await run([{ id: '0', parts: [TEXT] }]))?.chunks[0]?.suggestions).toEqual([])
+      })
+
+      it('keeps the model suggestion when a passed finding overlaps it', async () => {
+        const model = {
+          type: 'track-change',
+          context: TEXT,
+          anchor: 'Ayer fuistes',
+          suggestedText: 'Ayer fuiste',
+          justification: 'j',
+          category: 'gramatica',
+          severity: 'high',
+          covers: ['s1']
+        }
+        const { run } = setup({
+          staticChecks: checks(false, [withReplacement], []),
+          answer: answer({ suggestions: [model], passThrough: ['s1'] })
+        })
+
+        const suggestions = (await run([{ id: '0', parts: [TEXT] }]))?.chunks[0]?.suggestions
+
+        expect(suggestions).toEqual([expect.objectContaining({ anchor: 'Ayer fuistes' })])
+        expect(suggestions?.[0]).not.toHaveProperty('covers')
+      })
+
+      it('replays a correction stored before findings existed without adding suggestions', async () => {
+        const { run } = setup({
+          staticChecks: checks(false, [withReplacement], []),
+          replayed: { 'correct-text': { suggestions: [], cleanPatterns: [], conventions: [] } }
+        })
+
+        expect((await run([{ id: '0', parts: [TEXT] }]))?.chunks[0]?.suggestions).toEqual([])
+      })
+    })
   })
 })

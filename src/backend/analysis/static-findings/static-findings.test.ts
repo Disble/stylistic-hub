@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { StaticChecker, StaticFinding } from '../../ports/static-checker'
-import { runStaticCheck } from './static-findings'
+import { placeable } from '../placement'
+import type { WorkflowSuggestion } from '../schemas'
+import { passThroughSuggestions, runStaticCheck } from './static-findings'
+import type { StaticCheckFinding } from './static-findings.types'
 
 /** The text the findings below point into. */
 const TEXT = 'Pienso de que ella dijo que ayer fue lentamente tranquilamente.'
@@ -123,5 +126,94 @@ describe('runStaticCheck', () => {
     })
 
     expect(result).toEqual([expect.objectContaining({ id: 's1', rule: 'STYLE_CACOPHONY' })])
+  })
+})
+
+describe('passThroughSuggestions', () => {
+  const sentence = 'Ayer fuistes al mercado. Luego volvió pronto, pronto y callado.'
+  const finding = (word: string, over: Partial<StaticCheckFinding> = {}, from = 0): StaticCheckFinding => {
+    const start = sentence.indexOf(word, from)
+    return {
+      id: 's1',
+      rule: 'R',
+      source: 'languagetool',
+      category: 'gramatica',
+      start,
+      end: start + word.length,
+      text: word,
+      replacements: ['fuiste'],
+      message: 'Concordancia con «tú».',
+      ...over
+    }
+  }
+
+  it('builds a track-change that placement can place, from the finding own place and first replacement', () => {
+    const found = finding('fuistes', { replacements: ['fuiste', 'fuisteis'] })
+    const [suggestion, ...rest] = passThroughSuggestions(sentence, [found], ['s1'])
+    expect(rest).toEqual([])
+    expect(suggestion).toEqual({
+      type: 'track-change',
+      anchor: 'fuistes',
+      suggestedText: 'fuiste',
+      context: expect.stringContaining('fuistes'),
+      justification: 'Concordancia con «tú».',
+      category: 'gramatica',
+      severity: 'medium'
+    })
+    const placed = placeable(sentence, passThroughSuggestions(sentence, [found], ['s1']))
+    expect(placed).toEqual({ suggestions: [suggestion], dropped: 0 })
+  })
+
+  it('gives a repeated word a context in which it occurs once', () => {
+    const second = finding('pronto', { id: 's2', replacements: ['enseguida'], category: 'estilo' }, 40)
+    expect(second.start).toBeGreaterThan(sentence.indexOf('pronto'))
+    const suggestions = passThroughSuggestions(sentence, [second], ['s2'])
+    expect(placeable(sentence, suggestions).suggestions).toHaveLength(1)
+    const { context, anchor } = suggestions[0]!
+    expect(context.indexOf(anchor)).toBe(context.lastIndexOf(anchor))
+    expect(sentence.indexOf(context) + context.indexOf(anchor)).toBe(second.start)
+  })
+
+  it('ignores unknown ids and findings without a replacement', () => {
+    const bare = finding('fuistes', { replacements: [] })
+    expect(passThroughSuggestions(sentence, [bare], ['s1'])).toEqual([])
+    expect(passThroughSuggestions(sentence, [finding('fuistes')], ['s9'])).toEqual([])
+    expect(passThroughSuggestions(sentence, [finding('fuistes')], undefined)).toEqual([])
+  })
+
+  it('keeps the context inside the finding line, and skips a finding whose line repeats elsewhere', () => {
+    const lines = 'Primera línea.\nAyer fuistes al mercado.\nAyer fuistes al mercado.'
+    const second = lines.lastIndexOf('fuistes')
+    const base = finding('fuistes')
+    const at = (start: number): StaticCheckFinding => ({ ...base, start, end: start + 7 })
+    expect(passThroughSuggestions(lines, [at(second)], ['s1'])).toEqual([])
+    const unique = 'Primera línea.\nAyer fuistes al mercado.\nOtra línea.'
+    const [suggestion] = passThroughSuggestions(unique, [at(unique.indexOf('fuistes'))], ['s1'])
+    expect(suggestion?.context).not.toContain('\n')
+  })
+
+  it('skips a replacement equal to the flagged text', () => {
+    expect(
+      passThroughSuggestions(sentence, [finding('fuistes', { replacements: ['fuistes'] })], ['s1'])
+    ).toEqual([])
+  })
+
+  it('does not apply a finding twice: placement drops the repeated suggestion', () => {
+    const suggestions = passThroughSuggestions(sentence, [finding('fuistes')], ['s1', 's1'])
+    expect(placeable(sentence, suggestions).suggestions).toHaveLength(1)
+  })
+
+  it('loses to a model suggestion that overlaps it, when the model comes first', () => {
+    const model: WorkflowSuggestion = {
+      type: 'track-change',
+      context: 'Ayer fuistes al mercado.',
+      anchor: 'Ayer fuistes al',
+      suggestedText: 'Ayer fuiste al',
+      justification: 'j',
+      category: 'gramatica',
+      severity: 'high'
+    }
+    const all = [model, ...passThroughSuggestions(sentence, [finding('fuistes')], ['s1'])]
+    expect(placeable(sentence, all)).toEqual({ suggestions: [model], dropped: 1 })
   })
 })

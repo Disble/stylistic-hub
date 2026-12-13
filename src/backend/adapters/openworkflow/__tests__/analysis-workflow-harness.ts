@@ -96,7 +96,8 @@ export function setup({
   profileAnswer = '# Perfil actualizado',
   progress = [],
   replayed = {},
-  staticChecks
+  staticChecks,
+  answer
 }: {
   instructions?: string
   profile?: string
@@ -109,6 +110,8 @@ export function setup({
   replayed?: Record<string, unknown>
   /** The static checks wired into the workflow; none when omitted. */
   staticChecks?: StaticChecks
+  /** Replaces the correction model's answer for a prompt, for tests that need another one. */
+  answer?: (prompt: string) => unknown
 } = {}) {
   const documents = new SqliteDocumentRepository(db)
   documents.resolve({ documentKey: DOC })
@@ -132,7 +135,7 @@ export function setup({
       seen.push(analyses.get('a1')?.progress)
     }
     if (fail && input.prompt.includes(fail)) throw new Error('The model request failed: 400 bad request')
-    return input.schema.parse(correctionFor(input.prompt))
+    return input.schema.parse(answer ? answer(input.prompt) : correctionFor(input.prompt))
   }
   const deps = {
     llm: { structuredCall } as LlmPort,
