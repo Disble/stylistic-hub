@@ -32,9 +32,9 @@ Branch: `feature/workflow-live`, from `feature/workflow-canvas` (ff1f6e6, PR #55
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 Backend: `GET /analyses?status=running` (repository read of running rows, `documentTitle`, scope: hub token only), tests, `docs/api.md` | S2 | delegated writer A (parallel units, disjoint surfaces); Risk: item 2 (a route's scope) | done; verifier pending | T1 commit |
-| T2 Hub chain and canvas: `analyses-api` client, IPC, bridge, preload, fake-hub, the running state on the Workflow screen, a `scene=running` preview scenario, ui-review | S1 S3 | delegated writer B (parallel with T1) | done | T2 commit |
-| T3 Independent verifier over T1 (scope), then a seam check: full suite | S1-S3 | verifier | pending | |
+| T1 Backend: `GET /analyses?status=running` (repository read of running rows, `documentTitle`, scope: hub token only), tests, `docs/api.md` | S2 | delegated writer A (parallel units, disjoint surfaces); Risk: item 2 (a route's scope) | done, verified | fd91938 |
+| T2 Hub chain and canvas: `analyses-api` client, IPC, bridge, preload, fake-hub, the running state on the Workflow screen, a `scene=running` preview scenario, ui-review | S1 S3 | delegated writer B (parallel with T1) | done | 7444b36 |
+| T3 Independent verifier over T1 (scope), then a seam check: full suite | S1-S3 | verifier | done, no blockers | this commit |
 
 ## Log
 
@@ -56,4 +56,8 @@ Branch: `feature/workflow-live`, from `feature/workflow-canvas` (ff1f6e6, PR #55
   - Side by side with the mockup's running scenario: the banner, badges, chip, bar and panel note match.
   - Assumptions taken from the mockup: curly quotes around the title, and a 37% bar for 3 of 8. A failed poll drops the live state.
   - RED was observed only for the screen tests; the helpers, client and IPC were written together with their tests.
+- **L6** (2026-12-13) T3: the independent verifier found no blockers. S1 PASS, S2 PASS. S3 PARTIAL only because it did not rerun the UI, which the parent checked in L5.
+  - It probed 35 path variants against the ff1f6e6 `scopeOf`: only the bare `/api/v1/analyses` lost the `analyses` scope (add-in 401, hub 200), and no path the add-in uses changed.
+  - Its note: `/analyses/` keeps the `analyses` scope but has no route, so both tokens get 404. It would matter only if non-strict trailing-slash matching were enabled. The verifier calls it low risk and not a blocker, so per the anti-overengineering gate it is not done.
+  - Its probes are already covered by the `app.test.ts` refusal row and the regression test for `GET /analyses/{id}` and `POST /analyses/{id}/cancel`.
 
