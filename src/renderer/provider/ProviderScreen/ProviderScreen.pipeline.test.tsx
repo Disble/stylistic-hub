@@ -234,6 +234,26 @@ describe('ProviderScreen with a pipeline', () => {
     expect(within(row).getByText('zzz')).toBeTruthy()
   })
 
+  it('says a local model runs on this computer instead of naming a provider id', async () => {
+    withPipeline(pipelineOf('anthropic/claude-a', 'local/qwen3:8b'))
+    await renderScreen()
+
+    const row = await screen.findByRole('row', { name: /Style review/ })
+    expect(within(row).getByText('This computer')).toBeTruthy()
+    expect(within(row).queryByText('local')).toBeNull()
+  })
+
+  it('says a step has no model when there is no global model to fall back to', async () => {
+    const view = pipelineOf('anthropic/claude-a', 'anthropic/claude-b', 'anthropic/claude-a')
+    const last = view.steps[3]!
+    view.steps[3] = { ...last, model: { chosen: null, effective: null, fallback: false } }
+    withPipeline(view)
+    await renderScreen()
+
+    const row = await screen.findByRole('row', { name: /Learn from your replies/ })
+    expect(within(row).getByText('No model')).toBeTruthy()
+  })
+
   it('shows no breakdown when every step runs the same model', async () => {
     withPipeline(UNIFORM())
     await renderScreen()

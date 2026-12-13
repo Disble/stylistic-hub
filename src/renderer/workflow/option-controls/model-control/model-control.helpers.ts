@@ -1,6 +1,6 @@
 import type { ProviderSummary } from '../../../../shared/bridge'
 import { splitModel } from '../../../pipeline'
-import { isLocalModel, providerName } from '../../model-names'
+import { isLocalModel, providerName } from '../../../pipeline'
 
 /** Whose model it is: the subscription it comes from, or this computer, and whether every AI step shares it. */
 export function ownerLine(model: string, providers: ProviderSummary[], shared: boolean): string {

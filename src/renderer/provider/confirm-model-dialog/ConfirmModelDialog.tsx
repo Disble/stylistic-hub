@@ -21,7 +21,7 @@ export function ConfirmModelDialog({ model, steps, onKeep, onConfirm }: ConfirmM
           <DialogContent>
             {`${joinTitles(steps)} will all use ${model}. The models you picked for single steps are replaced.`}
           </DialogContent>
-          <DialogActions>
+          <DialogActions fluid>
             <Button appearance="secondary" onClick={onKeep}>
               Keep different models
             </Button>

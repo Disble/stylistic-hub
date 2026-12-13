@@ -1,6 +1,6 @@
 import type { ModelSummary, PipelineStep } from '../../../shared/bridge'
 import { countInstructions, instructionsLabel } from '../instructions'
-import { modelName } from '../model-names'
+import { modelName } from '../../pipeline'
 import { NO_MODEL } from './step-card.constants'
 
 /** What a card says about the model: its name, "No model yet", or nothing for a step with no model. */

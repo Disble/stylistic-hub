@@ -1,6 +1,6 @@
 import type { PipelineStep, ProviderSummary } from '../../../shared/bridge'
 import { splitModel } from '../../pipeline'
-import { isLocalModel, providerName } from '../model-names'
+import { isLocalModel, providerName } from '../../pipeline'
 import { GOES_TO_PROVIDER, LOCAL_MODEL_STAYS_HERE, STAYS_HERE } from './data-flow.constants'
 
 /** Where the text of this step goes, in one sentence for people who are not experts. */

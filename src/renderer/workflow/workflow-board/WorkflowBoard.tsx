@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { modelsInUse } from '../../pipeline'
-import { modelName } from '../model-names'
+import { modelName } from '../../pipeline'
 import { ModelsSummary } from '../models-summary'
 import { PipelineCanvas } from '../pipeline-canvas'
 import { StepPanel } from '../step-panel'

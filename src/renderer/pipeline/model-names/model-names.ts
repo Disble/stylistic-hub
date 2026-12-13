@@ -1,5 +1,5 @@
 import type { ModelSummary, ProviderSummary } from '../../../shared/bridge'
-import { splitModel } from '../../pipeline'
+import { splitModel } from '../pipeline-models'
 import { LOCAL_PROVIDER_ID } from './model-names.constants'
 
 /** The name of a provider as the hub shows it; the provider id when Pi lists none by that id. */
