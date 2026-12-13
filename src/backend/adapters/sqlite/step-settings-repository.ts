@@ -9,7 +9,10 @@ import { MODEL_OPTION_ID } from '../../pipeline/pipeline-catalog'
 export class SqliteStepSettingsRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  /** Every saved value, by step and then option. */
+  /**
+   * Every saved value, by step and then option. A value that is not JSON (only a hand edit makes one) is
+   * skipped, so the option keeps its default: a model call reads these, and one broken row must never stop it.
+   */
   all(): Record<string, Record<string, unknown>> {
     const rows = this.db.prepare('SELECT step, option, value FROM step_settings').all() as {
       step: string
@@ -18,7 +21,13 @@ export class SqliteStepSettingsRepository {
     }[]
     const settings: Record<string, Record<string, unknown>> = {}
     for (const { step, option, value } of rows) {
-      ;(settings[step] ??= {})[option] = JSON.parse(value)
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(value)
+      } catch {
+        continue
+      }
+      ;(settings[step] ??= {})[option] = parsed
     }
     return settings
   }

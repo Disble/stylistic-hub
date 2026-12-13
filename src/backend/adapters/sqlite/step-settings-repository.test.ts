@@ -55,6 +55,17 @@ describe('SqliteStepSettingsRepository', () => {
     db.close()
   })
 
+  it('skips a value that is not JSON, so one broken row never stops a model call', () => {
+    const { db, repository } = open()
+    repository.set('correction', 'model', 'openai/gpt-5.4')
+    db.prepare(
+      "INSERT INTO step_settings (step, option, value) VALUES ('feedback', 'model', '{not json')"
+    ).run()
+
+    expect(repository.all()).toEqual({ correction: { model: 'openai/gpt-5.4' } })
+    db.close()
+  })
+
   it('deletes one setting and leaves the others', () => {
     const { db, repository } = open()
     repository.set('correction', 'model', 'a/b')
