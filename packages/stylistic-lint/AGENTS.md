@@ -59,7 +59,7 @@ corpus/gold.jsonl     gold corpus (575 cases of the writer's novel, labelled for
 # From packages/stylistic-lint/ (or from the root: bun run --filter stylistic-lint <script>)
 bun run check            # typecheck + tests + gold corpus (run before every commit)
 bun run test             # vitest
-bun run corpus           # precision/recall of STYLE_ECHO and STYLE_CACOPHONY; other rules' expectations are skipped; exit 1 on any mismatch
+bun run corpus           # precision/recall of STYLE_ECHO, STYLE_CACOPHONY and STYLE_CLICHE; other rules' expectations are skipped; exit 1 on any mismatch
 bun run bench            # a 1.2M-character manuscript cut into 12k parts, as the hub does
 bun run build:cli        # standalone binary in out/ (bun build --compile)
 bun run build:cli:win    # Windows .exe (cross-compiling may need network for the Bun runtime)

@@ -41,13 +41,33 @@ describe('runStaticCheck', () => {
     const result = await runStaticCheck(TEXT, {
       languageTool: checker([find('ayer', 'languagetool', 'B'), find('de que', 'languagetool', 'A')]),
       echoes: checker([]),
-      groups: async () => ({ spelling: true, styleHabits: false })
+      groups: async () => ({ spelling: true, styleHabits: false, overusedPhrases: false })
     })
 
     expect(result.map(({ id, rule }) => [id, rule])).toEqual([
       ['s1', 'A'],
       ['s2', 'B']
     ])
+  })
+
+  it('keeps the clichés only when overused phrases are on, and the echoes only with style habits', async () => {
+    const lint = checker([
+      find('lentamente', 'stylistic-lint', 'STYLE_CACOPHONY'),
+      find('ayer', 'stylistic-lint', 'STYLE_CLICHE')
+    ])
+    const rules = async (styleHabits: boolean, overusedPhrases: boolean) =>
+      (
+        await runStaticCheck(TEXT, {
+          languageTool: checker([]),
+          echoes: lint,
+          groups: async () => ({ spelling: true, styleHabits, overusedPhrases })
+        })
+      ).map((f) => f.rule)
+
+    expect(await rules(true, false)).toEqual(['STYLE_CACOPHONY'])
+    expect(await rules(false, true)).toEqual(['STYLE_CLICHE'])
+    // «ayer» comes before «lentamente» in the text.
+    expect(await rules(true, true)).toEqual(['STYLE_CLICHE', 'STYLE_CACOPHONY'])
   })
 
   it('leaves LanguageTool out when spelling is off, without asking it', async () => {
@@ -61,7 +81,7 @@ describe('runStaticCheck', () => {
     const result = await runStaticCheck(TEXT, {
       languageTool,
       echoes: checker([find('lentamente', 'stylistic-lint', 'STYLE_CACOPHONY')]),
-      groups: async () => ({ spelling: false, styleHabits: true })
+      groups: async () => ({ spelling: false, styleHabits: true, overusedPhrases: false })
     })
 
     expect(result.map((f) => f.source)).toEqual(['stylistic-lint'])
@@ -79,7 +99,7 @@ describe('runStaticCheck', () => {
     const off = await runStaticCheck(TEXT, {
       languageTool: checker([find('de que', 'languagetool')]),
       echoes,
-      groups: async () => ({ spelling: true, styleHabits: false })
+      groups: async () => ({ spelling: true, styleHabits: false, overusedPhrases: false })
     })
     expect(off.map((f) => f.source)).toEqual(['languagetool'])
     expect(asked).toBe(false)
@@ -87,7 +107,7 @@ describe('runStaticCheck', () => {
     const on = await runStaticCheck(TEXT, {
       languageTool: checker([find('de que', 'languagetool')]),
       echoes,
-      groups: async () => ({ spelling: true, styleHabits: true })
+      groups: async () => ({ spelling: true, styleHabits: true, overusedPhrases: false })
     })
     expect(on.map((f) => f.source)).toEqual(['languagetool', 'stylistic-lint'])
   })
@@ -96,7 +116,7 @@ describe('runStaticCheck', () => {
     const result = await runStaticCheck(TEXT, {
       languageTool: checker([]),
       echoes: checker([find('lentamente', 'stylistic-lint', 'STYLE_CACOPHONY')]),
-      groups: async () => ({ spelling: true, styleHabits: true })
+      groups: async () => ({ spelling: true, styleHabits: true, overusedPhrases: false })
     })
 
     expect(result).toEqual([expect.objectContaining({ id: 's1', rule: 'STYLE_CACOPHONY' })])

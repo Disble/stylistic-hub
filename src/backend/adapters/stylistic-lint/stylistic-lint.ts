@@ -2,7 +2,7 @@ import { createLinter } from 'stylistic-lint'
 import type { StaticChecker } from '../../ports/static-checker'
 
 /**
- * The echoes and cacophonies of the workspace package `stylistic-lint`, as a static checker. The
+ * The echoes, cacophonies and worn-out phrases of the workspace package `stylistic-lint`, as a static checker. The
  * linter is built once, and every finding is a style finding: its `replacement`, when it has one,
  * is the only candidate.
  */

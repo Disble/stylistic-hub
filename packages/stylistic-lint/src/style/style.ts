@@ -3,6 +3,7 @@ import type { Finding } from '../finding/index.js'
 import { memoize } from '../memo/index.js'
 import type { Token } from '../tokenize/index.js'
 import {
+  CLICHES,
   ECHO_MIN_LENGTH,
   ECHO_WINDOW,
   FUNCTION_WORDS,
@@ -10,11 +11,11 @@ import {
   MENTE_MIN_BASE,
   NOT_ADVERBS_IN_MENTE
 } from './style.constants.js'
-import { cacophonies, echoFinding } from './style.helpers.js'
+import { cacophonies, clicheExpression, cliches, echoFinding } from './style.helpers.js'
 import type { StyleOptions } from './style.types.js'
 
 /**
- * The style layer: lexical echoes (word-smith's "Repeticiones") and suffix cacophonies, both
+ * The style layer: lexical echoes (word-smith's "Repeticiones"), suffix cacophonies and worn-out phrases, all
  * low-severity and without a `replacement`. Adjacent duplicates were removed (STYLE_DUPLICATE is a
  * retired id): «¿Que qué?» repeats a word on purpose (L16).
  */
@@ -24,6 +25,7 @@ export function createStyleLayer(options: StyleOptions = {}) {
   const minLength = options.echoMinLength ?? ECHO_MIN_LENGTH
   const neverMark = new Set([...(options.neverMark ?? [])].map((w) => w.normalize('NFC').toLowerCase()))
   const stem = memoize((word) => stemmer.stem(word), MAX_CACHED_STEMS)
+  const clicheExpressions = CLICHES.map(clicheExpression)
 
   /**
    * A word ending in -mente is an adverb when its base has at least `MENTE_MIN_BASE` letters («rápida»
@@ -68,6 +70,8 @@ export function createStyleLayer(options: StyleOptions = {}) {
   }
 
   return function style(text: string, tokens: readonly Token[]): Finding[] {
-    return [...echoes(tokens), ...cacophonies(tokens, isMenteAdverb)]
+    // Clichés first: an echo inside one («de oreja a oreja») is the phrase's own repetition, and the
+    // linter keeps the earlier of two findings that overlap.
+    return [...cliches(text, clicheExpressions), ...echoes(tokens), ...cacophonies(tokens, isMenteAdverb)]
   }
 }

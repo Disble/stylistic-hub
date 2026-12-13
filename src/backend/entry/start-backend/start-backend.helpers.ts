@@ -120,8 +120,8 @@ export function languageToolAccess(options: LaunchOptions): LanguageToolAccess {
 }
 
 /**
- * The checks of the `static-check` step, built once per backend process. Both groups are on, the Quick
- * checks mockup's defaults, until workflow-canvas T7 reads the stored switches here.
+ * The checks of the `static-check` step, built once per backend process. Spelling and style habits are on
+ * and overused phrases off, the Quick checks mockup's defaults, until workflow-canvas T7 reads the stored switches here.
  */
 export function createStaticChecks(languageTool: LanguageToolAccess): StaticChecks {
   return {
@@ -131,7 +131,7 @@ export function createStaticChecks(languageTool: LanguageToolAccess): StaticChec
       log: (line) => console.warn(`backend: ${line}`)
     }),
     echoes: createEchoChecker(),
-    groups: async () => ({ spelling: true, styleHabits: true })
+    groups: async () => ({ spelling: true, styleHabits: true, overusedPhrases: false })
   }
 }
 

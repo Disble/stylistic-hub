@@ -20,6 +20,12 @@ describe('createLinter', () => {
     ])
   })
 
+  it('keeps the cliché when an echo lies inside it', () => {
+    expect(linter.lint('Sonrió de oreja a oreja.').map((f) => [f.rule, f.text])).toEqual([
+      ['STYLE_CLICHE', 'de oreja a oreja']
+    ])
+  })
+
   it('never returns two findings that share a character', () => {
     const findings = linter.lint('La tormenta de la tormenta, y la tormenta otra vez.')
     expect(findings.length).toBeGreaterThan(0)

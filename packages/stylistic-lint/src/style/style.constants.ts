@@ -52,3 +52,50 @@ export const NOT_ADVERBS_IN_MENTE: ReadonlySet<string> = new Set(
     .trim()
     .split(/\s+/)
 )
+
+/**
+ * Worn-out phrases, from word-smith's Spanish pack (`ws-lang-es.md`, release 1.9.5, MIT; see
+ * THIRD_PARTY_NOTICES.md), kept only where they were 100% precise on the writer's novel
+ * (odd/tasks/static-checks.md L32). `{a|b}` is one choice, an empty choice makes it optional, and a
+ * space also matches a comma, semicolon or colon, as in word-smith.
+ */
+export const CLICHES: readonly string[] = [
+  '{tragó|tragué|tragaba|tragando} saliva',
+  'un sudor frío',
+  'ojos como platos',
+  '{arqueó|arqueé|arqueaba|alzó|enarcó} una ceja',
+  '{esbozó|esbozaba|esbocé|esbozando} una sonrisa',
+  '{respiró|respiré|respiraba|respirando} hondo',
+  'el tiempo {se detuvo|se había detenido|se hubiera detenido|se hubiese detenido|pareció detenerse|parecía detenerse|se paró}',
+  'un escalofrío {le |me |te |nos |les |}recorrió',
+  '{negro|negra|negros|negras} como {el carbón|la noche|el azabache}',
+  '{no hace falta|no es necesario|está de más|sobra} decir que',
+  '{se quedó|me quedé|te quedaste|nos quedamos|se quedaron|quedarse} de piedra',
+  'a la velocidad de la luz',
+  'a mil por hora',
+  'cartas en el asunto',
+  'de oreja a oreja',
+  'el resto es historia',
+  'las apariencias engañan',
+  'silencio {ensordecedor|sepulcral}',
+  'sin lugar a {dudas|duda}',
+  'un nudo en {la garganta|el estómago}',
+  'un {rayo|hilo|atisbo} de esperanza',
+  '{blanco|blanca|blancos|blancas} como {la pared|la nieve|el papel|la leche}',
+  '{contuvo|contuve|contuviste|contuvimos|contuvieron|conteniendo} {la respiración|el aliento}',
+  '{dio|da|daba|dieron|ha dado} un vuelco'
+]
+
+/** Each vowel, accented or not, as the class that matches both: phrases match with or without accents. */
+export const VOWEL_CLASSES: Readonly<Record<string, string>> = {
+  a: '[aá]',
+  á: '[aá]',
+  e: '[eé]',
+  é: '[eé]',
+  i: '[ií]',
+  í: '[ií]',
+  o: '[oó]',
+  ó: '[oó]',
+  u: '[uúü]',
+  ú: '[uúü]'
+}

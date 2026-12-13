@@ -39,11 +39,11 @@ Same pattern as `src/context/context.ts`: a narrow trigger, positive and negativ
 
 **Verify each `ref` against the DPD.** Today's are unverified.
 
-### 3. T8 — clichés and fillers (muletillas)
+### 3. T8 — clichés: done (odd/tasks/static-checks.md L32)
 
-- Phrase lists as data files under `src/style/lists/` (one phrase per line), matched by stem so inflected forms count (*mató dos pájaros de un tiro*).
-- Rule ids `STYLE_CLICHE` and `STYLE_FILLER`; comments, severity low; each list can be turned off with an option.
-- **Adopt the list before writing one.** word-smith's Spanish pack (`ws-lang-es.md`, a release asset of github.com/Sadsnake1/word-smith) has about 200 clichés. The repository is MIT, but **check the pack's own licence first** and record it in `THIRD_PARTY_NOTICES.md`.
+- `STYLE_CLICHE` matches the 24 phrases of word-smith's Spanish pack (MIT) that were 100% precise on the writer's novel: 63 hits in 107 parts, 0 false. The other 175 entries either never occurred or misfired (literal uses, a character's voice in dialogue). Grow the list only with phrases measured the same way.
+- The phrases keep word-smith's slot syntax (`{a|b}`, an empty choice is optional) and match whole words, any case, with or without accents. No stemming: word-smith writes the inflected forms out, and the measurement used exactly that.
+- Fillers (`STYLE_FILLER`) and the novel's own repeated expressions («se dio cuenta», «en ese momento») were not built: the user kept only the measured list.
 
 ### 4. Windows binary
 
