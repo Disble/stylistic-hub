@@ -2,12 +2,32 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { rename, rm, stat } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeZip } from '../updates/__tests__/zip-fixtures'
 import { createLanguageTool } from './languagetool'
 import { isSpanishEntry } from './languagetool.helpers'
 import { LANGUAGETOOL_MANIFEST } from './languagetool.constants'
 import type { LanguageToolManifest, LanguageToolStatus } from './languagetool.types'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    default: actual,
+    rename: vi.fn(actual.rename),
+    rm: vi.fn(actual.rm),
+    stat: vi.fn(actual.stat)
+  }
+})
+
+/** The real file system calls, put back after a test replaced them. */
+const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+
+/** A file system error with a code, as Windows raises them. */
+function fsError(code: string): Error {
+  return Object.assign(new Error(`${code}: simulated`), { code })
+}
 
 /** Fresh folder for the installs in each test. */
 let root: string
@@ -17,6 +37,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.mocked(rm).mockImplementation(real.rm)
+  vi.mocked(rename).mockImplementation(real.rename)
+  vi.mocked(stat).mockImplementation(real.stat)
   rmSync(root, { recursive: true, force: true })
 })
 
@@ -174,15 +197,17 @@ describe('createLanguageTool', () => {
   })
 
   it('fails on a size mismatch and leaves nothing behind', async () => {
-    const { tool, manifest } = await setup({ ltSize: 5 })
+    const { tool } = await setup({ ltSize: 5 })
 
     const result = await tool.ensure()
 
     expect(result).toEqual({
       state: 'failed',
-      reason: expect.stringContaining(`expected ${manifest.languageTool.size}`) as string
+      reason: 'languagetool.zip is larger than 5 bytes.'
     })
-    expect(readdirSync(root)).toEqual([])
+    // The runtime's zip passed its checks, so it waits for the retry; the half-written one is gone.
+    expect(readdirSync(root)).toEqual(['test-1.zips'])
+    expect(readdirSync(join(root, 'test-1.zips'))).toEqual(['jre.zip'])
   })
 
   it('refuses a redirect to a host the manifest does not pin', async () => {
@@ -211,7 +236,8 @@ describe('createLanguageTool', () => {
     const result = await createLanguageTool({ root, manifest: bad, fetch }).ensure()
 
     expect(result).toEqual({ state: 'failed', reason: 'jre.zip could not be unpacked (bad_zip).' })
-    expect(readdirSync(root)).toEqual([])
+    expect(readdirSync(root)).toEqual(['test-1.zips'])
+    expect(readdirSync(join(root, 'test-1.zips'))).toEqual(['languagetool.zip'])
   })
 
   it('cancels a running download, leaves nothing behind and is absent again', async () => {
@@ -241,6 +267,106 @@ describe('createLanguageTool', () => {
 
     await tool.ensure()
 
+    expect(readdirSync(root)).toEqual(['test-1'])
+  })
+
+  it('resolves failed, not stuck downloading, when the staging folder cannot be deleted', async () => {
+    const { tool } = await setup({ jreSha: 'f'.repeat(64) })
+    vi.mocked(rm).mockImplementation(async (path, options) => {
+      if (String(path).endsWith('.partial')) throw fsError('EBUSY')
+      return real.rm(path, options)
+    })
+
+    const result = await tool.ensure()
+
+    expect(result).toEqual({ state: 'failed', reason: 'jre.zip does not match its sha256.' })
+    expect(await tool.status()).toEqual(result)
+  })
+
+  it('stays ready when an older pin cannot be deleted afterwards', async () => {
+    const { tool } = await setup()
+    mkdirSync(join(root, 'old-0'))
+    vi.mocked(rm).mockImplementation(async (path, options) => {
+      if (String(path).endsWith('old-0')) throw fsError('EBUSY')
+      return real.rm(path, options)
+    })
+
+    expect(await tool.ensure()).toEqual({ state: 'ready' })
+    expect(await tool.paths()).toBeDefined()
+  })
+
+  it('fails a transfer that stalls, and cleans up after it', async () => {
+    const { manifest } = await setup()
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(3))
+            }
+          })
+        )
+    )
+
+    const result = await createLanguageTool({ root, manifest, fetch, stallMs: 50 }).ensure()
+
+    expect(result).toEqual({ state: 'failed', reason: expect.stringContaining('stalled') as string })
+    expect(readdirSync(root)).toEqual([])
+  })
+
+  it('tries a rename again while Windows holds the folder, and ends ready', async () => {
+    const { tool } = await setup()
+    let refused = 0
+    vi.mocked(rename).mockImplementation(async (from, to) => {
+      if (String(to).endsWith('test-1') && refused++ < 2) throw fsError('EPERM')
+      return real.rename(from, to)
+    })
+
+    expect(await tool.ensure()).toEqual({ state: 'ready' })
+    expect(refused).toBe(3)
+  })
+
+  it('gives up on a rename that keeps failing, with nothing partial left', async () => {
+    const { tool } = await setup()
+    vi.mocked(rename).mockImplementation(async (from, to) => {
+      if (String(to).endsWith('test-1')) throw fsError('EBUSY')
+      return real.rename(from, to)
+    })
+
+    expect(await tool.ensure()).toMatchObject({ state: 'failed' })
+    expect(existsSync(join(root, 'test-1'))).toBe(false)
+    expect(existsSync(join(root, 'test-1.partial'))).toBe(false)
+  })
+
+  it('neither deletes nor fetches a complete install when the disk cannot be read', async () => {
+    const { tool, fetch } = await setup()
+    await tool.ensure()
+    fetch.mockClear()
+    vi.mocked(stat).mockImplementation(async (path, options) => {
+      if (String(path).endsWith('java.exe')) throw fsError('EBUSY')
+      return real.stat(path, options as never)
+    })
+
+    const result = await tool.ensure()
+
+    expect(result).toMatchObject({ state: 'failed' })
+    expect(fetch).not.toHaveBeenCalled()
+    vi.mocked(stat).mockImplementation(real.stat)
+    expect(await tool.paths()).toBeUndefined()
+    expect(existsSync(join(root, 'test-1', 'jre', 'bin', 'java.exe'))).toBe(true)
+  })
+
+  it('fetches only the missing zip when a retry follows a failure after a verified one', async () => {
+    const { manifest, fetch } = await setup()
+    const broken = { ...manifest, languageTool: { ...manifest.languageTool, size: 5 } }
+    expect(await createLanguageTool({ root, manifest: broken, fetch }).ensure()).toMatchObject({
+      state: 'failed'
+    })
+    fetch.mockClear()
+
+    expect(await createLanguageTool({ root, manifest, fetch }).ensure()).toEqual({ state: 'ready' })
+
+    expect(fetch.mock.calls.map((call) => String(call[0]))).toEqual(['https://lt.test/lt.zip'])
     expect(readdirSync(root)).toEqual(['test-1'])
   })
 

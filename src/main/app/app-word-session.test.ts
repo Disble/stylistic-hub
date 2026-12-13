@@ -96,6 +96,15 @@ vi.mock('../voice', () => ({
   PARAKEET_MANIFEST: {}
 }))
 vi.mock('../voice/worker-path.constants', () => ({ VOICE_WORKER_ENTRY: 'voice-worker.js' }))
+// The real module would download about 300 MB from the internet into the working directory at every run.
+vi.mock('../languagetool', () => ({
+  createLanguageTool: () => ({
+    ensure: async () => ({ state: 'ready' }),
+    cancel: vi.fn(),
+    onStatus: vi.fn()
+  }),
+  LANGUAGETOOL_MANIFEST: {}
+}))
 vi.mock('../updates/channels', () => ({ channelControls: () => ({}) }))
 vi.mock('../updates/schedule', () => ({ startUpdateChecks: () => ({ engine: {}, check: vi.fn() }) }))
 vi.mock('../updates/self-update-electron', () => ({ startSelfUpdate: () => ({ status: () => undefined }) }))

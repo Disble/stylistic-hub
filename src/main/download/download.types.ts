@@ -20,6 +20,8 @@ export interface DownloadFileOptions {
   target: string
   fetch: typeof globalThis.fetch
   signal: AbortSignal
+  /** How long the transfer may go without a byte before it fails; `STALL_MS` when omitted. */
+  stallMs?: number | undefined
   /** Called with the size of each chunk written. */
   onBytes: (bytes: number) => void
 }

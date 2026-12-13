@@ -36,6 +36,8 @@ export interface LanguageToolOptions {
   root: string
   manifest: LanguageToolManifest
   fetch: typeof fetch
+  /** How long a transfer may go without a byte before it fails; the downloader's default when omitted. */
+  stallMs?: number | undefined
 }
 
 /** The installed files, as absolute paths. */

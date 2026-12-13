@@ -77,7 +77,7 @@ The microphone button in the Pi composer transcribes on this computer; see the V
 
 ## LanguageTool and Java (static checks)
 
-The hub downloads a Java runtime (Temurin JRE 21, ~49 MB) and LanguageTool 6.6 (~252 MB, unpacked Spanish-only to ~150 MB) by itself on every launch where they are missing, in the background after the window is up; there is no prompt and no setting (the writer has no Java). They land in `%APPDATA%/stylistic-hub/languagetool/jre-<jre>-lt-<version>/` (`jre/` and `languagetool/`), through a `.partial` staging folder renamed into place after size and sha256 passed, so nothing partial is read as installed. A failure is logged in `update.log` (`languagetool download failed: ...`) and retried at the next launch. Delete the folder to see the download again. Running Java is a later task; this one only installs.
+The hub downloads a Java runtime (Temurin JRE 21, ~49 MB) and LanguageTool 6.6 (~252 MB, unpacked Spanish-only to ~150 MB) by itself on every launch where they are missing, in the background after the window is up; there is no prompt and no setting (the writer has no Java). They land in `%APPDATA%/stylistic-hub/languagetool/jre-<jre>-lt-<version>/` (`jre/` and `languagetool/`), through a `.partial` staging folder renamed into place after size and sha256 passed, so nothing partial is read as installed. Zips that passed their checks wait in `<id>.zips/` until the install succeeds, so a retry fetches only what is missing; a transfer that stalls for 60 s or sends more than the pinned size fails. A failure is logged in `update.log` (`languagetool download failed: ...`) and retried at the next launch. Delete the folder to see the download again. Running Java is a later task; this one only installs.
 
 ## Layout
 

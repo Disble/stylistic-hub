@@ -329,7 +329,7 @@ if (!app.requestSingleInstanceLock()) {
 
     if (!process.argv.includes(BACKGROUND_FLAG)) showWindow()
     app.on('activate', showWindow)
-    void languageTool.ensure()
+    languageTool.ensure().catch((error: unknown) => log(`languagetool download failed: ${String(error)}`))
 
     // An unresolved module set looks unregistered. Decide only after resolution and registration sync;
     // later module readiness notifications repeat the decision without delaying the window or tray.
