@@ -111,7 +111,7 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 | T3 | S3, S7 | Layer 2: context rules | dropped: LanguageTool has them (L17) |
 | T4a | S2 | Hub: workspace wiring (see `packages/stylistic-lint/docs/hub-contract.md`) | done, inline: `5bc58ea`, `622ea37` (L14) |
 | T13 | S2b, S7, S11 | `stylistic-lint` keeps echoes, cacophonies and the gold corpus. Its dictionary, context rules, nspell and RLA-ES go. The echo filters are tuned per S11. The corpus runner measures LanguageTool rules and goes green | delegated (context backstop), parent fixed names in echoes and coverage; done (L21) |
-| T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | proposed |
+| T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | delegated (context backstop); done: `ca29c71`, `a339e5e`; status UI moves to T10 (L22) |
 | T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | proposed |
 | T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | proposed |
 | T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | proposed |
@@ -272,3 +272,16 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
   - **Corpus:** STYLE_ECHO 63/63 and STYLE_CACOPHONY 29/29. The runner skips the 305 expectations of retired rules, which are kept for measuring LanguageTool.
   - **Checks:** root `bun run check` exit 0, and the package's `check` exit 0.
   - **Not done:** the S11 echo-filter tuning (pero, aunque, solo) is still pending.
+- **L22** (2026-12-13). T9 done: `ca29c71`, with its correction in `a339e5e`.
+  - **Native review** (risk and resilience): granted by the user, approved, and acknowledged as lineage `review-860cbe03ace5f246`.
+    - Only the T9 commit was reviewed. The range from `a8a0930` exceeded the lens budget because of T13's dictionary deletion.
+    - Its advisory findings were all fixed in `a339e5e`: R1-001 (no size stop), R4-001 (no stall timeout), R4-002 (renames on Windows) and R4-003 (re-downloading verified zips).
+  - **Independent checker (item 5):**
+    - Passed: integrity, the strict filter, and voice download behaviour unchanged.
+    - B1, fixed: a locked staging folder made `ensure()` reject and left the status stuck.
+    - B2, fixed: an oversize body was written to the end.
+    - N1, fixed: a transient stat error could delete a good install.
+  - **Parent's own finding, fixed:** `app-word-session.test.ts` ran the real download into `isolated-hub/` at every test run. It now mocks `../languagetool`.
+  - **Checks:** the root check passes, 1414 tests.
+  - **Manual proof:** the module-installed LanguageTool serves `/v2/check` from the trimmed install.
+  - **Not yet done:** a real download from the internet.
