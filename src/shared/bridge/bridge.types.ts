@@ -218,7 +218,7 @@ type PipelineGroup = 'input' | 'analysis' | 'output' | 'learning' | 'on-request'
  * One adjustable thing of a step with its current value (`GET /pipeline`, docs/api.md). The hub knows these kinds,
  * never the steps; a kind it does not know (from a newer server) arrives as `unknown` and is shown, not edited.
  */
-type PipelineOption =
+export type PipelineOption =
   | {
       id: string
       kind: 'toggles'

@@ -9,6 +9,7 @@ import { ServerScreen } from '../server/ServerScreen'
 import { stylisticTheme } from '../theme'
 import { ProfilesScreen } from '../profiles/ProfilesScreen'
 import { WordScreen } from '../word/WordScreen'
+import { WorkflowScreen } from '../workflow/WorkflowScreen'
 import { SCREENS, useStyles } from './app.constants'
 
 /** Root of the hub window: the navigation rail and the selected screen on its surface. */
@@ -43,9 +44,10 @@ export function App() {
           {screen === 'home' && <HomeScreen onOpen={setScreen} />}
           {screen === 'word' && <WordScreen />}
           {screen === 'server' && <ServerScreen onOpen={setScreen} />}
-          {screen === 'provider' && <ProviderScreen />}
+          {screen === 'provider' && <ProviderScreen onOpenWorkflow={() => setScreen('workflow')} />}
           {screen === 'library' && <LibraryScreen />}
           {screen === 'profiles' && <ProfilesScreen />}
+          {screen === 'workflow' && <WorkflowScreen onOpenProvider={() => setScreen('provider')} />}
         </div>
       </main>
     </FluentProvider>

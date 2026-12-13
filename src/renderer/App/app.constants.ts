@@ -3,6 +3,8 @@ import {
   bundleIcon,
   DocumentText24Filled,
   DocumentText24Regular,
+  Flowchart24Filled,
+  Flowchart24Regular,
   Home24Filled,
   Home24Regular,
   Library24Filled,
@@ -24,7 +26,8 @@ export const SCREENS: { value: Screen; label: string; icon: FluentIcon }[] = [
   { value: 'server', label: 'Server', icon: bundleIcon(Server24Filled, Server24Regular) },
   { value: 'provider', label: 'Provider', icon: bundleIcon(Sparkle24Filled, Sparkle24Regular) },
   { value: 'library', label: 'Library', icon: bundleIcon(Library24Filled, Library24Regular) },
-  { value: 'profiles', label: 'Profiles', icon: bundleIcon(PersonNote24Filled, PersonNote24Regular) }
+  { value: 'profiles', label: 'Profiles', icon: bundleIcon(PersonNote24Filled, PersonNote24Regular) },
+  { value: 'workflow', label: 'Workflow', icon: bundleIcon(Flowchart24Filled, Flowchart24Regular) }
 ]
 
 /** Griffel classes from the Stylistic theme tokens. */
