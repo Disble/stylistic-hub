@@ -206,15 +206,11 @@ describe('states', () => {
     expect(card('prefs')).toBeTruthy()
   })
 
-  it('lists today’s steps read-only when the server is older than the pipeline', async () => {
+  it('asks to update the server, with no steps, when the server is older than the pipeline', async () => {
     show(undefined)
 
-    expect(await screen.findByText('Update the local server to adjust these steps.')).toBeTruthy()
-    const list = screen.getByRole('list', { name: 'Workflow steps, in order' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
-    expect(within(list).getByText('Style review')).toBeTruthy()
-    expect(within(list).getByText('Edit profiles with Pi')).toBeTruthy()
-    expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(await screen.findByText('Update the local server to see the workflow.')).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByText('Style review')).toBeNull()
   })
 })

@@ -69,7 +69,7 @@ Closing the connection abandons the model call. The overall limit of the plain p
 
 ## Pipeline
 
-The Workflow screen reads the analysis pipeline from the server instead of knowing its steps. Only the hub token reaches these routes: they belong to no module scope. A server from before them answers `404`, and the hub then draws a read-only pipeline.
+The Workflow screen reads the analysis pipeline from the server instead of knowing its steps. Only the hub token reaches these routes: they belong to no module scope. A server from before them answers `404`, and the hub then asks to update the server.
 
 `GET /pipeline` answers `{ schemaVersion, steps, fastMode }`. Each step has `id`, `group` (`input`, `analysis`, `output`, `learning` or `on-request`), `order`, `fixed`, `usesModel`, the copy it shows (`title`, `summary`, `description`, and `modelHint` for a step that uses a model), `available` (with `unavailableReason` when it is `false`: today, no AI provider is signed in), `options` and, for a step that uses a model, `model: { chosen, effective, fallback }`. `chosen` is the `provider/id` saved for the step, or `null` to follow the model chosen on the Provider screen; `effective` is the model the step runs with now, or `null` when no model exists; `fallback` is `true` when the saved model is no longer offered (its provider signed out, or Pi retired it) and the step runs with the global model instead. An analysis never fails because of a per-step choice. Steps are sorted by `order`.
 
