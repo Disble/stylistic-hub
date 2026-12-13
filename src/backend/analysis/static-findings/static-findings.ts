@@ -3,8 +3,8 @@ import { contextOf } from './static-findings.helpers'
 import type { StaticCheckFinding, StaticChecks } from './static-findings.types'
 
 /**
- * The part's step-1 findings: LanguageTool's, and the echoes when their group is on, sorted by
- * position and numbered `s1`, `s2`, ... in that order. Without checks there are none. Overlapping
+ * The part's step-1 findings: LanguageTool's when spelling is on, and the echoes and cacophonies when
+ * style habits are on, sorted by position and numbered `s1`, `s2`, ... in that order. Without checks there are none. Overlapping
  * findings are left to `placeable`, which places at most one suggestion per stretch of text.
  */
 export async function runStaticCheck(
@@ -12,9 +12,9 @@ export async function runStaticCheck(
   checks: StaticChecks | undefined
 ): Promise<StaticCheckFinding[]> {
   if (!checks) return []
-  const { echoes } = await checks.groups()
-  const found = await checks.languageTool.check(text)
-  const echoed = echoes ? await checks.echoes.check(text) : []
+  const { spelling, styleHabits } = await checks.groups()
+  const found = spelling ? await checks.languageTool.check(text) : []
+  const echoed = styleHabits ? await checks.echoes.check(text) : []
   return [...found, ...echoed]
     .sort((a, b) => a.start - b.start)
     .map((finding, index) => ({

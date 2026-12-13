@@ -24,7 +24,7 @@ describe('static-check step', () => {
     const checks = (echoes: boolean, languageTool: StaticFinding[], echo: StaticFinding[]): StaticChecks => ({
       languageTool: checker(languageTool),
       echoes: checker(echo),
-      groups: async () => ({ echoes })
+      groups: async () => ({ spelling: true, styleHabits: echoes })
     })
 
     it('runs after load-profile and before the preference pass, and records the findings', async () => {
@@ -83,7 +83,11 @@ describe('static-check step', () => {
       }
       const { run } = setup({
         replayed: { 'static-check': stored },
-        staticChecks: { languageTool: failing, echoes: failing, groups: async () => ({ echoes: true }) }
+        staticChecks: {
+          languageTool: failing,
+          echoes: failing,
+          groups: async () => ({ spelling: true, styleHabits: true })
+        }
       })
 
       const analysis = await run([{ id: '0', parts: [TEXT] }])

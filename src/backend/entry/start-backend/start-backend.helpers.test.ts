@@ -51,11 +51,11 @@ describe('languageToolAccess', () => {
 })
 
 describe('createStaticChecks', () => {
-  it('switches the echoes off and checks without LanguageTool when the hub gave no address', async () => {
+  it('switches spelling and style habits on, as the Quick checks mockup, and checks without LanguageTool when the hub gave no address', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const checks = createStaticChecks({ url: undefined, request: () => undefined })
 
-    expect(await checks.groups()).toEqual({ echoes: false })
+    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: true })
     expect(await checks.languageTool.check('Hola.')).toEqual([])
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('languagetool: no address'))
     expect(await checks.echoes.check('Hola.')).toEqual([])
