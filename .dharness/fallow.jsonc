@@ -28,7 +28,7 @@
   "boundaries": {
     "zones": [
       { "name": "integration", "patterns": ["src/backend/**/*.integration.test.ts"] },
-      { "name": "domain", "patterns": ["src/backend/analysis/**", "src/backend/feedback/**", "src/backend/profile/**"] },
+      { "name": "domain", "patterns": ["src/backend/analysis/**", "src/backend/feedback/**", "src/backend/pipeline/**", "src/backend/profile/**"] },
       { "name": "ports", "patterns": ["src/backend/ports/**"] },
       { "name": "adapters", "patterns": ["src/backend/adapters/**"] },
       { "name": "backend", "patterns": ["src/backend/*.ts", "src/backend/entry/**", "src/backend/check-providers/**", "src/backend/modules/**"] },

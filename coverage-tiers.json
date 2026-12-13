@@ -35,6 +35,11 @@
           "reason": "The feedback workflows and service that turn the author's comments into profile changes"
         },
         {
+          "path": "src/backend/pipeline/",
+          "tier": "core",
+          "reason": "The pipeline catalog: which steps exist, what each can adjust and how a write is validated; the Workflow screen and the model chosen per step are drawn from it"
+        },
+        {
           "path": "src/backend/ports/",
           "tier": "infrastructure",
           "reason": "Interface declarations only"

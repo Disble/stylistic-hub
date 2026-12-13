@@ -36,6 +36,8 @@ export interface StructuredCallInput<T> {
   images?: LlmImage[]
   /** Called with each event of the model's response, in order, before the call settles. */
   onProgress?: (progress: LlmProgress) => void
+  /** The pipeline step id; the adapter picks that step's model. */
+  step?: string
 }
 
 /** The language model as the workflows use it: a prompt in, a validated object out. */

@@ -8,6 +8,7 @@ import { openDatabase } from '../../adapters/sqlite/database'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
 import type { LlmPort, LlmProgress, StructuredCallInput } from '../../ports/llm'
 import type { Step, WorkflowBody } from '../../ports/workflow-engine'
+import { PIPELINE_STEP, stepById } from '../../pipeline/pipeline-catalog'
 import { INITIAL_STYLE_PROFILE } from '../../profile/document-context'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import {
@@ -291,6 +292,19 @@ describe('analysis workflows', () => {
     expect(updates[0]?.prompt).toContain('"anchor": "texto."')
     expect(analysis?.profile).toBe('updated')
     expect(documents.get(DOC)?.profileMarkdown).toBe('# Perfil actualizado')
+  })
+
+  it('asks each model call under the pipeline step it belongs to, and only under a step that uses a model', async () => {
+    const { run, calls } = setup({ instructions: 'Prefiero comillas angulares.' })
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(calls.map((call) => call.step)).toEqual([
+      PIPELINE_STEP.instructions,
+      PIPELINE_STEP.correction,
+      PIPELINE_STEP.profileUpdate
+    ])
+    for (const call of calls) expect(stepById(call.step ?? '')?.usesModel).toBe(true)
   })
 
   it('records a failed part on its chunk with the provider message and keeps the others', async () => {

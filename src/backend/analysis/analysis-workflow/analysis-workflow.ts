@@ -1,3 +1,4 @@
+import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { WorkflowBody } from '../../ports/workflow-engine'
 import type { AnalysisPass, AnalysisSection } from '../analysis'
 import { sectionOf } from '../analysis-progress'
@@ -14,7 +15,7 @@ import {
   type StylisticWorkflowInput,
   type StylisticWorkflowOutput
 } from '../schemas'
-import { PART_WORKFLOW, PROFILE_WORKFLOW } from './analysis-workflow.constants'
+import { PART_WORKFLOW, PASS_STEP, PROFILE_WORKFLOW } from './analysis-workflow.constants'
 import type {
   AnalysisInput,
   AnalysisWorkflowDeps,
@@ -51,6 +52,7 @@ export function analyzePartWorkflow({
         prompt,
         schema: portableStylisticWorkflowOutputSchema,
         temperature: 0,
+        step: PASS_STEP[pass],
         // Thinking deltas arrive by the hundred; only a new section is worth recording.
         onProgress: (progress) => {
           const section = sectionOf(progress)
@@ -134,7 +136,8 @@ export function updateProfileWorkflow({ llm, analyses, profile }: AnalysisWorkfl
             cleanPatterns,
             conventions
           }),
-          schema: updateDocumentStyleProfileResultSchema
+          schema: updateDocumentStyleProfileResultSchema,
+          step: PIPELINE_STEP.profileUpdate
         })
         return updated.profileMarkdown
       })
