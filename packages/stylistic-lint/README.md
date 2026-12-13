@@ -1,22 +1,22 @@
 # stylistic-lint
 
-Deterministic Spanish spelling and style checks with exact UTF-16 offsets. A workspace package of the Stylistic hub monorepo (in-process, before the model), also usable from a terminal.
+Deterministic Spanish style checks with exact UTF-16 offsets, and the gold corpus that measures the hub's static checks. A workspace package of the Stylistic hub monorepo (in-process, before the model), also usable from a terminal.
 
-- **Spelling:** RLA-ES 2.9 (es_EC) through nspell, with a replacement only when it is certain ("despues" → "después").
-- **Context:** words that exist but are wrong where they stand: *haber si*, *he echo*, *por hay*, dequeísmo, queísmo, interrogatives without an accent, *jamas*.
-- **Style:** lexical echoes by stem (in the style of word-smith's "Repeticiones"), adjacent duplicates, and -mente, -ción and -miento cacophonies.
+**Spelling and grammar come from LanguageTool**, a separate program the hub integrates (`odd/tasks/static-checks.md`, L17). This package is the style layer plus the gold corpus:
+
+- **Style:** lexical echoes by stem (in the style of word-smith's "Repeticiones") and -mente, -ción and -miento cacophonies. No dictionary and nothing to configure.
+- **Gold corpus:** `corpus/gold.jsonl`, 575 cases from the writer's novel. It still holds the expectations of the retired spelling and context rules, as the reference for measuring LanguageTool.
 
 ## Library
 
 ```ts
-import { createLinter, loadSpanishDictionary } from 'stylistic-lint'
+import { createLinter } from 'stylistic-lint'
 
-const engine = loadSpanishDictionary() // ~0.7 s, once per process
-const linter = createLinter({ engine, userWords: ['Kirito'] })
+const linter = createLinter({ neverMark: ['faro'] })
 
 for (const f of linter.lint(text)) {
   // text.slice(f.start, f.end) === f.text
-  console.log(f.rule, f.text, f.replacement ?? f.suggestions, f.message)
+  console.log(f.rule, f.text, f.message)
 }
 ```
 
@@ -24,12 +24,11 @@ for (const f of linter.lint(text)) {
 
 ```bash
 # from packages/stylistic-lint/, or the compiled binary from `bun run build:cli`
-echo "Vamos haber si despues lo he echo." | bun src/cli/main.ts check --format text
-stylistic-lint check capitulo.txt --format ndjson --user-words personajes.txt
-stylistic-lint check capitulo.txt --only estilo
+echo "El silencio de la casa era un silencioso castigo." | bun src/cli/main.ts check --format text
+stylistic-lint check capitulo.txt --format ndjson --never-mark leitmotiv.txt --echo-window 20
 ```
 
-Exit codes: 0 when there are no findings, 1 when there are findings, 2 on a usage or input error. Run `stylistic-lint --help` for every option.
+Options: `--format json|ndjson|text`, `--never-mark <file>`, `--echo-window <n>`, `--help`, `--version`. Exit codes: 0 when there are no findings, 1 when there are findings, 2 on a usage or input error.
 
 ## Development
 
@@ -37,4 +36,4 @@ Exit codes: 0 when there are no findings, 1 when there are findings, 2 on a usag
 
 ## Licences
 
-The dictionary is RLA-ES (MPL-1.1, one of its three licences); see `THIRD_PARTY_NOTICES.md`. This repository's own licence is not chosen yet (`UNLICENSED` in `package.json`).
+Only snowball-stemmers (ISC) is a runtime dependency; see `THIRD_PARTY_NOTICES.md`. This repository's own licence is not chosen yet (`UNLICENSED` in `package.json`).

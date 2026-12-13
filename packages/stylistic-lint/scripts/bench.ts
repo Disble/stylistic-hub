@@ -1,10 +1,11 @@
 // Throughput on a synthetic manuscript, cut the way the hub cuts it (parts of up to 12,000
 // characters at paragraph ends). `bun run bench [characters]` (default 1,200,000: a whole novel).
-// Words are drawn from the dictionary by a Zipf distribution, with 0.4% transposition typos, so the
-// number of distinct forms is realistic; the number of findings is not (random text repeats a lot).
+// Words are the distinct words of the gold corpus, drawn by a Zipf distribution, so the number of
+// distinct forms is realistic; the number of findings is not (random text repeats a lot).
+import { readFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
-import { createLinter, loadSpanishDictionary } from '../src/index.js'
-import { ES_EC_DIC } from '../src/dictionary/es-ec.generated.js'
+import { createLinter } from '../src/index.js'
+import { tokenize } from '../src/tokenize/index.js'
 
 /** Lints a synthetic manuscript of `target` characters part by part and prints the timings. */
 export function bench(target: number): void {
@@ -15,15 +16,18 @@ export function bench(target: number): void {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
-  const vocabulary = ES_EC_DIC.split('\n')
-    .slice(1)
-    .map((line) => line.split('/')[0]!)
-    .filter((word) => /^\p{Ll}+$/u.test(word))
+  const gold = readFileSync(new URL('../corpus/gold.jsonl', import.meta.url), 'utf8')
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => (JSON.parse(line) as { text: string }).text)
+  const vocabulary = [...new Set(gold.flatMap((text) => tokenize(text).map((token) => token.norm)))].filter(
+    (word) => /^\p{Ll}+$/u.test(word)
+  )
   for (let i = vocabulary.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1))
     ;[vocabulary[i], vocabulary[j]] = [vocabulary[j]!, vocabulary[i]!]
   }
-  const N = 40_000
+  const N = vocabulary.length
   const cumulative: number[] = []
   let total = 0
   for (let r = 1; r <= N; r += 1) cumulative.push((total += 1 / r))
@@ -45,9 +49,7 @@ export function bench(target: number): void {
     for (let s = 0, n = 2 + Math.floor(random() * 5); s < n; s += 1) {
       const words: string[] = []
       for (let k = 0, m = 8 + Math.floor(random() * 18); k < m; k += 1) {
-        let w = pick()
-        if (random() < 0.004 && w.length > 4) w = w.slice(0, 2) + w[3] + w[2] + w.slice(4)
-        words.push(w)
+        words.push(pick())
       }
       words[0] = words[0]!.charAt(0).toUpperCase() + words[0]!.slice(1)
       sentences.push(`${words.join(' ')}.`)
@@ -67,11 +69,8 @@ export function bench(target: number): void {
   }
   parts.push(current)
 
-  let t0 = performance.now()
-  const engine = loadSpanishDictionary()
-  const load = performance.now() - t0
-  const linter = createLinter({ engine })
-  t0 = performance.now()
+  const linter = createLinter()
+  const t0 = performance.now()
   let slowest = 0
   let findings = 0
   for (const part of parts) {
@@ -81,7 +80,6 @@ export function bench(target: number): void {
   }
   const elapsed = performance.now() - t0
   console.log(`${text.length} characters in ${parts.length} parts`)
-  console.log(`dictionary load: ${load.toFixed(0)} ms (once per process)`)
   console.log(
     `lint: ${elapsed.toFixed(0)} ms total, ${(elapsed / parts.length).toFixed(1)} ms per part on average, slowest part ${slowest.toFixed(1)} ms`
   )

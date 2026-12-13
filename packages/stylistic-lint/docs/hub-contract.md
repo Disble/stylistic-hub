@@ -1,11 +1,10 @@
 # What the hub relies on
 
-The hub (the repository root) runs a `static-check` step in `analyzePartWorkflow` before the model call. The design and the decisions are in `odd/tasks/static-checks.md` at the root. This page lists what that design needs from this library. Breaking any of it breaks the hub.
+The hub (the repository root) runs a `static-check` step in `analyzePartWorkflow` before the model call. Since L17 spelling and grammar in that step come from LanguageTool; this library supplies the style findings (echoes, cacophonies) and the gold corpus. The design and the decisions are in `odd/tasks/static-checks.md` at the root. This page lists what that design needs from this library. Breaking any of it breaks the hub.
 
 ## Use
 
-- One `loadSpanishDictionary()` per backend process, shared by every linter (about 0.7 s and 75 MB).
-- One `createLinter({ engine, userWords })` per writer word list. The hub creates a new one when the list changes, which is cheap because the engine is shared.
+- One `createLinter(options)` per backend process, or one per option set (`neverMark`, `echoWindow`); creating one is cheap, there is nothing to load.
 - `lint(partText)` once per analysis part. A part is up to 12,000 characters, cut at paragraph ends. A whole novel is about 100 parts.
 
 ## Guarantees
@@ -15,23 +14,16 @@ The hub (the repository root) runs a `static-check` step in `analyzePartWorkflow
 | `start`/`end` are UTF-16 offsets and `text.slice(start, end) === f.text` | The hub turns each finding into an `anchor` and a `context` with `String.prototype.slice`. |
 | Deterministic output | OpenWorkflow replays a step whose result it did not record; a replay must give the same suggestions. |
 | No file, network or process access | The backend is bundled into one `entry.js` and runs in Electron's `utilityProcess`. |
-| No overlapping findings | The add-in's placement (`placement.ts` in the hub) drops overlapping suggestions. |
-| Stable `rule` ids | API v1 exposes `rule` on suggestions; the hub counts model vetoes per rule and adds a word to the writer's list when a `SPELL_UNKNOWN` suggestion is rejected. |
+| No overlapping findings | Each finding is one item in the model's prompt; two items on the same words would contradict each other. |
+| Stable `rule` ids | API v1 exposes `rule` on suggestions; the hub counts model vetoes per rule. Retired ids (`AGENTS.md` rule 5) are never reused. |
 | `category` and `severity` use the hub's values | They go into the suggestion unchanged. |
 | Additive changes only | The hub's API v1 is additive only; a breaking change here must land in the same commit as the hub code it breaks. |
 
-## From a finding to a hub suggestion (done in the hub, not here)
+## What the hub does with the findings (in the hub, not here)
 
-| Finding | Suggestion |
-|---|---|
-| has `replacement` | `type: 'track-change'`, `suggestedText: replacement` |
-| no `replacement` | `type: 'comment-only'`; the `suggestions`, if any, go into the justification |
-| `message` | `justification` |
-| `category`, `severity` | the same |
-| `start`, `end` | `anchor = text.slice(start, end)`; the `context` grows word by word inside the paragraph until it is unique in the part |
-| `rule` | the suggestion's optional `rule` (API v1, additive) |
+The findings are the model's input and nothing else (L16). The hub lists them in the model's prompt with short ids (`s1`, `s2`, …), each with its `rule`, `text`, `message` and, when present, `replacement` or `suggestions`. The model decides what becomes a suggestion for the writer; no static finding reaches Word, placement or the profile on its own, and there is no merge of static and model suggestions. That is why precision matters even without a `replacement`: a wrong finding steers the model.
 
-The hub also lists the findings in the model's prompt with short ids (`s1`, `s2`, …). The model may veto one with a reason. Vetoes are recorded per `rule` and are the main signal for rules that need fixing: add the vetoed cases to `corpus/gold.jsonl`.
+The model may veto a finding with a reason. Vetoes are recorded per `rule` and are the main signal for rules that need fixing: add the vetoed cases to `corpus/gold.jsonl`.
 
 ## How the hub gets the library: a Bun workspace
 
@@ -47,7 +39,7 @@ Done on `feature/static-checks` (2026-12-13, `odd/tasks/static-checks.md` L14). 
    - add `"workspaces": ["packages/*"]`;
    - add `"stylistic-lint": "workspace:*"` to **`devDependencies`**, not `dependencies`. It is bundled, like React and CodeMirror; `dependencies` is for what loads at run time beside the bundle (Pi, sherpa-onnx), and electron-builder packs everything listed there.
    - Run `bun install` and commit the root `bun.lock`.
-2. **Vite:** do **not** add it to `serverExternals` or `mainExternals`. It and its two dependencies (nspell, snowball-stemmers) must be bundled. In a simulated monorepo with the server's Vite settings the bundle came to 1.7 MB with this package and its dependencies, mostly the embedded dictionary.
+2. **Vite:** do **not** add it to `serverExternals` or `mainExternals`. It and its one dependency (snowball-stemmers) must be bundled. (When this was measured the bundle came to 1.7 MB, mostly the embedded dictionary removed in T13.)
 3. **Root tooling, each to check once:**
    - `bun run typecheck`: add `packages/stylistic-lint/src/**/*` to `tsconfig.node.json`'s `include`, or rely on it being reached through imports;
    - `bun run lint`: the hub's ESLint and dharness rules will see `packages/`; fix what they report, or scope them;
@@ -64,7 +56,7 @@ Done on `feature/static-checks` (2026-12-13, `odd/tasks/static-checks.md` L14). 
 - **The hub's rules apply to this package.** The dharness ESLint rules (strict colocation, JSDoc on every top-level declaration), fallow's dead-code, duplication and complexity checks, and the coverage tiers all run on `packages/stylistic-lint/src/`. The package's scripts are outside fallow, like the hub's own `scripts/`.
 - **Decisions:**
   - the root Vitest runs this package's tests, so the coverage gate measures them;
-  - the coverage tier is core, with the CLI important and the embedded dictionary infrastructure;
+  - the coverage tier is core, with the CLI important (the embedded dictionary was infrastructure and is gone);
   - a fallow zone `stylistic-lint` that may import nothing from the hub;
-  - `stylistic-lint` sits in fallow's `ignoreDependencies` until the backend adapter imports it.
+  - `stylistic-lint` sat in fallow's `ignoreDependencies` until the backend adapter imports it.
 - **Not yet bundled.** Nothing in `src/backend/` imports the package yet (the adapter is the next part of T4), so today's `entry.js` does not contain it. A throwaway entry built with the server's Vite settings gave a 1.7 MB bundle that ran from a folder with no `node_modules` and found the expected errors.

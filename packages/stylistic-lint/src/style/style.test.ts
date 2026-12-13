@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { loadSpanishDictionary } from '../dictionary/index.js'
 import { tokenize } from '../tokenize/index.js'
 import { createStyleLayer } from './style.js'
 import type { StyleOptions } from './style.types.js'
 
-/** One dictionary for every test in this file (loading it takes about 0.7 s). */
-const engine = loadSpanishDictionary()
 /** Style findings in `text` with `options`. */
-const lint = (text: string, options?: StyleOptions) => createStyleLayer(engine, options)(text, tokenize(text))
+const lint = (text: string, options?: StyleOptions) => createStyleLayer(options)(text, tokenize(text))
 /** Style findings of one `rule` in `text`. */
 const byRule = (text: string, rule: string, options?: StyleOptions) =>
   lint(text, options).filter((f) => f.rule === rule)
@@ -26,6 +23,11 @@ describe('echoes', () => {
     expect(byRule('El faro miraba; el faro esperaba.', 'STYLE_ECHO', { neverMark: ['Faro'] })).toEqual([])
   })
 
+  it('does not count a name, a word capitalised mid-sentence anywhere in the text, as an echo', () => {
+    expect(byRule('Mateo sonrió. Luego Mateo se fue con Mateo.', 'STYLE_ECHO')).toEqual([])
+    expect(byRule('El silencio pesaba. Un silencio largo.', 'STYLE_ECHO')).toHaveLength(1)
+  })
+
   it('does not cross paragraphs or go beyond the window', () => {
     expect(byRule('Miraba el puerto.\nMiraba el mar.', 'STYLE_ECHO')).toEqual([])
     const far = `camino ${'piedra lluvia tierra cielo nube árbol río monte valle '.repeat(4)}caminos`
@@ -34,17 +36,9 @@ describe('echoes', () => {
 })
 
 describe('adjacent duplicates', () => {
-  it('replaces the pair with one word', () => {
-    expect(byRule('Vi el el perro.', 'STYLE_DUPLICATE')[0]).toMatchObject({
-      text: 'el el',
-      replacement: 'el',
-      severity: 'high'
-    })
-  })
-
-  it('leaves alone duplicates with punctuation between them', () => {
-    expect(byRule('No, no lo sé.', 'STYLE_DUPLICATE')).toEqual([])
-    expect(byRule('Muy, muy lejos.', 'STYLE_DUPLICATE')).toEqual([])
+  it('are not reported: STYLE_DUPLICATE is retired, since «¿Que qué?» is a legitimate repetition', () => {
+    expect(byRule('Vi el el perro.', 'STYLE_DUPLICATE')).toEqual([])
+    expect(byRule('—¿Que qué?', 'STYLE_DUPLICATE')).toEqual([])
   })
 })
 
@@ -57,6 +51,11 @@ describe('cacophonies', () => {
 
   it('does not take verbs ending in -mente for adverbs', () => {
     expect(byRule('Que lo lamente y lo alimente.', 'STYLE_CACOPHONY')).toEqual([])
+    expect(byRule('Espero que lo lamente rápidamente.', 'STYLE_CACOPHONY')).toEqual([])
+  })
+
+  it('does not take adjectives and nouns ending in -mente for adverbs', () => {
+    expect(byRule('Un hombre demente y vehemente, de mente clara.', 'STYLE_CACOPHONY')).toEqual([])
   })
 
   it('reports -ción nouns close together, not across sentences', () => {

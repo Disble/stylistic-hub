@@ -85,7 +85,7 @@ src/
   backend/    # local server in a utilityProcess; hexagonal, see architecture.md
   shared/     # types shared across processes
 packages/
-  stylistic-lint/  # Bun workspace package: Spanish spelling and style checks the backend runs in-process
+  stylistic-lint/  # Bun workspace package: Spanish style checks (echoes, cacophonies) and the gold corpus; spelling and grammar come from LanguageTool
 ```
 
 The repository is a Bun monorepo (`"workspaces": ["packages/*"]`; no Turborepo or Nx). The hub consumes a workspace package from its TypeScript source as a `devDependency` (`"workspace:*"`), so Vite bundles it into `out/server/entry.js` and nothing is published. The root's typecheck, ESLint, Prettier, Vitest, coverage tiers and fallow cover `packages/*/src` like `src/`; each package also has its own `check`, which CI runs (`bun run --filter stylistic-lint check`). `bunfig.toml` keeps installs hoisted: with workspaces Bun would default to isolated installs, whose symlinked `node_modules` neither electron-builder nor the server zip can pack.

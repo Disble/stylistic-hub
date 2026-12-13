@@ -8,10 +8,10 @@ export type Category = 'ortografia' | 'gramatica' | 'puntuacion' | 'tipografia' 
 export type Severity = 'high' | 'medium' | 'low'
 
 /**
- * Which pass produced a finding: `lexical` (the dictionary), `context` (rules over neighbouring
- * words) or `style` (repetitions, duplicates, cacophonies, phrase lists).
+ * Which pass produced a finding. Only `style` (echoes and cacophonies) remains: spelling and grammar
+ * come from LanguageTool. The type stays so the finding contract is stable.
  */
-export type Layer = 'lexical' | 'context' | 'style'
+export type Layer = 'style'
 
 /** A span of the input in UTF-16 code units: the indices of `String.prototype.slice`. */
 export interface Span {
@@ -25,7 +25,7 @@ export interface Span {
  *
  * `replacement` is present only when the fix is certain enough to apply as a track change; without
  * it the hub shows the finding as a comment. `rule` ids are stable: the hub stores them, counts
- * vetoes per rule and keys the writer's word list on `SPELL_UNKNOWN`.
+ * vetoes per rule and may key the writer's word list on a rule.
  */
 export interface Finding extends Span {
   rule: string

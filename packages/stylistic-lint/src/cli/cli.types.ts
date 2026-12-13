@@ -25,9 +25,6 @@ export interface CliIO {
 /** The parsed options of `stylistic-lint check` that shape the run (see `CLI_OPTIONS`). */
 export interface CliValues {
   format?: string | undefined
-  only?: string | undefined
-  'user-words'?: string | undefined
   'never-mark'?: string | undefined
-  names?: string | undefined
   'echo-window'?: string | undefined
 }

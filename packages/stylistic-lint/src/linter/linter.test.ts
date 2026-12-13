@@ -1,48 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { loadSpanishDictionary } from '../dictionary/index.js'
 import { createLinter } from './linter.js'
 
-/** One dictionary for every test in this file (loading it takes about 0.7 s). */
-const engine = loadSpanishDictionary()
-
 describe('createLinter', () => {
-  const linter = createLinter({ engine })
+  const linter = createLinter()
 
-  it('runs every layer and sorts by position', () => {
-    const text = 'Vamos haber si despues el el silencio fue un silencioso castigo.'
+  it('runs the style layer and sorts by position', () => {
+    const text = 'El silencio fue un silencioso castigo. Lo dijo rápidamente y lentamente.'
     const findings = linter.lint(text)
-    expect(findings.map((f) => f.rule)).toEqual([
-      'ES_HABER_A_VER',
-      'SPELL_UNKNOWN',
-      'STYLE_DUPLICATE',
-      'STYLE_ECHO'
-    ])
-    for (const f of findings) expect(text.slice(f.start, f.end)).toBe(f.text)
+    expect(findings.map((f) => f.rule)).toEqual(['STYLE_ECHO', 'STYLE_CACOPHONY'])
+    for (const f of findings) {
+      expect(text.slice(f.start, f.end)).toBe(f.text)
+      expect(f.layer).toBe('style')
+    }
   })
 
-  it('never returns two findings that share a character, lexical first', () => {
-    const findings = createLinter({ engine }).lint('Hablaba de la tormentaa y de la tormentaa.')
-    expect(findings.map((f) => f.rule)).toEqual(['SPELL_UNKNOWN', 'SPELL_UNKNOWN'])
+  it('keeps the echo when a repeated -mente adverb is also a cacophony', () => {
+    expect(linter.lint('Corría rápidamente y rápidamente volvía.').map((f) => [f.rule, f.text])).toEqual([
+      ['STYLE_ECHO', 'rápidamente']
+    ])
+  })
+
+  it('never returns two findings that share a character', () => {
+    const findings = linter.lint('La tormenta de la tormenta, y la tormenta otra vez.')
+    expect(findings.length).toBeGreaterThan(0)
     for (let k = 1; k < findings.length; k += 1)
       expect(findings[k]!.start).toBeGreaterThanOrEqual(findings[k - 1]!.end)
   })
 
-  it('runs only the layers asked for', () => {
-    const text = 'Despues el el perro.'
-    expect(
-      createLinter({ engine, layers: ['style'] })
-        .lint(text)
-        .map((f) => f.layer)
-    ).toEqual(['style'])
-    expect(
-      createLinter({ engine, layers: ['lexical', 'context'] })
-        .lint(text)
-        .map((f) => f.layer)
-    ).toEqual(['lexical'])
+  it('passes the style options on', () => {
+    const text = 'El camino era largo; el camino esperaba.'
+    expect(linter.lint(text)).toHaveLength(1)
+    expect(createLinter({ neverMark: ['camino'] }).lint(text)).toEqual([])
   })
 
   it('is deterministic', () => {
-    const text = 'Pienso de que el el camino y los caminos, despues, jamas.'
+    const text = 'Pienso de que el camino y los caminos, rápidamente y lentamente.'
     expect(linter.lint(text)).toEqual(linter.lint(text))
   })
 

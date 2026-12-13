@@ -1,29 +1,6 @@
 import type { Finding } from '../finding/index.js'
-import { SPACES_ONLY } from '../tokenize/index.js'
 import type { Token } from '../tokenize/index.js'
 import { CACOPHONY_SUFFIXES, CACOPHONY_WINDOW } from './style.constants.js'
-
-/** The same word twice with only spaces between («el el»): the fix is the word once. */
-export function duplicates(text: string, tokens: readonly Token[]): Finding[] {
-  const findings: Finding[] = []
-  for (let i = 1; i < tokens.length; i += 1) {
-    const left = tokens[i - 1]!
-    const right = tokens[i]!
-    if (left.norm !== right.norm || !SPACES_ONLY.test(text.slice(left.end, right.start))) continue
-    findings.push({
-      rule: 'STYLE_DUPLICATE',
-      layer: 'style',
-      category: 'estilo',
-      severity: 'high',
-      start: left.start,
-      end: right.end,
-      text: text.slice(left.start, right.end),
-      replacement: left.text,
-      message: `«${left.text}» está escrito dos veces seguidas.`
-    })
-  }
-  return findings
-}
 
 /**
  * Two -mente adverbs (`isMenteAdverb`), or two words with one of the cacophony suffixes, within

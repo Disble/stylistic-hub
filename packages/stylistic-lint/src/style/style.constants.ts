@@ -35,3 +35,20 @@ export const CACOPHONY_SUFFIXES = ['ción', 'miento'] as const
 
 /** Above this many cached stems the cache is cleared, so a long-lived process stays bounded. */
 export const MAX_CACHED_STEMS = 200_000
+
+/** An adverb in -mente has a base («rápida») of at least this many letters; «mente», «demente» do not. */
+export const MENTE_MIN_BASE = 3
+/**
+ * Words ending in -mente that are not adverbs: adjectives («vehemente»), and subjunctives and
+ * imperatives of -mentar verbs («lamente», «alimente»). Without a dictionary this short list is
+ * what keeps them out of the cacophony check.
+ */
+export const NOT_ADVERBS_IN_MENTE: ReadonlySet<string> = new Set(
+  `
+  clemente inclemente vehemente
+  lamente comente aumente fomente alimente experimente documente argumente implemente complemente
+  incremente atormente cimente fragmente segmente sedimente cumplimente suplemente reglamente
+  `
+    .trim()
+    .split(/\s+/)
+)

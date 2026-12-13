@@ -23,9 +23,7 @@ export default [
       'node_modules/**',
       '.atl/**',
       'research_notes/**',
-      'reports/**',
-      // RLA-ES embedded by packages/stylistic-lint/scripts/embed-dictionary.ts
-      'packages/stylistic-lint/src/dictionary/es-ec.generated.ts'
+      'reports/**'
     ]
   },
   js.configs.recommended,

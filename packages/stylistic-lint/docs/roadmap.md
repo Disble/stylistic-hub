@@ -2,6 +2,8 @@
 
 Task ids match the hub's proposal (`odd/tasks/static-checks.md` at the repository root). T4–T7 are hub work and are listed only so you know where they live.
 
+> **Since L17 spelling and grammar are LanguageTool's** (T9–T12, in the hub). Item 2 below (more context rules) is **dropped**; item 1 now means measuring LanguageTool against the corpus's retired-rule expectations; this package keeps the style layer and the corpus. The sections are kept as history.
+
 ## Next, in order
 
 ### 1. Grow the gold corpus with real text (S7) — before any new rule
@@ -15,7 +17,7 @@ The seed has 29 synthetic cases. Precision means nothing until the corpus holds 
   - every rule with a `replacement` reaches at least 98% precision;
   - a rule below that becomes a comment (no `replacement`) or is removed.
 
-### 2. T3 — about 20 more context rules ("Errores frecuentes")
+### 2. T3 — about 20 more context rules ("Errores frecuentes"): dropped (L17)
 
 Same pattern as `src/context/context.ts`: a narrow trigger, positive and negative tests in `context.test.ts`, corpus cases, and a `ref`.
 
@@ -64,6 +66,6 @@ Should the library check Spanish dialogue punctuation: the raya (—), «—Ven 
 | Task | Where |
 |---|---|
 | T4 workspace wiring (`docs/hub-contract.md`), port `StaticChecker`, adapter, from findings to `anchor`/`context` | root `package.json` and tool configs, `src/backend/ports`, `adapters/stylistic-lint`, `analysis/static-findings` |
-| T5 the `static-check` step, findings in the model's prompt with veto ids, merge, scope of the model | `src/backend/analysis/analysis-workflow` |
+| T5 the `static-check` step, findings in the model's prompt with veto ids (no merge, L16), scope of the model | `src/backend/analysis/analysis-workflow` |
 | T6 optional `rule` in API v1, the writer's word list, reject → word list | API v1, SQLite, feedback |
 | T7 independent verification, including Word with thousands of track changes | the hub |

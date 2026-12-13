@@ -1,6 +1,6 @@
 import { createLinter } from '../linter/index.js'
 import type { LinterOptions } from '../linter/index.js'
-import { FAMILIES, OUTPUT_FORMATS, USAGE } from './cli.constants.js'
+import { OUTPUT_FORMATS, USAGE } from './cli.constants.js'
 import type { CliFinding, CliIO, CliValues, LineColumn, OutputFormat } from './cli.types.js'
 
 /** Returns a function from UTF-16 offset to line and column, for any number of lookups on one text. */
@@ -53,21 +53,15 @@ export function usageError(io: CliIO, message: string): number {
 /** Why the options cannot run, in the writer's words, or `undefined` when they can. */
 export function invalidOption(values: CliValues): string | undefined {
   if (!OUTPUT_FORMATS.includes(values.format ?? '')) return `Formato desconocido: ${values.format}`
-  if (values.only !== undefined && !(values.only in FAMILIES))
-    return `--only acepta ortografia o estilo, no ${values.only}`
-  if (values.names !== 'report' && values.names !== 'skip')
-    return `--names acepta report o skip, no ${values.names}`
   const echoWindow = values['echo-window'] === undefined ? 1 : Number(values['echo-window'])
   if (!Number.isInteger(echoWindow) || echoWindow < 1) return '--echo-window debe ser un entero positivo'
   return undefined
 }
 
-/** The linter's options from valid CLI options; reads the word lists they name. */
+/** The linter's options from valid CLI options; reads the word list `--never-mark` names. */
 function linterOptions(values: CliValues, io: CliIO): LinterOptions {
-  const options: LinterOptions = { names: values.names === 'skip' ? 'skip' : 'report' }
-  if (values['user-words']) options.userWords = parseWordList(io.readFile(values['user-words']))
+  const options: LinterOptions = {}
   if (values['never-mark']) options.neverMark = parseWordList(io.readFile(values['never-mark']))
-  if (values.only !== undefined) options.layers = FAMILIES[values.only]!
   if (values['echo-window'] !== undefined) options.echoWindow = Number(values['echo-window'])
   return options
 }

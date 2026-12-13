@@ -1,7 +1,7 @@
 {
   "name": "stylistic-lint",
   "version": "0.1.0",
-  "description": "Deterministic Spanish spelling and style checks with exact UTF-16 offsets. A workspace package of the Stylistic hub monorepo, also usable from the terminal",
+  "description": "Deterministic Spanish style checks (lexical echoes, cacophonies) with exact UTF-16 offsets, and the gold corpus that measures the hub's static checks. A workspace package of the Stylistic hub monorepo, also usable from the terminal",
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
@@ -17,7 +17,6 @@
     "stylistic-lint": "./src/cli/main.ts"
   },
   "scripts": {
-    "embed:dictionary": "bun scripts/embed-dictionary.ts",
     "build:cli": "bun build src/cli/main.ts --compile --outfile out/stylistic-lint",
     "build:cli:win": "bun build src/cli/main.ts --compile --target=bun-windows-x64 --outfile out/stylistic-lint.exe",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -28,12 +27,10 @@
     "check": "bun run typecheck && bun run test && bun run corpus"
   },
   "dependencies": {
-    "nspell": "2.1.5",
     "snowball-stemmers": "0.6.0"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
-    "@types/nspell": "2.1.6",
     "typescript": "5.9.3",
     "vitest": "5.0.5"
   }
