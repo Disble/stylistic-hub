@@ -1,5 +1,6 @@
 import { Arrow } from '../arrow'
 import { GroupBox } from '../group-box'
+import { LiveBanner } from '../live-banner'
 import { StepList } from '../step-list'
 import {
   ANALYSIS_CAPTION,
@@ -20,7 +21,7 @@ import type { PipelineCanvasProps } from './pipeline-canvas.types'
  * the groups the hub does not know as sections connected to nothing. Nothing here
  * moves, adds, removes or turns off a step.
  */
-export function PipelineCanvas({ steps, models, selectedId, onSelect }: PipelineCanvasProps) {
+export function PipelineCanvas({ steps, models, selectedId, onSelect, live }: PipelineCanvasProps) {
   const styles = useStyles()
   const { row, learning, onRequest, others } = layoutSteps(steps)
   const last = row.length - 1
@@ -30,11 +31,13 @@ export function PipelineCanvas({ steps, models, selectedId, onSelect }: Pipeline
       models={models}
       selectedId={selectedId}
       onSelect={onSelect}
+      live={live}
       connected={connected}
     />
   )
   return (
     <section aria-label="Workflow diagram" tabIndex={0} className={styles.canvas}>
+      {live && <LiveBanner live={live} />}
       <div className={styles.flow}>
         <ol aria-label={ROW_LABEL} className={styles.row}>
           {row.map(({ group, steps: grouped }, index) => (

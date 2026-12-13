@@ -31,6 +31,10 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       useModelEverywhere: async () => undefined,
       ...overrides.pipeline
     },
+    analyses: {
+      running: async () => [],
+      ...overrides.analyses
+    },
     server: {
       status: async () => RUNNING,
       restart: async () => undefined,

@@ -3,6 +3,7 @@ import { modelName, modelsInUse, usePipeline } from '../../pipeline'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { ModelsSummary } from '../models-summary'
 import { useModelCatalog } from '../use-model-catalog'
+import { useRunningAnalysis } from '../use-running-analysis'
 import { WorkflowBoard } from '../workflow-board'
 import { WorkflowHeader } from '../workflow-header'
 import { UPDATE_SERVER, useStyles, WAITING } from './workflow-screen.constants'
@@ -13,6 +14,7 @@ export function WorkflowScreen({ onOpenProvider }: WorkflowScreenProps) {
   const styles = useStyles()
   const pipeline = usePipeline()
   const catalog = useModelCatalog()
+  const analysis = useRunningAnalysis()
   const { state, error } = pipeline
   if (pipeline.waiting || !catalog.loaded || (state.status === 'loading' && !error))
     return <ServerWaiting label={WAITING} />
@@ -44,6 +46,7 @@ export function WorkflowScreen({ onOpenProvider }: WorkflowScreenProps) {
       {state.status === 'ready' && (
         <WorkflowBoard
           view={state.view}
+          analysis={analysis}
           models={catalog.models}
           providers={catalog.providers}
           onSave={(step, option, value) => void pipeline.saveOption(step, option, value)}

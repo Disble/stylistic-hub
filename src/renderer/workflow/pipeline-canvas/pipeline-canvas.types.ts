@@ -1,4 +1,5 @@
 import type { ModelSummary, PipelineStep } from '../../../shared/bridge'
+import type { LiveState } from '../live-state'
 
 /** The pipeline drawn from the steps' groups. */
 export interface PipelineCanvasProps {
@@ -7,6 +8,8 @@ export interface PipelineCanvasProps {
   models: ModelSummary[]
   selectedId: string | undefined
   onSelect(id: string): void
+  /** The analysis running now, if any. */
+  live?: LiveState | undefined
 }
 
 /** The steps of one group, in order. */

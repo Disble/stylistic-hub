@@ -11,7 +11,8 @@ import {
   PROVIDERS,
   REAL_GLOBAL_MODEL,
   REAL_MODEL_LIST,
-  REAL_PROVIDERS
+  REAL_PROVIDERS,
+  RUNNING_ANALYSIS
 } from './preview.constants'
 
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
@@ -88,6 +89,9 @@ export function mountPreview(): void {
             : plain(await service.view()),
       setOption: async (step, option, value) => plain(await service.setOption(step, option, value)) as never,
       useModelEverywhere: async () => plain(await service.clearModels())
+    },
+    analyses: {
+      running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     }
   })
 

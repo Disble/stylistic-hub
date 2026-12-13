@@ -283,6 +283,17 @@ export interface PipelineView {
   fastMode: boolean
 }
 
+/** An analysis running now, with what the Workflow canvas shows of it (`GET /analyses?status=running`). */
+export interface RunningAnalysis {
+  id: string
+  /** The document's title; null when it has none. */
+  documentTitle: string | null
+  /** Each chunk's state: `queued`, `running`, `completed`, `failed`, `canceled`, or one a newer server adds. */
+  chunks: { status: string }[]
+  /** Where the analysis is, for display only; null when no part runs, or the server does not say. */
+  progress: { pass: string; section: string } | null
+}
+
 /** The API the preload script exposes to the renderer as `window.hub`. */
 export interface HubBridge {
   versions: {
@@ -323,6 +334,10 @@ export interface HubBridge {
      * forgotten. Returns the pipeline, or undefined when the server is older than per-step models.
      */
     useModelEverywhere(provider: string, modelId: string): Promise<PipelineView | undefined>
+  }
+  analyses: {
+    /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
+    running(): Promise<RunningAnalysis[]>
   }
   server: {
     status(): Promise<ServerStatus>

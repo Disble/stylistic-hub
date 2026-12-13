@@ -105,6 +105,15 @@ describe('preload bridge', () => {
     ])
   })
 
+  it('exposes the running analyses on their own channel', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.analyses.running()
+
+    expect(electron.invoked).toEqual([['hub:analyses:running']])
+  })
+
   it('exposes the voice area on its own channels and streams the model status until unsubscribed', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -153,10 +162,11 @@ describe('preload bridge', () => {
     expect(seen).toHaveLength(3)
   })
 
-  it('keeps the existing areas and adds the pipeline', () => {
+  it('keeps the existing areas and adds the analyses', () => {
     const hub = electron.exposed.get('hub') as HubBridge
 
     expect(Object.keys(hub).sort()).toEqual([
+      'analyses',
       'library',
       'pipeline',
       'profiles',

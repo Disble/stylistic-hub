@@ -1,4 +1,4 @@
-import type { ModelSummary, ProviderSummary } from '../../../src/shared/bridge'
+import type { ModelSummary, ProviderSummary, RunningAnalysis } from '../../../src/shared/bridge'
 import REAL_MODELS from './real-models.json'
 
 /** Invented providers of the default scenario. */
@@ -44,3 +44,16 @@ export const MIXED_SETTINGS: Record<string, Record<string, unknown>> = {
 
 /** Invented correction instructions, one per line. */
 export const INSTRUCTIONS = 'Keep the narrator informal\nPrefer short paragraphs\nNever change dialogue'
+
+/** The analysis of `scene=running`: "Chapter 3", two sections done, one running, as the approved mockup shows it. */
+export const RUNNING_ANALYSIS: RunningAnalysis = {
+  id: '00000000-0000-4000-8000-000000000003',
+  documentTitle: 'Chapter 3',
+  chunks: [
+    { status: 'completed' },
+    { status: 'completed' },
+    { status: 'running' },
+    ...Array.from({ length: 5 }, () => ({ status: 'queued' }))
+  ],
+  progress: { pass: 'correction', section: 'writing' }
+}
