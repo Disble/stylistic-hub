@@ -173,7 +173,7 @@ describe('states', () => {
 
     render(<WorkflowScreen onOpenProvider={vi.fn()} />)
 
-    expect(screen.getByRole('progressbar')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Starting the hub server…')
   })
 
   it('shows why the pipeline could not load', async () => {

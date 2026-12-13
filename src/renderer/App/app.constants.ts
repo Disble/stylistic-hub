@@ -58,6 +58,8 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200
   },
   surface: {
+    // Relative so a screen's waiting state can center itself in the visible surface.
+    position: 'relative',
     flex: '1 1 auto',
     minWidth: 0,
     overflowY: 'auto',

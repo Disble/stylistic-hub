@@ -1,6 +1,7 @@
-import { MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components'
+import { MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { usePipeline } from '../../pipeline'
 import { Page } from '../../ui/layout'
+import { ServerWaiting } from '../../ui/server-waiting'
 import { ReadOnlyPipeline } from '../read-only-pipeline'
 import { useModelCatalog } from '../use-model-catalog'
 import { WorkflowBoard } from '../workflow-board'
@@ -13,7 +14,7 @@ export function WorkflowScreen({ onOpenProvider }: WorkflowScreenProps) {
   const catalog = useModelCatalog()
   const { state, error } = pipeline
   if (pipeline.waiting || !catalog.loaded || (state.status === 'loading' && !error))
-    return <Spinner label={WAITING} />
+    return <ServerWaiting label={WAITING} />
   return (
     <Page title="Workflow" description={WORKFLOW_DESCRIPTION}>
       {error && (
