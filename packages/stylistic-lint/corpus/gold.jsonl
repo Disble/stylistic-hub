@@ -1,0 +1,29 @@
+{"text": "Vamos haber si mañana llega el barco.", "expect": [{"rule": "ES_HABER_A_VER", "text": "haber", "replacement": "a ver"}]}
+{"text": "Haber si te portas bien, le dijo su madre.", "expect": [{"rule": "ES_HABER_A_VER", "text": "Haber", "replacement": "A ver"}]}
+{"text": "Puede haber si acaso dos o tres testigos.", "expect": []}
+{"text": "Ya lo he echo todo lo que podía.", "expect": [{"rule": "ES_HECHO_AUX", "text": "echo", "replacement": "hecho"}]}
+{"text": "Te echo de menos cada noche.", "expect": []}
+{"text": "¿Qué habrías echo tú en mi lugar?", "expect": [{"rule": "ES_HECHO_AUX", "text": "echo", "replacement": "hecho"}]}
+{"text": "Lo vi caminando por hay, sin rumbo.", "expect": [{"rule": "ES_POR_AHI", "text": "hay", "replacement": "ahí"}]}
+{"text": "No hay por qué preocuparse.", "expect": []}
+{"text": "Pienso de que deberíamos volver.", "expect": [{"rule": "ES_DEQUEISMO", "text": "de que", "replacement": "que"}]}
+{"text": "Me alegro de que hayas venido.", "expect": []}
+{"text": "Se aseguró de que nadie lo siguiera.", "expect": []}
+{"text": "Se dio cuenta que ya era tarde.", "expect": [{"rule": "ES_QUEISMO_DARSE_CUENTA", "text": "que", "replacement": "de que"}]}
+{"text": "A pesar que llovía, salió al muelle.", "expect": [{"rule": "ES_QUEISMO_A_PESAR", "text": "que", "replacement": "de que"}]}
+{"text": "Estoy seguro que volverá.", "expect": [{"rule": "ES_QUEISMO_SEGURO", "text": "que"}]}
+{"text": "Me acuerdo que olía a sal.", "expect": [{"rule": "ES_QUEISMO_ACORDARSE", "text": "que"}]}
+{"text": "Se acordó que la reunión sería el lunes.", "expect": []}
+{"text": "Jamas volvió a verla.", "expect": [{"rule": "ES_JAMAS", "text": "Jamas", "replacement": "Jamás"}]}
+{"text": "¿Que buscas aquí?", "expect": [{"rule": "ES_INTERROGATIVE_ACCENT", "text": "Que"}]}
+{"text": "Despues de la tormenta, el mar se calmó.", "expect": [{"rule": "SPELL_UNKNOWN", "text": "Despues", "replacement": "Después"}]}
+{"text": "El murcielago cruzó la cueva.", "expect": [{"rule": "SPELL_UNKNOWN", "text": "murcielago", "replacement": "murciélago"}]}
+{"text": "Nadien sabía su nombre.", "expect": [{"rule": "SPELL_UNKNOWN", "text": "Nadien"}]}
+{"text": "Vi el el faro desde la orilla.", "expect": [{"rule": "STYLE_DUPLICATE", "text": "el el", "replacement": "el"}]}
+{"text": "No, no quiero volver.", "expect": []}
+{"text": "El silencio de la casa era un silencioso castigo.", "expect": [{"rule": "STYLE_ECHO", "text": "silencioso"}]}
+{"text": "Lo dijo rápidamente y lentamente a la vez.", "expect": [{"rule": "STYLE_CACOPHONY", "text": "lentamente"}]}
+{"text": "Cuando llegó la mañana, el viejo pescador salió de su casa y caminó hacia la orilla.", "expect": []}
+{"text": "—¿Adónde vas? —le preguntó su nieta, que lo había seguido descalza por la arena húmeda.", "expect": []}
+{"text": "Dámelo ahora y díselo mañana, que ya se lo he contado todo.", "expect": []}
+{"text": "«Quizá esto es lo que buscaba», pensó ella, aunque su abuelo seguía mirando el fondo.", "expect": []}

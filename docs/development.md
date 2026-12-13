@@ -84,7 +84,11 @@ src/
   renderer/   # React + Fluent UI v9 screens (Home, Word, Server, Provider, Library, Profiles); main.tsx is the entry
   backend/    # local server in a utilityProcess; hexagonal, see architecture.md
   shared/     # types shared across processes
+packages/
+  stylistic-lint/  # Bun workspace package: Spanish spelling and style checks the backend runs in-process
 ```
+
+The repository is a Bun monorepo (`"workspaces": ["packages/*"]`; no Turborepo or Nx). The hub consumes a workspace package from its TypeScript source as a `devDependency` (`"workspace:*"`), so Vite bundles it into `out/server/entry.js` and nothing is published. The root's typecheck, ESLint, Prettier, Vitest, coverage tiers and fallow cover `packages/*/src` like `src/`; each package also has its own `check`, which CI runs (`bun run --filter stylistic-lint check`). `bunfig.toml` keeps installs hoisted: with workspaces Bun would default to isolated installs, whose symlinked `node_modules` neither electron-builder nor the server zip can pack.
 
 Every module follows dharness strict-colocation, which ESLint enforces with no suppression baseline: a module file holds only its exported functions and classes, and its types, constants, schemas and helpers live in role files beside it (`x.types.ts`, `x.constants.ts`, `x.schema.ts`, `x.helpers.ts`). A split module lives in its own folder `x/` with its tests, and its `index.ts` only re-exports, so importers keep `./x`. An entry script keeps its path and calls one exported function; its role files sit in a sibling folder named after it.
 

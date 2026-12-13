@@ -13,6 +13,8 @@ odd/
 .fallowrc.json
 # dharness rewrites a marked block here in its own style
 eslint.config.js
+# RLA-ES embedded by packages/stylistic-lint/scripts/embed-dictionary.ts
+packages/stylistic-lint/src/dictionary/es-ec.generated.ts
 vitest.config.ts
 coverage-tiers.json
 .agents/

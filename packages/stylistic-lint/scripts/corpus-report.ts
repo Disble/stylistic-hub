@@ -1,0 +1,69 @@
+// Measures every rule against corpus/gold.jsonl: precision and recall per rule, and every miss.
+// `bun run corpus` (exit 1 when any case does not match exactly).
+//
+// A case is one JSON object per line: { "text": "...", "expect": [{ "rule", "text", "replacement"? }] }.
+// A finding matches an expectation when the rule and the flagged text are equal; a `replacement` in
+// the expectation must equal the finding's. Expect nothing for clean sentences: they catch false
+// positives. Grow the corpus with real sentences from real manuscripts (proposal S7).
+import { readFileSync } from 'node:fs'
+import { createLinter } from '../src/index.js'
+import { parseCase } from './corpus-report/corpus-report.helpers.js'
+
+/** Runs the linter on every case of the gold corpus and prints precision and recall per rule. */
+export function corpusReport(): void {
+  const lines = readFileSync(new URL('../corpus/gold.jsonl', import.meta.url), 'utf8')
+    .split('\n')
+    .filter((l) => l.trim())
+  const linter = createLinter()
+  const stats = new Map<string, { tp: number; fp: number; fn: number }>()
+  const stat = (rule: string) => {
+    let s = stats.get(rule)
+    if (!s) stats.set(rule, (s = { tp: 0, fp: 0, fn: 0 }))
+    return s
+  }
+  const misses: string[] = []
+
+  lines.forEach((line, n) => {
+    const { text, expect } = parseCase(line, n + 1)
+    const found = linter.lint(text)
+    const unmatched = [...found]
+    for (const e of expect) {
+      const k = unmatched.findIndex(
+        (f) =>
+          f.rule === e.rule &&
+          f.text === e.text &&
+          (e.replacement === undefined || f.replacement === e.replacement)
+      )
+      if (k >= 0) {
+        stat(e.rule).tp += 1
+        unmatched.splice(k, 1)
+      } else {
+        stat(e.rule).fn += 1
+        misses.push(
+          `  line ${n + 1}: missed ${e.rule} «${e.text}»${e.replacement ? ` → «${e.replacement}»` : ''} in: ${text}`
+        )
+      }
+    }
+    for (const f of unmatched) {
+      stat(f.rule).fp += 1
+      misses.push(
+        `  line ${n + 1}: unexpected ${f.rule} «${f.text}»${f.replacement ? ` → «${f.replacement}»` : ''} in: ${text}`
+      )
+    }
+  })
+
+  const pct = (a: number, b: number) => (b === 0 ? '   —  ' : `${((100 * a) / b).toFixed(1).padStart(5)}%`)
+  console.log(`Gold corpus: ${lines.length} cases\n`)
+  console.log('rule                          TP  FP  FN  precision  recall')
+  for (const [rule, s] of [...stats].sort(([a], [b]) => a.localeCompare(b))) {
+    console.log(
+      `${rule.padEnd(28)} ${String(s.tp).padStart(3)} ${String(s.fp).padStart(3)} ${String(s.fn).padStart(3)}  ${pct(s.tp, s.tp + s.fp)}    ${pct(s.tp, s.tp + s.fn)}`
+    )
+  }
+  if (misses.length > 0) {
+    console.log(`\n${misses.length} mismatch(es):\n${misses.join('\n')}`)
+    process.exitCode = 1
+  }
+}
+
+corpusReport()

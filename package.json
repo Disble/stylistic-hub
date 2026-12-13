@@ -3,6 +3,9 @@
   "version": "1.8.0",
   "description": "Windows desktop hub for Stylistic: installs the Word add-in and runs the local backend",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "type": "module",
   "main": "./out/main/index.js",
   "author": "disble",
@@ -95,6 +98,7 @@
     "remark-gfm": "4.0.1",
     "semantic-release": "25.0.9",
     "semantic-release-monorepo": "8.0.2",
+    "stylistic-lint": "workspace:*",
     "supports-color": "7.2.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.71.2",

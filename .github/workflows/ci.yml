@@ -33,6 +33,9 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test
+      # The stylistic-lint workspace package under its own tsconfig, plus its gold corpus: a rule that
+      # loses precision fails here (packages/stylistic-lint/docs/hub-contract.md).
+      - run: bun run --filter stylistic-lint check
       - run: bun run check:word
       - run: bun run build
 

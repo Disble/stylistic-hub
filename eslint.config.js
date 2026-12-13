@@ -23,13 +23,21 @@ export default [
       'node_modules/**',
       '.atl/**',
       'research_notes/**',
-      'reports/**'
+      'reports/**',
+      // RLA-ES embedded by packages/stylistic-lint/scripts/embed-dictionary.ts
+      'packages/stylistic-lint/src/dictionary/es-ec.generated.ts'
     ]
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'src/backend/**/*.ts', '*.config.{js,ts}'],
+    files: [
+      'src/main/**/*.ts',
+      'src/preload/**/*.ts',
+      'src/backend/**/*.ts',
+      'packages/*/{src,scripts}/**/*.ts',
+      '*.config.{js,ts}'
+    ],
     languageOptions: { globals: globals.node }
   },
   {
