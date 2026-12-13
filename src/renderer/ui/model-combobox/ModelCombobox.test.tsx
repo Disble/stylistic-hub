@@ -40,6 +40,19 @@ describe('ModelCombobox', () => {
     expect(box.value).toBe('GPT-5')
   })
 
+  it('lets the whole name be erased and another typed in its place, choosing nothing until an option is picked', () => {
+    const { box, onChoose } = setup({ model: { provider: 'openai', id: 'gpt-5' } })
+    fireEvent.click(box)
+
+    fireEvent.change(box, { target: { value: '' } })
+    expect(box.value).toBe('')
+    fireEvent.change(box, { target: { value: 'Claude' } })
+
+    expect(box.value).toBe('Claude')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Claude One'])
+    expect(onChoose).not.toHaveBeenCalled()
+  })
+
   it('shows the placeholder while no model is chosen', () => {
     const { box } = setup({ placeholder: 'Mixed · 3 models' })
     expect(box.value).toBe('')

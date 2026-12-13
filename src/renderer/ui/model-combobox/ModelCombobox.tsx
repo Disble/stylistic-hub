@@ -24,8 +24,9 @@ export function ModelCombobox({
   const suggestions = suggestedModels(models, providers, suggested, text)
 
   const select = (key: string | undefined) => {
-    setQuery(undefined)
+    // Fluent clears the selection when the text is erased; keep the typed text so another name can be typed.
     if (!key) return
+    setQuery(undefined)
     const { provider, id } = parseKey(
       key.startsWith(SUGGESTED_PREFIX) ? key.slice(SUGGESTED_PREFIX.length) : key
     )
