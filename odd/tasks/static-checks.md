@@ -112,8 +112,8 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 | T4a | S2 | Hub: workspace wiring (see `packages/stylistic-lint/docs/hub-contract.md`) | done, inline: `5bc58ea`, `622ea37` (L14) |
 | T13 | S2b, S7, S11 | `stylistic-lint` keeps echoes, cacophonies and the gold corpus. Its dictionary, context rules, nspell and RLA-ES go. The echo filters are tuned per S11. The corpus runner measures LanguageTool rules and goes green | delegated (context backstop), parent fixed names in echoes and coverage; done (L21) |
 | T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | delegated (context backstop); done: `ca29c71`, `a339e5e`; status UI moves to T10 (L22) |
-| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `03a33aa`, `fab341b` (L23). Status UI: T10b |
-| T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | proposed |
+| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `2a59170`, `ea1197d` (L23, L26). Status UI: T10b |
+| T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | delegated (context backstop; parallel with the L25 measurement); done: `473c77b` (L27). The group switch is waiting on workflow-canvas T7 |
 | T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | proposed |
 | T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | proposed |
 | T7 | all | Independent verifier: corpus precision, a 1.2M-character analysis end to end, step replay, LanguageTool absent or failing | proposed |
@@ -301,3 +301,45 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 - **L24** (2026-12-13). The user chose "Filtradas al modelo (Recommended)" for unknown words (S6).
   - The filter applies per part: 89 alerts in 107 parts (0.83 per part).
   - 26 of them are words that repeat elsewhere in the book. These include real typos («musculo», «escalofrió») and inventions («miniesfera», «tanuki») for the model to discard.
+- **L25** (2026-12-13). LanguageTool rule precision on the writer's novel (S3, S7).
+  - **Method:**
+    - A delegated judge covered 520 matches over 109 non-speller rules. It judged every match for rules with 15 or fewer, and a seed-7 sample of 15 for the 11 larger rules. It checked the DPD with dlexa where needed.
+    - The parent spot-checked SI, COMA_SUJETO_PREDICADO, PREP_VERB, Y_E_O_U and COMMA_PARENTHESIS_WHITESPACE in context: all real errors.
+  - **Allowlist** (at least 90% precision over 3 or more matches, or 100% on diacritic or spelling singletons), plus QUEISMO (62/62) and MORFOLOGIK_RULE_ES (filtered, S6):
+    - HACIA_NO_TILDE 15/15, PREP_VERB 15/15, DETRAS_PX 14/14, ENSERIO 11/11, SI 10/10, ORDENES 10/10, ESTAS_TILDE 9/9, SE_CREO2 9/9;
+    - DIACRITICS_OTHERS 8/8, ESTA_TILDE 7/7, COMMA_PARENTHESIS_WHITESPACE 7/7, ESTE_TILDE 7/7, DET_FEM_NOM_FEM 7/7, CUAL_SIN_TILDE 6/6, FRIO 5/5, SI_QUIERA 5/5;
+    - Y_E_O_U 4/4, FUTURO_SUBJ_IND 4/4, DIACRITICS_VERB_N_ADJ 4/4, JUNTO_A 3/3, MAS 3/3, CONTRACCIONES 3/3, COMA_SUJETO_PREDICADO 10/11;
+    - singletons TU_SIN_TILDE, DIACRITICS_00, SERA, ESTE_ESE_AQUEL_NOTILDE, DIACRITICS_03, DIACRITICS_02, COLERA, PASO, HACIA_TILDE, IRA_TILDE, SE_CREO, UNUSUAL_WITHOUT_ACCENT, HAZ_HAS, AUNQUE, EN_BASE_A.
+  - **Borderline, left out:** TU_TILDE 13/15, PORQUE 13/15, AUN2 11/12. To be revisited with the T14 benchmark, since the model may discard hints (S10).
+  - **Denylist examples, all at 0%:** UPPERCASE_SENTENCE_START (dialogue after «…» or «¿»), WHITESPACE_RULE (indentation), ESPACIO_DESPUES_DE_PUNTO, ONOMATOPEYAS (jajaja), COMMA_ADVERB, YA_QUE, COMMA_SINO, CAPITALIZATION_AFTER_QUESTION_MARK, EL_TILDE (misdiagnosis), SERIA, LEISMO, ES_MULTITOKEN_SPELLING_HYPHEN (stutters).
+  - **Low precision:** QUE_TILDE2 73%, SINO_SI_NO 54% and AGREEMENT_POSTPONED_ADJ 14% are also out.
+  - **Detail:** kept out of this public repository because it quotes the novel (L26): `stylistic-addon/.ignore/corpus/languagetool/` (`precision-2026-12-13.md`, `judgments-2026-12-13.jsonl`, `parts.json`, `parts-lt.json`).
+- **L26** (2026-12-13). The parent found that `Disble/stylistic-hub` is a **public** repository. Commit `bb84a85` (unpushed) had put 575 sentences of the writer's novel in `packages/stylistic-lint/corpus/gold.jsonl`, and character names in three files.
+  - The user chose "Fuera del repo (Recommended)": move the corpus to a git-ignored local folder, and rewrite the unpushed local commits so the novel never enters history. Tests in the repo use invented sentences only, and measurement against the novel runs on the writer's machine.
+  - **Done:**
+    - The real corpus and the LanguageTool measurement now live in `stylistic-addon/.ignore/corpus/`, which that repo ignores.
+    - The committed `gold.jsonl` became 34 invented cases.
+    - The branch history from `bb84a85` on was rewritten, so the commit ids named above before L26 are now stale. This includes the ids of the native reviews' acknowledged targets; those reviews covered the same code, minus the corpus text.
+    - `bun run corpus` also measures a private corpus when `STYLISTIC_PRIVATE_CORPUS` names one.
+  - **Old → new ids:**
+    - `bb84a85` → `ca920a5`, `ca29c71` → `1fb8743`, `a339e5e` → `9f5d48f`, `a3bcfbf` → `01bb834`;
+    - `03a33aa` → `2a59170`, `fab341b` → `ea1197d`, `c7bcb24` → `ce2812d`, `7a46d98` → `d5d62a2`.
+    - The private-corpus option is `48c30c9`.
+  - **Scan of every commit since the branch point:** no 6-word overlap with the novel and no character names. The two hits left are false: the dictionary credits («Juan Rey Saura») and an invented test sentence.
+  - **Corpus runs:** the invented corpus scores STYLE_ECHO 9/9 and STYLE_CACOPHONY 4/4. The private corpus still scores 63/63 and 29/29.
+  - **Rule from now on:** nothing derived from the manuscript is committed without a scan for 6-word overlaps with the novel and for character names.
+- **L27** (2026-12-13). T11 done: `473c77b`.
+  - **The step:** `static-check` runs after `load-profile` and records the findings, numbered `s1`, `s2`, … The model does not read them yet; that is T12.
+  - **The LanguageTool adapter:**
+    - It uses the L25 allowlist (40 rules), with `enabledOnly`.
+    - It applies the S6 unknown-word filter.
+    - It waits up to 15 s for the server, and each check times out after 20 s.
+    - Any failure gives `[]` plus one log line (S9).
+    - Added by the writer: after a 15 s readiness failure, checks skip LanguageTool for 60 s. This bounds the delay while the first-launch download is still running.
+  - **Echoes:** from `stylistic-lint`, behind `groups()`, which returns `{ echoes: false }` until the Quick checks switch exists (S11).
+  - **Overlaps:** a finding that overlaps one already kept is dropped, so LanguageTool goes first. The step mirrors the package's `withoutOverlaps`, and also drops empty and out-of-range findings.
+  - **Replay:** an old persisted run has no `static-check` result, so the step runs fresh, and the later steps keep their stored outputs. Tests cover it.
+  - **Boundary:** the parent allowed `adapters → stylistic-lint` in `.dharness/fallow.jsonc`, as that file's own comment says.
+  - **Gold corpus through the live adapter:** 575 texts, 101 findings, 0 offset mismatches. QUEISMO 62, the filtered speller 16, ENSERIO 10, SE_CREO2 3, other rules 1 or 2 each.
+  - **Checks:** root check, 1476 tests. Commit hooks green.
+  - **RED:** observed for the adapters and the step order. `static-findings.test.ts` was written alongside its code.
