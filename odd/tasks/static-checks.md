@@ -177,4 +177,12 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
     - `bun run build:server` passes.
   - **Not met as worded:** `entry.js` does not contain the library yet, because nothing in the backend imports it until the T4b adapter. Proof instead: a throwaway entry built with the server's Vite settings gave a 1.7 MB bundle that ran from a folder with no `node_modules` and found `haber`→`a ver`, `despues`→`después` and `echo`→`hecho`.
   - **Commits:** `5bc58ea` fix(release), `622ea37` feat(stylistic-lint).
+  - **Verification:**
+    - Independent verifier (item 5): no blockers. Fresh install is hoisted with `bun.lock` unchanged; `build:server` production tree is identical to the base on `5bc58ea` and on `622ea37`. Not run: `bun run dist`, Bun 1.4.1 (CI's version).
+    - Native review of `5bc58ea` (lenses risk and reliability; user granted): approved and acknowledged, lineage `review-a257d76d785bea65`.
+    - `622ea37` cannot be reviewed natively: the 900 KB embedded dictionary exceeds the reviewer's context budget.
+  - **Follow-ups (non-blocking review findings, plus the verifier's probes):**
+    - R3-001: `build-server.ts` assumes workspaces live directly under `packages/` instead of reading the root `workspaces` globs.
+    - R3-002: nothing rejects a workspace listed under production `dependencies`, whose stub manifest would be linked into the zip.
+    - R3-003: no test pins the copied files, the `--filter` install or a symlink-free `out/server/node_modules`.
   - **Next:** the real gold corpus (S7), from the user's chapters.
