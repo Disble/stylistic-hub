@@ -79,6 +79,21 @@ export const AnalysisSchema = z
   })
   .openapi('Analysis')
 
+/** A running analysis as the hub lists it: the analysis, and the title of its document. */
+const RunningAnalysisSchema = AnalysisSchema.extend({
+  documentTitle: z.string().nullable().openapi({
+    description: 'The document’s title as the hub shows it; `null` when the document has none.'
+  })
+}).openapi('RunningAnalysis')
+
+/** The running analyses, the most recently created first. */
+export const RunningAnalysesSchema = z
+  .object({ analyses: z.array(RunningAnalysisSchema) })
+  .openapi('RunningAnalyses')
+
+/** The only filter `GET /analyses` takes. */
+export const RunningQuerySchema = z.object({ status: z.literal('running') })
+
 /** A request to analyze a document; unknown fields are refused, as `PUT /preferences` does. */
 export const AnalysisRequestSchema = z
   .object({

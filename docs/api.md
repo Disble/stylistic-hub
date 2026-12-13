@@ -20,6 +20,7 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
    - `canceled`: `POST /analyses/{analysisId}/cancel` was called.
 
    While it is `running`, the analysis may carry `progress: { pass, section }`, for display only: `pass` is `instructions` (the pass guided by the user's correction instructions, which runs only when there are any) or `correction` (the correct-text pass), and `section` is `reading`, `writing` or `checking`, taken from the model's own streaming signals. With parallel parts it is the least advanced running part, ordered by pass and then by section. It is `null` when no part is running (before the first part starts, and once the analysis settles), it is kept in memory, and a hub from before it omits the field, so treat it as optional. It is not a counter and says nothing about how long is left.
+   The hub finds the analysis that is running with `GET /analyses?status=running`, which answers `200` with `{ analyses }`: every running analysis, the most recently created first, each in the shape of `GET /analyses/{analysisId}` plus `documentTitle`, the document's title as the hub shows it (`null` when it has none). `status` is required and `running` is its only value; anything else is a `400` `validation_failed`. The route is for the hub: it belongs to no module scope, so only the hub token reaches it. A server from before it answers `404`.
 4. Apply each chunk's `suggestions`. Each has an `id` of 16 hexadecimal characters that is unique for good; its `anchor`, `context` and `justification` are never blank, its `anchor` is always inside its `context`, and a `track-change` always has `suggestedText`. Suggestions that break these rules are dropped by the hub and counted in the chunk's `dropped`.
 
 `profile` on the analysis says what became of the document's style profile, which the hub updates once per analysis from every chunk: `pending`, `updated`, `unchanged` or `failed`. The analysis settles as soon as its suggestions are saved and the profile is updated afterwards, in the background, so `profile` is still `pending` for a while once `status` is no longer `running`; poll again if you need the outcome. A canceled analysis learns nothing and its profile stays `pending`. A failed profile update does not affect the suggestions. `GET /documents/{documentId}` returns the title, the genre and the profile as Markdown.
@@ -102,7 +103,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |
-| none (hub token only) | `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
+| none (hub token only) | `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
 
 `GET /openapi.json` is in no scope: only the hub token reads it.
 

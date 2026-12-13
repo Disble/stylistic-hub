@@ -24,8 +24,8 @@ export interface ApiV1Options {
   pipeline: PipelineService
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */
   fastSupport: () => Promise<{ supported: boolean; model: string | null }>
-  /** The stored suggestions an apply failure is joined with. */
-  suggestions: Pick<AnalysisRepository, 'suggestion'>
+  /** The stored suggestions an apply failure is joined with, and the running analyses the hub lists. */
+  suggestions: Pick<AnalysisRepository, 'suggestion' | 'runningIds'>
   /** Hands an apply failure to whoever logs it: the main process, which writes it only when the user opted in. */
   reportApplyFailure: (line: ApplyFailureLine) => void
   /** The modules served at `/m/<id>/`, read at startup. */

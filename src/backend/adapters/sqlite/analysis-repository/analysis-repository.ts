@@ -66,6 +66,13 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
     }
   }
 
+  runningIds(): string[] {
+    const rows = this.db
+      .prepare(`SELECT id FROM analysis WHERE status = 'running' ORDER BY created_at DESC, rowid DESC`)
+      .all() as { id: string }[]
+    return rows.map((row) => row.id)
+  }
+
   setRunId(id: string, runId: string): void {
     this.db.prepare('UPDATE analysis SET run_id = ? WHERE id = ?').run(runId, id)
   }
