@@ -86,6 +86,14 @@ describe('ModelCombobox', () => {
     expect(onChoose).toHaveBeenCalledWith('anthropic', 'claude/one')
   })
 
+  it('keeps an id that holds the suggestions prefix, outside the suggestions', () => {
+    const odd = model('openai', 'tuned-suggested:v2', 'Tuned V2')
+    const { onChoose, box } = setup({ models: [...MODELS, odd] })
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('option', { name: 'Tuned V2' }))
+    expect(onChoose).toHaveBeenCalledWith('openai', 'tuned-suggested:v2')
+  })
+
   it('keeps the choice when the text is cleared and the list is left', () => {
     const { onChoose, box } = setup({ model: { provider: 'openai', id: 'gpt-5' } })
     fireEvent.click(box)

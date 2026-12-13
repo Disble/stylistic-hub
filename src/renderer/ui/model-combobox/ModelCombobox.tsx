@@ -26,7 +26,9 @@ export function ModelCombobox({
   const select = (key: string | undefined) => {
     setQuery(undefined)
     if (!key) return
-    const { provider, id } = parseKey(key.replace(SUGGESTED_PREFIX, ''))
+    const { provider, id } = parseKey(
+      key.startsWith(SUGGESTED_PREFIX) ? key.slice(SUGGESTED_PREFIX.length) : key
+    )
     onChoose(provider, id)
   }
 
