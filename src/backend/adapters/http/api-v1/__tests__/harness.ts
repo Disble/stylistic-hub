@@ -213,14 +213,19 @@ export function useApiV1() {
       }
       throw new Error(`${path} did not settle`)
     }
-    /** Settles the analysis, then waits for its profile update, which runs after it. */
+    /**
+     * Settles the analysis, then waits for its profile update, which runs after it. A canceled analysis
+     * never updates its profile, so it returns at once instead of polling for an outcome that never comes.
+     */
     const settleProfile = async (path: string) => {
       const analysis = await settle(path)
-      for (let i = 0; i < 300 && analysis['profile'] === 'pending'; i += 1) {
+      if (analysis['status'] === 'canceled') return analysis
+      for (let i = 0; i < 300; i += 1) {
+        if (analysis['profile'] !== 'pending') return analysis
         await new Promise((resolve) => setTimeout(resolve, 50))
         Object.assign(analysis, await (await send('GET', path)).json())
       }
-      return analysis
+      throw new Error(`${path} kept its profile pending`)
     }
     /** The `document` table as stored, to prove a request wrote nothing. */
     const documentRows = () => db.prepare('SELECT * FROM document ORDER BY document_key').all()

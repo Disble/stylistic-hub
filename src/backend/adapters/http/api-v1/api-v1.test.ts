@@ -179,6 +179,19 @@ describe('API v1', { timeout: 30_000 }, () => {
     })
   })
 
+  it('keeps a canceled analysis profile pending, and the poll ends at once instead of waiting for it', async () => {
+    const { send, settleProfile, release } = await setup({ hold: true })
+    const { id } = (await (
+      await send('POST', `/documents/${DOC}/analyses`, { genre: 'general', chunks: [CHUNK] })
+    ).json()) as { id: string }
+    await send('POST', `/analyses/${id}/cancel`)
+    release()
+
+    const started = Date.now()
+    expect(await settleProfile(`/analyses/${id}`)).toMatchObject({ status: 'canceled', profile: 'pending' })
+    expect(Date.now() - started).toBeLessThan(5000)
+  })
+
   it('answers an unknown analysis, document or feedback with a not_found problem', async () => {
     const { send } = await setup()
     const unknown = '00000000-0000-4000-8000-000000000000'
