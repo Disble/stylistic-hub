@@ -21,6 +21,7 @@ import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-reposit
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../adapters/sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../adapters/sqlite/preferences-repository'
+import { SqliteStepSettingsRepository } from '../../adapters/sqlite/step-settings-repository'
 import type { ensureCertificates } from '../../adapters/tls/certificates'
 import { createFeedbackService } from '../../feedback/feedback-service'
 import {
@@ -29,9 +30,11 @@ import {
   PROCESS_FEEDBACK_WORKFLOW,
   processFeedbackWorkflow
 } from '../../feedback/feedback-workflow'
+import { createPipelineService } from '../../pipeline/pipeline-service'
 import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
+import type { PipelineService } from '../../pipeline/pipeline-service'
 import type {
   ChosenPi,
   HubApp,
@@ -93,11 +96,27 @@ export function createRepositories(db: DatabaseSync) {
   const documents = new SqliteDocumentRepository(db)
   return {
     preferences: new SqlitePreferencesRepository(db),
+    stepSettings: new SqliteStepSettingsRepository(db),
     documents,
     analyses: new SqliteAnalysisRepository(db),
     feedback: new SqliteFeedbackRepository(db),
     profile: createProfileUpdater(documents)
   }
+}
+
+/**
+ * The analysis pipeline over its stores. A step's model is resolved in one place, Pi's `modelFor`, which the
+ * view here and the structured calls both use, so what the Workflow screen says is what runs.
+ */
+export function createPipeline({ stepSettings, preferences }: Repositories, pi: ChosenPi) {
+  return createPipelineService({
+    settings: stepSettings,
+    preferences,
+    effectiveModel: async (chosen) => {
+      const model = await pi.modelFor(chosen)
+      return model ? `${model.provider}/${model.id}` : null
+    }
+  })
 }
 
 /** Durable runs in OpenWorkflow's own file next to the hub database, with the workflows both services start. */
@@ -130,8 +149,15 @@ export function createHub(
     pi,
     llm,
     repositories,
+    pipeline,
     engine
-  }: { pi: ChosenPi; llm: PiLlm; repositories: Repositories; engine: WorkflowRuntime }
+  }: {
+    pi: ChosenPi
+    llm: PiLlm
+    repositories: Repositories
+    pipeline: PipelineService
+    engine: WorkflowRuntime
+  }
 ): HubApp {
   const { documents, analyses, feedback, profile, preferences } = repositories
   /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
@@ -156,6 +182,7 @@ export function createHub(
     profile,
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
+    pipeline,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.

@@ -1,7 +1,7 @@
 import type { OptionDescriptor, PipelineGroup } from '../pipeline-catalog'
 
 /** The model a step is given to resolve: its own choice and the one it would really run with. */
-interface ModelResolution {
+export interface ModelResolution {
   /** The `provider/id` the user chose for this step, or nothing when it follows the global model. */
   chosen: string | null
   /** The `provider/id` the step runs with now, or nothing when no model exists at all. */
@@ -14,8 +14,18 @@ interface ModelView extends ModelResolution {
   fallback: boolean
 }
 
+/** The type of the value each kind of option holds. */
+interface OptionValues {
+  toggles: Record<string, boolean>
+  model: string | null
+  text: string
+}
+
+/** An option with the value its kind holds. */
+type WithValue<O> = O extends OptionDescriptor ? O & { value: OptionValues[O['kind']] } : never
+
 /** One option of a step with its current value. */
-export type OptionView = OptionDescriptor & { value: unknown }
+export type OptionView = WithValue<OptionDescriptor>
 
 /** One step as the hub draws it. */
 export interface StepView {

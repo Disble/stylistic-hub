@@ -55,7 +55,7 @@ export function createProfileProposer({ documents, llm, readiness }: ProfileProp
   return {
     prepare,
     /** Whether the chosen model reads images, for a caller that refuses them before it opens a stream. */
-    imageSupport: () => llm.imageSupport(),
+    imageSupport: () => llm.imageSupport(PIPELINE_STEP.profileChat),
     /** The revised Markdown and a summary of what changed, or why nothing did. */
     async propose(
       documentKey: string,

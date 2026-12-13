@@ -18,7 +18,7 @@ export interface LlmImage {
   data: string
 }
 
-/** Whether the model chosen on the Provider screen reads images, and its name for saying why not. */
+/** Whether a model reads images, and its name for saying why not. */
 interface ImageSupport {
   supported: boolean
   /** The chosen model's name; nothing while none is chosen. */
@@ -43,6 +43,6 @@ export interface StructuredCallInput<T> {
 /** The language model as the workflows use it: a prompt in, a validated object out. */
 export interface LlmPort {
   structuredCall<T>(input: StructuredCallInput<T>): Promise<T>
-  /** Whether the chosen model reads images, so a caller refuses them before it asks. */
-  imageSupport(): Promise<ImageSupport>
+  /** Whether the model of this pipeline step (the chosen one without a step) reads images, so a caller refuses them before it asks. */
+  imageSupport(step?: string): Promise<ImageSupport>
 }

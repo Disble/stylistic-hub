@@ -3,6 +3,7 @@ import type { AnalysisService } from '../../../analysis/analysis-service'
 import type { FeedbackService } from '../../../feedback/feedback-service'
 import type { AnalysisRepository, StoredSuggestion } from '../../../ports/analysis-repository'
 import type { DocumentRepository } from '../../../ports/document-repository'
+import type { PipelineService } from '../../../pipeline/pipeline-service'
 import type { ProfileProposer } from '../../../profile/profile-proposal'
 import type { ProfileUpdater } from '../../../profile/profile-updater'
 import type { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
@@ -19,6 +20,8 @@ export interface ApiV1Options {
   /** Asks the model to revise the profile open in the editor, writing nothing. */
   proposals: Pick<ProfileProposer, 'propose' | 'prepare' | 'imageSupport'>
   preferences: SqlitePreferencesRepository
+  /** The analysis pipeline's view and writes, behind the hub token only. */
+  pipeline: PipelineService
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */
   fastSupport: () => Promise<{ supported: boolean; model: string | null }>
   /** The stored suggestions an apply failure is joined with. */

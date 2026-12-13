@@ -5,6 +5,7 @@ import { ensureCertificates } from '../../adapters/tls/certificates'
 import { SERVER_VERSION } from '../../../shared/versions'
 import {
   createHub,
+  createPipeline,
   createRepositories,
   createWorkflowRuntime,
   listenOnLoopback,
@@ -18,15 +19,17 @@ export async function startBackend(): Promise<void> {
   const db = openDatabase(options.db)
   const pi = await createChosenModel(options.pi)
   const repositories = createRepositories(db)
-  /** Structured calls to the model chosen on the Provider screen, at its faster tier while the user's switch is on. */
+  const pipeline = createPipeline(repositories, pi)
+  /** Structured calls to the model of their pipeline step, or the one chosen on the Provider screen, at its faster tier while the user's switch is on. */
   const llm = createPiLlm({
     stream: (m, c, o) => pi.runtime.stream(m, c, o),
     getModel: pi.getModel,
+    modelFor: (step) => pi.modelFor(pipeline.chosenModel(step)),
     fastMode: () => repositories.preferences.getFastMode()
   })
   const tls = await ensureCertificates(options.certs)
   const engine = await createWorkflowRuntime(options.db, llm, repositories)
-  const app = createHub(options, { pi, llm, repositories, engine })
+  const app = createHub(options, { pi, llm, repositories, pipeline, engine })
   listenOnLoopback(app, options.port, tls)
   console.log(`backend ${SERVER_VERSION} listening on https://localhost:${options.port}`)
 }

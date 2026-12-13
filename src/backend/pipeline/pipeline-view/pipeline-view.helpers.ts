@@ -19,7 +19,9 @@ export function stepView(step: StepDescriptor, input: PipelineViewInput): StepVi
   const view: StepView = {
     ...described,
     available: true,
-    options: options.map((option): OptionView => ({ ...option, value: currentValue(step.id, option, input) }))
+    options: options.map(
+      (option): OptionView => ({ ...option, value: currentValue(step.id, option, input) }) as OptionView
+    )
   }
   if (!step.usesModel) return view
   const { chosen, effective } = input.resolveModel(step.id)

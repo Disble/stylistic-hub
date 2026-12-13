@@ -76,3 +76,66 @@ describe('createChosenModel', () => {
     expect(await getModel()).toMatchObject({ provider: 'local', id: 'qwen3:8b' })
   })
 })
+
+describe('modelFor', () => {
+  /** Two models of Anthropic, the second one signed in for with the first as the global model. */
+  async function twoModels() {
+    const pi = await createChosenModel(agentDir)
+    const [first, second] = pi.runtime.getModels('anthropic')
+    if (!first || !second) throw new Error('expected two Anthropic models')
+    choose('anthropic', first.id)
+    return { pi, first, second }
+  }
+
+  it('returns the model chosen for the step instead of the global one', async () => {
+    const { pi, second } = await twoModels()
+
+    expect(await pi.modelFor(`anthropic/${second.id}`)).toMatchObject({
+      provider: 'anthropic',
+      id: second.id
+    })
+  })
+
+  it('returns the global model when the step has no choice', async () => {
+    const { pi, first } = await twoModels()
+
+    expect(await pi.modelFor(null)).toMatchObject({ id: first.id })
+  })
+
+  it('returns the global model when Pi no longer offers the choice: signed out, retired or malformed', async () => {
+    const { pi, first } = await twoModels()
+
+    for (const chosen of ['openai/gpt-5', 'anthropic/retired-model', 'no-slash', '/x', 'x/']) {
+      expect(await pi.modelFor(chosen)).toMatchObject({ id: first.id })
+    }
+  })
+
+  it('returns nothing when there is no global model and the choice is not offered', async () => {
+    const pi = await createChosenModel(agentDir)
+
+    expect(await pi.modelFor('anthropic/claude')).toBeUndefined()
+    expect(await pi.modelFor(null)).toBeUndefined()
+  })
+
+  it('finds a local model the hub added to models.json after the backend started, with a slash in its id', async () => {
+    const pi = await createChosenModel(agentDir)
+    writeFileSync(
+      join(agentDir, 'models.json'),
+      JSON.stringify({
+        providers: {
+          local: {
+            baseUrl: 'http://localhost:11434/v1',
+            api: 'openai-completions',
+            apiKey: 'local',
+            models: [{ id: 'library/qwen3:8b' }]
+          }
+        }
+      })
+    )
+
+    expect(await pi.modelFor('local/library/qwen3:8b')).toMatchObject({
+      provider: 'local',
+      id: 'library/qwen3:8b'
+    })
+  })
+})

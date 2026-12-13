@@ -13,10 +13,10 @@ export const PIPELINE_STEP = {
 } as const
 
 /** The id of the option every step that uses a model has. */
-const MODEL_OPTION_ID = 'model'
+export const MODEL_OPTION_ID = 'model'
 
 /** The model option, declared once: the catalog adds it to each step that uses a model. */
-const MODEL_OPTION: ModelOption = { id: MODEL_OPTION_ID, kind: 'model', label: 'Model' }
+export const MODEL_OPTION: ModelOption = { id: MODEL_OPTION_ID, kind: 'model', label: 'Model' }
 
 /** Why a step that uses a model cannot run: no provider is signed in, so no model exists. */
 export const NO_MODEL_REASON = 'Sign in to an AI provider to use this step.'
