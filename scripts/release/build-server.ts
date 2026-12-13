@@ -21,7 +21,8 @@ export function buildServer(): void {
   // Only the hub's own dependencies: a workspace's go into entry.js with it.
   const { name } = JSON.parse(readFileSync('package.json', 'utf8')) as { name: string }
   const install = ['install', '--production', '--frozen-lockfile', '--ignore-scripts', '--filter', name]
-  execFileSync('bun', install, {
+  // The running Bun itself, not whatever `bun` comes first on PATH.
+  execFileSync(process.execPath, install, {
     cwd: SERVER_DIR,
     stdio: 'inherit'
   })

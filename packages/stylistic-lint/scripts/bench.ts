@@ -11,7 +11,8 @@ import { tokenize } from '../src/tokenize/index.js'
 export function bench(target: number): void {
   let seed = 42
   const random = () => {
-    seed = (seed + 0x6d2b79f5) | 0
+    // Wraps to 32 bits as `| 0` did; every later step converts to a 32-bit integer anyway.
+    seed = (seed + 0x6d2b79f5) % 0x100000000
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
@@ -57,7 +58,7 @@ export function bench(target: number): void {
     text += `${sentences.join(' ')}\n`
   }
 
-  const paragraphs = text.match(/[^\n]*\n|[^\n]+$/g) ?? [text]
+  const paragraphs = text.split(/(?<=\n)/)
   const parts: string[] = []
   let current = ''
   for (const p of paragraphs) {

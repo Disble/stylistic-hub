@@ -52,7 +52,8 @@ describe('spawnLogged', () => {
     child.stdout.write('listening\n')
     child.stderr.write('warning\n')
     child.emit('exit', null)
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    // The log stream writes asynchronously; under a loaded machine a fixed pause was too short.
+    await vi.waitFor(() => expect(readFileSync(logFile, 'utf8')).toBe('listening\nwarning\n'))
 
     expect(children.spawn).toHaveBeenCalledExactlyOnceWith('java.exe', ['-cp', 'a'], {
       cwd: 'C:\\lt',
@@ -60,7 +61,6 @@ describe('spawnLogged', () => {
       stdio: ['ignore', 'pipe', 'pipe']
     })
     expect(exited).toHaveBeenCalledWith(1)
-    expect(readFileSync(logFile, 'utf8')).toBe('listening\nwarning\n')
     expect(server.kill()).toBe(true)
   })
 })
