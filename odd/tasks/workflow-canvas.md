@@ -142,3 +142,12 @@ Open decisions (asked before the task that needs them):
   - Fast mode as a `fastMode` option on the correction step, which writes the same preference as `PUT /preferences/fast-mode`, and `supported` in the view.
 
   RED observed for the catalog copy and icons, the default step, the icon in a card, `fastMode` and the placeholder. 712 tests green in the touched suites. Parent fix: the model row keeps its button on the right, as in the mockup, and the owner line wraps beside it. Out of scope: Quick checks (T7, next, after the merge of `feature/static-checks`) and the navigation rail (the mockup's was a placeholder).
+- **L38** (2026-12-13) Merge 580314c done; the static-checks session reviewed it and calls it correct. Before T7 the parent found a mismatch. S3 and the approved mockup show three switches (Spelling, Overused phrases, Style habits). The merged backend has a single group, `echoes`, off by default, and LanguageTool always on. User: "Yo preferiría que haya los tres interruptores." The parent asked the static-checks session what backs each switch: the rule mapping, whether anything detects overused phrases or long sentences, and the user's exact words on defaults. T7 waits for that answer.
+- **L39** (2026-12-13) The static-checks session's answers, checked against the LanguageTool run over the whole novel:
+  - Spelling = all 40 allowlisted LanguageTool rules (spelling, accents, grammar, one punctuation rule).
+  - Style habits = `stylistic-lint`'s STYLE_ECHO and STYLE_CACOPHONY.
+  - Nothing detects overused phrases: LanguageTool's default run fired no style or cliché category, and `level=picky` was never measured.
+  - Nothing detects long sentences.
+  - "Echoes off by default" was that session's choice, not the user's, so the mockup's defaults stand: Spelling on, Style habits on.
+  - Split: that session writes `StaticCheckGroups { spelling, styleHabits }` on its branch, in its files, then we merge again. We write the catalog `toggles` option, `groups()` reading it, and the panel. Field names: `spelling`, `styleHabits`, later `overusedPhrases`.
+  - Pending user choice: measure detection for overused phrases and long sentences before showing them, or ship without them for now.
