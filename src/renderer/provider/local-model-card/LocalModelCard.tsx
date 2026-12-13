@@ -48,7 +48,7 @@ export function LocalModelCard({ local, onConnect, onDisconnect }: LocalModelCar
             </Badge>
           </div>
           <Text size={200} className={styles.muted}>
-            Its models are listed under Model for corrections.
+            Its models are listed under Model for every AI step.
           </Text>
           <div className={styles.actions}>
             <Button disabled={busy} onClick={() => run(onDisconnect)}>

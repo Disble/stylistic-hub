@@ -37,7 +37,7 @@ describe('ModelPicker', () => {
 
   it('offers a placeholder while no model is chosen, grouped by provider name or id', () => {
     render(<ModelPicker models={MODELS} model={undefined} providers={PROVIDERS} onChoose={vi.fn()} />)
-    const box = screen.getByRole('combobox', { name: 'Model for corrections' }) as HTMLInputElement
+    const box = screen.getByRole('combobox', { name: 'Model for every AI step' }) as HTMLInputElement
     expect(box.value).toBe('')
     expect(box.placeholder).toBe('Choose a model')
     fireEvent.click(box)
@@ -48,7 +48,7 @@ describe('ModelPicker', () => {
   it('shows the chosen model and reports another choice', () => {
     const onChoose = vi.fn()
     render(<ModelPicker models={MODELS} model={MODELS[0]} providers={PROVIDERS} onChoose={onChoose} />)
-    const box = screen.getByRole('combobox', { name: 'Model for corrections' }) as HTMLInputElement
+    const box = screen.getByRole('combobox', { name: 'Model for every AI step' }) as HTMLInputElement
     expect(box.value).toBe('Claude One')
     fireEvent.click(box)
     fireEvent.click(screen.getByRole('option', { name: 'Local One' }))
