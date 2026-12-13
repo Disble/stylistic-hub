@@ -63,3 +63,29 @@ describe('cacophonies', () => {
     expect(byRule('Vino la canción. Luego la nación.', 'STYLE_CACOPHONY')).toEqual([])
   })
 })
+
+describe('clichés', () => {
+  it('reports a worn-out phrase of the measured list, with its exact text', () => {
+    const text = 'Lucía tragó saliva y abrió la puerta.'
+    const [cliche] = byRule(text, 'STYLE_CLICHE')
+    expect(cliche).toMatchObject({ text: 'tragó saliva', severity: 'low', category: 'estilo' })
+    expect(text.slice(cliche!.start, cliche!.end)).toBe('tragó saliva')
+  })
+
+  it('matches any listed form, any case, with or without accents, and an optional word', () => {
+    expect(byRule('Tragando saliva, aceptó.', 'STYLE_CLICHE').map((f) => f.text)).toEqual(['Tragando saliva'])
+    expect(byRule('Sintió un sudor frio.', 'STYLE_CLICHE').map((f) => f.text)).toEqual(['un sudor frio'])
+    expect(byRule('Un escalofrío recorrió su cuerpo.', 'STYLE_CLICHE').map((f) => f.text)).toEqual([
+      'Un escalofrío recorrió'
+    ])
+    expect(byRule('Un escalofrío le recorrió la espalda.', 'STYLE_CLICHE').map((f) => f.text)).toEqual([
+      'Un escalofrío le recorrió'
+    ])
+  })
+
+  it('needs whole words, and ignores phrases outside the list', () => {
+    expect(byRule('Bebió saliva.', 'STYLE_CLICHE')).toEqual([])
+    expect(byRule('Retragó saliva.', 'STYLE_CLICHE')).toEqual([])
+    expect(byRule('Ya te lo dije.', 'STYLE_CLICHE')).toEqual([])
+  })
+})

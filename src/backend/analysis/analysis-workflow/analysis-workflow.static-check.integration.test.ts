@@ -24,7 +24,7 @@ describe('static-check step', () => {
     const checks = (echoes: boolean, languageTool: StaticFinding[], echo: StaticFinding[]): StaticChecks => ({
       languageTool: checker(languageTool),
       echoes: checker(echo),
-      groups: async () => ({ spelling: true, styleHabits: echoes })
+      groups: async () => ({ spelling: true, styleHabits: echoes, overusedPhrases: false })
     })
 
     it('runs after load-profile and before the preference pass, and records the findings', async () => {
@@ -86,7 +86,7 @@ describe('static-check step', () => {
         staticChecks: {
           languageTool: failing,
           echoes: failing,
-          groups: async () => ({ spelling: true, styleHabits: true })
+          groups: async () => ({ spelling: true, styleHabits: true, overusedPhrases: false })
         }
       })
 

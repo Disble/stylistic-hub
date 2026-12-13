@@ -1,6 +1,6 @@
 import type { Finding } from '../finding/index.js'
 import type { Token } from '../tokenize/index.js'
-import { CACOPHONY_SUFFIXES, CACOPHONY_WINDOW } from './style.constants.js'
+import { CACOPHONY_SUFFIXES, CACOPHONY_WINDOW, VOWEL_CLASSES } from './style.constants.js'
 
 /**
  * Two -mente adverbs (`isMenteAdverb`), or two words with one of the cacophony suffixes, within
@@ -59,4 +59,35 @@ export function echoFinding(token: Token, earlier: Token, distance: number): Fin
         ? `Eco léxico: «${token.text}» se repite a ${words}.`
         : `Eco léxico: «${token.text}» repite la raíz de «${earlier.text}» a ${words}.`
   }
+}
+
+/** The regular expression of one `CLICHES` pattern: whole words, any case, with or without accents. */
+export function clicheExpression(pattern: string): RegExp {
+  const literal = (part: string) =>
+    [...part]
+      .map(
+        (char) =>
+          VOWEL_CLASSES[char] ?? (char === ' ' ? '[\\s,;:]+' : char.replace(/[.*+?^$()[\]\\]/g, '\\$&'))
+      )
+      .join('')
+  const body = pattern.replace(/\{([^}]*)\}|[^{]+/g, (whole, choices?: string) =>
+    choices === undefined ? literal(whole) : `(?:${choices.split('|').map(literal).join('|')})`
+  )
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'giu')
+}
+
+/** Every worn-out phrase of `expressions` in `text`. */
+export function cliches(text: string, expressions: readonly RegExp[]): Finding[] {
+  return expressions.flatMap((expression) =>
+    [...text.matchAll(expression)].map((match) => ({
+      rule: 'STYLE_CLICHE',
+      layer: 'style' as const,
+      category: 'estilo' as const,
+      severity: 'low' as const,
+      start: match.index,
+      end: match.index + match[0].length,
+      text: match[0],
+      message: `Frase gastada: «${match[0]}».`
+    }))
+  )
 }

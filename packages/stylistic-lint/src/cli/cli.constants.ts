@@ -1,5 +1,5 @@
 /** The version the CLI prints; bump it with `package.json` when the behaviour the hub sees changes. */
-export const VERSION = '0.1.0'
+export const VERSION = '0.2.0'
 
 /** The options of `stylistic-lint check`, for `node:util` `parseArgs`. */
 export const CLI_OPTIONS = {

@@ -1,6 +1,6 @@
 {
   "name": "stylistic-lint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Deterministic Spanish style checks (lexical echoes, cacophonies) with exact UTF-16 offsets, and the gold corpus that measures the hub's static checks. A workspace package of the Stylistic hub monorepo, also usable from the terminal",
   "private": true,
   "type": "module",

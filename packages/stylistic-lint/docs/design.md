@@ -20,6 +20,7 @@ text ─► tokenize (UTF-16 offsets, paragraph, sentence) ─► style (echoes,
   - Comment, severity low.
 - **Adjacent duplicates: removed.** `STYLE_DUPLICATE` is a retired id. Its replacement, the word once, broke «¿Que qué?», a legitimate repetition (DPD *que* §2.10), in the writer's novel; the model handles real doubled words (L16).
 - **`STYLE_CACOPHONY`:** two -mente adverbs, or two -ción or -miento words, within 6 words in the same sentence.
+- **`STYLE_CLICHE`:** a worn-out phrase from `CLICHES` (word-smith's Spanish pack, cut to the 24 phrases precise on the writer's novel). It wins over an echo inside it («de oreja a oreja»).
   - A -mente word counts as an adverb when what precedes *-mente* has at least 3 letters («rápida-mente») and the word is not in `NOT_ADVERBS_IN_MENTE`: adjectives («vehemente», «clemente») and subjunctives of -mentar verbs («lamente», «alimente»). This replaced a dictionary lookup (`engine.correct(base)`) in T13; on the writer's whole novel (107 parts) and the gold corpus it gives the identical findings (`docs/measurements.md`).
   - Comment, severity low.
 
@@ -30,8 +31,8 @@ text ─► tokenize (UTF-16 offsets, paragraph, sentence) ─► style (echoes,
 | Repeticiones | `STYLE_ECHO` (done) |
 | Palabras duplicadas | Left to the model (`STYLE_DUPLICATE` removed, L16) |
 | Errores frecuentes | LanguageTool (L17); the 10 context rules were removed |
-| Clichés | T8: phrase lists matched by stem (to do) |
-| Muletillas | T8: the same mechanism as clichés (to do) |
+| Clichés | `STYLE_CLICHE` (done): 24 measured phrases from word-smith's pack, matched by their written-out forms |
+| Muletillas | Not built: nobody asked for it (odd/tasks/static-checks.md L32) |
 | Diálogo | Open decision D5: Spanish dialogue punctuation with the raya |
 | Voz pasiva, Pronombres ambiguos | Left to the model in the hub |
 | Ritmo de las frases | Not here: a measure across many sentences, not an error with one place in the text |

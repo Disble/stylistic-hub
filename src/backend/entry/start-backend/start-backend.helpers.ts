@@ -141,7 +141,11 @@ export function createStaticChecks(
     echoes: createEchoChecker(),
     groups: async () => {
       const switches = pipeline.toggles(PIPELINE_STEP.staticCheck, STATIC_CHECK_GROUPS_OPTION_ID)
-      return { spelling: switches['spelling'] === true, styleHabits: switches['styleHabits'] === true }
+      return {
+        spelling: switches['spelling'] === true,
+        styleHabits: switches['styleHabits'] === true,
+        overusedPhrases: switches['overusedPhrases'] === true
+      }
     }
   }
 }

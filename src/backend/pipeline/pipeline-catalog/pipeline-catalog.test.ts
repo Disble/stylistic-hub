@@ -179,7 +179,7 @@ describe('the Quick checks step', () => {
     expect(stepById('static-check')).toMatchObject({ usesModel: false, fixed: false })
   })
 
-  it('has one toggles option with the spelling and style habits groups, both on by default', () => {
+  it('has one toggles option: spelling and style habits on, overused phrases off by default', () => {
     expect(stepById('static-check')?.options).toEqual([
       {
         id: 'groups',
@@ -191,6 +191,12 @@ describe('the Quick checks step', () => {
             label: 'Spelling',
             description: 'Misspelled words. Example: haiga → haya.',
             defaultOn: true
+          },
+          {
+            id: 'overusedPhrases',
+            label: 'Overused phrases',
+            description: 'Worn-out expressions. Example: tragó saliva, un sudor frío.',
+            defaultOn: false
           },
           {
             id: 'styleHabits',

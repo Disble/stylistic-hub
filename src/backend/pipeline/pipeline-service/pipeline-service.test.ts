@@ -165,11 +165,23 @@ describe('createPipelineService', () => {
     it('is the saved switches over the defaults of the catalog, read when asked', async () => {
       const { service, settings } = setup()
 
-      expect(service.toggles('static-check', 'groups')).toEqual({ spelling: true, styleHabits: true })
+      expect(service.toggles('static-check', 'groups')).toEqual({
+        spelling: true,
+        overusedPhrases: false,
+        styleHabits: true
+      })
       await service.setOption('static-check', 'groups', { spelling: false })
-      expect(service.toggles('static-check', 'groups')).toEqual({ spelling: false, styleHabits: true })
+      expect(service.toggles('static-check', 'groups')).toEqual({
+        spelling: false,
+        overusedPhrases: false,
+        styleHabits: true
+      })
       settings.set('static-check', 'groups', { styleHabits: false })
-      expect(service.toggles('static-check', 'groups')).toEqual({ spelling: true, styleHabits: false })
+      expect(service.toggles('static-check', 'groups')).toEqual({
+        spelling: true,
+        overusedPhrases: false,
+        styleHabits: false
+      })
     })
 
     it('is nothing for a step or option that is not a toggles option', () => {

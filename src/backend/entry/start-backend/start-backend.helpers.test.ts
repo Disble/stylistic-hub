@@ -81,9 +81,13 @@ describe('createStaticChecks', () => {
 
     await pipeline.setOption('static-check', 'groups', { spelling: false })
 
-    expect(await checks.groups()).toEqual({ spelling: false, styleHabits: true })
-    await pipeline.setOption('static-check', 'groups', { spelling: true, styleHabits: false })
-    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: false })
+    expect(await checks.groups()).toEqual({ spelling: false, styleHabits: true, overusedPhrases: false })
+    await pipeline.setOption('static-check', 'groups', {
+      spelling: true,
+      styleHabits: false,
+      overusedPhrases: true
+    })
+    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: false, overusedPhrases: true })
   })
 
   it('keeps a group nobody stored at its default', async () => {
@@ -92,14 +96,14 @@ describe('createStaticChecks', () => {
       pipelineOver({ 'static-check': { groups: { styleHabits: false } } })
     )
 
-    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: false })
+    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: false, overusedPhrases: false })
   })
 
-  it('switches spelling and style habits on when nothing is stored, and checks without LanguageTool when the hub gave no address', async () => {
+  it('switches spelling and style habits on and overused phrases off when nothing is stored, as the Quick checks mockup, and checks without LanguageTool when the hub gave no address', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const checks = createStaticChecks(access, pipelineOver())
 
-    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: true })
+    expect(await checks.groups()).toEqual({ spelling: true, styleHabits: true, overusedPhrases: false })
     expect(await checks.languageTool.check('Hola.')).toEqual([])
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('languagetool: no address'))
     expect(await checks.echoes.check('Hola.')).toEqual([])

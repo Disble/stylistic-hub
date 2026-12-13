@@ -11,6 +11,8 @@ interface StaticCheckGroups {
   spelling: boolean
   /** The echoes and cacophonies of `stylistic-lint`. */
   styleHabits: boolean
+  /** The worn-out phrases of `stylistic-lint` (`STYLE_CLICHE`). */
+  overusedPhrases: boolean
 }
 
 /** What the `static-check` step runs: LanguageTool, the echoes, and which groups are switched on. */

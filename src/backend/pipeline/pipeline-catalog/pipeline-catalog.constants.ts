@@ -85,6 +85,12 @@ const STEP_DEFINITIONS: StepDefinition[] = [
             defaultOn: true
           },
           {
+            id: 'overusedPhrases',
+            label: 'Overused phrases',
+            description: 'Worn-out expressions. Example: tragó saliva, un sudor frío.',
+            defaultOn: false
+          },
+          {
             id: 'styleHabits',
             label: 'Style habits',
             description: 'The same word repeated close together.',

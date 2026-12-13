@@ -23,7 +23,7 @@
   - **discards** it with a reason.
 
   Safety net: a finding whose text overlaps a model suggestion is treated as merged, so nothing reaches Word twice. User (L20): "sí, exactamente. Esa es mi idea. Que se pueda fusionarlo, lo dejarlo pasar tal cual."
-- **S11** — Echoes and cacophonies stay, and there is no personal word list. Quick checks (workflow-canvas S3/T7) has three switches, as the approved mockup does (L31). The user, verbatim: "Yo preferiría que haya los tres interruptores." The switches: `spelling`, which is LanguageTool, on by default; `styleHabits`, which is the echoes and cacophonies, on by default; and `overusedPhrases`, off by default, shown only if its detection measures well (T8). User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. The filters stay as they are: the tuning for «pero», «aunque» and «solo» was the parent's idea, not the user's, and was cut (L30).
+- **S11** — Echoes and cacophonies stay, and there is no personal word list. Quick checks (workflow-canvas S3/T7) has three switches, as the approved mockup does (L31). The user, verbatim: "Yo preferiría que haya los tres interruptores." The switches: `spelling`, which is LanguageTool, on by default; `styleHabits`, which is the echoes and cacophonies, on by default; and `overusedPhrases`, which is `STYLE_CLICHE`, off by default (T8, L32). There is no long-sentence check (L32). User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. The filters stay as they are: the tuning for «pero», «aunque» and «solo» was the parent's idea, not the user's, and was cut (L30).
 - **S9** — The safety net. While LanguageTool is downloading, or when it fails, the analysis runs without it, as it does today. That is a fault to show and repair, not a setting.
 
 ## Design
@@ -392,3 +392,14 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
   - **The other two items:**
     - The user chose "Medir y luego mostrar (Recommended)" for overused phrases and long sentences. Overused phrases: the user answered workflow-canvas "Claro, probemos." That is T8, word-smith's Spanish cliché pack, licence first, then measured on the novel and adapted. The user's words: "lo mejor sería que lo adaptemos a lo que tenemos nosotros. No solo tratar como de encajarnos a la fuerza sobre lo que otras personas han hecho."
     - Long sentences: workflow-canvas dropped them, citing design.md. The parent pointed out that the user's answer covered them too.
+- **L32** (2026-12-13). T8, measured and built.
+  - **Licence:** word-smith's `ws-lang-es.md` (release 1.9.5) has no licence line of its own. Its clichés fall under the repository's MIT licence; its Tatoeba-derived parts (CC BY 2.0 FR) are not used. The MIT notice is in `packages/stylistic-lint/THIRD_PARTY_NOTICES.md`.
+  - **Measurement:** on the novel, 33 of the 199 entries hit, 87 times: 69 TP, 3 FP and 15 character-voice hits in dialogue. Evidence is in the private `stylistic-addon/.ignore/corpus/measure-t8/`.
+  - **The user's decisions:**
+    - "Solo las 24 (Recommended)": `STYLE_CLICHE` matches only the 24 entries at 100%, 63 hits, about 0.6 per part. The novel's own repeated expressions («se dio cuenta» 117 times, «regresó a ver», which is regional usage) were not added.
+    - "No agregarlo (Recommended)" for long sentences: only 10 sentences in the whole novel exceed 50 words (8/10 worth splitting), and below 50 words precision falls to 40%.
+  - **Built:**
+    - The rule follows word-smith's slot syntax: whole words, any case, accents optional. It beats an echo inside it («de oreja a oreja»), which recovers the 2 hits the overlap rule had dropped.
+    - Corpora: the invented one is 42 cases, all at 100%. The private one adds 2 STYLE_CLICHE labels, all at 100%.
+    - In the backend, `overusedPhrases` keeps `STYLE_CLICHE`, `styleHabits` keeps the other `stylistic-lint` rules, and the default is off, as in the mockup.
+    - `stylistic-lint` is now 0.2.0.

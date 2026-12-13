@@ -63,9 +63,14 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
         kind: 'toggles',
         groups: [
           expect.objectContaining({ id: 'spelling', defaultOn: true, description: expect.any(String) }),
+          expect.objectContaining({
+            id: 'overusedPhrases',
+            defaultOn: false,
+            description: expect.any(String)
+          }),
           expect.objectContaining({ id: 'styleHabits', defaultOn: true, description: expect.any(String) })
         ],
-        value: { spelling: true, styleHabits: true }
+        value: { spelling: true, overusedPhrases: false, styleHabits: true }
       })
     ])
     expect(stepOf(body, 'correction')).toMatchObject({
