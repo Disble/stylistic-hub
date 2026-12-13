@@ -74,50 +74,6 @@ describe('runStaticCheck', () => {
     expect(on.map((f) => f.source)).toEqual(['languagetool', 'stylistic-lint'])
   })
 
-  it('drops a finding that shares a character with an earlier one, LanguageTool first', async () => {
-    const result = await runStaticCheck(TEXT, {
-      languageTool: checker([find('que ella', 'languagetool')]),
-      // «de que» ends where «que ella» starts: they share «que».
-      echoes: checker([find('de que', 'stylistic-lint'), find('ayer', 'stylistic-lint')]),
-      groups: async () => ({ echoes: true })
-    })
-
-    expect(result.map(({ id, source, text }) => [id, source, text])).toEqual([
-      ['s1', 'languagetool', 'que ella'],
-      ['s2', 'stylistic-lint', 'ayer']
-    ])
-  })
-
-  it('keeps the first of two LanguageTool findings that overlap, and drops empty and out-of-text ones', async () => {
-    const empty = { ...find('ayer', 'languagetool'), end: find('ayer', 'languagetool').start, text: '' }
-    const outside = { ...find('ayer', 'languagetool'), start: 500, end: 504 }
-    const result = await runStaticCheck(TEXT, {
-      languageTool: checker([
-        find('de que', 'languagetool', 'FIRST'),
-        find('que', 'languagetool', 'SECOND'),
-        empty,
-        outside
-      ]),
-      echoes: checker([]),
-      groups: async () => ({ echoes: false })
-    })
-
-    expect(result.map((f) => f.rule)).toEqual(['FIRST'])
-  })
-
-  it('keeps findings that touch without sharing a character', async () => {
-    const result = await runStaticCheck('abcd', {
-      languageTool: checker([
-        { ...find('de que', 'languagetool'), start: 0, end: 2, text: 'ab' },
-        { ...find('de que', 'languagetool'), start: 2, end: 4, text: 'cd' }
-      ]),
-      echoes: checker([]),
-      groups: async () => ({ echoes: false })
-    })
-
-    expect(result.map((f) => f.id)).toEqual(['s1', 's2'])
-  })
-
   it('gives LanguageTool unavailable as no findings: the echoes still count', async () => {
     const result = await runStaticCheck(TEXT, {
       languageTool: checker([]),
@@ -190,12 +146,6 @@ describe('passThroughSuggestions', () => {
     const unique = 'Primera línea.\nAyer fuistes al mercado.\nOtra línea.'
     const [suggestion] = passThroughSuggestions(unique, [at(unique.indexOf('fuistes'))], ['s1'])
     expect(suggestion?.context).not.toContain('\n')
-  })
-
-  it('skips a replacement equal to the flagged text', () => {
-    expect(
-      passThroughSuggestions(sentence, [finding('fuistes', { replacements: ['fuistes'] })], ['s1'])
-    ).toEqual([])
   })
 
   it('does not apply a finding twice: placement drops the repeated suggestion', () => {

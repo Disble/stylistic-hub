@@ -1,11 +1,11 @@
 import type { WorkflowSuggestion } from '../schemas'
-import { contextOf, withoutOverlaps } from './static-findings.helpers'
+import { contextOf } from './static-findings.helpers'
 import type { StaticCheckFinding, StaticChecks } from './static-findings.types'
 
 /**
- * The part's step-1 findings: LanguageTool's, then the echoes when their group is on. A finding
- * that shares a character with an earlier one is dropped, so LanguageTool has priority; the rest
- * are sorted by position and numbered `s1`, `s2`, ... in that order. Without checks there are none.
+ * The part's step-1 findings: LanguageTool's, and the echoes when their group is on, sorted by
+ * position and numbered `s1`, `s2`, ... in that order. Without checks there are none. Overlapping
+ * findings are left to `placeable`, which places at most one suggestion per stretch of text.
  */
 export async function runStaticCheck(
   text: string,
@@ -15,10 +15,12 @@ export async function runStaticCheck(
   const { echoes } = await checks.groups()
   const found = await checks.languageTool.check(text)
   const echoed = echoes ? await checks.echoes.check(text) : []
-  return withoutOverlaps(text.length, [...found, ...echoed]).map((finding, index) => ({
-    ...finding,
-    id: `s${index + 1}`
-  }))
+  return [...found, ...echoed]
+    .sort((a, b) => a.start - b.start)
+    .map((finding, index) => ({
+      ...finding,
+      id: `s${index + 1}`
+    }))
 }
 
 /**
@@ -37,7 +39,7 @@ export function passThroughSuggestions(
   for (const id of ids ?? []) {
     const finding = findings.find((candidate) => candidate.id === id)
     const replacement = finding?.replacements[0]
-    if (!finding || replacement === undefined || replacement === finding.text) continue
+    if (!finding || replacement === undefined) continue
     const context = contextOf(text, finding)
     if (!context) continue
     suggestions.push({

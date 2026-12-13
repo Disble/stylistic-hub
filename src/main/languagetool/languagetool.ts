@@ -30,7 +30,6 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
   const finalDir = join(root, manifest.id)
   const stagingDir = `${finalDir}.partial`
   const zipsDir = `${finalDir}.zips`
-  const asideDir = `${finalDir}.old`
   const totalBytes = manifest.jre.size + manifest.languageTool.size
   const listeners = new Set<(status: LanguageToolStatus) => void>()
   /** The download in flight or the failure of the last one; undefined when the disk decides. */
@@ -78,22 +77,13 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
     await removeQuietly(scratch)
   }
 
-  /** Puts the staged install in place; the old folder, if any, is deleted only after the new one stands. */
+  /**
+   * Puts the staged install in place. The folder is named after both pinned versions, so one that is already
+   * there is a broken install of this same pin: it is deleted first.
+   */
   const putInPlace = async () => {
-    await removeQuietly(asideDir)
-    let movedAside = false
-    try {
-      await renameWithRetry(finalDir, asideDir)
-      movedAside = true
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
-    try {
-      await renameWithRetry(stagingDir, finalDir)
-    } catch (error) {
-      if (movedAside) await renameWithRetry(asideDir, finalDir).catch(() => undefined)
-      throw error
-    }
+    await removeQuietly(finalDir)
+    await renameWithRetry(stagingDir, finalDir)
   }
 
   const run = async (): Promise<LanguageToolStatus> => {

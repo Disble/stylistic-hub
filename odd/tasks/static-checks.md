@@ -112,7 +112,7 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 | T4a | S2 | Hub: workspace wiring (see `packages/stylistic-lint/docs/hub-contract.md`) | done, inline: `5bc58ea`, `622ea37` (L14) |
 | T13 | S2b, S7, S11 | `stylistic-lint` keeps echoes, cacophonies and the gold corpus. Its dictionary, context rules, nspell and RLA-ES go. The echo filters are tuned per S11. The corpus runner measures LanguageTool rules and goes green | delegated (context backstop), parent fixed names in echoes and coverage; done (L21) |
 | T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | delegated (context backstop); done: `ca29c71`, `a339e5e`; status UI moves to T10 (L22) |
-| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `2a59170`, `ea1197d` (L23, L26). Status UI: T10b |
+| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `2a59170`, `ea1197d` (L23, L26). No status UI (L29) |
 | T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | delegated (context backstop; parallel with the L25 measurement); done: `473c77b` (L27). The group switch is waiting on workflow-canvas T7 |
 | T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | delegated (context backstop); done: `fae30a1` (L28) |
 | T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | proposed |
@@ -362,3 +362,11 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
     - Removing them is pending the user's decision.
   - **Note:** pass-through suggestions are returned with the part, so the profile update sees them like any other suggestion.
   - **Checks:** root check, 1493 tests. Hooks green.
+- **L29** (2026-12-13). The user chose "Quitar las 4 (Recommended)" for the four pieces the overengineering audit found.
+  - **Removed from the code:**
+    - T11's `withoutOverlaps` and its three tests. Findings are now only sorted and numbered; `placeable` already handles overlaps.
+    - T9's aside-and-rollback swap. A folder already at the pin's path is a broken install of the same pin, so it is deleted and replaced.
+    - Also cut, under the same gate: T12's unasked skip of a replacement equal to the flagged text, and its test.
+  - **Dropped from the plan:**
+    - The orphan-java follow-up. An orphan keeps serving, and the next hub uses it.
+    - T10b, the status UI. The analysis works without LanguageTool, and the user has nothing to do about it (zero burden).
