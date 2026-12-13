@@ -24,6 +24,8 @@ export function createLanguageToolHost({
   let starting: Promise<void> | undefined
   /** Bumped by `stop`, so a `want` that was reading the paths starts nothing afterwards. */
   let epoch = 0
+  /** Set by `stop`; no `want` starts the server afterwards. */
+  let stopped = false
 
   const halt = () => {
     clearTimeout(idleTimer)
@@ -63,6 +65,8 @@ export function createLanguageToolHost({
 
   return {
     async want() {
+      // `stop` is final: it runs at quit, and nothing may start java after it.
+      if (stopped) return
       if (!supervisor) {
         starting ??= begin().finally(() => (starting = undefined))
         await starting
@@ -72,6 +76,7 @@ export function createLanguageToolHost({
       idleTimer = setTimeout(halt, idleMs)
     },
     stop() {
+      stopped = true
       epoch += 1
       halt()
     }

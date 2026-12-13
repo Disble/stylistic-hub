@@ -20,6 +20,23 @@ afterEach(() => {
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }))
 
 describe('spawnLogged', () => {
+  it('reports a spawn that fails (java missing or quarantined) as an exit, never an uncaught error', () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: vi.fn(() => true)
+    })
+    children.spawn.mockReturnValue(child)
+
+    const server = spawnLogged(join(scratch, 'failed.log'))('C:\\nope\\java.exe', [], { cwd: 'C:\\lt' })
+    const exited = vi.fn()
+    server.on('exit', exited)
+    child.emit('error', new Error('spawn C:\\nope\\java.exe ENOENT'))
+    child.emit('exit', 1)
+
+    expect(exited).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
   it('runs the command hidden in its folder and appends its output to the log', async () => {
     const child = Object.assign(new EventEmitter(), {
       stdout: new PassThrough(),

@@ -19,7 +19,8 @@ import {
   createLanguageToolHost,
   LANGUAGETOOL_PORT,
   LANGUAGETOOL_URL,
-  languagesRequest
+  languagesRequest,
+  type LanguageToolHost
 } from '../languagetool-host'
 import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
@@ -78,6 +79,8 @@ if (!app.requestSingleInstanceLock()) {
     const applyFailureLog = createApplyFailureLog({
       logFile: join(app.getPath('logs'), 'addin-apply-failures.log')
     })
+    /** Set further down, once LanguageTool exists; a message that arrived earlier has nothing to start yet. */
+    const languageToolHost: { current?: LanguageToolHost } = {}
     const backend = createBackend({
       status,
       certificatesDir: paths.certificates,
@@ -91,8 +94,8 @@ if (!app.requestSingleInstanceLock()) {
       onCrashLoop: () => serverSwitch.crashLoop(),
       onMessage: (message) => {
         if (isLanguageToolWantedMessage(message))
-          languageToolHost
-            .want()
+          languageToolHost.current
+            ?.want()
             .catch((error: unknown) => log(`languagetool could not start: ${String(error)}`))
         if (isApplyFailureMessage(message))
           applyFailureLog
@@ -301,14 +304,15 @@ if (!app.requestSingleInstanceLock()) {
     })
     app.on('will-quit', () => void languageTool.cancel())
     // The server runs only while an analysis wants it (the backend's message, above) and stops when idle.
-    const languageToolHost = createLanguageToolHost({
+    const host = createLanguageToolHost({
       paths: () => languageTool.paths(),
       port: LANGUAGETOOL_PORT,
       logFile: join(app.getPath('logs'), 'languagetool.log'),
       request: languagesRequest(LANGUAGETOOL_PORT),
       log
     })
-    app.on('will-quit', () => languageToolHost.stop())
+    languageToolHost.current = host
+    app.on('will-quit', () => host.stop())
     registerScreenIpc(
       status,
       backend,

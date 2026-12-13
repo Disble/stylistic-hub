@@ -132,6 +132,15 @@ describe('createLanguageToolHost', () => {
     expect(spawn).not.toHaveBeenCalled()
   })
 
+  it('starts nothing for a want after stop: stop is final, as at quit', async () => {
+    const { host, spawn } = setup()
+
+    host.stop()
+    await host.want()
+
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
   it('logs when the server answers', async () => {
     const log = vi.fn()
     const host = createLanguageToolHost({
