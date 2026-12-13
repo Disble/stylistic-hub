@@ -199,6 +199,15 @@ export type VoiceStatus =
   | { state: 'ready' }
   | { state: 'failed'; reason: string }
 
+/** The fast-mode switch as the server reports it (`GET /preferences/fast-mode`, docs/api.md). */
+export interface FastModeState {
+  enabled: boolean
+  /** True when the current default model has a fast tier, so the switch changes what is asked. */
+  supported: boolean
+  /** The current default model as `provider/id`, or null when none is chosen. */
+  model: string | null
+}
+
 /** The API the preload script exposes to the renderer as `window.hub`. */
 export interface HubBridge {
   versions: {
@@ -209,6 +218,8 @@ export interface HubBridge {
     list(): Promise<ProviderSummary[]>
     listModels(): Promise<ModelSummary[]>
     getModel(): Promise<ModelSummary | undefined>
+    /** The chosen model when Pi no longer offers it at all (retired by an update), so the screen can say why none is chosen. */
+    getRetiredModel(): Promise<{ provider: string; id: string } | undefined>
     setModel(provider: string, modelId: string): Promise<ModelSummary>
     logout(providerId: string): Promise<void>
     /** The local model server Pi uses, if one is connected. */
@@ -216,6 +227,10 @@ export interface HubBridge {
     /** Lists the server's models and adds them to Pi; rejects with the reason it cannot. */
     connectLocal(baseUrl: string): Promise<LocalModel>
     disconnectLocal(): Promise<void>
+    /** The fast-mode switch; undefined when the server is older than the switch, so the screen shows none. */
+    getFastMode(): Promise<FastModeState | undefined>
+    /** Turns fast mode on or off; rejects with the reason it could not be saved. */
+    setFastMode(enabled: boolean): Promise<FastModeState>
     /** Starts a sign-in; its progress arrives through `onLoginEvent`. */
     startLogin(providerId: string, type: LoginAuthType): Promise<string>
     answerPrompt(loginId: string, promptId: string, value: string): Promise<void>

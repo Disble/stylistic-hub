@@ -113,6 +113,31 @@ describe('createPiProvider', () => {
     expect((await provider.listProviders()).find((p) => p.id === 'anthropic')?.configured).toBe(false)
   })
 
+  it('names the chosen model when Pi no longer offers it, so the screen can say why none is chosen', async () => {
+    signInWithKey('anthropic')
+    writeFileSync(
+      join(agentDir, 'settings.json'),
+      JSON.stringify({ defaultProvider: 'anthropic', defaultModel: 'claude-retired-model' })
+    )
+    const provider = await createPiProvider(agentDir)
+
+    expect(await provider.getModel()).toBeUndefined()
+    expect(await provider.getRetiredModel()).toEqual({ provider: 'anthropic', id: 'claude-retired-model' })
+  })
+
+  it('does not call a model retired when only its provider is signed out, or when none was chosen', async () => {
+    signInWithKey('anthropic')
+    const provider = await createPiProvider(agentDir)
+    expect(await provider.getRetiredModel()).toBeUndefined()
+    const [model] = await provider.listModels()
+    if (!model) throw new Error('expected a model')
+    await provider.setModel(model.provider, model.id)
+
+    await provider.logout('anthropic')
+
+    expect(await provider.getRetiredModel()).toBeUndefined()
+  })
+
   it('offers a local model written to models.json once it reloads', async () => {
     const provider = await createPiProvider(agentDir)
     writeFileSync(

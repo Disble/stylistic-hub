@@ -5,10 +5,12 @@ import type { LoginAuthType } from '../../../shared/login/login'
 import { errorMessage } from '../../hub-state'
 import { Page } from '../../ui/layout'
 import { ApiKeyCard } from '../api-key-card'
+import { FastModeSection } from '../fast-mode-section'
 import { LocalModelCard } from '../local-model-card'
 import { LoginDialog } from '../LoginDialog'
 import { loginStarted, reduceLogin, type LoginState } from '../login-state'
 import { ModelPicker } from '../model-picker'
+import { RetiredModelNotice, type ModelRef } from '../retired-model-notice'
 import { SubscriptionCard } from '../subscription-card'
 import { useStyles } from './provider-screen.constants'
 import { offers } from './provider-screen.helpers'
@@ -22,6 +24,7 @@ export function ProviderScreen() {
     models: []
   })
   const [model, setModel] = useState<ModelSummary | undefined>()
+  const [retired, setRetired] = useState<ModelRef | undefined>()
   const [local, setLocal] = useState<LocalModel | undefined>()
   const [reloads, setReloads] = useState(0)
   const [login, setLogin] = useState<LoginState | undefined>()
@@ -31,14 +34,19 @@ export function ProviderScreen() {
 
   useEffect(() => {
     let live = true
-    void Promise.all([api.list(), api.listModels(), api.getModel(), api.getLocal()]).then(
-      ([providers, models, chosen, server]) => {
-        if (!live) return
-        setData({ providers, models })
-        setModel(chosen)
-        setLocal(server)
-      }
-    )
+    void Promise.all([
+      api.list(),
+      api.listModels(),
+      api.getModel(),
+      api.getLocal(),
+      api.getRetiredModel()
+    ]).then(([providers, models, chosen, server, gone]) => {
+      if (!live) return
+      setData({ providers, models })
+      setModel(chosen)
+      setLocal(server)
+      setRetired(gone)
+    })
     return () => {
       live = false
     }
@@ -102,6 +110,8 @@ export function ProviderScreen() {
         The text you analyze and the document’s style profile go only to the provider you choose here; the hub
         sends nothing else anywhere (no telemetry).
       </Text>
+      <RetiredModelNotice chosen={model !== undefined} retired={retired} />
+      <FastModeSection model={model && `${model.provider}/${model.id}`} />
       {error && (
         <MessageBar intent="error">
           <MessageBarBody>{error}</MessageBarBody>

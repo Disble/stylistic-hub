@@ -65,6 +65,8 @@ Closing the connection abandons the model call. The overall limit of the plain p
 
 `GET /preferences` and `PUT /preferences` with `{ correctionInstructions }` read and save the user's standing correction instructions (at most `correctionInstructionsMaxLength` characters); `null` or blank text clears them.
 
+`GET /preferences/fast-mode` answers `{ enabled, supported, model }`, and `PUT /preferences/fast-mode` with `{ enabled: boolean }` (unknown fields refused) saves the switch and answers the same shape. Fast mode is off until the user turns it on; while it is on, the hub asks the provider for its faster tier (higher price) in every model call that has one: OpenAI `service_tier: "priority"`, Anthropic `speed: "fast"`, Gemini priority inference, OpenRouter `provider.sort: "throughput"`. `model` is the chosen model as `provider/id` (`null` while none is chosen) and `supported` says whether that model has a faster tier; with `supported: false` the switch changes nothing. A call that fails at the faster tier is retried once at the standard tier, and that model is not asked for fast again until the server restarts. The switch is read on every call, so it takes effect without a restart. A server from before this route answers `404`.
+
 ## Modules
 
 `GET /modules` answers `{ modules: [{ id, version }] }`: each module the hub serves at `/m/<id>/` and the `<Version>` of its `manifest.xml`, read when the server started. A task pane can compare it with its own version and offer a reload when a newer one is served.
@@ -85,7 +87,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `POST /documents/{documentId}/profile/proposal/stream`, `PUT /documents/{documentId}/title` |
 | `analyses` | `POST /documents/{documentId}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel` |
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
-| `preferences` | `GET /preferences`, `PUT /preferences` |
+| `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |
 

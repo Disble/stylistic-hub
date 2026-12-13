@@ -130,6 +130,15 @@ export const PreferencesSchema = z
   })
   .openapi('Preferences')
 
+/** The fast mode switch, and whether the chosen model has a faster tier to ask for. */
+export const FastModeSchema = z
+  .object({
+    enabled: z.boolean(),
+    supported: z.boolean(),
+    model: z.string().nullable()
+  })
+  .openapi('FastMode')
+
 /** The id the add-in writes into Word for a suggestion. */
 const SuggestionIdSchema = z.string().regex(/^[0-9a-f]{16}$/)
 
@@ -299,6 +308,9 @@ export const ProposalCapabilitiesSchema = z
 export const RenameSchema = z
   .object({ title: z.string().trim().min(1).max(TITLE_MAX_LENGTH).nullable() })
   .strict()
+
+/** The fast mode switch to store; unknown fields are refused. */
+export const SaveFastModeSchema = z.object({ enabled: z.boolean() }).strict()
 
 /** The standing correction instructions to store; unknown fields are refused. */
 export const SavePreferencesSchema = z

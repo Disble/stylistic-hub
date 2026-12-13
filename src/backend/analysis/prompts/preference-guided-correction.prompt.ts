@@ -1,4 +1,4 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 /**
  * Builds the scoped prompt used by the preference-guided correction pre-step.
  */
@@ -16,11 +16,10 @@ export function buildPreferenceGuidedCorrectionPrompt(
   const authorProfileSection = buildAuthorProfileSection(authorProfile)
 
   return `${promptIntroduction}<contrato>
-Esta tarea se enfoca UNICAMENTE en las preferencias explícitas del usuario.
+Esta tarea se enfoca ÚNICAMENTE en las preferencias explícitas del usuario.
 No hagas una corrección integral del texto: limita tus hallazgos a lo que esté justificado directamente por esas preferencias y por evidencia textual concreta.
 Si una preferencia no aplica a este fragmento o no hay evidencia suficiente, no inventes hallazgos: devuelve arrays vacíos o solo las sugerencias realmente sustentadas.
-Usa las instrucciones del agente como protocolo canónico y este prompt solo como payload de ejecución.
-No leas archivos ni busques perfiles por tu cuenta durante esta tarea.
+Tus instrucciones de agente son el protocolo; este prompt solo trae lo que hay que corregir.
 </contrato>
 
 ${SUGGESTION_TYPES_SECTION}
@@ -47,6 +46,6 @@ ${input.text}
 </texto-corregir>
 
 <respuesta-final>
-Devuelve únicamente la salida estructurada solicitada por el workflow.
+Devuelve únicamente la salida estructurada solicitada.
 </respuesta-final>`
 }

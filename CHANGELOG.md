@@ -1,5 +1,69 @@
 # Stylistic Hub changelog
 
+## [1.7.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.6.0...hub-v1.7.0) (2026-12-13)
+
+### Features
+
+* **analysis:** carry the conventions a text keeps into the profile update ([d55e608](https://github.com/Disble/stylistic-hub/commit/d55e608a4fc9acb3ad952a889d0751d6f48331cf))
+* **analysis:** restore the Bustos corrector and stop it inventing norms ([97a1888](https://github.com/Disble/stylistic-hub/commit/97a18883b4f42f791357f296d99f197aff8966b4))
+* **hub:** adopt the new brand logo ([8fbf225](https://github.com/Disble/stylistic-hub/commit/8fbf225ac71e9537513deb5c2717226cf96df548))
+* **hub:** find in the profile with Ctrl+F ([d9ec634](https://github.com/Disble/stylistic-hub/commit/d9ec634938340c5a9bfea2bee5f2124c32e22761))
+* **hub:** let the user turn on fast mode on the provider screen ([bf6eaa5](https://github.com/Disble/stylistic-hub/commit/bf6eaa5feb591e1c5c55702b2010dd1f325a5a9d))
+* **hub:** match the profiles screen to its mockup and talk to Pi about a selection ([35d7775](https://github.com/Disble/stylistic-hub/commit/35d7775bf50dfd2c68e21622c8eac1c0bb09299a))
+* **hub:** show what Pi is doing, send it images and render its Markdown ([e302fb9](https://github.com/Disble/stylistic-hub/commit/e302fb979690c30f5182f0daf6dab6703a20e4da))
+* **hub:** talk to Pi with the microphone, transcribed on this computer ([e6cb40d](https://github.com/Disble/stylistic-hub/commit/e6cb40dc577e88943b83d14045990ad2aad1a19a))
+* **prompts:** keep a text consistent with the conventions its profile learns ([e9759c5](https://github.com/Disble/stylistic-hub/commit/e9759c51d271e52c7da3dd6bb3505deeb3aa348b))
+* **server:** ask providers for their fast tier when the user turns it on ([92da9db](https://github.com/Disble/stylistic-hub/commit/92da9db35c318e732b1430b34a208f302b16e16b))
+
+### Bug Fixes
+
+* **analysis:** keep the corrector's examples within what the DPD states ([2cb4230](https://github.com/Disble/stylistic-hub/commit/2cb4230024d5bd99e29b86ba180ee7edaaa813a2))
+* **hub:** drop proposal progress for a window that has closed ([57754c9](https://github.com/Disble/stylistic-hub/commit/57754c9aa05bae1591546ada18d196e2f0db3326))
+* **hub:** keep the hub window on its own page ([8a60178](https://github.com/Disble/stylistic-hub/commit/8a60178170821396952738caaf8867a5db4957b6))
+* **hub:** refresh the latest-value ref in the same commit as the screen ([9bfa1b1](https://github.com/Disble/stylistic-hub/commit/9bfa1b17da23b18000d2758be41735a4a838b8c2))
+* **hub:** say when Pi no longer offers the chosen model ([d36df6c](https://github.com/Disble/stylistic-hub/commit/d36df6c562a9d19defabdce23079cd877ef1839f))
+* **hub:** wait for the local server before reading the profiles ([16cee16](https://github.com/Disble/stylistic-hub/commit/16cee1608d0b04130c72ac5e13b711978ad93586))
+* **profile:** let the author's feedback correct a hallucinated live pattern ([e47ff2e](https://github.com/Disble/stylistic-hub/commit/e47ff2eaeadf063b1c2d8d93ef2df5d00b156867))
+
+## [1.7.0-beta.8](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.7...hub-v1.7.0-beta.8) (2026-12-13)
+
+### Bug Fixes
+
+* **hub:** say when Pi no longer offers the chosen model ([d36df6c](https://github.com/Disble/stylistic-hub/commit/d36df6c562a9d19defabdce23079cd877ef1839f))
+
+## [1.7.0-beta.7](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.6...hub-v1.7.0-beta.7) (2026-12-12)
+
+### Features
+
+* **analysis:** carry the conventions a text keeps into the profile update ([d55e608](https://github.com/Disble/stylistic-hub/commit/d55e608a4fc9acb3ad952a889d0751d6f48331cf))
+* **hub:** adopt the new brand logo ([8fbf225](https://github.com/Disble/stylistic-hub/commit/8fbf225ac71e9537513deb5c2717226cf96df548))
+* **hub:** let the user turn on fast mode on the provider screen ([bf6eaa5](https://github.com/Disble/stylistic-hub/commit/bf6eaa5feb591e1c5c55702b2010dd1f325a5a9d))
+* **prompts:** keep a text consistent with the conventions its profile learns ([e9759c5](https://github.com/Disble/stylistic-hub/commit/e9759c51d271e52c7da3dd6bb3505deeb3aa348b))
+* **server:** ask providers for their fast tier when the user turns it on ([92da9db](https://github.com/Disble/stylistic-hub/commit/92da9db35c318e732b1430b34a208f302b16e16b))
+
+## [1.7.0-beta.6](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.5...hub-v1.7.0-beta.6) (2026-12-12)
+
+### Features
+
+* **analysis:** restore the Bustos corrector and stop it inventing norms ([97a1888](https://github.com/Disble/stylistic-hub/commit/97a18883b4f42f791357f296d99f197aff8966b4))
+
+### Bug Fixes
+
+* **analysis:** keep the corrector's examples within what the DPD states ([2cb4230](https://github.com/Disble/stylistic-hub/commit/2cb4230024d5bd99e29b86ba180ee7edaaa813a2))
+* **profile:** let the author's feedback correct a hallucinated live pattern ([e47ff2e](https://github.com/Disble/stylistic-hub/commit/e47ff2eaeadf063b1c2d8d93ef2df5d00b156867))
+
+## [1.7.0-beta.5](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.4...hub-v1.7.0-beta.5) (2026-12-12)
+
+### Features
+
+* **hub:** show what Pi is doing, send it images and render its Markdown ([e302fb9](https://github.com/Disble/stylistic-hub/commit/e302fb979690c30f5182f0daf6dab6703a20e4da))
+
+### Bug Fixes
+
+* **hub:** drop proposal progress for a window that has closed ([57754c9](https://github.com/Disble/stylistic-hub/commit/57754c9aa05bae1591546ada18d196e2f0db3326))
+* **hub:** keep the hub window on its own page ([8a60178](https://github.com/Disble/stylistic-hub/commit/8a60178170821396952738caaf8867a5db4957b6))
+* **hub:** refresh the latest-value ref in the same commit as the screen ([9bfa1b1](https://github.com/Disble/stylistic-hub/commit/9bfa1b17da23b18000d2758be41735a4a838b8c2))
+
 ## [1.7.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.3...hub-v1.7.0-beta.4) (2026-12-12)
 
 ### Features

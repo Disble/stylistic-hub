@@ -14,7 +14,7 @@ export const DEFAULT_GENRE: DocumentGenre = 'general'
 /** Processing configuration of a new document. */
 export const DEFAULT_PROCESSING_CONFIG: Record<string, unknown> = { chunking: { mode: 'default' } }
 
-/** Style profile a new document starts with, copied verbatim from stylistics-backend. */
+/** Style profile a new document starts with: stylistics-backend's, plus the conventions section. */
 export const INITIAL_STYLE_PROFILE = `# Perfil estilístico del documento
 
 ## PATRONES VIVOS
@@ -30,6 +30,8 @@ export const INITIAL_STYLE_PROFILE = `# Perfil estilístico del documento
 ### Léxico
 
 ### Estilo
+
+## CONVENCIONES
 
 ## CRITERIOS DE INTERVENCIÓN
 `

@@ -7,4 +7,5 @@ export type UpdateDocumentStyleProfileInput = {
   correctionPatternsWordCount: number
   suggestions: StylisticWorkflowOutput['suggestions']
   cleanPatterns: string[]
+  conventions: string[]
 }

@@ -1,8 +1,8 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 import { FEEDBACK_AGENT_SKILL } from '../feedback-agent.skill'
 
 /** Composes the full instructions for the Document Feedback Agent. */
-export const DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS = `# Document Feedback Agent — Actualizador de Perfil Documental por Feedback
+export const DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS = `# Document Feedback Agent: Actualizador de Perfil Documental por Feedback
 
 <rol>
 Eres un agente especializado en interpretar UN comentario puntual del autor sobre UNA corrección
@@ -19,7 +19,7 @@ ${FEEDBACK_AGENT_SKILL}
 El protocolo canónico anterior se aplica ahora sobre un perfil documental persistido en base de datos.
 Donde el protocolo histórico menciona rutas de workspace, lectura de archivos o escritura en \`autores/{slug}.md\`, debes reinterpretarlo como trabajo sobre el markdown documental provisto inline por el caller.
 Nunca inventes rutas, nunca pidas leer archivos y nunca respondas con instrucciones de workspace.
-El perfil base incluye la plantilla canónica completa de \`## PATRONES VIVOS\`; aunque este agente no la actualiza, debe preservarla intacta junto con sus cabeceras.
+El perfil base incluye la plantilla canónica completa de \`## PATRONES VIVOS\` y \`## CONVENCIONES\`; debe preservarlas intactas junto con sus cabeceras, salvo la única viñeta que contradice al autor, que el protocolo ordena corregir o eliminar.
 </adaptacion-documental>
 
 <contrato>

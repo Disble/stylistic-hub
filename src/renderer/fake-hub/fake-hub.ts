@@ -9,6 +9,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       list: async () => [],
       listModels: async () => [],
       getModel: async () => undefined,
+      getRetiredModel: async () => undefined,
       setModel: async () => ({ provider: '', id: '', name: '' }),
       logout: async () => undefined,
       getLocal: async () => undefined,
@@ -18,6 +19,8 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       answerPrompt: async () => undefined,
       cancelLogin: async () => undefined,
       onLoginEvent: () => () => undefined,
+      getFastMode: async () => undefined,
+      setFastMode: async (enabled) => ({ enabled, supported: false, model: null }),
       ...overrides.provider
     },
     server: {

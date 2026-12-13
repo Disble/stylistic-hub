@@ -87,15 +87,23 @@ export function analyzePartWorkflow({
       )
     })
 
-    const output = await step.run('correct-text', () =>
-      correct(input, 'correction', buildPrompt(request, profile, previousCorrection))
+    // The instructions are read again here, not returned by the preference step: a run persisted
+    // before this change replays that step's stored output, whose shape must stay the same.
+    const output = await step.run('correct-text', async () =>
+      correct(
+        input,
+        'correction',
+        buildPrompt(request, profile, previousCorrection, await correctionInstructions())
+      )
     )
 
     return step.run('save', async () => {
       const { suggestions, dropped } = placeable(input.text, output.suggestions)
       analyses.clearProgress(input.analysisId, input.chunkId, input.part)
       analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
-      return { suggestions, cleanPatterns: output.cleanPatterns }
+      // A correction stored before the corrector reported conventions replays without them.
+      const conventions = (output as Partial<StylisticWorkflowOutput>).conventions ?? []
+      return { suggestions, cleanPatterns: output.cleanPatterns, conventions }
     })
   }
 }
@@ -107,11 +115,11 @@ export function analyzePartWorkflow({
  */
 export function updateProfileWorkflow({ llm, analyses, profile }: AnalysisWorkflowDeps): WorkflowBody {
   return async (raw, step) => {
-    const { analysisId, documentId, suggestions, cleanPatterns } = raw as ProfileInput
+    const { analysisId, documentId, suggestions, cleanPatterns, conventions = [] } = raw as ProfileInput
     await step.run('update-profile', async () => {
       const status = analyses.get(analysisId)?.status
       if (status === undefined || status === 'canceled') return
-      if (suggestions.length === 0 && cleanPatterns.length === 0) {
+      if (suggestions.length === 0 && cleanPatterns.length === 0 && conventions.length === 0) {
         analyses.setProfile(analysisId, 'unchanged')
         return
       }
@@ -123,7 +131,8 @@ export function updateProfileWorkflow({ llm, analyses, profile }: AnalysisWorkfl
             currentProfileMarkdown: current,
             correctionPatternsWordCount: countProfileCorrectionPatternsWords(current),
             suggestions,
-            cleanPatterns
+            cleanPatterns,
+            conventions
           }),
           schema: updateDocumentStyleProfileResultSchema
         })
@@ -173,7 +182,8 @@ export function analysisWorkflow({ analyses }: AnalysisWorkflowDeps): WorkflowBo
       analysisId,
       documentId,
       suggestions: done.flatMap((output) => output.suggestions),
-      cleanPatterns: done.flatMap((output) => output.cleanPatterns)
+      cleanPatterns: done.flatMap((output) => output.cleanPatterns),
+      conventions: done.flatMap((output) => output.conventions ?? [])
     }
 
     await step.run('finish', async () => {
