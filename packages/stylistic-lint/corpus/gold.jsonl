@@ -1,0 +1,34 @@
+{"text":"El silencio de la casa era un silencioso castigo.","expect":[{"rule":"STYLE_ECHO","text":"silencioso"}]}
+{"text":"Te echo de menos.","expect":[]}
+{"text":"La tormenta llegó de noche. Nadie esperaba una tormenta tan larga.","expect":[{"rule":"STYLE_ECHO","text":"tormenta"}]}
+{"text":"Abrió la ventana y miró el jardín; después cerró la ventana sin decir nada.","expect":[{"rule":"STYLE_ECHO","text":"ventana"}]}
+{"text":"El camino era largo y el caminante no sabía cuánto camino le quedaba.","expect":[{"rule":"STYLE_ECHO","text":"caminante"},{"rule":"STYLE_ECHO","text":"camino"}]}
+{"text":"Rápidamente tomó la llave y lentamente abrió la puerta.","expect":[{"rule":"STYLE_CACOPHONY","text":"lentamente"}]}
+{"text":"Habló suavemente, pero respondió bruscamente.","expect":[{"rule":"STYLE_CACOPHONY","text":"bruscamente"}]}
+{"text":"Lo dijo claramente y sinceramente, sin rodeos.","expect":[{"rule":"STYLE_CACOPHONY","text":"sinceramente"}]}
+{"text":"Mateo sonrió. Luego Mateo se fue con Mateo.","expect":[]}
+{"text":"Dijo que vendría mañana por la tarde.","expect":[]}
+{"text":"La niña guardó la carta en el cajón del escritorio.","expect":[]}
+{"text":"Pensó en su madre, en su hermano y en el perro que habían perdido.","expect":[]}
+{"text":"Le dolía la cabeza desde el amanecer.","expect":[]}
+{"text":"El mercado estaba lleno de gente que gritaba precios.","expect":[]}
+{"text":"Siempre lamente no haber escrito antes, le dijo.","expect":[]}
+{"text":"Era un hombre vehemente y terco.","expect":[]}
+{"text":"Caminaron hasta el puente viejo sin hablar.","expect":[]}
+{"text":"La lluvia golpeaba los cristales con insistencia.","expect":[]}
+{"text":"La cocina olía a pan recién hecho.","expect":[]}
+{"text":"Escribió una carta larga; la carta nunca llegó.","expect":[{"rule":"STYLE_ECHO","text":"carta"}]}
+{"text":"Tenía miedo, un miedo antiguo que no sabía nombrar.","expect":[{"rule":"STYLE_ECHO","text":"miedo"}]}
+{"text":"Los recuerdos volvían como recuerdos ajenos.","expect":[{"rule":"STYLE_ECHO","text":"recuerdos"}]}
+{"text":"Sonrió, aunque la sonrisa no le llegó a los ojos.","expect":[]}
+{"text":"El viento movía las cortinas del salón.","expect":[]}
+{"text":"Respondió tranquilamente y amablemente a cada pregunta.","expect":[{"rule":"STYLE_CACOPHONY","text":"amablemente"}]}
+{"text":"Su voz sonaba cansada, como una voz que llevaba días sin dormir.","expect":[]}
+{"text":"Guardaron las maletas en el coche antes del amanecer.","expect":[]}
+{"text":"El reloj marcaba las tres y nadie se movía.","expect":[]}
+{"text":"Buscó la respuesta en el cuaderno, pero la respuesta no estaba allí.","expect":[{"rule":"STYLE_ECHO","text":"respuesta"}]}
+{"text":"Mientras tanto, el agua seguía subiendo.","expect":[]}
+{"text":"La casa del lago estaba vacía desde el invierno.","expect":[]}
+{"text":"Cerró los ojos y respiró hondo.","expect":[]}
+{"text":"Aquella mañana el pueblo despertó cubierto de nieve.","expect":[]}
+{"text":"Nadie entendía por qué el maestro había dejado la escuela.","expect":[]}

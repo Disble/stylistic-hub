@@ -13,6 +13,8 @@ const hub = vi.hoisted(() => {
   }
   const session = { start: vi.fn(), stop: vi.fn() }
   const backend = { stop: vi.fn() }
+  const createBackend = vi.fn(() => backend)
+  const languageToolHost = { want: vi.fn(async () => undefined), stop: vi.fn() }
   const registerScreens = vi.fn()
   const createModules = vi.fn()
   const createServer = vi.fn()
@@ -21,6 +23,8 @@ const hub = vi.hoisted(() => {
     word,
     session,
     backend,
+    createBackend,
+    languageToolHost,
     registerScreens,
     createModules,
     createServer,
@@ -76,7 +80,7 @@ vi.mock('electron', () => ({
   utilityProcess: { fork: vi.fn() }
 }))
 vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token' }))
-vi.mock('../backend-host', () => ({ BUILT_IN_ENTRY: 'entry.js', createBackend: () => hub.backend }))
+vi.mock('../backend-host', () => ({ BUILT_IN_ENTRY: 'entry.js', createBackend: hub.createBackend }))
 vi.mock('../server-status', () => ({ createServerStatus: () => ({ setReason: vi.fn() }) }))
 vi.mock('../server-switch', () => ({ createServerSwitch: hub.createServer, serverDirFlag: vi.fn() }))
 vi.mock('../module-switch', () => ({ createModuleSwitch: hub.createModules, moduleDirFlags: () => ({}) }))
@@ -97,6 +101,22 @@ vi.mock('../voice', () => ({
   PARAKEET_MANIFEST: {}
 }))
 vi.mock('../voice/worker-path.constants', () => ({ VOICE_WORKER_ENTRY: 'voice-worker.js' }))
+// The real module would download about 300 MB from the internet into the working directory at every run.
+vi.mock('../languagetool', () => ({
+  createLanguageTool: () => ({
+    ensure: async () => ({ state: 'ready' }),
+    cancel: vi.fn(),
+    onStatus: vi.fn()
+  }),
+  LANGUAGETOOL_MANIFEST: {}
+}))
+// A real host would start java; the host's own tests fake its spawn.
+vi.mock('../languagetool-host', () => ({
+  createLanguageToolHost: () => hub.languageToolHost,
+  languagesRequest: () => async () => 200,
+  LANGUAGETOOL_PORT: 41731,
+  LANGUAGETOOL_URL: 'http://127.0.0.1:41731'
+}))
 vi.mock('../updates/channels', () => ({ channelControls: () => ({}) }))
 vi.mock('../updates/schedule', () => ({ startUpdateChecks: () => ({ engine: {}, check: vi.fn() }) }))
 vi.mock('../updates/self-update-electron', () => ({ startSelfUpdate: () => ({ status: () => undefined }) }))
@@ -250,5 +270,31 @@ describe('Word loader lifecycle', () => {
     expect(hub.word.disconnect).toHaveBeenCalledOnce()
     expect(hub.session.stop).toHaveBeenCalledTimes(2)
     expect(hub.login).toHaveBeenLastCalledWith({ openAtLogin: false, args: ['--background'] })
+  })
+})
+
+describe('LanguageTool server', () => {
+  /** What the main process passed when it created the backend. */
+  function backendOptions() {
+    return hub.createBackend.mock.calls[0] as unknown as [
+      { onMessage: (message: unknown) => void; languageToolUrl: string }
+    ]
+  }
+
+  it('tells the backend where it listens', async () => {
+    await boot()
+
+    expect(backendOptions()[0].languageToolUrl).toBe('http://127.0.0.1:41731')
+  })
+
+  it('starts the server when the backend says an analysis wants it, and for no other message', async () => {
+    await boot()
+    const { onMessage } = backendOptions()[0]
+
+    onMessage({ type: 'other' })
+    expect(hub.languageToolHost.want).not.toHaveBeenCalled()
+    onMessage({ type: 'languagetool-wanted' })
+
+    expect(hub.languageToolHost.want).toHaveBeenCalledOnce()
   })
 })

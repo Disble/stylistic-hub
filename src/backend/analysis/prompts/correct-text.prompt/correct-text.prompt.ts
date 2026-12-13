@@ -2,7 +2,12 @@
 import type { StylisticWorkflowInput, StylisticWorkflowOutput } from '../../schemas'
 import { SUGGESTION_TYPES_SECTION } from '../prompt-sections'
 import { buildAuthorProfileSection, buildPromptIntroduction } from '../stylistic-correction-prompt'
-import { buildPreviousCorrectionSection, buildUserPreferencesSection } from './correct-text.prompt.helpers'
+import type { StaticCheckFinding } from '../../static-findings'
+import {
+  buildPreviousCorrectionSection,
+  buildStaticFindingsSection,
+  buildUserPreferencesSection
+} from './correct-text.prompt.helpers'
 
 /**
  * Builds the correction prompt from workflow input while keeping the genre-
@@ -13,12 +18,14 @@ export function buildPrompt(
   input: StylisticWorkflowInput,
   authorProfile?: string | null,
   previousCorrection?: StylisticWorkflowOutput | null,
-  correctionInstructions?: string | null
+  correctionInstructions?: string | null,
+  findings?: readonly StaticCheckFinding[]
 ) {
   const promptIntroduction = buildPromptIntroduction(input.genero)
   const authorProfileSection = buildAuthorProfileSection(authorProfile)
   const previousCorrectionSection = buildPreviousCorrectionSection(previousCorrection)
   const userPreferencesSection = buildUserPreferencesSection(correctionInstructions)
+  const findingsSection = buildStaticFindingsSection(findings)
 
   return `${promptIntroduction}<contrato>
 Aplica una corrección ortotipográfica y de estilo integrada que respete la voz del autor.
@@ -27,7 +34,7 @@ Tus instrucciones de agente son el protocolo; este prompt solo trae lo que hay q
 
 ${SUGGESTION_TYPES_SECTION}
 
-${userPreferencesSection ? `${userPreferencesSection}\n\n` : ''}${previousCorrectionSection ? `${previousCorrectionSection}\n\n` : ''}${authorProfileSection}
+${userPreferencesSection ? `${userPreferencesSection}\n\n` : ''}${previousCorrectionSection ? `${previousCorrectionSection}\n\n` : ''}${findingsSection ? `${findingsSection}\n\n` : ''}${authorProfileSection}
 
 <genero>
 ${input.genero}

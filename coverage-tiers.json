@@ -5,7 +5,8 @@
     "src/main/",
     "src/renderer/",
     "src/shared/schema-state.ts",
-    "src/shared/signing/"
+    "src/shared/signing/",
+    "packages/stylistic-lint/src/"
   ],
   "features": [
     {
@@ -158,6 +159,24 @@
       "path": "src/shared/schema-state.ts",
       "defaultTier": "core",
       "reason": "The database's schema state and the backup restore the hub's rollback relies on: a miss loses the author's documents"
+    },
+    {
+      "id": "stylistic-lint",
+      "path": "packages/stylistic-lint/src/",
+      "defaultTier": "core",
+      "reason": "Deterministic Spanish spelling and style checks run before the model: a wrong finding becomes a wrong track change in the writer's manuscript",
+      "overrides": [
+        {
+          "path": "packages/stylistic-lint/src/cli/",
+          "tier": "important",
+          "reason": "The terminal command: argument parsing and output formats; the hub calls the library, not the command"
+        },
+        {
+          "path": "packages/stylistic-lint/src/cli/main.ts",
+          "tier": "infrastructure",
+          "reason": "Entry of the command: one call with the real process's input and output"
+        }
+      ]
     }
   ]
 }

@@ -16,6 +16,8 @@ export interface BackendOptions {
   status: ReturnType<typeof createServerStatus>
   /** Asked after 3 exits of runs that never became stable: true when it takes over (a rollback). */
   onCrashLoop: () => boolean
+  /** Where LanguageTool listens; the backend reads it from `STYLISTIC_LANGUAGETOOL_URL`, which older servers ignore. */
+  languageToolUrl?: string | undefined
   /** Each message the backend posts over its parent port (src/shared/backend-messages.ts). */
   onMessage?: (message: unknown) => void
 }

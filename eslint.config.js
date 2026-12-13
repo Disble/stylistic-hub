@@ -29,7 +29,13 @@ export default [
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', 'src/backend/**/*.ts', '*.config.{js,ts}'],
+    files: [
+      'src/main/**/*.ts',
+      'src/preload/**/*.ts',
+      'src/backend/**/*.ts',
+      'packages/*/{src,scripts}/**/*.ts',
+      '*.config.{js,ts}'
+    ],
     languageOptions: { globals: globals.node }
   },
   {

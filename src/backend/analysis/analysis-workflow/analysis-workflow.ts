@@ -4,6 +4,7 @@ import type { AnalysisPass, AnalysisSection } from '../analysis'
 import { sectionOf } from '../analysis-progress'
 import { normalizeWorkflowOutput } from '../normalize'
 import { placeable } from '../placement'
+import { passThroughSuggestions, runStaticCheck } from '../static-findings'
 import { buildUpdateProfilePrompt, countProfileCorrectionPatternsWords } from '../profile-update'
 import { buildPrompt } from '../prompts/correct-text.prompt'
 import { DOCUMENT_PROFILE_AGENT_INSTRUCTIONS } from '../prompts/document-profile-agent.prompt'
@@ -25,7 +26,8 @@ import type {
 } from './analysis-workflow.types'
 
 /**
- * Corrects one part with stylistics-backend's prompts and steps: an optional pass guided by the
+ * Corrects one part with stylistics-backend's prompts and steps: the static checks, whose findings
+ * only hint the integrated correction, an optional pass guided by the
  * user's preferences, then the integrated correction. It reads the profile but never writes it;
  * the analysis updates the profile once, from every part.
  */
@@ -33,7 +35,8 @@ export function analyzePartWorkflow({
   llm,
   documents,
   analyses,
-  correctionInstructions
+  correctionInstructions,
+  staticChecks
 }: AnalysisWorkflowDeps): WorkflowBody {
   /**
    * One correction call of the stylistic agent: deterministic, normalized output. The part's live
@@ -73,6 +76,11 @@ export function analyzePartWorkflow({
       'load-profile',
       async () => documents.resolve({ documentKey: input.documentId }).profileMarkdown
     )
+    // A run persisted before this step existed has no stored result under this name, so the step runs
+    // and records on replay; the correction call hints at the findings, and the steps after it keep
+    // their stored outputs, which name no finding, so such a run applies none.
+    const findings = await step.run('static-check', async () => runStaticCheck(input.text, staticChecks))
+
     const request: StylisticWorkflowInput = {
       text: input.text,
       documentUuid: input.documentId,
@@ -95,12 +103,17 @@ export function analyzePartWorkflow({
       correct(
         input,
         'correction',
-        buildPrompt(request, profile, previousCorrection, await correctionInstructions())
+        buildPrompt(request, profile, previousCorrection, await correctionInstructions(), findings)
       )
     )
 
     return step.run('save', async () => {
-      const { suggestions, dropped } = placeable(input.text, output.suggestions)
+      // The passed findings come after the model's suggestions, so `placeable` keeps the model's
+      // where they overlap; an output stored before findings existed names none.
+      const { suggestions, dropped } = placeable(input.text, [
+        ...output.suggestions,
+        ...passThroughSuggestions(input.text, findings, output.passThrough)
+      ])
       analyses.clearProgress(input.analysisId, input.chunkId, input.part)
       analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
       // A correction stored before the corrector reported conventions replays without them.

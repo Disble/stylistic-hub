@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
-import { isApplyFailureMessage } from '../../shared/backend-messages'
+import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
 import { WORD_MODULE_ID } from '../../shared/bridge'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
@@ -14,6 +14,14 @@ import { createFastModeApi, createPipelineApi, createProfilesApi } from '../hub-
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
+import { createLanguageTool, LANGUAGETOOL_MANIFEST } from '../languagetool'
+import {
+  createLanguageToolHost,
+  LANGUAGETOOL_PORT,
+  LANGUAGETOOL_URL,
+  languagesRequest,
+  type LanguageToolHost
+} from '../languagetool-host'
 import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerPipelineIpc } from '../ipc-pipeline'
@@ -72,6 +80,8 @@ if (!app.requestSingleInstanceLock()) {
     const applyFailureLog = createApplyFailureLog({
       logFile: join(app.getPath('logs'), 'addin-apply-failures.log')
     })
+    /** Set further down, once LanguageTool exists; a message that arrived earlier has nothing to start yet. */
+    const languageToolHost: { current?: LanguageToolHost } = {}
     const backend = createBackend({
       status,
       certificatesDir: paths.certificates,
@@ -80,9 +90,14 @@ if (!app.requestSingleInstanceLock()) {
       port: HUB_PORT,
       token,
       logFile: join(app.getPath('logs'), 'server.log'),
+      languageToolUrl: LANGUAGETOOL_URL,
       // Both callbacks run only after the switch below exists: the first spawn and the first check end later.
       onCrashLoop: () => serverSwitch.crashLoop(),
       onMessage: (message) => {
+        if (isLanguageToolWantedMessage(message))
+          languageToolHost.current
+            ?.want()
+            .catch((error: unknown) => log(`languagetool could not start: ${String(error)}`))
         if (isApplyFailureMessage(message))
           applyFailureLog
             .write(message.line)
@@ -280,6 +295,28 @@ if (!app.requestSingleInstanceLock()) {
     })
     app.on('will-quit', () => transcriber.stop())
     registerVoiceIpc({ model: voiceModel, transcriber }, () => mainWindow?.webContents)
+    // The static checks' Java runtime and LanguageTool download by themselves, in the background, once the window
+    // is up; a failure is logged and the next launch tries again. The analysis runs without them meanwhile.
+    const languageTool = createLanguageTool({
+      root: paths.languageTool,
+      manifest: LANGUAGETOOL_MANIFEST,
+      fetch
+    })
+    languageTool.onStatus((status) => {
+      if (status.state === 'failed') log(`languagetool download failed: ${status.reason}`)
+      else if (status.state === 'ready') log('languagetool ready')
+    })
+    app.on('will-quit', () => void languageTool.cancel())
+    // The server runs only while an analysis wants it (the backend's message, above) and stops when idle.
+    const host = createLanguageToolHost({
+      paths: () => languageTool.paths(),
+      port: LANGUAGETOOL_PORT,
+      logFile: join(app.getPath('logs'), 'languagetool.log'),
+      request: languagesRequest(LANGUAGETOOL_PORT),
+      log
+    })
+    languageToolHost.current = host
+    app.on('will-quit', () => host.stop())
     registerScreenIpc(
       status,
       backend,
@@ -320,6 +357,7 @@ if (!app.requestSingleInstanceLock()) {
 
     if (!process.argv.includes(BACKGROUND_FLAG)) showWindow()
     app.on('activate', showWindow)
+    languageTool.ensure().catch((error: unknown) => log(`languagetool download failed: ${String(error)}`))
 
     // An unresolved module set looks unregistered. Decide only after resolution and registration sync;
     // later module readiness notifications repeat the decision without delaying the window or tray.

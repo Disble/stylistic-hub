@@ -67,12 +67,28 @@
         "remark-gfm": "4.0.1",
         "semantic-release": "25.0.9",
         "semantic-release-monorepo": "8.0.2",
+        "stylistic-lint": "workspace:*",
         "supports-color": "7.2.0",
         "typescript": "5.9.3",
         "typescript-eslint": "8.71.2",
         "vite": "7.3.7",
         "vitest": "5.0.5",
         "yazl": "3.3.1",
+      },
+    },
+    "packages/stylistic-lint": {
+      "name": "stylistic-lint",
+      "version": "0.1.0",
+      "bin": {
+        "stylistic-lint": "./src/cli/main.ts",
+      },
+      "dependencies": {
+        "snowball-stemmers": "0.6.0",
+      },
+      "devDependencies": {
+        "@types/node": "24.19.2",
+        "typescript": "5.9.3",
+        "vitest": "5.0.5",
       },
     },
   },
@@ -1895,6 +1911,8 @@
 
     "slash": ["slash@3.0.0", "", {}, "sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q=="],
 
+    "snowball-stemmers": ["snowball-stemmers@0.6.0", "", {}, "sha512-47VTJvsZzEme3VxhbUFc9wR0CX8fYKNMgL7AiBdJcHUrwbmN7htFroeX+8ESIAaoNgwEgwI2wnv1HIcqQqAdcA=="],
+
     "source-map": ["source-map@0.6.1", "", {}, "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g=="],
 
     "source-map-js": ["source-map-js@1.2.2", "", {}, "sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw=="],
@@ -1944,6 +1962,8 @@
     "style-to-object": ["style-to-object@2.0.2", "", { "dependencies": { "inline-style-parser": "0.2.9" } }, "sha512-QmbXPUylqU80HAgTOJeEOdbA40W9KtxmjMhQy+tq+b8F2aoh3aQLuy82hh2jm2qsC9hR9eI0+eQidTMydKcqRA=="],
 
     "stylis": ["stylis@4.4.0", "", {}, "sha512-5Z9ZpRzfuH6l/UAvCPAPUo3665Nk2wLaZU3x+TLHKVzIz33+sbJqbtrYoC3KD4/uVOr2Zp+L0LySezP9OHV9yA=="],
+
+    "stylistic-lint": ["stylistic-lint@workspace:packages/stylistic-lint"],
 
     "sumchecker": ["sumchecker@3.0.1", "", { "dependencies": { "debug": "^4.1.0" } }, "sha512-MvjXzkz/BOfyVDkG0oFOtBxHX2u3gKbMHIF/dXblZsgD3BWOFLmHovIpZY7BykJdAjcqRCBi1WYBNdEC9yI7vg=="],
 

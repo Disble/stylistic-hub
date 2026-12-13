@@ -75,6 +75,12 @@ The microphone button in the Pi composer transcribes on this computer; see the V
 - **Engine check without the UI:** `bun run build`, then fork `out/main/worker-*.js` from a small Electron main script, post `{ type: 'load', files, numThreads: 2 }` and then `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono `Float32Array` samples; it replies `loaded`, then `text`. Unit tests never load the real model.
 - **Packaging:** `sherpa-onnx-node` and its platform package hold native DLLs, so `electron-builder.yml` unpacks them from the asar (`asarUnpack`) and `electron.vite.config.ts` keeps them external. `THIRD_PARTY_NOTICES.md` (the model's CC-BY-4.0 attribution) is packed beside the app's resources.
 
+## LanguageTool and Java (static checks)
+
+The hub downloads a Java runtime (Temurin JRE 21, ~49 MB) and LanguageTool 6.6 (~252 MB, unpacked Spanish-only to ~150 MB) by itself on every launch where they are missing, in the background after the window is up; there is no prompt and no setting (the writer has no Java). They land in `%APPDATA%/stylistic-hub/languagetool/jre-<jre>-lt-<version>/` (`jre/` and `languagetool/`), through a `.partial` staging folder renamed into place after size and sha256 passed, so nothing partial is read as installed. Zips that passed their checks wait in `<id>.zips/` until the install succeeds, so a retry fetches only what is missing; a transfer that stalls for 60 s or sends more than the pinned size fails. A failure is logged in `update.log` (`languagetool download failed: ...`) and retried at the next launch. Delete the folder to see the download again. 
+
+The server runs only while analyses need it (`src/main/languagetool-host/`): the backend asks the main process to start it, it listens on `127.0.0.1:41731` only, and it stops after ten minutes without a request and when the hub quits. Its output is appended to `languagetool.log` in the logs folder (the same folder as `server.log` and `word-session.log`); `languagetool listening on 127.0.0.1:41731` and any restart are in `update.log`. If the port is taken, the server exits and restarts with backoff while the analysis runs without it.
+
 ## Layout
 
 ```
@@ -84,7 +90,11 @@ src/
   renderer/   # React + Fluent UI v9 screens (Home, Word, Server, Provider, Library, Profiles); main.tsx is the entry
   backend/    # local server in a utilityProcess; hexagonal, see architecture.md
   shared/     # types shared across processes
+packages/
+  stylistic-lint/  # Bun workspace package: Spanish style checks (echoes, cacophonies) and the gold corpus; spelling and grammar come from LanguageTool
 ```
+
+The repository is a Bun monorepo (`"workspaces": ["packages/*"]`; no Turborepo or Nx). The hub consumes a workspace package from its TypeScript source as a `devDependency` (`"workspace:*"`), so Vite bundles it into `out/server/entry.js` and nothing is published. The root's typecheck, ESLint, Prettier, Vitest, coverage tiers and fallow cover `packages/*/src` like `src/`; each package also has its own `check`, which CI runs (`bun run --filter stylistic-lint check`). `bunfig.toml` keeps installs hoisted: with workspaces Bun would default to isolated installs, whose symlinked `node_modules` neither electron-builder nor the server zip can pack.
 
 Every module follows dharness strict-colocation, which ESLint enforces with no suppression baseline: a module file holds only its exported functions and classes, and its types, constants, schemas and helpers live in role files beside it (`x.types.ts`, `x.constants.ts`, `x.schema.ts`, `x.helpers.ts`). A split module lives in its own folder `x/` with its tests, and its `index.ts` only re-exports, so importers keep `./x`. An entry script keeps its path and calls one exported function; its role files sit in a sibling folder named after it.
 

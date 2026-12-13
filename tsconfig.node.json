@@ -20,6 +20,7 @@
     "src/preload/**/*",
     "src/backend/**/*",
     "src/shared/**/*",
+    "packages/stylistic-lint/src/**/*",
     "electron.vite.config.ts",
     "commitlint.config.js",
     "eslint.config.js"
