@@ -1,4 +1,4 @@
-# Static checks: deterministic Spanish spelling and style before the model
+# Static checks: LanguageTool's Spanish checks before the model
 
 **In progress.** Branch `feature/static-checks` from `dev`, in the worktree `../stylistic-hub-worktrees/static-checks` (the main checkout is shared with other sessions). Strategy `ask-on-risk`; tests: vitest (`bun run check`) in the hub, and the library's own suite and gold corpus. Risk: item S5 (a new step inside the analysis workflow), item S6 (an additive change to API v1 and to feedback).
 
@@ -10,11 +10,21 @@
   - The hub uses it as `"stylistic-lint": "workspace:*"` in `devDependencies`, from its TypeScript source, with no build step.
   - Nothing is published, copied or fetched from another repository (L11, L13).
   - It ships inside each `server-v*`, bundled into `entry.js`. It is not a catalog component.
-- **S3** — Precision first. A finding becomes a `track-change` only when its replacement is certain. Otherwise it becomes a `comment-only` with no replacement. A rule that has not reached its precision bar on the gold corpus (S7) runs as `comment-only` or stays off. "solo" without an accent is never an error.
+- **S2b** — Superseded in part by L17: the checks come from LanguageTool, not from rules written here. What stays of `stylistic-lint` (the gold corpus, perhaps echoes and cacophonies) is decided in T11.
+- **S3** — Precision first (rewritten after L16–L17). Only LanguageTool rules on an allowlist reach the model; a rule joins the allowlist after it is measured on the gold corpus (S7). A rule that is not precise is left out, not demoted to a comment (L16). "solo" without an accent is never an error.
 - **S4** — Speed. Usual inputs are 3,000, 6,000 and 12,000 characters. A whole novel (1,200,000 characters) must work too. The static pass must cost far less than the model call it precedes. It must never block the backend's event loop for long, so it runs per part, as the model does.
-- **S5** — The static pass is a step of `analyzePartWorkflow`, before the model. It is deterministic, so replaying the step gives the same result. Its findings become ordinary suggestions (`anchor`, `context`, `category`, `severity`, `justification`) that `placeable()` accepts.
-- **S6** — A rejected spelling suggestion adds the word to the writer's own word list, so it is not flagged again. This needs no model call.
-- **S7** — Every rule is measured before it is enabled as an error. The library keeps a gold corpus of 500 to 1,000 real sentences with known errors, and its CI reports precision and recall per rule.
+- **S5** — The static pass is a step of `analyzePartWorkflow`, before the model. Its result is recorded, so replaying the step gives the same result. Its findings are only the model's input, listed in the prompt; the model decides what reaches the writer, and no static finding reaches Word or the profile on its own (L16).
+- **S6** — Open since L17: whether unknown words reach the model at all. If they do: a rejected spelling suggestion adds the word to the writer's own word list, so it is not flagged again. This needs no model call.
+- **S7** — Every rule is measured before it is enabled. The gold corpus of 575 real cases from the writer's novel (L15) reports precision per LanguageTool rule.
+- **S8** — No Java on the writer's computer (L17), verbatim: "Recuerda que yo no tengo llave en esta computadora. Y esa va a ser la experiencia para el 99.8% de los usuarios". LanguageTool runs on a Java runtime the hub brings along, and nothing is installed on the system. It is not optional (L18): "Para mí mejor que no sea opcional." The hub downloads it by itself on first start, the way it downloads the voice model: pinned URLs, size and sha256 checked, a staging folder renamed into place. It is not a catalog component and does not enlarge the installer (L18).
+- **S10** — Step 1 hands the model a new kind of item, a step-1 finding with an id (`s1`, `s2`, …) and its exact place (L19, L20). It does not add to a final list. For each finding the model does one of three things:
+  - **merges** it with others in the same sentence into one suggestion and names the ids it covers;
+  - **passes it through** as is, returning only its id. The hub then builds the suggestion from the finding's own place and LanguageTool's replacement;
+  - **discards** it with a reason.
+
+  Safety net: a finding whose text overlaps a model suggestion is treated as merged, so nothing reaches Word twice. User (L20): "sí, exactamente. Esa es mi idea. Que se pueda fusionarlo, lo dejarlo pasar tal cual."
+- **S11** — Echoes and cacophonies stay. They are a switch in Quick checks (workflow-canvas S3/T7), and there is no personal word list. User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. Its filters are tuned on the gold corpus so that overused words such as «pero», «aunque» and «solo» can count.
+- **S9** — The safety net. While LanguageTool is downloading, or when it fails, the analysis runs without it, as it does today. That is a fault to show and repair, not a setting.
 
 ## Design
 
@@ -27,7 +37,7 @@ Its own repository, TypeScript, ESM. It contains:
 - **Dictionary:** RLA-ES 2.9, `es_EC`, the `.aff` and `.dic` from the upstream release (licence MPL-1.1, one of RLA-ES's three). They are embedded in a generated module, so neither the library nor the hub reads dictionary files at run time (see L5 for why). The npm package `dictionary-es-ec` is from 2023 and is not used.
 - **Layer 1, lexical:**
   - nspell checks each word against the dictionary plus `userWords`, with a cache per word form.
-  - Suggestions are ranked by one rule (L3): a `replacement` is given only when exactly one suggestion differs from the word by accents alone ("despues" → "después"). Otherwise the finding has no replacement.
+  - Unknown words carry nspell's suggestions and no `replacement`. The accent-only replacement of L3 was removed after the gold corpus (L15, L16).
 - **Layer 2, context:**
   - Curated rules for words that are spelled correctly but are wrong in context: *haber si* → *a ver si*, *he/ha/había echo* → *hecho*, *por hay* → *por ahí*, *el porque* → *el porqué*, *¿por que* → *¿por qué*, interrogatives after *¿*, and *jamas* at the end of a clause.
   - Queísmo and dequeísmo as fixed patterns: *pienso de que*, *me acuerdo que*, *estoy seguro que*.
@@ -35,7 +45,7 @@ Its own repository, TypeScript, ESM. It contains:
   - Each rule has positive and negative test cases and a `ref`. About 30 rules to begin with.
 - **Layer 3, style:**
   - **Lexical echoes:** a window in the style of word-smith. Words are normalized to NFC lower case and keyed by their Snowball Spanish stem. Stop words, words of fewer than 5 characters, very frequent words and a "never mark" list are skipped. A finding is raised when the same stem appears again within W content words in the same paragraph (W is about 30, configurable).
-  - **Adjacent duplicates:** checked token by token, not with a regular expression with backreferences. "No, no" is not a duplicate.
+  - **Adjacent duplicates:** removed (L16). «¿Que qué?» is a legitimate repetition, and the model handles real doubled words.
   - **Cacophonies:** two adverbs ending in -mente, or two nouns ending in -ción or -miento, close together.
   - **Clichés and fillers (muletillas):** phrase lists in data files, matched by stem so inflected forms count (*mató dos pájaros de un tiro* matches *matar dos pájaros de un tiro*). `comment-only`, severity `low`. Each list can be turned off.
 - **The CLI** runs one family of rules or both: `--only ortografia` or `--only estilo`.
@@ -47,7 +57,7 @@ The user's list from word-smith (L8), and what this proposal does with each:
 | word-smith | Here | Why |
 |---|---|---|
 | Repeticiones | Layer 3, echo window (T2) | The window over stems is deterministic and placeable on each repeated word. |
-| Palabras duplicadas | Layer 3, adjacent duplicates (T2) | Token comparison, high precision. |
+| Palabras duplicadas | Left to the model (L16) | Built in T2, removed after the gold corpus: it broke «¿Que qué?». |
 | Errores frecuentes | Layer 2, context rules and queísmo (T3) | Fixed patterns with a known correction. |
 | Clichés | Layer 3, phrase list (T8) | A list matched by stem, as word-smith does in the forms the writer uses. |
 | Muletillas | Layer 3, phrase list (T8) | Same mechanism as clichés, so almost free. |
@@ -71,7 +81,7 @@ How it works:
 
 1. **From offset to `anchor` and `context`.** The anchor is `part.slice(start, end)`. The context grows word by word on each side, inside the paragraph, until it appears once in the part and contains the anchor once. If the whole paragraph still repeats (a "—Sí." said several times), the finding is skipped. The model has the same limit today.
 2. **The step.** `static-check` runs after `load-profile` and before `preference-guided-correction`. Its result is recorded like any other step.
-3. **Merging with the model.** The static findings are listed in the model's prompt as already found, so it does not repeat them (D3). A model suggestion whose span still overlaps a static one is removed before `placeable()`. It is not counted in `dropped`, so `dropped` keeps meaning "the add-in could not place it". Static suggestions come first in the list. The merged list is the part's result: it goes to `placeable()` and, as today, to the profile update (D1).
+3. **No merge (L16).** The static findings are the model's input only: they are listed in its prompt (D3, D6). The model decides what reaches the writer, and its suggestions are the part's result, as today: they go to `placeable()` and to the profile update (D1). No static finding goes to Word or to the profile on its own. Steps 1, 4 and 5 were written for static suggestions reaching Word and are to be revisited in T4b/T5.
 4. **API v1, additive only.** A suggestion gains an optional `rule` (for example `SPELL_UNKNOWN`, `ES_HABER_A_VER`, `STYLE_ECHO`). Model suggestions have none. The add-in may ignore it.
 5. **Feedback (S6).** A `reject` on a `SPELL_UNKNOWN` suggestion adds its anchor to the writer's word list. This uses a new table created by an expand migration, so `minReaderSchema` is unchanged. There is no model call. The adapter rebuilds the checker's `userWords` when the list changes.
 
@@ -83,7 +93,6 @@ To be added to the custom-code table in `docs/architecture.md` once built.
 |---|---|
 | `stylistic-lint`'s context rules | No maintained JavaScript tool has Spanish context rules. LanguageTool has them in Java, which this stack does not run (rule 2). These rules are domain ("suggestion rules"). |
 | `stylistic-lint`'s echo window | `retext-repeated-words` and textlint's `no-repetition` find adjacent duplicates only. word-smith's radar runs only inside Obsidian and its parameters are not documented. The window is about 40 lines over an adopted stemmer. |
-| Ranking suggestions by accents | nspell gives the same order as Hunspell, which puts "despees" before "después" (L3). One filter of about 5 lines. |
 | `static-findings/` (offset to `anchor`/`context`) | It depends on the add-in's own placement rules (`placement.ts`), which no tool knows. About 30 lines. |
 
 Adopted tools:
@@ -97,21 +106,24 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 
 | ID | Specs | What | Status |
 | --- | --- | --- | --- |
-| T1 | S1–S3, S7 | Library repo: API, Layer 1 (nspell + RLA-ES 2.9 embedded + `userWords` + accent ranking), CLI, the gold corpus skeleton and its precision report | done (L12) |
+| T1 | S1–S3, S7 | Library repo: API, Layer 1 (nspell + RLA-ES 2.9 embedded + `userWords` + accent ranking), CLI, the gold corpus skeleton and its precision report | done (L12); layers 1–2 retired by T13 (L17) |
 | T2 | S1, S3 | Layer 3: echo window, adjacent duplicates, cacophonies, "never mark" | done (L12) |
-| T3 | S3, S7 | Layer 2: the first ~30 context rules, each with test cases and its measured precision | 10 rules (L12); the rest after the real gold corpus (L14) |
-| T4a | S2 | Hub: workspace wiring (the checklist in `packages/stylistic-lint/docs/hub-contract.md`: `workspaces`, `devDependencies`, no Vite externals, typecheck, ESLint, vitest, fallow, a coverage tier, CI running the package's `check`) | done, inline: `5bc58ea` (release install), `622ea37` (workspace) (L14) |
-| T4b | S2, S5 | Hub: port, adapter, `static-findings/` with the context-growing rule, tests over real parts | proposed |
-| T5 | S4, S5 | Hub: the `static-check` step, the static findings in the model's prompt (D3), the model's scope narrowed to what the static pass cannot do (D6), merging with the model, the merged list as the part's result for placement and the profile (D1), the optional `estilo` limit, off by default (D2) | proposed |
-| T6 | S6 | Hub: optional `rule` in API v1, the word list table and migration, `reject` → word list | proposed |
-| T8 | S1, S3 | Layer 3: cliché and filler lists as data files, matching by stem, each list switchable. The lists themselves are adopted where a licence allows (word-smith's Spanish pack, L8) | proposed |
-| T7 | all | Independent verifier: precision on the gold corpus, a 1.2M-character analysis end to end, Word with thousands of track changes and comments (D2), replay of the step | proposed |
+| T3 | S3, S7 | Layer 2: context rules | dropped: LanguageTool has them (L17) |
+| T4a | S2 | Hub: workspace wiring (see `packages/stylistic-lint/docs/hub-contract.md`) | done, inline: `5bc58ea`, `622ea37` (L14) |
+| T13 | S2b, S7, S11 | `stylistic-lint` keeps echoes, cacophonies and the gold corpus. Its dictionary, context rules, nspell and RLA-ES go. The echo filters are tuned per S11. The corpus runner measures LanguageTool rules and goes green | delegated (context backstop), parent fixed names in echoes and coverage; done (L21) |
+| T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | proposed |
+| T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | proposed |
+| T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | proposed |
+| T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | proposed |
+| T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | proposed |
+| T7 | all | Independent verifier: corpus precision, a 1.2M-character analysis end to end, step replay, LanguageTool absent or failing | proposed |
+| T4b, T5, T6, T8 | — | Superseded by T9–T12 (L17–L20). Clichés and fillers (T8) are revisited after T14 | superseded |
 
 ## Decisions
 
-- **D1 — The profile.** The `static-check` step writes nothing to the profile and has no path of its own to it. Its findings are an input to the model's correction step. The part's result, the model's suggestions merged with the static ones, is what the profile update receives through `ProfileInput.suggestions`, as today. So static findings shape the profile indirectly: the profile agent can conclude, for example, that the writer has a cacophony problem (L9).
+- **D1 — The profile.** The `static-check` step writes nothing to the profile and has no path of its own to it. Its findings are only an input to the model's correction step (L16). The part's result, the model's suggestions, is what the profile update receives through `ProfileInput.suggestions`, as today. So static findings shape the profile only through what the model makes of them (L9, L16).
 - **D2 — Limits for long texts.** Nothing is hidden by default: every finding, of every category, reaches the writer. A per-part limit for `estilo` findings exists as an option, off by default (L7). Whether Word stays usable with thousands of track changes and comments is measured in T7. That is a risk to measure, not a reason to hide findings.
-- **D3 — Telling the model what was already found.** Yes: the static findings go into the model's prompt, so it spends no time or tokens on them, and the merge in Design step 3 removes overlaps that are left. This is hub work (T5), not part of `stylistic-lint` (L7).
+- **D3 — Telling the model what was already found.** Yes: the static findings go into the model's prompt, so it spends no time or tokens finding them again. There is no merge afterwards (L16). This is hub work (T5), not part of `stylistic-lint` (L7).
 - **D4 — Name.** `stylistic-lint` (L7).
 - **D6 — The model's scope.** The model stops correcting what the static pass covers and works on style that static analysis cannot do well (L9). It still keeps the spelling a dictionary cannot see and no layer-2 rule covers: diacritic accents (*el/él*, *tu/tú*, *mas/más*, *aun/aún*) and other correctly spelled words that are wrong in context. Layer 2 starts with about 30 patterns, not all of them. The model may also veto a static finding (L10). How:
   - Each static finding reaches the prompt with a short id (`s1`, `s2`, …).
@@ -186,3 +198,77 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
     - R3-002: nothing rejects a workspace listed under production `dependencies`, whose stub manifest would be linked into the zip.
     - R3-003: no test pins the copied files, the `--filter` install or a symlink-free `out/server/node_modules`.
   - **Next:** the real gold corpus (S7), from the user's chapters.
+- **L15** (2026-12-13). Step 2, the gold corpus. User, verbatim: "D:\dev\eln\stylistic\stylistic-addon\.ignore\docxs" and "D:\dev\eln\stylistic\stylistic-addon\.ignore\bugs-logs".
+  - **Source:** the writer's novel. There are 16 dated copies of the whole manuscript (2026-04-19 to 05-03) and 10 copies of its first part (05-04 to 12-08), about 220k words each. The bugs-logs folder holds 9 model runs on parts of it (157 suggestions); they are used as leads, never as labels.
+  - **Sampling:**
+    - **Exhaustive:** every paragraph or sentence of the oldest and newest versions where a context rule, a style rule other than echo, or a finding with a replacement fires (129 cases).
+    - **Random:** 450 more, picked by SHA-256 order from units of at least 4 words.
+    - Every finding in each case is labelled.
+    - Labels: proper names come from the 90 unknown capitalised words that the manuscript repeats mid-sentence. Every other finding was judged one by one. For echo and cacophony, a finding counts as true when the repetition exists.
+  - **First report:** 579 cases, 303 of them expecting nothing.
+    - ES_QUEISMO_DARSE_CUENTA: 62/62.
+    - SPELL_UNKNOWN_NAME: 99.5%.
+    - STYLE_ECHO and STYLE_CACOPHONY: 100% by that definition.
+    - STYLE_DUPLICATE: 1/2. The miss is «¿Qué qué?», which is intended.
+    - ES_INTERROGATIVE_ACCENT: 2/6. It is wrong on the optative «¡Que tenga…!», on the echo questions «¿Que qué…?» and «¿Que no esperaba…?», and on the comparative «¿Como mi héroe…?».
+    - SPELL_UNKNOWN: 11/163, 6.7%.
+      - Its FPs: 92 names starting a sentence; 25 wrong replacements; 35 interjections, stutters, intended English and valid words the dictionary lacks.
+      - Its replacements are right in only 8 of 34 cases. It proposes «enserió» for «en serio» and «tocia» for «tosía», and "fixes" valid forms such as beisbol, coctel, pudín and respóndeme.
+  - **Rules never fired in 220k words:** ES_HABER_A_VER, ES_POR_AHI, ES_HECHO_AUX, QUEISMO_A_PESAR, QUEISMO_SEGURO, QUEISMO_ACORDARSE and ES_JAMAS. Their precision cannot be measured on this manuscript.
+  - **Diffs between versions:** 659 small edits by the writer, kept as T3 leads. They include tasa→taza, si→sí, tu→tú, inicio→inició, Mientas→Mientras, repuesta→respuesta, hacía→hacia and musculo→músculo.
+  - **Pending:** the user's decision on the two rules with a replacement below 98% (SPELL_UNKNOWN's accent fix and STYLE_DUPLICATE). gold.jsonl is uncommitted until then, because `bun run corpus` fails on the measured false positives.
+- **L16** (2026-12-13). The user, after the L15 report, verbatim:
+  - "Es que está mal, tú no tienes que hacer el paso 1 al paso 3. Se supone que el paso 1 es el input del paso 2, que es el modelo. El modelo procesa lo que deberíamos estar haciendo ahorita en el paso 1 y no debería haber ningún paso 3. No sé por qué existe un paso 3 en este caso. Yo no puse esa regla que tú mencionas. Te la habrás inventado tú y me la habrás atribuido, pero yo no la he escrito. Y en efecto, sí, el paso uno tiene que ser lo más confiable posible para reducir las fricciones. No me convence que pase comentario, porque los comentarios se utilizan para otras cosas, no para eso. La verdad es que para mí, si es que llega como un comentario al paso 2, donde el modelo los procesa, entonces lo que va a pasar simplemente es que yo preferiría para eso que no estén. Directamente que no estén, ni como comentario, ni como error de control de cambios."
+  - Earlier, on «¿Qué qué?»: "¿Que qué? creo que está mal la primera tilde, pero es una expresión legítima." This is confirmed by DPD *que* §2.10.
+  - **Decision: no merge.** The static findings are only the model's input. The model decides what reaches the writer, and nothing from the static pass goes to Word or to the profile on its own. Design step 3, D1, D3 and T5 are rewritten to match.
+  - **Decision: the static pass must be as reliable as possible**, so that it does not add friction.
+  - **Decision:**
+    - SPELL_UNKNOWN loses its accent-only replacement. The unknown word is still reported to the model, with nspell's suggestions.
+    - STYLE_DUPLICATE is removed. Its id is retired and never reused.
+  - The 98% gate came from the pasted instructions that opened the session ("Toda regla con reemplazo que quede por debajo del 98 % pasa a comentario o se elimina; consúltamelo antes"). The user does not recognise it as theirs, so they are not its author.
+- **L17** (2026-12-13). The user asked: "¿Por qué no podemos utilizar lo que alguien ya hizo?" They also said they have no Java, and neither will almost all users.
+  - **Benchmark:** LanguageTool 6.6 ran as a local server with a portable Temurin JRE 21, and nothing was installed on the system.
+  - **Results:**
+    - Speed: the whole novel in 44 s, about 0.4 s per 12k part.
+    - Memory and disk: about 620 MB RAM, 146 MB for the JRE and 391 MB for LT with all languages.
+    - Volume: about 7 grammar alerts per part once the speller is off, against about 100 from stylistic-lint. QUEISMO was 62/62.
+    - Recall on the writer's own spelling edits: LanguageTool's grammar rules caught 30 of 164, against 1 for ours.
+    - Unknown words: the same name and invented-word noise in either tool. 4580 alerts come from only 235 distinct words. Keeping only lowercase words seen once leaves 63, about 40% of them real typos.
+  - **Decision (user), verbatim:** "Está bien, me convenciste. Podemos usar lenguaje tool. Pero antes de instalarlo o lo que sea que tengas que hacer, explícame, hazme una propuesta de cómo se va a implementar. Porque pues nosotros tenemos una forma muy específica en la que queremos utilizarlo."
+  - **Supersedes:** the exclusion of LanguageTool in Design ("Not included") and in L1.
+  - **Next:** an implementation proposal for the user. Nothing is built before their approval.
+- **L18** (2026-12-13). The user, verbatim: "Para mí mejor que no sea opcional." On packaging: "No me has dado el dato exacto cuánto crecería el instalador… Tenemos, por ejemplo, lo de voice que se descarga… siento que estás buscándote las más complicadas también."
+  - **Decision:** LanguageTool is not optional for the writer. The only fallback is the safety net when it fails or is still downloading.
+  - **Measured sizes:**
+    - Hub installer 1.8.0: 134.8 MB. Server zip: 49.8 MB.
+    - Temurin JRE 21: 49 MB zipped, 146 MB unpacked.
+    - LanguageTool trimmed to Spanish: 92.9 MB zipped, 152 MB unpacked. The full build is 252 MB zipped and 391 MB unpacked.
+  - **Trimming rules:**
+    - The Spanish build keeps every language registration and its `common_words.txt`, which the language identifier needs, plus the English POS dictionary, which Spanish disambiguation needs.
+    - It drops the other languages' resources and dictionary jars.
+    - Output is identical to the full build on 575/575 corpus cases and 107/107 novel parts.
+  - **Speed:** both builds are equally fast, 0.4–0.8 s per 12k part depending on machine load.
+  - **Proposal:** download it like the voice model, through a pinned manifest, instead of shipping a catalog component.
+- **L19** (2026-12-13). The user asked: "¿Y qué va a pasar con lo del lint que ya teníamos?" The answer given was as follows.
+  - LanguageTool replaces the dictionary and the 10 context rules.
+  - The echoes and cacophonies stay, because LanguageTool has nothing like them.
+  - The gold corpus stays.
+- **The user's reply, verbatim:** "Me parecen interesantes, pero deberían flag… hay personas que repiten mucho palabras… cada persona dice, no, es que yo repito demasiado el solo. Yo repito demasiado el aunque, yo repito demasiado el pero… Pero lo que yo sí creo es que tal vez deberíamos agregar una nueva categoría que sea de este nuevo step hacia el siguiente del agente, Porque la idea no es que sea un acumulativo… tú puedes tener un error de una tilde y en la misma oración al mismo tiempo tener un error de una repetición y al mismo tiempo en la oración tener un error de estilo… la gente lo que va a hacer es mergear cuando crea conveniente… o … que se vayan las dos sugerencias aisladas… necesitamos una categoría nueva… algo que pueda ser mergeado después o pueda después ser pasado directamente hacia el addon".
+  - **The echoes:** they become a switch (workflow-canvas S3/T7 already plans "Quick checks" toggles fed by this step's rule groups). The writer should also be able to name the words they overuse.
+    - Today the echo window skips words under 5 characters and stop words, so «solo», «pero» and «aunque» are never flagged.
+  - **The model:** for each step-1 finding it either merges it with others in the same sentence into one suggestion, or passes it through to the add-in as is. This needs a new kind of item between the step and the model.
+  - **Status:** the interpretation is pending the user's confirmation.
+- **L20** (2026-12-13). The user, verbatim: "No, no es necesario una lista personal de palabras vigiladas. https://github.com/sadsnake1/word-smith, Este repo ya se tiene una eso con palabras repetidas y ellos no te obligan a tener palabras vigiladas a ti. Podrán tener ellos sus listas, pero pues tú como usuario no necesitas. Sobre el otro, sí, exactamente. Esa es mi idea. Que se pueda fusionarlo, lo dejarlo pasar tal cual."
+  - **Checked against word-smith's `src/core/text-engine.ts`** (MIT):
+    - `findRepetitions(tokens, windowSize, minLength)` counts a window of words.
+    - It uses a built-in stop list (English) and crude stems.
+    - There is no list of watched words and nothing to configure.
+  - This gives S10 and S11. The tasks were rewritten as T9–T14, and T4b, T5, T6 and T8 are superseded.
+- **L21** (2026-12-13). T13 done.
+  - **Removed:** the lexical layer, the context layer, the dictionary, nspell and RLA-ES (25 files deleted).
+  - **The -mente test:** a -mente word counts as an adverb when its base has at least 3 letters and the word is not in `NOT_ADVERBS_IN_MENTE`. This replaced the nspell check.
+  - **Differential:** the style findings before and after were the same on 682 texts (107 novel parts plus 575 gold cases), 3,269 identical findings.
+  - **Names:** echoes now skip names. A name is a word capitalised mid-sentence anywhere in the text. These echoes were hidden before by the lexical layer's overlap priority, and appeared as 6 false positives on character names.
+  - **Corpus:** STYLE_ECHO 63/63 and STYLE_CACOPHONY 29/29. The runner skips the 305 expectations of retired rules, which are kept for measuring LanguageTool.
+  - **Checks:** root `bun run check` exit 0, and the package's `check` exit 0.
+  - **Not done:** the S11 echo-filter tuning (pero, aunque, solo) is still pending.
