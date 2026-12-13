@@ -6,15 +6,19 @@ import { extractEntries, openZip } from './extract.helpers'
 import type { ExtractRejection } from './extract.types'
 import { Rejected } from './rejected'
 
-/** Extracts `zip` into `dest`; on any rejection `dest` is removed and the reason returned. */
+/**
+ * Extracts `zip` into `dest`; on any rejection `dest` is removed and the reason returned. With `include`, only
+ * the entries it accepts are written and counted toward the cap.
+ */
 export async function extractZip(
   zip: string,
   dest: string,
-  maxUncompressedSize: number
+  maxUncompressedSize: number,
+  include?: (entryName: string) => boolean
 ): Promise<'ok' | ExtractRejection> {
   try {
     await mkdir(dest, { recursive: true })
-    await extractEntries(await openZip(zip), dest, maxUncompressedSize)
+    await extractEntries(await openZip(zip), dest, maxUncompressedSize, include)
     return 'ok'
   } catch (error) {
     await rm(dest, { recursive: true, force: true })

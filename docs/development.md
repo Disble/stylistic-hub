@@ -75,6 +75,10 @@ The microphone button in the Pi composer transcribes on this computer; see the V
 - **Engine check without the UI:** `bun run build`, then fork `out/main/worker-*.js` from a small Electron main script, post `{ type: 'load', files, numThreads: 2 }` and then `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono `Float32Array` samples; it replies `loaded`, then `text`. Unit tests never load the real model.
 - **Packaging:** `sherpa-onnx-node` and its platform package hold native DLLs, so `electron-builder.yml` unpacks them from the asar (`asarUnpack`) and `electron.vite.config.ts` keeps them external. `THIRD_PARTY_NOTICES.md` (the model's CC-BY-4.0 attribution) is packed beside the app's resources.
 
+## LanguageTool and Java (static checks)
+
+The hub downloads a Java runtime (Temurin JRE 21, ~49 MB) and LanguageTool 6.6 (~252 MB, unpacked Spanish-only to ~150 MB) by itself on every launch where they are missing, in the background after the window is up; there is no prompt and no setting (the writer has no Java). They land in `%APPDATA%/stylistic-hub/languagetool/jre-<jre>-lt-<version>/` (`jre/` and `languagetool/`), through a `.partial` staging folder renamed into place after size and sha256 passed, so nothing partial is read as installed. A failure is logged in `update.log` (`languagetool download failed: ...`) and retried at the next launch. Delete the folder to see the download again. Running Java is a later task; this one only installs.
+
 ## Layout
 
 ```

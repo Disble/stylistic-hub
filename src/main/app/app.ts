@@ -14,6 +14,7 @@ import { createFastModeApi, createProfilesApi } from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
+import { createLanguageTool, LANGUAGETOOL_MANIFEST } from '../languagetool'
 import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerProviderIpc } from '../ipc-provider'
@@ -276,6 +277,18 @@ if (!app.requestSingleInstanceLock()) {
     })
     app.on('will-quit', () => transcriber.stop())
     registerVoiceIpc({ model: voiceModel, transcriber }, () => mainWindow?.webContents)
+    // The static checks' Java runtime and LanguageTool download by themselves, in the background, once the window
+    // is up; a failure is logged and the next launch tries again. The analysis runs without them meanwhile.
+    const languageTool = createLanguageTool({
+      root: paths.languageTool,
+      manifest: LANGUAGETOOL_MANIFEST,
+      fetch
+    })
+    languageTool.onStatus((status) => {
+      if (status.state === 'failed') log(`languagetool download failed: ${status.reason}`)
+      else if (status.state === 'ready') log('languagetool ready')
+    })
+    app.on('will-quit', () => void languageTool.cancel())
     registerScreenIpc(
       status,
       backend,
@@ -316,6 +329,7 @@ if (!app.requestSingleInstanceLock()) {
 
     if (!process.argv.includes(BACKGROUND_FLAG)) showWindow()
     app.on('activate', showWindow)
+    void languageTool.ensure()
 
     // An unresolved module set looks unregistered. Decide only after resolution and registration sync;
     // later module readiness notifications repeat the decision without delaying the window or tray.
