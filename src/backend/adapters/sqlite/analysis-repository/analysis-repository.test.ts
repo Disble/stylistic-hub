@@ -290,7 +290,7 @@ describe('SqliteAnalysisRepository', () => {
     db.close()
   })
 
-  it('takes the profile outcome after the analysis finished, but never once it is canceled', () => {
+  it('takes the profile outcome after the analysis finished', () => {
     const { db, analyses } = open()
     analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
     analyses.completePart('a1', '0', 0, [FIX], 0)
@@ -299,6 +299,17 @@ describe('SqliteAnalysisRepository', () => {
     analyses.setProfile('a1', 'updated')
 
     expect(analyses.get('a1')).toMatchObject({ status: 'completed', profile: 'updated' })
+    db.close()
+  })
+
+  it('never takes the profile outcome once the analysis is canceled', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.cancel('a1')
+
+    analyses.setProfile('a1', 'updated')
+
+    expect(analyses.get('a1')).toMatchObject({ status: 'canceled', profile: 'pending' })
     db.close()
   })
 })
