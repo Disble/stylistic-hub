@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.7.0-beta.8](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.7...hub-v1.7.0-beta.8) (2026-12-13)
+
+### Bug Fixes
+
+* **hub:** say when Pi no longer offers the chosen model ([d36df6c](https://github.com/Disble/stylistic-hub/commit/d36df6c562a9d19defabdce23079cd877ef1839f))
+
 ## [1.7.0-beta.7](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0-beta.6...hub-v1.7.0-beta.7) (2026-12-12)
 
 ### Features
