@@ -96,7 +96,7 @@ describe('openDatabase', () => {
     })
     expect(db.prepare('SELECT count(*) AS n FROM analysis').get()).toEqual({ n: 0 })
     db.close()
-    expect(userVersion(file)).toBe(6)
+    expect(userVersion(file)).toBe(7)
   })
 
   it('refuses a database written by a newer hub', () => {
@@ -131,21 +131,22 @@ describe('openDatabase', () => {
     expect(() => openDatabase(file)).toThrow(`this hub reads schema ${SCHEMA_VERSION}`)
   })
 
-  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title and fast_mode expands', () => {
+  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title, fast_mode and step_settings expands', () => {
     const file = join(dir, 'stylistic.db')
 
     openDatabase(file).close()
 
-    expect(SCHEMA_VERSION).toBe(6)
+    expect(SCHEMA_VERSION).toBe(7)
     expect(MIGRATIONS.map((m) => m.kind)).toEqual([
       'contract',
       'contract',
       'contract',
       'expand',
       'expand',
+      'expand',
       'expand'
     ])
-    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 7, minReaderSchema: 3 })
   })
 
   it('takes no backup of a brand-new database or of one with no migration pending', () => {
@@ -178,7 +179,7 @@ describe('openDatabase', () => {
     ])
     expect(backup.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
     backup.close()
-    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 7, minReaderSchema: 3 })
   })
 
   it('opens a 0.0.1 database, backs it up, keeps every row and reports minReaderSchema 3', () => {
@@ -201,7 +202,7 @@ describe('openDatabase', () => {
     db.close()
 
     expect(counts).toEqual([1, 1, 1, 1, 1, 1])
-    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 7, minReaderSchema: 3 })
     expect(existsSync(join(dir, 'backups'))).toBe(true)
   })
 
@@ -229,7 +230,7 @@ describe('openDatabase', () => {
       profile_updated_at: '2026-01-01T00:00:00.000Z',
       custom_title: null
     })
-    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 7, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema4-\d{14}\.db$/)
@@ -251,7 +252,7 @@ describe('openDatabase', () => {
     db.close()
 
     expect(row).toEqual({ id: 1, correction_instructions: 'Respeta el voseo', fast_mode: 0 })
-    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 7, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema5-\d{14}\.db$/)
@@ -266,6 +267,55 @@ describe('openDatabase', () => {
 
     expect(raw.prepare('SELECT fast_mode FROM preferences').get()).toEqual({ fast_mode: 0 })
     raw.close()
+  })
+
+  it('adds step_settings to a schema-6 database as an expand: data kept, minReaderSchema 3, one schema-6 backup', () => {
+    const file = join(dir, 'stylistic.db')
+    const raw = new DatabaseSync(file)
+    for (const migration of MIGRATIONS.slice(0, 6)) raw.exec(migration.sql)
+    raw.exec(`CREATE TABLE schema_meta (id INTEGER PRIMARY KEY CHECK (id = 1), min_reader_schema INTEGER NOT NULL) STRICT;
+    INSERT INTO schema_meta VALUES (1, 3);
+    INSERT INTO preferences VALUES (1, 'Respeta el voseo', 1);
+    PRAGMA user_version = 6;`)
+    raw.close()
+
+    const db = openDatabase(file)
+    const prefs = db.prepare('SELECT * FROM preferences').get()
+    const settings = db.prepare('SELECT * FROM step_settings').all()
+    db.close()
+
+    expect(prefs).toEqual({ id: 1, correction_instructions: 'Respeta el voseo', fast_mode: 1 })
+    expect(settings).toEqual([])
+    expect(readSchemaState(file)).toEqual({ userVersion: 7, minReaderSchema: 3 })
+    const backups = readdirSync(join(dir, 'backups'))
+    expect(backups).toHaveLength(1)
+    expect(backups[0]).toMatch(/^stylistic-schema6-\d{14}\.db$/)
+  })
+
+  it('keeps a schema-6 server able to open and use a database with step_settings', () => {
+    const file = join(dir, 'stylistic.db')
+    openDatabase(file).close()
+    const raw = new DatabaseSync(file)
+    raw.exec("INSERT INTO step_settings VALUES ('correction', 'model', '\"openai/gpt-5\"')")
+    raw.exec('PRAGMA user_version = 6')
+    raw.close()
+
+    const older = new DatabaseSync(file)
+    older.exec("INSERT INTO preferences (id, correction_instructions) VALUES (1, 'x')")
+    expect(older.prepare('SELECT fast_mode FROM preferences').get()).toEqual({ fast_mode: 0 })
+    older.close()
+    expect(readSchemaState(file).minReaderSchema).toBe(3)
+  })
+
+  it('stores a step setting once per step and option, strictly typed, with no list of step names', () => {
+    const db = openDatabase(join(dir, 'stylistic.db'))
+    db.exec("INSERT INTO step_settings VALUES ('any-future-step', 'model', '\"a/b\"')")
+
+    expect(() =>
+      db.exec("INSERT INTO step_settings VALUES ('any-future-step', 'model', '\"c/d\"')")
+    ).toThrow()
+    expect(() => db.exec("INSERT INTO step_settings VALUES ('s', 'o', X'00')")).toThrow()
+    db.close()
   })
 
   it('uses WAL', () => {
