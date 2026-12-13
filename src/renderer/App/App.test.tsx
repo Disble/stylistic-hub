@@ -130,4 +130,26 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Workflow' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Workflow', selected: true })).toBeTruthy()
   })
+
+  it('keeps popups from covering the window: their layer takes none of the window layout', async () => {
+    window.hub = fakeHub({
+      provider: {
+        list: async () => [{ id: 'openai', name: 'OpenAI', configured: true, authMethods: [] }],
+        listModels: async () => [{ provider: 'openai', id: 'gpt-5', name: 'GPT-5' }]
+      }
+    })
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Provider' }))
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Model for every AI step' }))
+    await screen.findByRole('option', { name: 'GPT-5', hidden: true })
+
+    const shell = screen.getByRole('navigation', { name: 'Main' }).parentElement!
+    const layers = [...document.body.children].filter((node) => node.querySelector('[role=listbox]'))
+    expect(layers.length).toBeGreaterThan(0)
+    for (const layer of layers) {
+      expect(layer.contains(shell)).toBe(false)
+      expect(getComputedStyle(layer).height).not.toBe(getComputedStyle(shell).height)
+      expect(getComputedStyle(layer).display).not.toBe('flex')
+    }
+  })
 })
