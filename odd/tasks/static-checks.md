@@ -114,7 +114,7 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 | T9 | S8 | Main process: the LanguageTool download. A pinned manifest (Temurin JRE 21 zip, LanguageTool 6.6 zip, their sizes and sha256) reuses the voice model's downloader and the update engine's strict extraction, extracting only the Spanish entries (L18). It starts by itself on first launch, and its status shows in the hub | delegated (context backstop); done: `ca29c71`, `a339e5e`; status UI moves to T10 (L22) |
 | T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `2a59170`, `ea1197d` (L23, L26). Status UI: T10b |
 | T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | delegated (context backstop; parallel with the L25 measurement); done: `473c77b` (L27). The group switch is waiting on workflow-canvas T7 |
-| T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | proposed |
+| T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | delegated (context backstop); done: `fae30a1` (L28) |
 | T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | proposed |
 | T7 | all | Independent verifier: corpus precision, a 1.2M-character analysis end to end, step replay, LanguageTool absent or failing | proposed |
 | T4b, T5, T6, T8 | — | Superseded by T9–T12 (L17–L20). Clichés and fillers (T8) are revisited after T14 | superseded |
@@ -343,3 +343,22 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
   - **Gold corpus through the live adapter:** 575 texts, 101 findings, 0 offset mismatches. QUEISMO 62, the filtered speller 16, ENSERIO 10, SE_CREO2 3, other rules 1 or 2 each.
   - **Checks:** root check, 1476 tests. Commit hooks green.
   - **RED:** observed for the adapters and the step order. `static-findings.test.ts` was written alongside its code.
+- **L28** (2026-12-13). T12 done: `fae30a1`.
+  - **What the model gets and returns:**
+    - The correct-text prompt lists the findings in `<hallazgos-estaticos>`. With no findings, the prompt is byte-identical to before.
+    - The model may add three optional fields: `covers` on its own suggestions, which is stripped before storage; `passThrough` ids; and `discarded` (`{id, reason}`).
+  - **How pass-throughs are placed:**
+    - The hub builds them as `track-change` suggestions from the finding's own offsets.
+    - They are appended after the model's suggestions, so the existing `placeable` drops any that overlap; the model wins.
+  - **Not built:** no new persistence (discards live in the recorded model output), and no separate overlap net. The add-in needs no change.
+  - **How the scope was cut:**
+    - The user caught overengineering in the first T12 brief. The parent then cut the brief before the writer finished.
+    - After that, the user had the parent create the global `anti-overengineering` skill, run before any spec, brief or implementation.
+    - An audit of this feature found these as overengineering:
+      - T11's `withoutOverlaps` in `static-findings`, which duplicates `placeable`;
+      - T9's aside-and-rollback swap (`.old`);
+      - the orphan-java follow-up;
+      - T10b, the status UI.
+    - Removing them is pending the user's decision.
+  - **Note:** pass-through suggestions are returned with the part, so the profile update sees them like any other suggestion.
+  - **Checks:** root check, 1493 tests. Hooks green.
