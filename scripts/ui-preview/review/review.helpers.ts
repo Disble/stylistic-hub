@@ -1,6 +1,7 @@
 import { chromium, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { CONTROLS, FIELD_ROLES, IGNORED_CONSOLE, POPUPS, PROBE_POINTS } from './review.constants'
 
@@ -101,8 +102,11 @@ export async function runReview(): Promise<void> {
       'max-clicks': { type: 'string', default: '80' }
     }
   })
-  const out = values.out
-  if (!out) throw new Error('Pass --out <folder> (outside the worktree) for the screenshots.')
+  if (!values.out) throw new Error('Pass --out <folder> (inside the system temp folder) for the screenshots.')
+  // Screenshots go under the system temp folder only, so a mistyped path cannot write anywhere else.
+  const out = resolve(values.out)
+  if (!out.startsWith(resolve(tmpdir()) + sep))
+    throw new Error(`--out must be inside ${tmpdir()}, got ${out}.`)
   const [width, height] = (values.viewport as string).split('x').map(Number) as [number, number]
   mkdirSync(out, { recursive: true })
 
