@@ -23,7 +23,7 @@
   - **discards** it with a reason.
 
   Safety net: a finding whose text overlaps a model suggestion is treated as merged, so nothing reaches Word twice. User (L20): "sí, exactamente. Esa es mi idea. Que se pueda fusionarlo, lo dejarlo pasar tal cual."
-- **S11** — Echoes and cacophonies stay. They are a switch in Quick checks (workflow-canvas S3/T7), and there is no personal word list. User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. Its filters are tuned on the gold corpus so that overused words such as «pero», «aunque» and «solo» can count.
+- **S11** — Echoes and cacophonies stay. They are a switch in Quick checks (workflow-canvas S3/T7), and there is no personal word list. User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. The filters stay as they are: the tuning for «pero», «aunque» and «solo» was the parent's idea, not the user's, and was cut (L30).
 - **S9** — The safety net. While LanguageTool is downloading, or when it fails, the analysis runs without it, as it does today. That is a fault to show and repair, not a setting.
 
 ## Design
@@ -115,8 +115,8 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
 | T10 | S8, S9 | Main process: `java.exe` under the existing supervisor, on 127.0.0.1, started on demand and stopped when idle. Its address goes to the backend | delegated (context backstop); done: `2a59170`, `ea1197d` (L23, L26). No status UI (L29) |
 | T11 | S3, S5, S9, S11 | Backend: a `StaticChecker` port, a LanguageTool HTTP adapter with the rule allowlist, echoes from `stylistic-lint`, and the `static-check` step. Rule groups go to Quick checks (workflow-canvas T7) | delegated (context backstop; parallel with the L25 measurement); done: `473c77b` (L27). The group switch is waiting on workflow-canvas T7 |
 | T12 | S10 | Backend: step-1 findings with ids in the prompt. Output gains `covers`, pass-through ids and discards. The hub builds pass-through suggestions, applies the overlap safety net and records discards | delegated (context backstop); done: `fae30a1` (L28) |
-| T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | proposed |
-| T7 | all | Independent verifier: corpus precision, a 1.2M-character analysis end to end, step replay, LanguageTool absent or failing | proposed |
+| T14 | S4 | Benchmark: the model on the same parts of the novel, with and without step 1, counting errors found and tokens | dropped by the anti-overengineering gate (L30) |
+| T7 | all | Independent verifier: corpus precision, a 1.2M-character analysis end to end, step replay, LanguageTool absent or failing | done, parent inline (L30) |
 | T4b, T5, T6, T8 | — | Superseded by T9–T12 (L17–L20). Clichés and fillers (T8) are revisited after T14 | superseded |
 
 ## Decisions
@@ -370,3 +370,18 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
   - **Dropped from the plan:**
     - The orphan-java follow-up. An orphan keeps serving, and the next hub uses it.
     - T10b, the status UI. The analysis works without LanguageTool, and the user has nothing to do about it (zero burden).
+- **L30** (2026-12-13). The user said: "Claro, pero continúa, no te pares. Te estás parando mucho. No te pares."
+  - **The anti-overengineering gate on the rest of the plan:**
+    - S11's echo-filter tuning: cut. It does not trace to the user.
+    - T14, the benchmark: cut. S4's cost is already measured at 0.4–0.8 s per part, and the error counts trace to no request.
+    - T7: kept only for what was never exercised for real: the internet download and one analysis with the real model.
+  - **T7 results:**
+    - **Real download:** the pinned URLs went through `createLanguageTool` with the real `fetch` into a scratch root. Both zips matched size and sha256, the Spanish entries were extracted, and the status reached `ready` in 27 s. The install is 298 MB.
+    - **Real analysis:**
+      - The setup: this branch's `out/server` ran under Node on a scratch copy of the hub's `pi` and `certs`, with `STYLISTIC_LANGUAGETOOL_URL` pointing to the downloaded LanguageTool on 41731. The writer's configured model was GPT-6.1 Sol.
+      - The input: an invented 704-character text.
+      - The run completed with 0 dropped and 5 `track-change` suggestions:
+        - four came from LanguageTool through the pass-through: QUEISMO «que» → «de que», «hacía» → «hacia», «Enserio» → «En serio», and the speller's «despareció» → «desapareció»;
+        - one was the model's own: «Tu» → «Tú», a rule outside the allowlist.
+    - **Cleanup:** java and the server were stopped, and the scratch copy of the credentials and the 298 MB install were deleted.
+  - **Remaining:** the echo switch, which waits on workflow-canvas T7.
