@@ -67,6 +67,18 @@ Closing the connection abandons the model call. The overall limit of the plain p
 
 `GET /preferences/fast-mode` answers `{ enabled, supported, model }`, and `PUT /preferences/fast-mode` with `{ enabled: boolean }` (unknown fields refused) saves the switch and answers the same shape. Fast mode is off until the user turns it on; while it is on, the hub asks the provider for its faster tier (higher price) in every model call that has one: OpenAI `service_tier: "priority"`, Anthropic `speed: "fast"`, Gemini priority inference, OpenRouter `provider.sort: "throughput"`. `model` is the chosen model as `provider/id` (`null` while none is chosen) and `supported` says whether that model has a faster tier; with `supported: false` the switch changes nothing. A call that fails at the faster tier is retried once at the standard tier, and that model is not asked for fast again until the server restarts. The switch is read on every call, so it takes effect without a restart. A server from before this route answers `404`.
 
+## Pipeline
+
+The Workflow screen reads the analysis pipeline from the server instead of knowing its steps. Only the hub token reaches these routes: they belong to no module scope. A server from before them answers `404`, and the hub then asks to update the server.
+
+`GET /pipeline` answers `{ schemaVersion, steps, fastMode }`. Each step has `id`, `group` (`input`, `analysis`, `output`, `learning` or `on-request`), `order`, `fixed`, `usesModel`, the copy it shows (`title`, `summary`, `description`, and `modelHint` for a step that uses a model), an optional `icon` naming the picture of its card (`document`, `checks`, `instructions`, `sparkle`, `comment`, `feedback`, `person` or `assist`; a client that does not know a name draws a generic picture), `available` (with `unavailableReason` when it is `false`: today, no AI provider is signed in), `options` and, for a step that uses a model, `model: { chosen, effective, fallback }`. `chosen` is the `provider/id` saved for the step, or `null` to follow the model chosen on the Provider screen; `effective` is the model the step runs with now, or `null` when no model exists; `fallback` is `true` when the saved model is no longer offered (its provider signed out, or Pi retired it) and the step runs with the global model instead. An analysis never fails because of a per-step choice. Steps are sorted by `order`. The `static-check` step, "Quick checks", calls no model and has one `toggles` option, `groups`, with the `spelling`, `overusedPhrases` and `styleHabits` groups; spelling and style habits are on by default, overused phrases off; the analysis reads the saved switches on each part, so a change applies from the next analysis.
+
+Each option has `id`, `kind`, `label` and its current `value`. The kinds are a closed set: `toggles` (`groups: [{ id, label, description, defaultOn }]`, value a map of group id to boolean that always holds every group, the saved switch or the group's `defaultOn`), `model` (value `provider/id` or `null`), `text` (`maxLength`, an optional `placeholder` with an example to show while the text is empty, value a string) and `fastMode` (`description`, value a boolean, and `supported`, which is `false` when the model chosen on the Provider screen has no faster tier, so the switch changes nothing). The `fastMode` option of the `correction` step, `fast-mode`, is the switch of `PUT /preferences/fast-mode`: its value is that stored preference, and saving it through `PUT /pipeline/steps/correction/options/fast-mode` with a boolean writes the same preference. A client that meets a kind it does not know leaves that option alone. `fastMode` is the switch of `GET /preferences/fast-mode`, shown with the pipeline.
+
+`PUT /pipeline/steps/{step}/options/{option}` with `{ value }` (unknown fields refused) saves one option and answers the updated step. `value` must match the option's kind: a model is `provider/id` or `null` (which forgets the step's choice), a text is at most `maxLength` characters, a toggles value names only the option's groups. The `instructions` option of the `instructions` step is the standing correction instructions: it is saved where `PUT /preferences` saves them. An unknown step or option answers `404` (`not_found`); a value the option refuses answers `422` (`validation_failed`) and stores nothing.
+
+`DELETE /pipeline/models` forgets the model chosen for every step, so all of them follow the model chosen on the Provider screen, and answers the pipeline as `GET /pipeline` does.
+
 ## Modules
 
 `GET /modules` answers `{ modules: [{ id, version }] }`: each module the hub serves at `/m/<id>/` and the `<Version>` of its `manifest.xml`, read when the server started. A task pane can compare it with its own version and offer a reload when a newer one is served.
@@ -90,6 +102,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |
+| none (hub token only) | `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
 
 `GET /openapi.json` is in no scope: only the hub token reads it.
 
@@ -100,7 +113,7 @@ Every error is `application/problem+json` (RFC 9457): `{ type, title, status, de
 | `code` | Status | When |
 |---|---|---|
 | `unauthorized` | 401 | The token is missing, empty or wrong, the header is not `Bearer`, or a module's token is outside the module's scopes |
-| `validation_failed` | 400, 415 | The body or a path parameter does not match the contract, or the body is malformed JSON (400) or not JSON (415); `detail` names what is wrong. The analysis request and its chunks refuse fields the contract does not name |
+| `validation_failed` | 400, 415, 422 | The body or a path parameter does not match the contract, or the body is malformed JSON (400) or not JSON (415); a pipeline option refused its value (422); `detail` names what is wrong. The analysis request and its chunks refuse fields the contract does not name |
 | `not_found` | 404 | No such analysis, document, feedback or suggestion, or no such route |
 | `no_model` | 409 | An analysis or a profile proposal was requested before a model was chosen in the hub |
 | `conflict` | 409 | A profile save used an `expectedUpdatedAt` that is no longer current: the profile changed since the editor loaded it |

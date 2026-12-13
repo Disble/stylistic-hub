@@ -11,6 +11,8 @@ import { openDatabase } from '../../sqlite/database'
 import { SqliteDocumentRepository } from '../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
+import { SqliteStepSettingsRepository } from '../../sqlite/step-settings-repository'
+import { createPipelineService } from '../../../pipeline/pipeline-service'
 import { createProfileUpdater } from '../../../profile/profile-updater'
 import { createHttpApp } from './app'
 
@@ -30,6 +32,7 @@ function services() {
     get: async () => undefined,
     cancel: async () => {}
   }
+  const preferences = new SqlitePreferencesRepository(db)
   return {
     serverVersion: '0.0.1',
     analyses: createAnalysisService({
@@ -46,7 +49,12 @@ function services() {
       prepare: async () => async () => ({ markdown: '', summary: '' }),
       imageSupport: async () => ({ supported: false, model: undefined })
     },
-    preferences: new SqlitePreferencesRepository(db),
+    preferences,
+    pipeline: createPipelineService({
+      settings: new SqliteStepSettingsRepository(db),
+      preferences,
+      effectiveModel: async () => null
+    }),
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
@@ -384,6 +392,7 @@ describe('createHttpApp', () => {
       ['the preferences scope', '/api/v1/preferences'],
       ['the preferences scope, on its fast mode route', '/api/v1/preferences/fast-mode'],
       ['the modules scope', '/api/v1/modules'],
+      ['the pipeline, which is in no scope and so only the hub reaches', '/api/v1/pipeline'],
       ['the feedback scope', '/api/v1/feedback/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'],
       ['the diagnostics scope', '/api/v1/diagnostics/apply-failures'],
       ['the OpenAPI document, which is in no scope', '/api/v1/openapi.json'],
@@ -437,6 +446,7 @@ describe('createHttpApp', () => {
         '/api/v1/status',
         '/api/v1/modules',
         '/api/v1/preferences',
+        '/api/v1/pipeline',
         '/api/v1/openapi.json'
       ]) {
         expect((await call(path, token)).status).toBe(200)

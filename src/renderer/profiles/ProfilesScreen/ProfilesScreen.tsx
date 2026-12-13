@@ -1,8 +1,9 @@
-import { Button, MessageBar, MessageBarActions, MessageBarBody, Spinner } from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarActions, MessageBarBody } from '@fluentui/react-components'
 import { useCallback, useState } from 'react'
 import type { ProfileDocument } from '../../../shared/bridge'
 import { errorMessage } from '../../hub-state'
 import { useServerLoad } from '../../server-ready'
+import { ServerWaiting } from '../../ui/server-waiting'
 import { ProfileWorkspace } from '../profile-workspace'
 import { useStyles } from './profiles-screen.constants'
 import { listDocuments } from './profiles-screen.helpers'
@@ -33,7 +34,7 @@ export function ProfilesScreen() {
     }
   }, [])
 
-  if (load.waiting) return <Spinner label="Starting the hub server…" />
+  if (load.waiting) return <ServerWaiting label="Starting the hub server…" />
   if (!documents) {
     return (
       <div className={styles.empty}>

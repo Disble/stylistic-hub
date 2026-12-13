@@ -12,5 +12,6 @@ export const FAST_MODE_UNSUPPORTED = 'The current model has no fast mode.'
 
 /** Griffel classes from the Stylistic theme tokens. */
 export const useStyles = makeStyles({
-  hint: { margin: 0, color: tokens.colorNeutralForeground2 }
+  // Fluent's Text is inline even as a <p>: block keeps the hint under the switch instead of beside it.
+  hint: { display: 'block', margin: 0, color: tokens.colorNeutralForeground2 }
 })

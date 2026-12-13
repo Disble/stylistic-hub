@@ -26,7 +26,7 @@ Hexagonal (ports and adapters) with a feature-first layout. Read [`docs/architec
 
 ## Development
 
-Bun, electron-vite 5, TypeScript, vitest. Commands, hooks and layout: [`docs/development.md`](docs/development.md). Run `bun run check` before pushing.
+Bun, electron-vite 5, TypeScript, vitest. Commands, hooks and layout: [`docs/development.md`](docs/development.md). Run `bun run check` before pushing. A UI change closes by running the `ui-review` skill (`.claude/skills/ui-review/SKILL.md`) before it is shown to the user.
 
 ## Branches
 

@@ -1,0 +1,5 @@
+# Bun switched new workspaces to isolated installs (symlinks into node_modules/.bun). The hub's packaging copies
+# node_modules as plain folders: electron-builder for the installer and scripts/release/pack-server.ts for the server
+# zip, which takes regular files only. Keep the flat layout the hub has always built with.
+[install]
+linker = "hoisted"

@@ -2,6 +2,7 @@ import { buildProfileProposalPrompt } from '../../analysis/prompts/profile-propo
 import { DOCUMENT_PROFILE_AGENT_INSTRUCTIONS } from '../../analysis/prompts/document-profile-agent.prompt'
 import { Problem } from '../../analysis/errors'
 import { updateDocumentStyleProfileResultSchema } from '../../analysis/schemas'
+import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { LlmProgress } from '../../ports/llm'
 import { eventOf, withImagesNote } from './profile-proposal.helpers'
 import type {
@@ -42,6 +43,7 @@ export function createProfileProposer({ documents, llm, readiness }: ProfileProp
         prompt,
         schema: updateDocumentStyleProfileResultSchema,
         temperature: 0,
+        step: PIPELINE_STEP.profileChat,
         ...(images?.length ? { images } : {}),
         ...(signal ? { signal } : {}),
         ...(onEvent ? { onProgress: (progress: LlmProgress) => onEvent(eventOf(progress)) } : {})
@@ -53,7 +55,7 @@ export function createProfileProposer({ documents, llm, readiness }: ProfileProp
   return {
     prepare,
     /** Whether the chosen model reads images, for a caller that refuses them before it opens a stream. */
-    imageSupport: () => llm.imageSupport(),
+    imageSupport: () => llm.imageSupport(PIPELINE_STEP.profileChat),
     /** The revised Markdown and a summary of what changed, or why nothing did. */
     async propose(
       documentKey: string,

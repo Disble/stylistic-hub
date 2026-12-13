@@ -208,6 +208,81 @@ export interface FastModeState {
   model: string | null
 }
 
+/**
+ * Where a step sits on the Workflow screen. A group this hub does not know comes from a newer server and is drawn
+ * as a section of its own, not connected to the pipeline.
+ */
+type PipelineGroup = 'input' | 'analysis' | 'output' | 'learning' | 'on-request' | (string & {})
+
+/**
+ * One adjustable thing of a step with its current value (`GET /pipeline`, docs/api.md). The hub knows these kinds,
+ * never the steps; a kind it does not know (from a newer server) arrives as `unknown` and is shown, not edited.
+ */
+export type PipelineOption =
+  | {
+      id: string
+      kind: 'toggles'
+      label: string
+      groups: { id: string; label: string; description: string; defaultOn: boolean }[]
+      value: Record<string, boolean>
+    }
+  | { id: string; kind: 'model'; label: string; value: string | null }
+  | {
+      id: string
+      kind: 'text'
+      label: string
+      maxLength: number
+      /** An example shown while the text is empty. */
+      placeholder?: string | undefined
+      value: string
+    }
+  | {
+      id: string
+      kind: 'fastMode'
+      label: string
+      description: string
+      value: boolean
+      /** False when the chosen model has no faster tier, so the switch changes nothing. */
+      supported: boolean
+    }
+  | { id: string; kind: 'unknown'; label: string }
+
+/** The model of a step: its own choice, what it runs with now, and whether the choice is not honored. */
+interface PipelineModel {
+  /** The `provider/id` chosen for this step, or null when it follows the global model. */
+  chosen: string | null
+  /** The `provider/id` it runs with now, or null when no model exists at all. */
+  effective: string | null
+  /** True when the chosen model is not available, so the step runs with the global model. */
+  fallback: boolean
+}
+
+/** One step of the analysis pipeline as the server describes it. */
+export interface PipelineStep {
+  id: string
+  group: PipelineGroup
+  order: number
+  fixed: boolean
+  usesModel: boolean
+  title: string
+  /** The name of the picture on the step's card; the hub draws a generic one for a name it does not know. */
+  icon?: string | undefined
+  summary: string
+  description: string
+  modelHint?: string | undefined
+  available: boolean
+  unavailableReason?: string | undefined
+  model?: PipelineModel | undefined
+  options: PipelineOption[]
+}
+
+/** The analysis pipeline with its current values. */
+export interface PipelineView {
+  schemaVersion: number
+  steps: PipelineStep[]
+  fastMode: boolean
+}
+
 /** The API the preload script exposes to the renderer as `window.hub`. */
 export interface HubBridge {
   versions: {
@@ -237,6 +312,17 @@ export interface HubBridge {
     cancelLogin(loginId: string): Promise<void>
     /** Subscribes to sign-in events; returns the unsubscribe function. */
     onLoginEvent(listener: (event: LoginEvent) => void): () => void
+  }
+  pipeline: {
+    /** The pipeline; undefined when the server is older than it, so the screen shows it read-only. */
+    get(): Promise<PipelineView | undefined>
+    /** Saves one option of one step and returns the step as saved; rejects with the reason it could not. */
+    setOption(step: string, option: string, value: unknown): Promise<PipelineStep>
+    /**
+     * Makes one model the model of every AI step: the global model becomes it and each step's own choice is
+     * forgotten. Returns the pipeline, or undefined when the server is older than per-step models.
+     */
+    useModelEverywhere(provider: string, modelId: string): Promise<PipelineView | undefined>
   }
   server: {
     status(): Promise<ServerStatus>

@@ -90,6 +90,21 @@ describe('preload bridge', () => {
     expect(electron.invoked).toEqual([['hub:provider:get-fast-mode'], ['hub:provider:set-fast-mode', false]])
   })
 
+  it('exposes the pipeline on its own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.pipeline.get()
+    await hub.pipeline.setOption('correction', 'model', null)
+    await hub.pipeline.useModelEverywhere('anthropic', 'claude-sonnet')
+
+    expect(electron.invoked).toEqual([
+      ['hub:pipeline:get'],
+      ['hub:pipeline:set-option', 'correction', 'model', null],
+      ['hub:pipeline:use-model-everywhere', 'anthropic', 'claude-sonnet']
+    ])
+  })
+
   it('exposes the voice area on its own channels and streams the model status until unsubscribed', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -138,11 +153,12 @@ describe('preload bridge', () => {
     expect(seen).toHaveLength(3)
   })
 
-  it('keeps the existing areas', () => {
+  it('keeps the existing areas and adds the pipeline', () => {
     const hub = electron.exposed.get('hub') as HubBridge
 
     expect(Object.keys(hub).sort()).toEqual([
       'library',
+      'pipeline',
       'profiles',
       'provider',
       'server',

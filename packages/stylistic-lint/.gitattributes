@@ -1,0 +1,4 @@
+* text=auto eol=lf
+dictionaries/**/*.dic -diff linguist-vendored
+dictionaries/**/*.aff -diff linguist-vendored
+src/dictionary/*.generated.ts -diff linguist-generated

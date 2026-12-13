@@ -1,0 +1,46 @@
+import type { ModelSummary, ProviderSummary } from '../../../src/shared/bridge'
+import REAL_MODELS from './real-models.json'
+
+/** Invented providers of the default scenario. */
+export const PROVIDERS: ProviderSummary[] = [
+  { id: 'openai', name: 'ChatGPT Plus/Pro', configured: true, authMethods: [] },
+  { id: 'anthropic', name: 'Claude Pro/Max', configured: true, authMethods: [] },
+  { id: 'google', name: 'Google Gemini', configured: false, authMethods: [] }
+]
+
+/** Invented models of the default scenario. */
+export const MODELS: ModelSummary[] = [
+  { provider: 'openai', id: 'gpt-5', name: 'GPT-5' },
+  { provider: 'openai', id: 'gpt-5-mini', name: 'GPT-5 mini' },
+  { provider: 'openai', id: 'gpt-5-codex', name: 'GPT-5 Codex' },
+  { provider: 'openai', id: 'o4-mini', name: 'o4-mini' },
+  { provider: 'anthropic', id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5' },
+  { provider: 'anthropic', id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5' },
+  { provider: 'anthropic', id: 'claude-opus-4-1', name: 'Claude Opus 4.1' },
+  { provider: 'local', id: 'qwen3:8b', name: 'Qwen 3 8B' }
+]
+
+/** The `real=1` scenario: the provider catalog's own list (a long one), with only two providers signed in. */
+export const REAL_PROVIDERS: ProviderSummary[] = [
+  { id: 'openai-codex', name: 'ChatGPT Plus/Pro (Codex Subscription)', configured: true, authMethods: [] },
+  { id: 'openai', name: 'OpenAI', configured: true, authMethods: [] }
+]
+
+/** Model ids and names of the catalog, nothing of any user. */
+export const REAL_MODEL_LIST = REAL_MODELS as ModelSummary[]
+
+/** Model every step uses when the scenario does not mix them. */
+export const GLOBAL_MODEL = 'openai/gpt-5'
+
+/** Model every step uses in the `real=1` scenario. */
+export const REAL_GLOBAL_MODEL = 'openai-codex/gpt-6.1-sol'
+
+/** Per-step models of the mixed scenario (the default). */
+export const MIXED_SETTINGS: Record<string, Record<string, unknown>> = {
+  correction: { model: 'anthropic/claude-sonnet-4-5' },
+  feedback: { model: 'openai/gpt-5-mini' },
+  'profile-chat': { model: 'local/qwen3:8b' }
+}
+
+/** Invented correction instructions, one per line. */
+export const INSTRUCTIONS = 'Keep the narrator informal\nPrefer short paragraphs\nNever change dialogue'

@@ -3,6 +3,8 @@ import {
   bundleIcon,
   DocumentText24Filled,
   DocumentText24Regular,
+  Flowchart24Filled,
+  Flowchart24Regular,
   Home24Filled,
   Home24Regular,
   Library24Filled,
@@ -24,7 +26,8 @@ export const SCREENS: { value: Screen; label: string; icon: FluentIcon }[] = [
   { value: 'server', label: 'Server', icon: bundleIcon(Server24Filled, Server24Regular) },
   { value: 'provider', label: 'Provider', icon: bundleIcon(Sparkle24Filled, Sparkle24Regular) },
   { value: 'library', label: 'Library', icon: bundleIcon(Library24Filled, Library24Regular) },
-  { value: 'profiles', label: 'Profiles', icon: bundleIcon(PersonNote24Filled, PersonNote24Regular) }
+  { value: 'profiles', label: 'Profiles', icon: bundleIcon(PersonNote24Filled, PersonNote24Regular) },
+  { value: 'workflow', label: 'Workflow', icon: bundleIcon(Flowchart24Filled, Flowchart24Regular) }
 ]
 
 /** Griffel classes from the Stylistic theme tokens. */
@@ -55,6 +58,8 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200
   },
   surface: {
+    // Relative so a screen's waiting state can center itself in the visible surface.
+    position: 'relative',
     flex: '1 1 auto',
     minWidth: 0,
     overflowY: 'auto',
@@ -64,7 +69,7 @@ export const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground2,
     padding: '36px 44px'
   },
-  // The Profiles screen fills the surface edge to edge and scrolls inside, as it has its own panels.
+  // The Profiles and Workflow screens fill the surface edge to edge and scroll inside, as they have their own panels.
   surfaceFlush: { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
   contentFlush: { flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
   // No max width: each screen uses the whole window, and its card grids (auto-fit) stretch to fill the row.

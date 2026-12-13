@@ -10,7 +10,7 @@ export default withCoverageTiers(
 defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
     setupFiles: ['./vitest.setup.ts'],
     // The pre-commit hook runs this suite beside the typecheck and the linters; the default five seconds
     // time out tests that take one on an idle machine.

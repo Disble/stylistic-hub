@@ -39,8 +39,16 @@ async function writeEntry(zipfile: ZipFile, entry: Entry, target: string): Promi
   await pipeline(stream, createWriteStream(target))
 }
 
-/** Walks every entry, extracting each into `dest` after checking it, until the end or the first rejection. */
-export function extractEntries(zipfile: ZipFile, dest: string, maxUncompressedSize: number): Promise<void> {
+/**
+ * Walks every entry, extracting each into `dest` after checking it, until the end or the first rejection.
+ * An entry `include` turns down is still checked, but is neither written nor counted toward the cap.
+ */
+export function extractEntries(
+  zipfile: ZipFile,
+  dest: string,
+  maxUncompressedSize: number,
+  include?: (entryName: string) => boolean
+): Promise<void> {
   let total = 0
   return new Promise((resolve, reject) => {
     const fail = (error: unknown) => {
@@ -52,6 +60,7 @@ export function extractEntries(zipfile: ZipFile, dest: string, maxUncompressedSi
     zipfile.on('entry', (entry: Entry) => {
       const rejection = entryRejection(entry)
       if (rejection) return fail(new Rejected(rejection))
+      if (include && !include(entry.fileName)) return zipfile.readEntry()
       total += entry.uncompressedSize
       if (total > maxUncompressedSize) return fail(new Rejected('too_large'))
       const target = join(dest, entry.fileName)

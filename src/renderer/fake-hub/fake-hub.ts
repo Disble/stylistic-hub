@@ -23,6 +23,14 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       setFastMode: async (enabled) => ({ enabled, supported: false, model: null }),
       ...overrides.provider
     },
+    pipeline: {
+      get: async () => undefined,
+      setOption: async () => {
+        throw new Error('This fake hub has no pipeline.')
+      },
+      useModelEverywhere: async () => undefined,
+      ...overrides.pipeline
+    },
     server: {
       status: async () => RUNNING,
       restart: async () => undefined,
