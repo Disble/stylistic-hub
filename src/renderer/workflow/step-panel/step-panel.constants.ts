@@ -1,11 +1,25 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 
-/** Said while no step is picked. */
-export const PICK_A_STEP = 'Pick a step to see how it works.'
-
-/** Griffel classes from the Stylistic theme tokens. */
+/** Griffel classes: the full-height white column of the approved mockup, which scrolls inside itself. */
 export const useStyles = makeStyles({
-  panel: { flex: '1 1 340px', maxWidth: '440px', alignSelf: 'flex-start' },
-  title: { margin: 0, fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500 },
+  panel: {
+    boxSizing: 'border-box',
+    flex: '1 1 320px',
+    minWidth: 0,
+    overflowY: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    padding: '24px',
+    backgroundColor: tokens.colorNeutralBackground1,
+    borderLeft: `1px solid ${tokens.colorNeutralStroke2}`
+  },
+  intro: { display: 'flex', flexDirection: 'column', gap: '4px' },
+  title: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase500,
+    lineHeight: tokens.lineHeightBase500,
+    fontWeight: tokens.fontWeightSemibold
+  },
   text: { margin: 0, color: tokens.colorNeutralForeground2 }
 })

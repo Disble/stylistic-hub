@@ -12,6 +12,17 @@ export const PIPELINE_STEP = {
   profileChat: 'profile-chat'
 } as const
 
+/** The pictures a step's card can show; the renderer maps each name to a drawing, so a step never names a component. */
+export const STEP_ICONS = [
+  'document',
+  'instructions',
+  'sparkle',
+  'comment',
+  'feedback',
+  'person',
+  'assist'
+] as const
+
 /** The id of the option every step that uses a model has. */
 export const MODEL_OPTION_ID = 'model'
 
@@ -20,6 +31,9 @@ export const MODEL_OPTION: ModelOption = { id: MODEL_OPTION_ID, kind: 'model', l
 
 /** Why a step that uses a model cannot run: no provider is signed in, so no model exists. */
 export const NO_MODEL_REASON = 'Sign in to an AI provider to use this step.'
+
+/** The id of the fast-mode switch of the correction step. */
+const FAST_MODE_OPTION_ID = 'fast-mode'
 
 /** The id of the text option that holds the correction instructions. */
 export const INSTRUCTIONS_OPTION_ID = 'instructions'
@@ -37,7 +51,8 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: true,
     usesModel: false,
     title: 'Your manuscript',
-    summary: 'The text you send from Word.',
+    icon: 'document',
+    summary: 'Arrives from Word and is read in sections.',
     description:
       'When you press Analyze in Word, the add-in sends the text here. Long chapters are read in sections of about 12,000 characters, so nothing gets skipped and sections can be reviewed at the same time.'
   },
@@ -48,7 +63,8 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: false,
     usesModel: true,
     title: 'Your instructions',
-    summary: 'What you always want, in your own words.',
+    icon: 'instructions',
+    summary: 'A first pass that follows what you asked for.',
     description:
       'A first AI pass that applies what you always want, in your own words, one per line. With no instructions, this step has nothing to do.',
     modelHint: 'A short task: a smaller model usually does it well.',
@@ -56,7 +72,8 @@ const STEP_DEFINITIONS: StepDefinition[] = [
       {
         id: INSTRUCTIONS_OPTION_ID,
         kind: 'text',
-        label: 'Instructions, one per line',
+        label: 'Instructions for every analysis',
+        placeholder: 'Example: Keep my dialogue punctuation as it is.',
         maxLength: CORRECTION_INSTRUCTIONS_MAX_LENGTH
       }
     ]
@@ -68,10 +85,21 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: false,
     usesModel: true,
     title: 'Style review',
-    summary: 'The main step: suggestions that keep your voice.',
+    icon: 'sparkle',
+    summary: 'Reads with your style profile and suggests changes.',
     description:
       "The main step. An AI reads each section with this document's style profile and suggests corrections that keep your voice. Most of your subscription is used here.",
-    modelHint: 'The step that matters most. Give it your best model.'
+    modelHint: 'The step that matters most. Give it your best model.',
+    options: [
+      MODEL_OPTION,
+      {
+        id: FAST_MODE_OPTION_ID,
+        kind: 'fastMode',
+        label: 'Fast mode',
+        description:
+          'Answers sooner; may use more of your subscription. Applies to every step whose model supports it.'
+      }
+    ]
   },
   {
     id: PIPELINE_STEP.suggestions,
@@ -80,7 +108,8 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: true,
     usesModel: false,
     title: 'Suggestions in Word',
-    summary: 'Track changes with a comment that explains why.',
+    icon: 'comment',
+    summary: 'Track changes and comments you accept or reject.',
     description:
       'Each suggestion arrives as a track change with a comment that explains why. Only changes Word can place cleanly reach you; overlapping ones are merged or left out.'
   },
@@ -91,6 +120,7 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: false,
     usesModel: true,
     title: 'Learn from your replies',
+    icon: 'feedback',
     summary: 'When you accept or reject a suggestion with a comment.',
     description:
       'When you accept or reject a suggestion and leave a comment, an AI reads it and decides whether the style profile should change. Without a comment, nothing is sent.',
@@ -103,6 +133,7 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: false,
     usesModel: true,
     title: 'Learn your style',
+    icon: 'person',
     summary: "After each analysis, updates this document's style profile.",
     description:
       "After you get your suggestions, an AI updates this document's style profile, so the next review knows your manuscript better.",
@@ -115,6 +146,7 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     fixed: false,
     usesModel: true,
     title: 'Edit profiles with Pi',
+    icon: 'assist',
     summary: 'When you ask Pi to change a profile on Profiles.',
     description:
       'On the Profiles screen you can ask Pi to change a style profile in your own words. It is not part of an analysis and runs only when you ask, so it has its own model.',
@@ -122,8 +154,12 @@ const STEP_DEFINITIONS: StepDefinition[] = [
   }
 ]
 
-/** The catalog as it is served: every step that uses a model gets the one model option, last. */
+/** The catalog as it is served: every step that uses a model gets the one model option, last unless it lists it. */
 export const PIPELINE_STEPS: StepDescriptor[] = STEP_DEFINITIONS.map(({ options = [], ...step }) => ({
   ...step,
-  options: step.usesModel ? [...options, MODEL_OPTION] : options
+  // A step lists its model option where it wants it among its other options; otherwise it comes last.
+  options:
+    step.usesModel && !options.some((option) => option.id === MODEL_OPTION_ID)
+      ? [...options, MODEL_OPTION]
+      : options
 }))

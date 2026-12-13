@@ -1,7 +1,8 @@
-import { Badge, mergeClasses } from '@fluentui/react-components'
+import { mergeClasses } from '@fluentui/react-components'
 import { ChevronRight16Regular, LockClosed16Regular } from '@fluentui/react-icons'
+import { StepIcon } from '../step-icon'
 import { ADJUST, HANDLED, NEEDS_SIGN_IN, useStyles } from './step-card.constants'
-import { instructionsLine, modelLine } from './step-card.helpers'
+import { instructionsLine, modelLine, tileTone } from './step-card.helpers'
 import type { StepCardProps } from './step-card.types'
 
 /** A step of the pipeline as a button: picking it opens its details. */
@@ -17,23 +18,28 @@ export function StepCard({ step, models, selected, onSelect }: StepCardProps) {
       className={mergeClasses(styles.card, step.fixed && styles.fixed, selected && styles.selected)}
       onClick={() => onSelect(step.id)}
     >
+      <span className={styles.top}>
+        <span className={mergeClasses(styles.tile, styles[tileTone(step)])}>
+          <StepIcon name={step.icon} />
+        </span>
+        {!step.available && <span className={styles.badge}>{NEEDS_SIGN_IN}</span>}
+      </span>
       <span className={styles.title}>{step.title}</span>
       <span className={styles.text}>{step.summary}</span>
-      {model && <span className={styles.text}>{model}</span>}
       {instructions && <span className={styles.text}>{instructions}</span>}
-      {!step.available && (
-        <Badge appearance="tint" color="danger">
-          {NEEDS_SIGN_IN}
-        </Badge>
+      {model && (
+        <span className={mergeClasses(styles.text, model.known ? styles.model : styles.noModel)}>
+          {model.text}
+        </span>
       )}
       {adjustable ? (
         <span className={mergeClasses(styles.footer, styles.adjust)}>
           {ADJUST}
-          <ChevronRight16Regular aria-hidden />
+          <ChevronRight16Regular aria-hidden fontSize={14} />
         </span>
       ) : (
-        <span className={styles.footer}>
-          <LockClosed16Regular aria-hidden />
+        <span className={mergeClasses(styles.footer, styles.handled)}>
+          <LockClosed16Regular aria-hidden fontSize={14} />
           {HANDLED}
         </span>
       )}

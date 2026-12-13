@@ -4,4 +4,9 @@ import type { OptionKind } from '../pipeline-catalog'
 export const MODEL_REFERENCE = /^[^/\s]+\/\S+$/
 
 /** What an option of each kind holds until someone changes it: no switch changed, the global model, an empty text. */
-export const OPTION_DEFAULTS: Record<OptionKind, unknown> = { toggles: {}, model: null, text: '' }
+export const OPTION_DEFAULTS: Record<OptionKind, unknown> = {
+  toggles: {},
+  model: null,
+  text: '',
+  fastMode: false
+}

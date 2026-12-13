@@ -1,32 +1,29 @@
 import { useState } from 'react'
 import { modelsInUse } from '../../pipeline'
-import { modelName } from '../../pipeline'
-import { ModelsSummary } from '../models-summary'
 import { PipelineCanvas } from '../pipeline-canvas'
 import { StepPanel } from '../step-panel'
 import { useStyles } from './workflow-board.constants'
+import { defaultStep } from './workflow-board.helpers'
 import type { WorkflowBoardProps } from './workflow-board.types'
 
-/** The pipeline of a server that describes it: which models its AI steps use, the canvas, and the picked step. */
-export function WorkflowBoard({ view, models, providers, onSave, onOpenProvider }: WorkflowBoardProps) {
+/** The canvas of a server that describes its pipeline, and the panel of the picked step: the first adjustable one until another is picked. */
+export function WorkflowBoard({ view, models, providers, onSave }: WorkflowBoardProps) {
   const styles = useStyles()
   const [pickedId, setPickedId] = useState<string>()
-  const picked = view.steps.find((step) => step.id === pickedId)
-  const inUse = modelsInUse(view)
+  const picked = view.steps.find((step) => step.id === pickedId) ?? defaultStep(view.steps)
   return (
-    <>
-      <ModelsSummary names={inUse.map((model) => modelName(models, model))} onOpenProvider={onOpenProvider} />
-      <div className={styles.board}>
-        <PipelineCanvas steps={view.steps} models={models} selectedId={pickedId} onSelect={setPickedId} />
+    <div className={styles.board}>
+      <PipelineCanvas steps={view.steps} models={models} selectedId={picked?.id} onSelect={setPickedId} />
+      {picked && (
         <StepPanel
-          key={picked?.id}
+          key={picked.id}
           step={picked}
           models={models}
           providers={providers}
-          sharedModel={inUse.length === 1}
-          onSave={(option, value) => picked && onSave(picked.id, option, value)}
+          sharedModel={modelsInUse(view).length === 1}
+          onSave={(option, value) => onSave(picked.id, option, value)}
         />
-      </div>
-    </>
+      )}
+    </div>
   )
 }

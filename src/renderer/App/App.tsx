@@ -16,7 +16,7 @@ import { SCREENS, useStyles } from './app.constants'
 export function App() {
   const styles = useStyles()
   const [screen, setScreen] = useState<Screen>('home')
-  const flush = screen === 'profiles'
+  const flush = screen === 'profiles' || screen === 'workflow'
 
   return (
     <FluentProvider theme={stylisticTheme}>

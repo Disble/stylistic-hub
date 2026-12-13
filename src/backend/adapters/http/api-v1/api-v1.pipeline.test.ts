@@ -4,6 +4,7 @@ import { useApiV1 } from './__tests__/harness'
 /** One step of the pipeline as the API answers it, with the fields these tests read. */
 interface StepBody {
   id: string
+  icon?: string
   available: boolean
   model?: { chosen: string | null; effective: string | null; fallback: boolean }
   options: { id: string; kind: string; value: unknown }[]
@@ -45,10 +46,34 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
     expect(stepOf(body, 'instructions')?.options).toContainEqual(
       expect.objectContaining({ id: 'instructions', kind: 'text', value: 'Respeta el voseo' })
     )
+    expect(body.steps.map((step) => step.icon)).toEqual([
+      'document',
+      'instructions',
+      'sparkle',
+      'comment',
+      'feedback',
+      'person',
+      'assist'
+    ])
     expect(stepOf(body, 'correction')).toMatchObject({
       available: true,
       model: { chosen: null, effective: 'opencode-go/deepseek-v4.1-flash', fallback: false }
     })
+  })
+
+  it('saves the fast-mode switch of the correction step where the preferences route reads it', async () => {
+    const { send } = await setup({ fast: { supported: false, model: 'a/b' } })
+
+    const response = await send('PUT', '/pipeline/steps/correction/options/fast-mode', { value: true })
+
+    expect(response.status).toBe(200)
+    expect(
+      ((await response.json()) as StepBody).options.find((option) => option.id === 'fast-mode')
+    ).toMatchObject({ kind: 'fastMode', value: true, supported: false })
+    expect(await (await send('GET', '/preferences/fast-mode')).json()).toMatchObject({ enabled: true })
+    expect((await send('PUT', '/pipeline/steps/correction/options/fast-mode', { value: 'x' })).status).toBe(
+      422
+    )
   })
 
   it('needs sign-in for the steps that use a model when no model is chosen', async () => {

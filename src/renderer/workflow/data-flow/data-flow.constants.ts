@@ -18,5 +18,17 @@ export const WHY_FIXED_ANSWER =
 
 /** Griffel classes from the Stylistic theme tokens. */
 export const useStyles = makeStyles({
-  text: { margin: 0, color: tokens.colorNeutralForeground2 }
+  // As the mockup's closing line of the panel: a rule over it, the shield, and 13px text.
+  flow: {
+    display: 'flex',
+    gap: '8px',
+    alignItems: 'center',
+    paddingTop: '12px',
+    borderTop: `1px solid ${tokens.colorNeutralStroke3}`,
+    fontSize: '13px',
+    lineHeight: '18px',
+    color: tokens.colorNeutralForeground2
+  },
+  why: { margin: 0, fontSize: '13px', lineHeight: '18px', color: tokens.colorNeutralForeground2 },
+  question: { fontWeight: tokens.fontWeightSemibold }
 })

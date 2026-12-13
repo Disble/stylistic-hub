@@ -13,6 +13,7 @@ interface PipelinePreferences {
   getCorrectionInstructions(): string | null
   setCorrectionInstructions(value: string | null): string | null
   getFastMode(): boolean
+  setFastMode(enabled: boolean): boolean
 }
 
 /** What the service needs from the outside. */
@@ -21,6 +22,8 @@ export interface PipelineServiceDeps {
   preferences: PipelinePreferences
   /** The `provider/id` a step really runs with for its choice (or none): its choice while Pi offers it, else the global model; nothing when no model exists. */
   effectiveModel(chosen: string | null): Promise<string | null>
+  /** Whether the model chosen on the Provider screen has a faster tier; with no answer, the switch is offered. */
+  fastSupported?(): Promise<boolean>
 }
 
 /** The pipeline as the API serves it. */

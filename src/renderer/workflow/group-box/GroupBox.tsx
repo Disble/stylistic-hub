@@ -8,7 +8,7 @@ export function GroupBox({ variant, title, caption, children }: GroupBoxProps) {
   const titleId = useId('group-title')
   return (
     <div role="group" aria-labelledby={titleId} className={mergeClasses(styles.box, styles[variant])}>
-      <div className={styles.heading}>
+      <div className={mergeClasses(styles.heading, variant === 'request' && styles.stackedHeading)}>
         <span
           id={titleId}
           className={mergeClasses(styles.title, variant === 'analysis' && styles.analysisTitle)}

@@ -69,7 +69,7 @@ export const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground2,
     padding: '36px 44px'
   },
-  // The Profiles screen fills the surface edge to edge and scrolls inside, as it has its own panels.
+  // The Profiles and Workflow screens fill the surface edge to edge and scroll inside, as they have their own panels.
   surfaceFlush: { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
   contentFlush: { flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
   // No max width: each screen uses the whole window, and its card grids (auto-fit) stretch to fill the row.

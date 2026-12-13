@@ -115,7 +115,8 @@ export function createPipeline({ stepSettings, preferences }: Repositories, pi: 
     effectiveModel: async (chosen) => {
       const model = await pi.modelFor(chosen)
       return model ? `${model.provider}/${model.id}` : null
-    }
+    },
+    fastSupported: async () => fastSupportOf(await pi.getModel()).supported
   })
 }
 

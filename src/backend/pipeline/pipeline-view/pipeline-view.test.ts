@@ -12,6 +12,7 @@ function input(overrides: Partial<PipelineViewInput> = {}): PipelineViewInput {
     values: {},
     instructions: null,
     fastMode: false,
+    fastSupported: true,
     resolveModel: () => DEFAULT_MODEL,
     ...overrides
   }
@@ -43,7 +44,8 @@ describe('buildPipelineView', () => {
       fixed: false,
       usesModel: true,
       title: 'Style review',
-      summary: 'The main step: suggestions that keep your voice.',
+      icon: 'sparkle',
+      summary: 'Reads with your style profile and suggests changes.',
       modelHint: 'The step that matters most. Give it your best model.',
       available: true
     })
@@ -120,11 +122,22 @@ describe('buildPipelineView', () => {
 
     expect(option('Use « ».\nNo adverbs.')).toMatchObject({
       kind: 'text',
-      label: 'Instructions, one per line',
+      label: 'Instructions for every analysis',
+      placeholder: 'Example: Keep my dialogue punctuation as it is.',
       maxLength: 4000,
       value: 'Use « ».\nNo adverbs.'
     })
     expect(option(null)).toMatchObject({ value: '' })
+  })
+
+  it('shows fast mode as the switch of the correction step, disabled when the model has no faster tier', () => {
+    const option = (input_: Partial<PipelineViewInput>) =>
+      buildPipelineView(input(input_))
+        .steps.find((s) => s.id === 'correction')
+        ?.options.find((o) => o.id === 'fast-mode')
+
+    expect(option({ fastMode: true })).toMatchObject({ kind: 'fastMode', value: true, supported: true })
+    expect(option({ fastSupported: false })).toMatchObject({ value: false, supported: false })
   })
 
   describe('over a step with every option kind', () => {

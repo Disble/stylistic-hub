@@ -1,6 +1,6 @@
 import { makeStyles } from '@fluentui/react-components'
 
-/** Griffel classes. */
+/** Griffel classes: the canvas and the panel fill what is left under the header, side by side. */
 export const useStyles = makeStyles({
-  board: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '16px', minWidth: 0 }
+  board: { flex: '1 1 auto', minHeight: 0, minWidth: 0, display: 'flex', alignItems: 'stretch' }
 })

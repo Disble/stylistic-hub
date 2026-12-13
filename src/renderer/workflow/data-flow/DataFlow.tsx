@@ -1,4 +1,4 @@
-import { Text } from '@fluentui/react-components'
+import { Shield16Regular } from '@fluentui/react-icons'
 import { useStyles, WHY_FIXED, WHY_FIXED_ANSWER } from './data-flow.constants'
 import { dataFlowLine } from './data-flow.helpers'
 import type { DataFlowProps } from './data-flow.types'
@@ -8,13 +8,14 @@ export function DataFlow({ step, providers }: DataFlowProps) {
   const styles = useStyles()
   return (
     <>
-      <Text as="p" className={styles.text}>
-        {dataFlowLine(step, providers)}
-      </Text>
+      <div className={styles.flow}>
+        <Shield16Regular aria-hidden />
+        <span>{dataFlowLine(step, providers)}</span>
+      </div>
       {step.fixed && (
-        <Text as="p" className={styles.text}>
-          <b>{WHY_FIXED}</b> {WHY_FIXED_ANSWER}
-        </Text>
+        <p className={styles.why}>
+          <b className={styles.question}>{WHY_FIXED}</b> {WHY_FIXED_ANSWER}
+        </p>
       )}
     </>
   )

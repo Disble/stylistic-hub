@@ -1,10 +1,20 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 
-/** Says the switch is not for this step alone. */
-export const FAST_MODE_SCOPE = 'Applies to every step whose model supports it.'
-
-/** Griffel classes from the Stylistic theme tokens. */
+/** Griffel classes: the fast-mode row of the approved mockup. */
 export const useStyles = makeStyles({
-  control: { display: 'flex', flexDirection: 'column', gap: '4px' },
-  scope: { margin: 0, color: tokens.colorNeutralForeground2 }
+  control: {
+    display: 'flex',
+    gap: '12px',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingTop: '16px',
+    borderTop: `1px solid ${tokens.colorNeutralStroke3}`
+  },
+  label: { fontWeight: tokens.fontWeightSemibold },
+  description: {
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground2
+  },
+  switch: { flex: '0 0 auto' }
 })

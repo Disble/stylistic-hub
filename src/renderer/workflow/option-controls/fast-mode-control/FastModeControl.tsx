@@ -1,25 +1,30 @@
-import { MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
-import { FastModeSwitch } from '../../../provider/fast-mode-switch'
-import { useFastMode } from '../../../provider/use-fast-mode'
-import { FAST_MODE_SCOPE, useStyles } from './fast-mode-control.constants'
-import type { FastModeControlProps } from './fast-mode-control.types'
+import { Switch, useId } from '@fluentui/react-components'
+import type { OptionControlProps } from '../option-controls.types'
+import { useStyles } from './fast-mode-control.constants'
 
-/** The hub's one fast-mode switch, shown in the panel of each AI step, with the line that says it is not per step. */
-export function FastModeControl({ model }: FastModeControlProps) {
+/** The switch for the faster tier of the provider; its change saves the whole value of the option. */
+export function FastModeControl({ option, onSave }: OptionControlProps<'fastMode'>) {
   const styles = useStyles()
-  const fast = useFastMode(model)
-  if (!fast.state) return null
+  const labelId = useId('fast-mode-label')
+  const descriptionId = useId('fast-mode-description')
   return (
     <div className={styles.control}>
-      <FastModeSwitch state={fast.state} saving={fast.saving} onChange={(on) => void fast.toggle(on)} />
-      <Text as="p" className={styles.scope}>
-        {FAST_MODE_SCOPE}
-      </Text>
-      {fast.error && (
-        <MessageBar intent="error">
-          <MessageBarBody>{fast.error}</MessageBarBody>
-        </MessageBar>
-      )}
+      <div>
+        <div id={labelId} className={styles.label}>
+          {option.label}
+        </div>
+        <div id={descriptionId} className={styles.description}>
+          {option.description}
+        </div>
+      </div>
+      <Switch
+        className={styles.switch}
+        aria-labelledby={labelId}
+        aria-describedby={descriptionId}
+        checked={option.value}
+        disabled={!option.supported}
+        onChange={(_event, data) => onSave(data.checked)}
+      />
     </div>
   )
 }

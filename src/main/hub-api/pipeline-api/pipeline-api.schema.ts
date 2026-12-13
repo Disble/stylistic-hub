@@ -15,7 +15,16 @@ const KnownOptionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('text'),
     label: z.string(),
     maxLength: z.number().int(),
+    placeholder: z.string().optional(),
     value: z.string()
+  }),
+  z.object({
+    id: z.string(),
+    kind: z.literal('fastMode'),
+    label: z.string(),
+    description: z.string(),
+    value: z.boolean(),
+    supported: z.boolean()
   })
 ])
 
@@ -32,6 +41,8 @@ export const PipelineStepSchema = z.object({
   fixed: z.boolean(),
   usesModel: z.boolean(),
   title: z.string(),
+  /** A picture name the hub may not know (a newer server's); the card then draws a generic one. */
+  icon: z.string().optional(),
   summary: z.string(),
   description: z.string(),
   modelHint: z.string().optional(),

@@ -8,3 +8,13 @@ export interface StepCardProps {
   selected: boolean
   onSelect(id: string): void
 }
+
+/** The model line of a card: the model's name, or the reason there is none. */
+export interface ModelLine {
+  text: string
+  /** False when the step has no model to run with. */
+  known: boolean
+}
+
+/** The style classes of the icon tile, by tint. */
+export type TileTone = 'neutralTile' | 'blueTile' | 'warmTile'

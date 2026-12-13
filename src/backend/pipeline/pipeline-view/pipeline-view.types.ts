@@ -1,4 +1,4 @@
-import type { OptionDescriptor, PipelineGroup } from '../pipeline-catalog'
+import type { FastModeOption, OptionDescriptor, PipelineGroup, StepIcon } from '../pipeline-catalog'
 
 /** The model a step is given to resolve: its own choice and the one it would really run with. */
 export interface ModelResolution {
@@ -19,10 +19,15 @@ interface OptionValues {
   toggles: Record<string, boolean>
   model: string | null
   text: string
+  fastMode: boolean
 }
 
 /** An option with the value its kind holds. */
-type WithValue<O> = O extends OptionDescriptor ? O & { value: OptionValues[O['kind']] } : never
+type WithValue<O> = O extends FastModeOption
+  ? O & { value: boolean; supported: boolean }
+  : O extends OptionDescriptor
+    ? O & { value: OptionValues[O['kind']] }
+    : never
 
 /** One option of a step with its current value. */
 export type OptionView = WithValue<OptionDescriptor>
@@ -35,6 +40,7 @@ export interface StepView {
   fixed: boolean
   usesModel: boolean
   title: string
+  icon?: StepIcon
   summary: string
   description: string
   modelHint?: string
@@ -60,6 +66,8 @@ export interface PipelineViewInput {
   /** The correction instructions, which live in the preferences and not with the step's options. */
   instructions: string | null
   fastMode: boolean
+  /** Whether the model chosen on the Provider screen has a faster tier, so the switch can do something. */
+  fastSupported: boolean
   /** Which model a step has chosen and which it would run with. */
   resolveModel(stepId: string): ModelResolution
 }

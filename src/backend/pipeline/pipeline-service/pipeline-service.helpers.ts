@@ -1,4 +1,4 @@
-import type { StepDescriptor } from '../pipeline-catalog'
+import type { OptionKind, StepDescriptor } from '../pipeline-catalog'
 import { MODEL_OPTION } from '../pipeline-catalog'
 import { optionSchema } from '../pipeline-options'
 import type { ModelResolution } from '../pipeline-view'
@@ -8,6 +8,11 @@ import type { PipelineServiceDeps } from './pipeline-service.types'
 export function savedModel(values: Record<string, Record<string, unknown>>, step: string): string | null {
   const parsed = optionSchema(MODEL_OPTION).safeParse(values[step]?.[MODEL_OPTION.id])
   return parsed.success ? (parsed.data as string | null) : null
+}
+
+/** The kind of an option of the catalog, or nothing when the step or option is not there. */
+export function optionKind(catalog: StepDescriptor[], step: string, option: string): OptionKind | undefined {
+  return catalog.find((s) => s.id === step)?.options.find((o) => o.id === option)?.kind
 }
 
 /** Which model each step that uses a model has chosen and would really run with, resolved together. */

@@ -76,6 +76,38 @@ describe('pipeline api', () => {
     await expect(api.get()).resolves.toMatchObject({ steps: [{ group: 'export' }] })
   })
 
+  it('keeps the icon of a step, a name it does not know included, and reads a step without one', async () => {
+    const steps = [
+      { ...STEP, id: 'a', icon: 'sparkle' },
+      { ...STEP, id: 'b', icon: 'rocket' },
+      { ...STEP, id: 'c' }
+    ]
+    const { api } = await setup(() => ({ status: 200, body: { ...VIEW, steps } }))
+
+    const view = await api.get()
+
+    expect(view?.steps.map((step) => step.icon)).toEqual(['sparkle', 'rocket', undefined])
+  })
+
+  it('reads the fast-mode switch and the placeholder of a text option', async () => {
+    const options = [
+      {
+        id: 'fast-mode',
+        kind: 'fastMode',
+        label: 'Fast mode',
+        description: 'Sooner.',
+        value: true,
+        supported: false
+      },
+      { id: 'note', kind: 'text', label: 'Note', maxLength: 5, placeholder: 'Example', value: '' }
+    ]
+    const { api } = await setup(() => ({ status: 200, body: { ...VIEW, steps: [{ ...STEP, options }] } }))
+
+    const view = await api.get()
+
+    expect(view?.steps[0]?.options).toEqual(options)
+  })
+
   it('rejects an answer that is not a pipeline', async () => {
     const { api } = await setup(() => ({ status: 200, body: { steps: 'none' } }))
 

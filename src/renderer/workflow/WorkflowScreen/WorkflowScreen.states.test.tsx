@@ -68,48 +68,56 @@ describe('names it cannot find', () => {
 })
 
 describe('fast mode', () => {
-  it('offers the switch on a step that uses a model, and not on a fixed one', async () => {
-    show(pipeline())
+  /** A step whose option list has the fast-mode switch, as the server describes the Style review step. */
+  const fastStep = (value: boolean, supported = true) =>
+    aiStep('review', 'analysis', 40, {
+      options: [
+        { id: 'model', kind: 'model', label: 'Model', value: null },
+        {
+          id: 'fast-mode',
+          kind: 'fastMode',
+          label: 'Fast mode',
+          description: 'Answers sooner.',
+          value,
+          supported
+        }
+      ]
+    })
+
+  it('offers the switch on a step that has the option, described, and on no other', async () => {
+    show(pipeline(fastStep(false)))
     await screen.findByRole('list', { name: 'Workflow steps, in order' })
 
+    expect(screen.queryByRole('switch', { name: 'Fast mode' })).toBeNull()
     fireEvent.click(card('review'))
-    expect(await screen.findByRole('switch', { name: 'Fast mode' })).toBeTruthy()
-    expect(screen.getByText('Applies to every step whose model supports it.')).toBeTruthy()
+    const fast = await screen.findByRole('switch', { name: 'Fast mode' })
+    expect(fast.getAttribute('aria-describedby')).toBeTruthy()
+    expect(screen.getByText('Answers sooner.')).toBeTruthy()
 
     fireEvent.click(card('input'))
     expect(screen.queryByRole('switch', { name: 'Fast mode' })).toBeNull()
   })
 
-  it('turns fast mode on and off from the panel', async () => {
-    const setFastMode = vi.fn(async (enabled: boolean) => ({
-      enabled,
-      supported: true,
-      model: 'openai/gpt-5'
-    }))
-    show(pipeline(), {}, vi.fn(), { setFastMode })
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
-    fireEvent.click(card('review'))
-    const fast = (await screen.findByRole('switch', { name: 'Fast mode' })) as HTMLInputElement
-
-    fireEvent.click(fast)
-    await waitFor(() => expect(setFastMode).toHaveBeenLastCalledWith(true))
-    await waitFor(() => expect(fast.checked).toBe(true))
-    fireEvent.click(fast)
-
-    await waitFor(() => expect(setFastMode).toHaveBeenLastCalledWith(false))
-  })
-
-  it('shows why fast mode could not be saved', async () => {
-    const setFastMode = vi.fn(async () => {
-      throw new Error('The provider refused fast mode.')
-    })
-    show(pipeline(), {}, vi.fn(), { setFastMode })
+  it('saves the whole value of the option when the switch changes', async () => {
+    const setOption = vi.fn(async () => fastStep(true))
+    show(pipeline(fastStep(false)), { setOption })
     await screen.findByRole('list', { name: 'Workflow steps, in order' })
     fireEvent.click(card('review'))
 
     fireEvent.click(await screen.findByRole('switch', { name: 'Fast mode' }))
 
-    expect(await screen.findByText('The provider refused fast mode.')).toBeTruthy()
+    await waitFor(() => expect(setOption).toHaveBeenCalledWith('review', 'fast-mode', true))
+  })
+
+  it('shows the switch on when it is on, and disables it when the model has no faster tier', async () => {
+    show(pipeline(fastStep(true, false)))
+    await screen.findByRole('list', { name: 'Workflow steps, in order' })
+    fireEvent.click(card('review'))
+
+    const fast = (await screen.findByRole('switch', { name: 'Fast mode' })) as HTMLInputElement
+
+    expect(fast.checked).toBe(true)
+    expect(fast.disabled).toBe(true)
   })
 })
 

@@ -10,12 +10,13 @@ export function TextControl({ option, onSave }: OptionControlProps<'text'>) {
   const [draft, setDraft] = useState(option.value)
   return (
     <div className={styles.control}>
-      <Field label={option.label}>
+      <Field label={{ children: option.label, weight: 'semibold' }}>
         <Textarea
           value={draft}
           maxLength={option.maxLength}
           resize="vertical"
-          rows={6}
+          rows={4}
+          {...(option.placeholder ? { placeholder: option.placeholder } : {})}
           onChange={(_event, data) => setDraft(data.value)}
           onBlur={() => draft !== option.value && onSave(draft)}
         />

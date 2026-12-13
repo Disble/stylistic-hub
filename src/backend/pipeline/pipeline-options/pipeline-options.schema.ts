@@ -17,5 +17,6 @@ export const OPTION_SCHEMAS: { [K in OptionKind]: (option: OptionOf<K>) => Optio
       .refine((toggles) => Object.keys(toggles).every((id) => known.has(id)), 'Unknown group of checks.')
   },
   model: () => z.string().regex(MODEL_REFERENCE, 'Expected provider/id.').nullable(),
-  text: (option) => z.string().max(option.maxLength)
+  text: (option) => z.string().max(option.maxLength),
+  fastMode: () => z.boolean()
 }

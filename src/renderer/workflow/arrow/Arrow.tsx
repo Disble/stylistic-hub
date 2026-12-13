@@ -1,4 +1,4 @@
-import { tokens } from '@fluentui/react-components'
+import { ARROW_COLOR } from './arrow.constants'
 import type { ArrowProps } from './arrow.types'
 
 /** A thin arrow that says "then": decorative, since the list order already says it to assistive technology. */
@@ -13,7 +13,7 @@ export function Arrow({ direction = 'right', className }: ArrowProps) {
       height={down ? 36 : 12}
       viewBox={down ? '0 0 12 36' : '0 0 28 12'}
       fill="none"
-      stroke={tokens.colorNeutralStroke1}
+      stroke={ARROW_COLOR}
       strokeWidth="1.5"
     >
       {down ? (

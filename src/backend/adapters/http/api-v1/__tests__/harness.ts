@@ -193,7 +193,8 @@ export function useApiV1() {
       settings: new SqliteStepSettingsRepository(db),
       preferences,
       effectiveModel: async (chosen) =>
-        chosen && offered.includes(chosen) ? chosen : model ? `${model.provider}/${model.id}` : null
+        chosen && offered.includes(chosen) ? chosen : model ? `${model.provider}/${model.id}` : null,
+      fastSupported: async () => fast.supported
     })
     const api = apiV1({
       serverVersion: '0.0.1',

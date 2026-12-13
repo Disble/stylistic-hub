@@ -6,27 +6,27 @@ import { PIPELINE_STEP, PIPELINE_STEPS } from './pipeline-catalog.constants'
 const COPY = {
   manuscript: {
     title: 'Your manuscript',
-    summary: 'The text you send from Word.',
+    summary: 'Arrives from Word and is read in sections.',
     description:
       'When you press Analyze in Word, the add-in sends the text here. Long chapters are read in sections of about 12,000 characters, so nothing gets skipped and sections can be reviewed at the same time.'
   },
   instructions: {
     title: 'Your instructions',
-    summary: 'What you always want, in your own words.',
+    summary: 'A first pass that follows what you asked for.',
     description:
       'A first AI pass that applies what you always want, in your own words, one per line. With no instructions, this step has nothing to do.',
     modelHint: 'A short task: a smaller model usually does it well.'
   },
   correction: {
     title: 'Style review',
-    summary: 'The main step: suggestions that keep your voice.',
+    summary: 'Reads with your style profile and suggests changes.',
     description:
       "The main step. An AI reads each section with this document's style profile and suggests corrections that keep your voice. Most of your subscription is used here.",
     modelHint: 'The step that matters most. Give it your best model.'
   },
   suggestions: {
     title: 'Suggestions in Word',
-    summary: 'Track changes with a comment that explains why.',
+    summary: 'Track changes and comments you accept or reject.',
     description:
       'Each suggestion arrives as a track change with a comment that explains why. Only changes Word can place cleanly reach you; overlapping ones are merged or left out.'
   },
@@ -105,6 +105,18 @@ describe('PIPELINE_STEPS', () => {
     }
   })
 
+  it('gives every step the icon its card shows, named after what it is and never after its id', () => {
+    expect(Object.fromEntries(PIPELINE_STEPS.map((step) => [step.id, step.icon]))).toEqual({
+      manuscript: 'document',
+      instructions: 'instructions',
+      correction: 'sparkle',
+      suggestions: 'comment',
+      feedback: 'feedback',
+      'profile-update': 'person',
+      'profile-chat': 'assist'
+    })
+  })
+
   it('declares a model option on every step that uses a model, once, and on no other', () => {
     for (const step of PIPELINE_STEPS) {
       const models = step.options.filter((option) => option.kind === 'model')
@@ -126,7 +138,7 @@ describe('PIPELINE_STEPS', () => {
     ).toEqual({
       manuscript: [],
       instructions: ['instructions', 'model'],
-      correction: ['model'],
+      correction: ['model', 'fast-mode'],
       suggestions: [],
       feedback: ['model'],
       'profile-update': ['model'],
@@ -134,11 +146,22 @@ describe('PIPELINE_STEPS', () => {
     })
   })
 
+  it('gives the correction step the fast-mode switch, worded as the mockup words it', () => {
+    expect(stepById('correction')?.options).toContainEqual({
+      id: 'fast-mode',
+      kind: 'fastMode',
+      label: 'Fast mode',
+      description:
+        'Answers sooner; may use more of your subscription. Applies to every step whose model supports it.'
+    })
+  })
+
   it('gives the instructions step one text option capped like the stored preference', () => {
     expect(stepById('instructions')?.options).toContainEqual({
       id: 'instructions',
       kind: 'text',
-      label: 'Instructions, one per line',
+      label: 'Instructions for every analysis',
+      placeholder: 'Example: Keep my dialogue punctuation as it is.',
       maxLength: 4000
     })
   })

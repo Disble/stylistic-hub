@@ -1,4 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import { STEP_ICONS } from '../../../pipeline/pipeline-catalog'
 import { problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
 import { json } from './api-v1.helpers'
@@ -24,7 +25,16 @@ const OptionSchema = z
       kind: z.literal('text'),
       label: z.string(),
       maxLength: z.number().int(),
+      placeholder: z.string().optional(),
       value: z.string()
+    }),
+    z.object({
+      id: z.string(),
+      kind: z.literal('fastMode'),
+      label: z.string(),
+      description: z.string(),
+      value: z.boolean(),
+      supported: z.boolean()
     })
   ])
   .openapi('PipelineOption')
@@ -38,6 +48,7 @@ const PipelineStepSchema = z
     fixed: z.boolean(),
     usesModel: z.boolean(),
     title: z.string(),
+    icon: z.enum(STEP_ICONS).optional(),
     summary: z.string(),
     description: z.string(),
     modelHint: z.string().optional(),

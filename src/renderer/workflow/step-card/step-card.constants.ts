@@ -15,26 +15,26 @@ export const NEEDS_SIGN_IN = 'Needs sign-in'
 /** A card's width, which the canvas also uses to put an arrow under the middle of a card. */
 export const CARD_WIDTH = '160px'
 
-/** Griffel classes from the Stylistic theme tokens. */
+/** Griffel classes: the sizes, colors and spacing of the approved mockup's `.card`. */
 export const useStyles = makeStyles({
   card: {
     boxSizing: 'border-box',
     width: CARD_WIDTH,
-    minHeight: '132px',
-    height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
     gap: '8px',
     padding: '14px',
     textAlign: 'left',
     cursor: 'pointer',
     font: 'inherit',
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
     color: tokens.colorNeutralForeground1,
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusLarge,
-    ':hover': { border: `1px solid ${tokens.colorNeutralStroke1Hover}` },
+    borderRadius: '8px',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)',
     // The focus ring is a dark outline; the selection ring below is a brand box shadow, so the two differ.
     ':focus-visible': {
       outline: `2px solid ${tokens.colorStrokeFocus2}`,
@@ -42,23 +42,41 @@ export const useStyles = makeStyles({
     }
   },
   fixed: { backgroundColor: tokens.colorNeutralBackground2 },
-  selected: {
-    border: `1px solid ${tokens.colorBrandStroke1}`,
-    boxShadow: `0 0 0 2px ${tokens.colorBrandStroke1}`
+  selected: { boxShadow: `0 0 0 2px ${tokens.colorBrandStroke1}` },
+  top: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
+  tile: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '8px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  title: { fontWeight: tokens.fontWeightSemibold, lineHeight: tokens.lineHeightBase300 },
+  neutralTile: { backgroundColor: tokens.colorNeutralStroke3, color: tokens.colorNeutralForeground2 },
+  blueTile: { backgroundColor: '#ebf3fc', color: tokens.colorBrandForeground1 },
+  warmTile: { backgroundColor: '#fbeedd', color: '#8a4b08' },
+  badge: {
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    padding: '2px 8px',
+    borderRadius: '10px',
+    backgroundColor: '#fdf6f3',
+    color: '#8a3707'
+  },
+  title: { fontWeight: tokens.fontWeightSemibold, lineHeight: '18px' },
   text: {
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,
     color: tokens.colorNeutralForeground2
   },
+  model: { fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
+  noModel: { color: '#8a3707' },
   footer: {
     marginTop: 'auto',
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '4px',
-    fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2
+    fontSize: tokens.fontSizeBase200
   },
-  adjust: { fontWeight: tokens.fontWeightSemibold, color: tokens.colorBrandForeground1 }
+  handled: { gap: '4px', color: tokens.colorNeutralForeground2 },
+  adjust: { gap: '2px', fontWeight: tokens.fontWeightSemibold, color: tokens.colorBrandForeground1 }
 })

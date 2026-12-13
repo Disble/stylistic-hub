@@ -1,4 +1,4 @@
-import { Button, Text } from '@fluentui/react-components'
+import { Link } from '@fluentui/react-components'
 import { useStyles } from './models-summary.constants'
 import { summaryCopy } from './models-summary.helpers'
 import type { ModelsSummaryProps } from './models-summary.types'
@@ -9,13 +9,11 @@ export function ModelsSummary({ names, onOpenProvider }: ModelsSummaryProps) {
   const { title, text, action } = summaryCopy(names)
   return (
     <section aria-label="AI models" className={styles.summary}>
-      <Text weight="semibold">{title}</Text>
-      <Text size={200} className={styles.text}>
-        {text}
-      </Text>
-      <Button size="small" onClick={onOpenProvider}>
+      <span className={styles.title}>{title}</span>
+      <span className={styles.text}>{text}</span>
+      <Link as="button" className={styles.action} onClick={onOpenProvider}>
         {action}
-      </Button>
+      </Link>
     </section>
   )
 }

@@ -227,7 +227,24 @@ export type PipelineOption =
       value: Record<string, boolean>
     }
   | { id: string; kind: 'model'; label: string; value: string | null }
-  | { id: string; kind: 'text'; label: string; maxLength: number; value: string }
+  | {
+      id: string
+      kind: 'text'
+      label: string
+      maxLength: number
+      /** An example shown while the text is empty. */
+      placeholder?: string | undefined
+      value: string
+    }
+  | {
+      id: string
+      kind: 'fastMode'
+      label: string
+      description: string
+      value: boolean
+      /** False when the chosen model has no faster tier, so the switch changes nothing. */
+      supported: boolean
+    }
   | { id: string; kind: 'unknown'; label: string }
 
 /** The model of a step: its own choice, what it runs with now, and whether the choice is not honored. */
@@ -248,6 +265,8 @@ export interface PipelineStep {
   fixed: boolean
   usesModel: boolean
   title: string
+  /** The name of the picture on the step's card; the hub draws a generic one for a name it does not know. */
+  icon?: string | undefined
   summary: string
   description: string
   modelHint?: string | undefined

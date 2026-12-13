@@ -4,7 +4,9 @@ import { optionDefault, optionSchema } from '../pipeline-options'
 import type { OptionView, PipelineViewInput, StepView } from './pipeline-view.types'
 
 /** The current value of an option: the stored one when it still fits the option, else its default. */
-function currentValue(stepId: string, option: OptionDescriptor, { values, instructions }: PipelineViewInput) {
+function currentValue(stepId: string, option: OptionDescriptor, input: PipelineViewInput) {
+  const { values, instructions } = input
+  if (option.kind === 'fastMode') return input.fastMode
   const stored =
     stepId === PIPELINE_STEP.instructions && option.id === INSTRUCTIONS_OPTION_ID
       ? (instructions ?? '')
@@ -20,7 +22,12 @@ export function stepView(step: StepDescriptor, input: PipelineViewInput): StepVi
     ...described,
     available: true,
     options: options.map(
-      (option): OptionView => ({ ...option, value: currentValue(step.id, option, input) }) as OptionView
+      (option): OptionView =>
+        ({
+          ...option,
+          value: currentValue(step.id, option, input),
+          ...(option.kind === 'fastMode' && { supported: input.fastSupported })
+        }) as OptionView
     )
   }
   if (!step.usesModel) return view

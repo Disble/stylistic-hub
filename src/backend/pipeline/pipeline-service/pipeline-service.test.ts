@@ -29,7 +29,8 @@ function preferencesFake(instructions: string | null = null, fastMode = false) {
   return {
     getCorrectionInstructions: () => stored,
     setCorrectionInstructions: vi.fn((value: string | null) => (stored = value?.trim() || null)),
-    getFastMode: () => fastMode
+    getFastMode: () => fastMode,
+    setFastMode: vi.fn((enabled: boolean) => (fastMode = enabled))
   }
 }
 
@@ -39,6 +40,7 @@ function setup(
     settings?: Record<string, Record<string, unknown>>
     instructions?: string | null
     fastMode?: boolean
+    fastSupported?: boolean
     offered?: string[]
     fallback?: string | null
     catalog?: StepDescriptor[]
@@ -51,7 +53,8 @@ function setup(
     {
       settings,
       preferences,
-      effectiveModel: async (chosen) => (chosen && offered.includes(chosen) ? chosen : fallback)
+      effectiveModel: async (chosen) => (chosen && offered.includes(chosen) ? chosen : fallback),
+      fastSupported: async () => options.fastSupported ?? true
     },
     options.catalog
   )
@@ -100,6 +103,51 @@ describe('createPipelineService', () => {
       const feedback = (await service.view()).steps.find((step) => step.id === 'feedback')
 
       expect(feedback?.model?.chosen).toBeNull()
+    })
+  })
+
+  describe('fast mode', () => {
+    it('reads the stored preference and whether the chosen model has a faster tier', async () => {
+      const { service } = setup({ fastMode: true, fastSupported: false })
+
+      const option = (await service.view()).steps
+        .find((step) => step.id === 'correction')
+        ?.options.find((o) => o.id === 'fast-mode')
+
+      expect(option).toMatchObject({ value: true, supported: false })
+    })
+
+    it('offers the switch when nothing says whether the model has a faster tier', async () => {
+      const service = createPipelineService({
+        settings: settingsFake(),
+        preferences: preferencesFake(),
+        effectiveModel: async () => 'openai/gpt-5'
+      })
+
+      const option = (await service.view()).steps
+        .find((step) => step.id === 'correction')
+        ?.options.find((o) => o.id === 'fast-mode')
+
+      expect(option).toMatchObject({ supported: true })
+    })
+
+    it('saves the switch into the same preference the preferences route writes, and answers the step', async () => {
+      const { service, preferences, settings } = setup()
+
+      const step = await service.setOption('correction', 'fast-mode', true)
+
+      expect(preferences.setFastMode).toHaveBeenCalledWith(true)
+      expect(settings.all()).toEqual({})
+      expect(step.options.find((o) => o.id === 'fast-mode')).toMatchObject({ value: true })
+    })
+
+    it('refuses a value that is not a boolean, and stores nothing', async () => {
+      const { service, preferences } = setup()
+
+      await expect(service.setOption('correction', 'fast-mode', 'yes')).rejects.toMatchObject({
+        code: 'invalid_value'
+      })
+      expect(preferences.setFastMode).not.toHaveBeenCalled()
     })
   })
 

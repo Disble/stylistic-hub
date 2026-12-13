@@ -7,7 +7,7 @@ import {
 } from '../pipeline-catalog'
 import { validateOptionWrite } from '../pipeline-options'
 import { buildPipelineView, type ModelResolution, type StepView } from '../pipeline-view'
-import { resolveModels, savedModel } from './pipeline-service.helpers'
+import { optionKind, resolveModels, savedModel } from './pipeline-service.helpers'
 import type { PipelineService, PipelineServiceDeps } from './pipeline-service.types'
 
 /**
@@ -16,7 +16,7 @@ import type { PipelineService, PipelineServiceDeps } from './pipeline-service.ty
  * settings. It checks each write against the catalog, so no step or option is named here.
  */
 export function createPipelineService(
-  { settings, preferences, effectiveModel }: PipelineServiceDeps,
+  { settings, preferences, effectiveModel, fastSupported }: PipelineServiceDeps,
   catalog: StepDescriptor[] = PIPELINE_STEPS
 ): PipelineService {
   /** The catalog with the values it holds now. */
@@ -28,6 +28,7 @@ export function createPipelineService(
         values,
         instructions: preferences.getCorrectionInstructions(),
         fastMode: preferences.getFastMode(),
+        fastSupported: fastSupported ? await fastSupported() : true,
         // The builder asks only for steps that use a model, and each of them was resolved above.
         resolveModel: (id) => resolved[id] as ModelResolution
       },
@@ -46,6 +47,8 @@ export function createPipelineService(
       }
       if (step === PIPELINE_STEP.instructions && option === INSTRUCTIONS_OPTION_ID) {
         preferences.setCorrectionInstructions(checked.value as string)
+      } else if (optionKind(catalog, step, option) === 'fastMode') {
+        preferences.setFastMode(checked.value as boolean)
       } else if (checked.value === null) {
         settings.delete(step, option)
       } else {

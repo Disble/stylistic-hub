@@ -44,9 +44,11 @@ describe('WorkflowScreen layout', () => {
   it('offers nothing to move, add, remove or turn off a step', async () => {
     show(pipeline())
 
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
-    expect(screen.queryByRole('switch')).toBeNull()
-    expect(screen.queryByRole('button', { name: /remove|add|turn off|zoom/i })).toBeNull()
+    const diagram = (await screen.findByRole('list', { name: 'Workflow steps, in order' })).closest(
+      'section'
+    )!
+    expect(within(diagram).queryByRole('switch')).toBeNull()
+    expect(within(diagram).queryByRole('button', { name: /remove|add|turn off|zoom/i })).toBeNull()
   })
 })
 
@@ -115,11 +117,50 @@ describe('StepCard', () => {
   })
 })
 
+describe('StepCard icon', () => {
+  it('draws the icon the server names for the step, and a generic one for a name it does not know', async () => {
+    show(
+      pipeline(
+        aiStep('review', 'analysis', 40, { icon: 'sparkle' }),
+        step('input', 'input', 10, { fixed: true, icon: 'rocket' }),
+        step('output', 'output', 50, { fixed: true })
+      )
+    )
+
+    const icon = async (id: string) =>
+      (await screen.findByRole('button', { name: new RegExp(`Title of ${id}`) }))
+        .querySelector('[data-icon]')
+        ?.getAttribute('data-icon')
+
+    expect(await icon('review')).toBe('sparkle')
+    expect(await icon('input')).toBe('generic')
+    expect(await icon('output')).toBe('generic')
+  })
+})
+
 describe('StepPanel', () => {
-  it('asks to pick a step until one is picked, then describes it', async () => {
+  it('opens on the first step that can be adjusted, in pipeline order, and describes it', async () => {
+    show(pipeline())
+
+    const panel = await screen.findByRole('complementary', { name: 'Step details' })
+
+    expect(within(panel).getByRole('heading', { name: 'Title of prefs' })).toBeTruthy()
+    expect(within(panel).getByText('Description of prefs')).toBeTruthy()
+    expect(card('prefs').getAttribute('aria-current')).toBe('true')
+    expect(screen.queryByText('Pick a step to see how it works.')).toBeNull()
+  })
+
+  it('opens on the first step in order when none can be adjusted', async () => {
+    show({ schemaVersion: 1, steps: [step('b', 'output', 20), step('a', 'input', 10)], fastMode: false })
+
+    const panel = await screen.findByRole('complementary', { name: 'Step details' })
+
+    expect(within(panel).getByRole('heading', { name: 'Title of a' })).toBeTruthy()
+  })
+
+  it('shows another step in the panel once its card is picked', async () => {
     show(pipeline())
     await screen.findByRole('list', { name: 'Workflow steps, in order' })
-    expect(screen.getByText('Pick a step to see how it works.')).toBeTruthy()
 
     fireEvent.click(card('review'))
 
@@ -208,9 +249,12 @@ describe('model control', () => {
     fireEvent.click(card('review'))
     const panel = screen.getByRole('complementary', { name: 'Step details' })
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Change for this step' }))
-    expect(within(panel).getByRole('button', { name: 'Done' })).toBeTruthy()
-    const box = within(panel).getByRole('combobox', { name: 'Model for this step' })
+    const change = within(panel).getByRole('button', { name: 'Change for this step' })
+    expect(change.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(change)
+    expect(within(panel).getByRole('button', { name: 'Done' }).getAttribute('aria-expanded')).toBe('true')
+    const box = within(panel).getByRole('combobox', { name: 'Model for this step only' })
+    expect(box.getAttribute('placeholder')).toBe('Search your models')
     expect(within(panel).getByText('Hint of review')).toBeTruthy()
     fireEvent.click(box)
     fireEvent.click(screen.getByRole('option', { name: 'Claude Sonnet' }))
@@ -276,6 +320,28 @@ describe('text control', () => {
     await waitFor(() =>
       expect(setOption).toHaveBeenCalledWith('prefs', 'instructions', 'Be brief\nNo adverbs\nShort sentences')
     )
+  })
+
+  it('shows the example of the text option while the field is empty', async () => {
+    const view = pipeline(
+      aiStep('prefs', 'analysis', 30, {
+        options: [
+          {
+            id: 'instructions',
+            kind: 'text',
+            label: 'Instructions',
+            maxLength: 50,
+            value: '',
+            placeholder: 'Example: Be brief.'
+          }
+        ]
+      })
+    )
+    show(view)
+
+    const field = await screen.findByRole('textbox', { name: 'Instructions' })
+
+    expect(field.getAttribute('placeholder')).toBe('Example: Be brief.')
   })
 
   it('counts the instructions as they are typed', async () => {

@@ -25,45 +25,35 @@ export const ON_REQUEST_CAPTION = 'Not part of an analysis. Only when you ask.'
 /** Names the connected row for assistive technology. */
 export const ROW_LABEL = 'Workflow steps, in order'
 
-/** Griffel classes from the Stylistic theme tokens. */
+/** Griffel classes: the dotted canvas fills its column and scrolls inside itself. */
 export const useStyles = makeStyles({
   canvas: {
     flex: '999 1 560px',
     minWidth: 0,
-    overflowX: 'auto',
+    overflow: 'auto',
     display: 'flex',
     flexDirection: 'column',
     gap: '16px',
     padding: '24px 28px 28px',
-    borderRadius: tokens.borderRadiusLarge,
     backgroundColor: tokens.colorNeutralBackground3,
     backgroundImage: `radial-gradient(${tokens.colorNeutralStroke1} 1px, transparent 1px)`,
     backgroundSize: '20px 20px'
   },
+  // The row and what hangs under it share one width, so the learning box ends under the last card.
+  flow: { display: 'flex', flexDirection: 'column', gap: '16px', alignSelf: 'flex-start' },
   row: {
     listStyle: 'none',
     margin: 0,
     padding: 0,
     display: 'flex',
-    alignItems: 'stretch',
-    alignSelf: 'flex-start'
+    alignItems: 'stretch'
   },
   rowItem: { display: 'flex', alignItems: 'center' },
   arrow: { flex: '0 0 28px' },
-  below: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '24px' },
-  // The row and the learning box share their right edge, so the arrow down leaves the row's last card.
-  flow: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', alignSelf: 'flex-start' },
-  source: { display: 'flex', flexDirection: 'column', alignSelf: 'stretch' },
-  spacer: { flex: '1 1 0' },
-  // The dashed line from the bottom of the last card to the bottom of the row, under the card's middle.
-  tail: {
-    flex: '1 1 0',
-    alignSelf: 'flex-end',
-    width: CARD_WIDTH,
-    display: 'flex',
-    justifyContent: 'center'
-  },
-  tailLine: { borderLeft: `1.5px dashed ${tokens.colorNeutralStroke1}` },
-  learning: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' },
-  landing: { width: CARD_WIDTH, display: 'flex', justifyContent: 'center' }
+  // On request on the left, learning on the right, their bottoms level.
+  lower: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '24px' },
+  learning: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginLeft: 'auto' },
+  // The dashed arrow leaves the middle of the last card of the row.
+  landing: { width: CARD_WIDTH, display: 'flex', justifyContent: 'center' },
+  below: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '24px' }
 })
