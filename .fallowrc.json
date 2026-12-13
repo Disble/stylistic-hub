@@ -4,8 +4,6 @@
   // Dev scripts run by package.json belong to no hexagonal zone, the hub's and the workspace packages' alike.
   "ignorePatterns": [".dharness/**", "research_notes/**", "reports/**", "scripts/**", "packages/*/scripts/**"],
   "ignoreDependencies": [
-    // The backend's stylistic-lint adapter (odd/tasks/static-checks.md, T4) is its first importer; drop this then.
-    "stylistic-lint",
     // Loaded by name by semantic-release: "preset": "conventionalcommits" in both .releaserc.json files.
     "conventional-changelog-conventionalcommits",
     // Pinned so bun hoists the major chalk@4 needs, not npm's bundled 10.x (odd/tasks/release.md, L8).

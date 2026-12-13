@@ -3,6 +3,7 @@ import type { AnalysisPass, AnalysisSection } from '../analysis'
 import { sectionOf } from '../analysis-progress'
 import { normalizeWorkflowOutput } from '../normalize'
 import { placeable } from '../placement'
+import { runStaticCheck } from '../static-findings'
 import { buildUpdateProfilePrompt, countProfileCorrectionPatternsWords } from '../profile-update'
 import { buildPrompt } from '../prompts/correct-text.prompt'
 import { DOCUMENT_PROFILE_AGENT_INSTRUCTIONS } from '../prompts/document-profile-agent.prompt'
@@ -24,7 +25,8 @@ import type {
 } from './analysis-workflow.types'
 
 /**
- * Corrects one part with stylistics-backend's prompts and steps: an optional pass guided by the
+ * Corrects one part with stylistics-backend's prompts and steps: the static checks, whose findings
+ * are only recorded for now, an optional pass guided by the
  * user's preferences, then the integrated correction. It reads the profile but never writes it;
  * the analysis updates the profile once, from every part.
  */
@@ -32,7 +34,8 @@ export function analyzePartWorkflow({
   llm,
   documents,
   analyses,
-  correctionInstructions
+  correctionInstructions,
+  staticChecks
 }: AnalysisWorkflowDeps): WorkflowBody {
   /**
    * One correction call of the stylistic agent: deterministic, normalized output. The part's live
@@ -71,6 +74,10 @@ export function analyzePartWorkflow({
       'load-profile',
       async () => documents.resolve({ documentKey: input.documentId }).profileMarkdown
     )
+    // A run persisted before this step existed has no stored result under this name, so the step runs
+    // and records on replay; nothing else reads it yet, and the steps after it keep their stored outputs.
+    await step.run('static-check', async () => runStaticCheck(input.text, staticChecks))
+
     const request: StylisticWorkflowInput = {
       text: input.text,
       documentUuid: input.documentId,

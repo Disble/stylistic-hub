@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { languageToolAccess, readLaunchOptions } from './start-backend.helpers'
+import { createStaticChecks, languageToolAccess, readLaunchOptions } from './start-backend.helpers'
 
 /** The arguments the main process forks the backend with. */
 const ARGS = ['--certs=c', '--db=d', '--pi=p', '--port=41730']
@@ -47,5 +47,18 @@ describe('languageToolAccess', () => {
 
     expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'languagetool-wanted' })
     Reflect.deleteProperty(process, 'parentPort')
+  })
+})
+
+describe('createStaticChecks', () => {
+  it('switches the echoes off and checks without LanguageTool when the hub gave no address', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const checks = createStaticChecks({ url: undefined, request: () => undefined })
+
+    expect(await checks.groups()).toEqual({ echoes: false })
+    expect(await checks.languageTool.check('Hola.')).toEqual([])
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('languagetool: no address'))
+    expect(await checks.echoes.check('Hola.')).toEqual([])
+    warn.mockRestore()
   })
 })

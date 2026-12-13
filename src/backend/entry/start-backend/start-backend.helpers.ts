@@ -6,6 +6,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ApplyFailureMessage, LanguageToolWantedMessage } from '../../../shared/backend-messages'
 import { SERVER_VERSION } from '../../../shared/versions'
 import { createAnalysisService } from '../../analysis/analysis-service'
+import type { StaticChecks } from '../../analysis/static-findings'
 import {
   ANALYSIS_WORKFLOW,
   analysisWorkflow,
@@ -14,6 +15,8 @@ import {
   PROFILE_WORKFLOW,
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
+import { createLanguageToolChecker } from '../../adapters/languagetool'
+import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { createHttpApp } from '../../adapters/http/app'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
@@ -116,6 +119,22 @@ export function languageToolAccess(options: LaunchOptions): LanguageToolAccess {
   }
 }
 
+/**
+ * The checks of the `static-check` step, built once per backend process. The echoes are off until the
+ * Quick checks switch exists (odd/tasks/static-checks.md S11, workflow-canvas T7).
+ */
+export function createStaticChecks(languageTool: LanguageToolAccess): StaticChecks {
+  return {
+    languageTool: createLanguageToolChecker({
+      access: languageTool,
+      fetch,
+      log: (line) => console.warn(`backend: ${line}`)
+    }),
+    echoes: createEchoChecker(),
+    groups: async () => ({ echoes: false })
+  }
+}
+
 /** The hub's repositories over one database, and the profile updater that serializes profile writes. */
 export function createRepositories(db: DatabaseSync) {
   const documents = new SqliteDocumentRepository(db)
@@ -142,8 +161,7 @@ export function createWorkflowRuntime(
     analyses,
     profile,
     correctionInstructions: async () => preferences.getCorrectionInstructions() ?? undefined,
-    // Not read yet: the static-check step takes it (odd/tasks/static-checks.md T11).
-    languageTool
+    staticChecks: createStaticChecks(languageTool)
   }
   const feedbackDeps = { llm, analyses, feedback, profile }
   return createOpenWorkflowEngine({
