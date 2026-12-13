@@ -302,6 +302,17 @@ describe('SqliteAnalysisRepository', () => {
     db.close()
   })
 
+  it('takes the profile outcome of an analysis the hub stopped, when its run resumes', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.fail('a1', 'The hub stopped')
+
+    analyses.setProfile('a1', 'updated')
+
+    expect(analyses.get('a1')).toMatchObject({ status: 'failed', profile: 'updated' })
+    db.close()
+  })
+
   it('never takes the profile outcome once the analysis is canceled', () => {
     const { db, analyses } = open()
     analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
