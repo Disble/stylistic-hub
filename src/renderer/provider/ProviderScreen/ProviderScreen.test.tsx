@@ -87,6 +87,15 @@ const FAST_SUPPORTED = 'Turning it on makes answers faster, but the provider cha
 /** The line under the switch for a model without a fast tier. */
 const FAST_UNSUPPORTED = 'The current model has no fast mode.'
 
+/** The model combobox. */
+const modelBox = () => screen.getByRole('combobox', { name: 'Model for corrections' }) as HTMLInputElement
+
+/** Opens the model list and picks a model by its name. */
+function chooseModel(name: string) {
+  fireEvent.click(modelBox())
+  fireEvent.click(screen.getByRole('option', { name }))
+}
+
 /** Renders the screen and waits for its first load. */
 async function renderScreen() {
   render(<ProviderScreen />)
@@ -127,10 +136,9 @@ describe('ProviderScreen', () => {
 
   it('shows the chosen model and stores a new choice', async () => {
     await renderScreen()
-    const select = screen.getByLabelText('Model for corrections') as HTMLSelectElement
-    await waitFor(() => expect(select.value).toBe('anthropic/claude-a'))
+    await waitFor(() => expect(modelBox().value).toBe('Claude A'))
 
-    fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
+    chooseModel('Claude B')
 
     await waitFor(() => expect(api.setModel).toHaveBeenCalledWith('anthropic', 'claude-b'))
   })
@@ -334,10 +342,9 @@ describe('ProviderScreen', () => {
       throw new Error('Model anthropic/claude-b is not available')
     })
     await renderScreen()
-    const select = screen.getByLabelText('Model for corrections')
-    await waitFor(() => expect((select as HTMLSelectElement).value).toBe('anthropic/claude-a'))
+    await waitFor(() => expect(modelBox().value).toBe('Claude A'))
 
-    fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
+    chooseModel('Claude B')
 
     expect(await screen.findByText('Model anthropic/claude-b is not available')).toBeTruthy()
   })
@@ -395,9 +402,7 @@ describe('ProviderScreen', () => {
     await screen.findByText(FAST_SUPPORTED)
     fastMode = { enabled: false, supported: false, model: 'anthropic/claude-b' }
 
-    fireEvent.change(screen.getByLabelText('Model for corrections'), {
-      target: { value: 'anthropic/claude-b' }
-    })
+    chooseModel('Claude B')
 
     expect(await screen.findByText(FAST_UNSUPPORTED)).toBeTruthy()
   })
