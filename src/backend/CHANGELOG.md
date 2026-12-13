@@ -1,5 +1,20 @@
 # Local server changelog
 
+## [server-v1.4.0](https://github.com/Disble/stylistic-hub/compare/server-v1.3.0...server-v1.4.0) (2026-12-13)
+
+### Features
+
+* **analysis:** carry the conventions a text keeps into the profile update ([d55e608](https://github.com/Disble/stylistic-hub/commit/d55e608a4fc9acb3ad952a889d0751d6f48331cf))
+* **analysis:** restore the Bustos corrector and stop it inventing norms ([97a1888](https://github.com/Disble/stylistic-hub/commit/97a18883b4f42f791357f296d99f197aff8966b4))
+* **hub:** show what Pi is doing, send it images and render its Markdown ([e302fb9](https://github.com/Disble/stylistic-hub/commit/e302fb979690c30f5182f0daf6dab6703a20e4da))
+* **prompts:** keep a text consistent with the conventions its profile learns ([e9759c5](https://github.com/Disble/stylistic-hub/commit/e9759c51d271e52c7da3dd6bb3505deeb3aa348b))
+* **server:** ask providers for their fast tier when the user turns it on ([92da9db](https://github.com/Disble/stylistic-hub/commit/92da9db35c318e732b1430b34a208f302b16e16b))
+
+### Bug Fixes
+
+* **analysis:** keep the corrector's examples within what the DPD states ([2cb4230](https://github.com/Disble/stylistic-hub/commit/2cb4230024d5bd99e29b86ba180ee7edaaa813a2))
+* **profile:** let the author's feedback correct a hallucinated live pattern ([e47ff2e](https://github.com/Disble/stylistic-hub/commit/e47ff2eaeadf063b1c2d8d93ef2df5d00b156867))
+
 ## [server-v1.4.0-beta.4](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0-beta.3...server-v1.4.0-beta.4) (2026-12-12)
 
 ### Features
