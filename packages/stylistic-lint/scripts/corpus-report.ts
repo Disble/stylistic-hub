@@ -1,5 +1,7 @@
 // Measures every rule against corpus/gold.jsonl: precision and recall per rule, and every miss.
-// `bun run corpus` (exit 1 when any case does not match exactly).
+// `bun run corpus` (exit 1 when any case does not match exactly). With STYLISTIC_PRIVATE_CORPUS naming
+// a file of the same format, that corpus is measured too: real manuscripts stay out of this public
+// repository (corpus/README.md).
 //
 // A case is one JSON object per line: { "text": "...", "expect": [{ "rule", "text", "replacement"? }] }.
 // Only the rules this package emits (`MEASURED_RULES`) are measured. Expectations of other rules
@@ -14,11 +16,9 @@ import { createLinter } from '../src/index.js'
 import { MEASURED_RULES } from './corpus-report/corpus-report.constants.js'
 import { parseCase } from './corpus-report/corpus-report.helpers.js'
 
-/** Runs the linter on every case of the gold corpus and prints precision and recall per rule. */
-export function corpusReport(): void {
-  const lines = readFileSync(new URL('../corpus/gold.jsonl', import.meta.url), 'utf8')
-    .split('\n')
-    .filter((l) => l.trim())
+/** Runs the linter on every case of one corpus and prints precision and recall per rule. */
+export function corpusReport(name: string, content: string): void {
+  const lines = content.split('\n').filter((l) => l.trim())
   const linter = createLinter()
   const stats = new Map<string, { tp: number; fp: number; fn: number }>()
   const stat = (rule: string) => {
@@ -61,7 +61,7 @@ export function corpusReport(): void {
   })
 
   const pct = (a: number, b: number) => (b === 0 ? '   —  ' : `${((100 * a) / b).toFixed(1).padStart(5)}%`)
-  console.log(`Gold corpus: ${lines.length} cases`)
+  console.log(`${name}: ${lines.length} cases`)
   console.log(
     `Skipped ${skipped} expectation(s) of rules this package no longer emits: they belong to rules now covered by LanguageTool.\n`
   )
@@ -77,4 +77,14 @@ export function corpusReport(): void {
   }
 }
 
-corpusReport()
+/** Measures the committed corpus, then the private one when STYLISTIC_PRIVATE_CORPUS names it. */
+export function corpusReports(): void {
+  corpusReport('corpus/gold.jsonl', readFileSync(new URL('../corpus/gold.jsonl', import.meta.url), 'utf8'))
+  const privateCorpus = process.env['STYLISTIC_PRIVATE_CORPUS']
+  if (privateCorpus) {
+    console.log('')
+    corpusReport(privateCorpus, readFileSync(privateCorpus, 'utf8'))
+  }
+}
+
+corpusReports()

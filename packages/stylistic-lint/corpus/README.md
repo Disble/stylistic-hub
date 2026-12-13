@@ -9,14 +9,22 @@
 
 - `expect` lists every finding the text must produce: the rule id, the exact flagged text, and the `replacement` when the rule gives one. A finding not listed counts as a false positive.
 - Clean sentences (`"expect": []`) matter as much as errors: they are what catches false positives.
-- Only real sentences, from real manuscripts. The 29 invented seed cases were replaced on 2026-12-13.
+- **Every sentence here is invented.** This repository is public, so the writer's manuscripts never enter it or its history (`odd/tasks/static-checks.md` L26).
 
-## Where the cases come from
+## The private corpus
 
-The writer's novel, two dated versions of the whole manuscript (the oldest and the newest), cut into paragraphs, and into sentences when a paragraph has more than 40 words:
+The real corpus, 575 cases from the writer's novel, lives outside the repository, in `stylistic-addon/.ignore/corpus/gold.jsonl` on the writer's machine (git-ignored there). Measure it with:
 
-- **Exhaustive:** every unit where a context rule, a style rule other than the echo, or a finding with a `replacement` fired when the corpus was built. Precision is measured where a rule fires, so these decide whether a rule stays.
-- **Random:** 450 more units of at least 4 words, the first ones in SHA-256 order of their text. They give the clean sentences and the real false-positive rate of spelling, names and echoes.
+```sh
+STYLISTIC_PRIVATE_CORPUS=../../../stylistic-addon/.ignore/corpus/gold.jsonl bun run corpus
+```
+
+It comes from two dated versions of the whole novel (the oldest and the newest), cut into paragraphs, and into sentences when a paragraph has more than 40 words:
+
+- **Exhaustive:** every unit where a context rule, a style rule other than the echo, or a finding with a `replacement` fired when the corpus was built.
+- **Random:** 450 more units of at least 4 words, the first ones in SHA-256 order of their text. They give the clean sentences and the real false-positive rate.
+
+It still holds the expectations of the retired spelling and context rules, as the reference for measuring LanguageTool. The LanguageTool precision measurement that chose the hub's allowlist is next to it, in `languagetool/`.
 
 ## How a finding is labelled
 

@@ -5,7 +5,7 @@ Deterministic Spanish style checks with exact UTF-16 offsets, and the gold corpu
 **Spelling and grammar come from LanguageTool**, a separate program the hub integrates (`odd/tasks/static-checks.md`, L17). This package is the style layer plus the gold corpus:
 
 - **Style:** lexical echoes by stem (in the style of word-smith's "Repeticiones") and -mente, -ción and -miento cacophonies. No dictionary and nothing to configure.
-- **Gold corpus:** `corpus/gold.jsonl`, 575 cases from the writer's novel. It still holds the expectations of the retired spelling and context rules, as the reference for measuring LanguageTool.
+- **Gold corpus:** `corpus/gold.jsonl`, 34 invented cases. The writer's real corpus (575 cases from the novel) stays out of this public repository and is measured with `STYLISTIC_PRIVATE_CORPUS` (`corpus/README.md`).
 
 ## Library
 
