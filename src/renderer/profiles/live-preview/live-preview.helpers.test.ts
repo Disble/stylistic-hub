@@ -1,4 +1,5 @@
 import { markdown } from '@codemirror/lang-markdown'
+import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { buildLiveDecorations } from './live-preview.helpers'
@@ -21,11 +22,14 @@ Un párrafo suelto.
 
 /** What the live view puts on each line: its classes and style, by 1-based line number, and the ranges it hides. */
 function decorate(selectionAt?: number, placeholderLine: number | null = null, text = TEXT) {
-  const state = EditorState.create({
+  const created = EditorState.create({
     doc: text,
     extensions: [markdown()],
     ...(selectionAt === undefined ? {} : { selection: { anchor: selectionAt } })
   })
+  // A new state parses for only 20 ms, so a cold or busy run can see half a tree: finish the parse first.
+  ensureSyntaxTree(created, created.doc.length, 5000)
+  const state = created.update({}).state
   const lines = new Map<number, { class: string; style: string }>()
   const hidden: [number, number][] = []
   const marks: string[] = []
