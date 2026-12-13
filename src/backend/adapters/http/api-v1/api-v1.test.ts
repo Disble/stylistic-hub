@@ -343,6 +343,81 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect((await send('PUT', '/preferences', { correctionInstructions: 'x', extra: true })).status).toBe(400)
   })
 
+  it('keeps the correction instructions routes as they were while fast mode changes', async () => {
+    const { send } = await setup()
+
+    await send('PUT', '/preferences/fast-mode', { enabled: true })
+    const saved = await send('PUT', '/preferences', { correctionInstructions: 'Respeta el voseo' })
+
+    expect(await saved.json()).toEqual({
+      correctionInstructions: 'Respeta el voseo',
+      correctionInstructionsMaxLength: 4000
+    })
+    expect(await (await send('GET', '/preferences')).json()).toEqual({
+      correctionInstructions: 'Respeta el voseo',
+      correctionInstructionsMaxLength: 4000
+    })
+    expect(await (await send('GET', '/preferences/fast-mode')).json()).toMatchObject({ enabled: true })
+  })
+
+  describe('fast mode', () => {
+    it('is off by default, with whether the chosen model has a faster tier and its name', async () => {
+      const { send } = await setup({ fast: { supported: true, model: 'openai-codex/gpt-6.1-sol' } })
+
+      const response = await send('GET', '/preferences/fast-mode')
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        enabled: false,
+        supported: true,
+        model: 'openai-codex/gpt-6.1-sol'
+      })
+    })
+
+    it('says no model when none is chosen', async () => {
+      const { send } = await setup({ fast: { supported: false, model: null } })
+
+      expect(await (await send('GET', '/preferences/fast-mode')).json()).toEqual({
+        enabled: false,
+        supported: false,
+        model: null
+      })
+    })
+
+    it('saves the switch and answers as the read does', async () => {
+      const { send } = await setup({ fast: { supported: true, model: 'anthropic/claude-opus-5-5' } })
+
+      const on = await send('PUT', '/preferences/fast-mode', { enabled: true })
+
+      expect(on.status).toBe(200)
+      expect(await on.json()).toEqual({
+        enabled: true,
+        supported: true,
+        model: 'anthropic/claude-opus-5-5'
+      })
+      expect(await (await send('GET', '/preferences/fast-mode')).json()).toMatchObject({ enabled: true })
+      expect(await (await send('PUT', '/preferences/fast-mode', { enabled: false })).json()).toMatchObject({
+        enabled: false
+      })
+      expect(await (await send('GET', '/preferences/fast-mode')).json()).toMatchObject({ enabled: false })
+    })
+
+    it.each([
+      ['an empty body', {}],
+      ['a switch that is not a boolean', { enabled: 'yes' }],
+      ['a null switch', { enabled: null }],
+      ['an unknown field', { enabled: true, extra: true }]
+    ])('refuses %s with a validation problem and keeps the switch', async (_, body) => {
+      const { send } = await setup()
+
+      const response = await send('PUT', '/preferences/fast-mode', body)
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'validation_failed' })
+      expect(await (await send('GET', '/preferences/fast-mode')).json()).toMatchObject({ enabled: false })
+    })
+  })
+
   it('refuses a body over the limit with a payload_too_large problem', async () => {
     const { send } = await setup()
 
@@ -376,11 +451,14 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/documents/{documentId}/analyses',
       '/documents/{documentId}/profile',
       '/documents/{documentId}/profile/proposal',
+      '/documents/{documentId}/profile/proposal/stream',
       '/documents/{documentId}/title',
       '/feedback',
       '/feedback/{feedbackId}',
       '/modules',
       '/preferences',
+      '/preferences/fast-mode',
+      '/profile/proposal/capabilities',
       '/status'
     ])
     for (const operations of Object.values(doc.paths)) {

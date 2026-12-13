@@ -1,6 +1,7 @@
-import { Button, mergeClasses, ToggleButton } from '@fluentui/react-components'
+import { Button, mergeClasses } from '@fluentui/react-components'
 import { Checkmark16Regular } from '@fluentui/react-icons'
 import { DocumentPicker } from '../document-picker'
+import { ViewSwitch } from '../view-switch'
 import { useStyles } from './workspace-header.constants'
 import type { WorkspaceHeaderProps } from './workspace-header.types'
 
@@ -21,14 +22,7 @@ export function WorkspaceHeader({
         <DocumentPicker {...picker} />
       </div>
       <div className={mergeClasses(styles.headerGroup, styles.actions)}>
-        <div role="group" aria-label="Editor view" className={styles.viewToggle}>
-          <ToggleButton size="small" checked={mode === 'live'} onClick={() => onModeChange('live')}>
-            Live
-          </ToggleButton>
-          <ToggleButton size="small" checked={mode === 'source'} onClick={() => onModeChange('source')}>
-            Source
-          </ToggleButton>
-        </div>
+        <ViewSwitch mode={mode} onChange={onModeChange} />
         {status.dirty && (
           <span className={mergeClasses(styles.status, styles.unsaved)}>
             <span aria-hidden className={styles.dot} />
@@ -41,9 +35,14 @@ export function WorkspaceHeader({
             Saved · used by the next analysis
           </span>
         )}
-        {status.dirty && <Button onClick={onRevert}>Revert</Button>}
+        {status.dirty && (
+          <Button className={styles.button} onClick={onRevert}>
+            Revert
+          </Button>
+        )}
         <Button
           appearance="primary"
+          className={mergeClasses(styles.button, !status.dirty && styles.idle)}
           disabled={!status.dirty || status.saving || status.merging}
           onClick={onSave}
         >

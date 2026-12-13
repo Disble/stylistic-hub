@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { HubBridge, ServerStatus } from '../../shared/bridge'
+import type {
+  HubBridge,
+  ProfileProposal,
+  ProposalProgress,
+  ServerStatus,
+  VoiceStatus
+} from '../../shared/bridge'
 import type { LoginEvent } from '../../shared/login/login'
+import { subscribe } from './bridge.helpers'
 
 /** Builds the renderer-facing API, which the preload exposes as `window.hub`. */
 export function createHubBridge(): HubBridge {
@@ -13,20 +20,19 @@ export function createHubBridge(): HubBridge {
       list: () => ipcRenderer.invoke('hub:provider:list'),
       listModels: () => ipcRenderer.invoke('hub:provider:list-models'),
       getModel: () => ipcRenderer.invoke('hub:provider:get-model'),
+      getRetiredModel: () => ipcRenderer.invoke('hub:provider:get-retired-model'),
       setModel: (provider, modelId) => ipcRenderer.invoke('hub:provider:set-model', provider, modelId),
       logout: (providerId) => ipcRenderer.invoke('hub:provider:logout', providerId),
       getLocal: () => ipcRenderer.invoke('hub:provider:get-local'),
       connectLocal: (baseUrl) => ipcRenderer.invoke('hub:provider:connect-local', baseUrl),
       disconnectLocal: () => ipcRenderer.invoke('hub:provider:disconnect-local'),
+      getFastMode: () => ipcRenderer.invoke('hub:provider:get-fast-mode'),
+      setFastMode: (enabled) => ipcRenderer.invoke('hub:provider:set-fast-mode', enabled),
       startLogin: (providerId, type) => ipcRenderer.invoke('hub:login:start', providerId, type),
       answerPrompt: (loginId, promptId, value) =>
         ipcRenderer.invoke('hub:login:answer', loginId, promptId, value),
       cancelLogin: (loginId) => ipcRenderer.invoke('hub:login:cancel', loginId),
-      onLoginEvent: (listener) => {
-        const handler = (_event: unknown, event: LoginEvent) => listener(event)
-        ipcRenderer.on('hub:login-event', handler)
-        return () => void ipcRenderer.removeListener('hub:login-event', handler)
-      }
+      onLoginEvent: (listener) => subscribe<LoginEvent>('hub:login-event', listener)
     },
     server: {
       status: () => ipcRenderer.invoke('hub:server:status'),
@@ -35,11 +41,7 @@ export function createHubBridge(): HubBridge {
       channels: () => ipcRenderer.invoke('hub:server:channels'),
       setChannel: (target, channel) => ipcRenderer.invoke('hub:server:set-channel', target, channel),
       exportDiagnostics: () => ipcRenderer.invoke('hub:server:export-diagnostics'),
-      onStatus: (listener) => {
-        const handler = (_event: unknown, status: ServerStatus) => listener(status)
-        ipcRenderer.on('hub:server-status', handler)
-        return () => void ipcRenderer.removeListener('hub:server-status', handler)
-      }
+      onStatus: (listener) => subscribe<ServerStatus>('hub:server-status', listener)
     },
     library: {
       list: () => ipcRenderer.invoke('hub:library:list'),
@@ -59,7 +61,29 @@ export function createHubBridge(): HubBridge {
       save: (id, markdown, expectedUpdatedAt) =>
         ipcRenderer.invoke('hub:profiles:save', id, markdown, expectedUpdatedAt),
       rename: (id, title) => ipcRenderer.invoke('hub:profiles:rename', id, title),
-      propose: (id, markdown, request) => ipcRenderer.invoke('hub:profiles:propose', id, markdown, request)
+      propose: (id, markdown, request, options) => {
+        if (!options) return ipcRenderer.invoke('hub:profiles:propose', id, markdown, request)
+        const { onProgress, images } = options
+        // Main tags each progress event with this id, so two proposals never hear each other's.
+        const requestId = crypto.randomUUID()
+        const stop = onProgress
+          ? subscribe<{ requestId: string; progress: ProposalProgress }>(
+              'hub:profiles:progress',
+              (event) => event.requestId === requestId && onProgress(event.progress)
+            )
+          : () => undefined
+        return ipcRenderer
+          .invoke('hub:profiles:propose', id, markdown, request, requestId, images)
+          .finally(stop) as Promise<ProfileProposal>
+      },
+      capabilities: () => ipcRenderer.invoke('hub:profiles:capabilities')
+    },
+    voice: {
+      status: () => ipcRenderer.invoke('hub:voice:status'),
+      download: () => ipcRenderer.invoke('hub:voice:download'),
+      cancelDownload: () => ipcRenderer.invoke('hub:voice:cancel-download'),
+      transcribe: (pcm) => ipcRenderer.invoke('hub:voice:transcribe', pcm),
+      onStatus: (listener) => subscribe<VoiceStatus>('hub:voice-status', listener)
     },
     word: {
       status: () => ipcRenderer.invoke('hub:word:status'),

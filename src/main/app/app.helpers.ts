@@ -1,6 +1,32 @@
 import { join } from 'node:path'
-import { BrowserWindow, shell } from 'electron'
+import { pathToFileURL } from 'node:url'
+import { BrowserWindow, shell, type WebContents } from 'electron'
 import { safeExternalUrl } from '../../shared/login/external-link'
+import { restrictPermissions } from '../voice'
+
+/**
+ * Keeps the hub window on its own page: a navigation to anywhere else (a link that was not opened in a new window)
+ * is stopped, and an http(s) address opens in the default browser instead. Reloading the page is not leaving it.
+ */
+export function keepInWindow(contents: Pick<WebContents, 'on'>, appUrl: string): void {
+  contents.on('will-navigate', (event, url) => {
+    if (!leavesApp(url, appUrl)) return
+    event.preventDefault()
+    const safe = safeExternalUrl(url)
+    if (safe) void shell.openExternal(safe)
+  })
+}
+
+/** Whether going to `url` leaves the page at `appUrl`; the same page with another hash or query stays. */
+export function leavesApp(url: string, appUrl: string): boolean {
+  try {
+    const target = new URL(url)
+    const app = new URL(appUrl)
+    return target.origin !== app.origin || target.pathname !== app.pathname
+  } catch {
+    return true
+  }
+}
 
 /** Opens the hub window with an isolated, sandboxed renderer. */
 export function createWindow(): BrowserWindow {
@@ -32,10 +58,17 @@ export function createWindow(): BrowserWindow {
   })
 
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+  const rendererFile = join(import.meta.dirname, '../renderer/index.html')
+  keepInWindow(window.webContents, devServerUrl ?? pathToFileURL(rendererFile).href)
+  // Only this page, in this window, may use the microphone, and for audio alone; see restrictPermissions.
+  restrictPermissions(window.webContents.session, {
+    contentsId: window.webContents.id,
+    url: devServerUrl ?? pathToFileURL(rendererFile).href
+  })
   if (devServerUrl) {
     void window.loadURL(devServerUrl)
   } else {
-    void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+    void window.loadFile(rendererFile)
   }
 
   return window

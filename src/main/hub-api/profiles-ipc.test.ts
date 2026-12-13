@@ -28,13 +28,15 @@ describe('registerProfilesIpc', () => {
       get: record('get'),
       save: record('save'),
       rename: record('rename'),
-      propose: record('propose')
+      propose: record('propose'),
+      capabilities: record('capabilities')
     } as unknown as HubBridge['profiles']
 
     registerProfilesIpc(api)
 
     const event = {}
     expect([...handlers.keys()].sort()).toEqual([
+      'hub:profiles:capabilities',
       'hub:profiles:get',
       'hub:profiles:list',
       'hub:profiles:propose',
@@ -46,12 +48,70 @@ describe('registerProfilesIpc', () => {
     await handlers.get('hub:profiles:save')?.(event, 'a', '# m', null)
     await handlers.get('hub:profiles:rename')?.(event, 'a', 'T')
     await handlers.get('hub:profiles:propose')?.(event, 'a', '# m', 'req')
+    await handlers.get('hub:profiles:capabilities')?.(event)
     expect(calls).toEqual([
       ['list'],
       ['get', 'a'],
       ['save', 'a', '# m', null],
       ['rename', 'a', 'T'],
-      ['propose', 'a', '# m', 'req']
+      ['propose', 'a', '# m', 'req'],
+      ['capabilities']
     ])
+  })
+
+  it("sends a proposal's progress back to the window that asked, tagged with its request id", async () => {
+    const api = {
+      propose: async (...args: unknown[]) => {
+        const options = args[3] as { onProgress?: (progress: unknown) => void } | undefined
+        options?.onProgress?.({ type: 'stage', stage: 'waiting' })
+        return 'done'
+      }
+    } as unknown as HubBridge['profiles']
+    registerProfilesIpc(api)
+    const sent: unknown[][] = []
+    const event = { sender: { send: (...args: unknown[]) => sent.push(args), isDestroyed: () => false } }
+
+    await handlers.get('hub:profiles:propose')?.(event, 'a', '# m', 'req', 'request-1')
+    await handlers.get('hub:profiles:propose')?.(event, 'a', '# m', 'req')
+
+    expect(sent).toEqual([
+      ['hub:profiles:progress', { requestId: 'request-1', progress: { type: 'stage', stage: 'waiting' } }]
+    ])
+  })
+
+  it('drops the progress of a window that closed while the proposal works, without throwing', async () => {
+    const api = {
+      propose: async (...args: unknown[]) => {
+        const options = args[3] as { onProgress?: (progress: unknown) => void } | undefined
+        options?.onProgress?.({ type: 'stage', stage: 'writing' })
+        return 'done'
+      }
+    } as unknown as HubBridge['profiles']
+    registerProfilesIpc(api)
+    const send = vi.fn(() => {
+      throw new Error('Object has been destroyed')
+    })
+    const event = { sender: { send, isDestroyed: () => true } }
+
+    await expect(handlers.get('hub:profiles:propose')?.(event, 'a', '# m', 'req', 'request-1')).resolves.toBe(
+      'done'
+    )
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('hands the pictures of a request to the proposal, and none when there are none', async () => {
+    const seen: unknown[] = []
+    const api = {
+      propose: async (...args: unknown[]) => seen.push(args[3])
+    } as unknown as HubBridge['profiles']
+    registerProfilesIpc(api)
+    const event = { sender: { send: () => undefined } }
+    const picture = { mimeType: 'image/png', data: 'iVBORw0KGgo=' }
+
+    await handlers.get('hub:profiles:propose')?.(event, 'a', '#', 'x', 'r1', [picture])
+    await handlers.get('hub:profiles:propose')?.(event, 'a', '#', 'x', 'r2', undefined)
+
+    expect(seen[0]).toMatchObject({ images: [picture] })
+    expect(seen[1]).not.toHaveProperty('images')
   })
 })

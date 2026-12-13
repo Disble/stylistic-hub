@@ -8,6 +8,8 @@ export interface PiProvider {
   listModels(): Promise<ModelSummary[]>
   /** The chosen model, while its provider is still signed in. */
   getModel(): Promise<ModelSummary | undefined>
+  /** The chosen model when Pi's catalog no longer has it, signed in or not; undefined otherwise. */
+  getRetiredModel(): Promise<{ provider: string; id: string } | undefined>
   setModel(provider: string, modelId: string): Promise<ModelSummary>
   /** Runs one of Pi's own login flows; Pi stores the credential. */
   login(providerId: string, type: LoginAuthType, interaction: LoginInteraction): Promise<void>

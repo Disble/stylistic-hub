@@ -6,6 +6,7 @@ import type {
   ServerStatus,
   WordStatus
 } from '../../shared/bridge'
+import { withoutIpcPrefix } from './hub-state.helpers'
 import { WORD_MODULE_ID } from './hub-state.constants'
 import type { ProviderState } from './hub-state.types'
 
@@ -116,5 +117,5 @@ export function wordModule(library: Library | undefined): LibraryComponent | und
 
 /** The message to show for a rejected action. */
 export function errorMessage(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason)
+  return withoutIpcPrefix(reason instanceof Error ? reason.message : String(reason))
 }

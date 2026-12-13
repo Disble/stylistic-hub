@@ -1,4 +1,4 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 /**
  * Shares the stable editorial prompt fragments reused by stylistic workflow
  * steps that emit the canonical structured correction payload.
@@ -27,11 +27,11 @@ export function buildPromptIntroduction(genero: PromptGenre) {
 export function buildAuthorProfileSection(authorProfile?: string | null) {
   return authorProfile
     ? `<perfil-autor>
-Usa este perfil como contexto de maxima prioridad y como checklist activo de patrones. NO uses herramientas para leer archivos en esta tarea; el perfil relevante ya esta incluido.
+Perfil del documento. Úsalo como indica <contexto-autor> en tus instrucciones.
 
 ${authorProfile}
 </perfil-autor>`
     : `<perfil-autor>
-No hay perfil previo disponible para este autor. Corrige sin contexto previo y NO uses herramientas para leer archivos en esta tarea.
+Este documento todavía no tiene perfil. Corrige sin contexto previo.
 </perfil-autor>`
 }

@@ -21,7 +21,7 @@ import {
   processFeedbackWorkflow
 } from '../../../../feedback/feedback-workflow'
 import { processFeedbackResultSchema } from '../../../../feedback/schemas'
-import type { LlmPort, StructuredCallInput } from '../../../../ports/llm'
+import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../ports/llm'
 import { createProfileProposer } from '../../../../profile/profile-proposal'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
 import { createOpenWorkflowEngine } from '../../../openworkflow/engine'
@@ -81,20 +81,47 @@ export function useApiV1() {
 
   /**
    * The API over the real services, repositories and OpenWorkflow engine; only the model is fake.
-   * A prompt containing `fail` makes the model fail as a provider does.
+   * A prompt containing `fail` makes the model fail as a provider does; `progress` is what the model reports
+   * while it works on a profile proposal, and `hang` makes that call wait until its signal aborts, `throws` makes it fail with that error, and
+   * `images: false` is a model that does not read images.
    */
-  async function setup({ model = FLASH, fail }: { model?: ChosenModel | null; fail?: string } = {}) {
+  async function setup({
+    model = FLASH,
+    fail,
+    progress = [],
+    hang = false,
+    throws,
+    images = true,
+    fast = { supported: false, model: `${FLASH.provider}/${FLASH.id}` }
+  }: {
+    model?: ChosenModel | null
+    fail?: string
+    progress?: LlmProgress[]
+    hang?: boolean
+    throws?: Error
+    images?: boolean
+    /** What the chosen model offers for fast mode: whether it has a faster tier, and its `provider/id`. */
+    fast?: { supported: boolean; model: string | null }
+  } = {}) {
     const documents = new SqliteDocumentRepository(db)
     const analyses = new SqliteAnalysisRepository(db)
     const feedback = new SqliteFeedbackRepository(db)
     const profile = createProfileUpdater(documents)
     /** Every model call, in order, so a test can read the prompt it was given. */
     const calls: StructuredCallInput<unknown>[] = []
+    /** One entry for each model call that was abandoned through its signal. */
+    const aborted: boolean[] = []
     const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
       calls.push(input)
       if (fail && input.prompt.includes(fail))
         throw new Error('The model request failed: 400 {"type":"MissingSessionID"}')
       if (input.schema === updateDocumentStyleProfileResultSchema) {
+        for (const event of progress) input.onProgress?.(event)
+        if (throws) throw throws
+        if (hang) {
+          await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve()))
+          aborted.push(true)
+        }
         return { profileMarkdown: '# Perfil actualizado', changeSummary: 'Añadido un patrón.' }
       }
       if (input.schema === processFeedbackResultSchema) {
@@ -116,10 +143,14 @@ export function useApiV1() {
             severity: 'high'
           }
         ],
-        cleanPatterns: []
+        cleanPatterns: [],
+        conventions: []
       })
     }
-    const llm = { structuredCall } as LlmPort
+    const llm: LlmPort = {
+      structuredCall: structuredCall as LlmPort['structuredCall'],
+      imageSupport: async () => ({ supported: images, model: model?.name })
+    }
     const deps = { llm, documents, analyses, profile, correctionInstructions: async () => undefined }
     const feedbackDeps = { llm, analyses, feedback, profile }
     const engine = await createOpenWorkflowEngine({
@@ -150,6 +181,7 @@ export function useApiV1() {
       profile,
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences: new SqlitePreferencesRepository(db),
+      fastSupport: async () => fast,
       suggestions: analyses,
       reportApplyFailure: (line) => reported.push(line),
       modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }]
@@ -173,7 +205,7 @@ export function useApiV1() {
     }
     /** The `document` table as stored, to prove a request wrote nothing. */
     const documentRows = () => db.prepare('SELECT * FROM document ORDER BY document_key').all()
-    return { send, settle, reported, documents, calls, profile, documentRows }
+    return { api, send, settle, reported, documents, calls, aborted, profile, documentRows }
   }
 
   return setup

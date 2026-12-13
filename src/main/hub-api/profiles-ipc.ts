@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import type { HubBridge } from '../../shared/bridge'
+import type { HubBridge, ProposalImage } from '../../shared/bridge'
 
 /** Serves the renderer's `window.hub.profiles`: one `hub:profiles:*` channel per call, answered by `api`. */
 export function registerProfilesIpc(api: HubBridge['profiles']): void {
@@ -11,7 +11,21 @@ export function registerProfilesIpc(api: HubBridge['profiles']): void {
       api.save(id, markdown, expectedUpdatedAt)
   )
   ipcMain.handle('hub:profiles:rename', (_event, id: string, title: string | null) => api.rename(id, title))
-  ipcMain.handle('hub:profiles:propose', (_event, id: string, markdown: string, request: string) =>
-    api.propose(id, markdown, request)
+  // With a request id the renderer listens to progress: it comes back on `hub:profiles:progress`, tagged with it.
+  // The window can close while the proposal works (the hub lives on in the tray); its progress is then dropped, since
+  // sending to a destroyed window throws inside the stream's data handler and would crash the main process.
+  ipcMain.handle(
+    'hub:profiles:propose',
+    (event, id: string, markdown: string, request: string, requestId?: string, images?: ProposalImage[]) =>
+      requestId === undefined
+        ? api.propose(id, markdown, request)
+        : api.propose(id, markdown, request, {
+            ...(images?.length ? { images } : {}),
+            onProgress: (progress) => {
+              if (!event.sender.isDestroyed())
+                event.sender.send('hub:profiles:progress', { requestId, progress })
+            }
+          })
   )
+  ipcMain.handle('hub:profiles:capabilities', () => api.capabilities())
 }

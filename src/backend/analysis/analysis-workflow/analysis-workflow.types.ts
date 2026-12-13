@@ -23,15 +23,26 @@ export interface PartInput {
   text: string
 }
 
-/** What a part hands back to the analysis for the profile update; null when it did not run. */
-export type PartOutput = { suggestions: WorkflowSuggestion[]; cleanPatterns: string[] } | null
+/**
+ * What a part hands back to the analysis for the profile update; null when it did not run.
+ * `conventions` is optional because OpenWorkflow replays outputs stored before parts reported them.
+ */
+export type PartOutput = {
+  suggestions: WorkflowSuggestion[]
+  cleanPatterns: string[]
+  conventions?: string[]
+} | null
 
-/** What the profile update learns from: every part's suggestions and clean patterns. */
+/**
+ * What the profile update learns from: every part's suggestions, clean patterns and observed
+ * conventions. `conventions` is optional for inputs stored before parts reported them.
+ */
 export interface ProfileInput {
   analysisId: string
   documentId: string
   suggestions: WorkflowSuggestion[]
   cleanPatterns: string[]
+  conventions?: string[]
 }
 
 /** What the analysis workflows need. */

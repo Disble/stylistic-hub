@@ -15,6 +15,7 @@ import {
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
 import { createHttpApp } from '../../adapters/http/app'
+import { fastSupportOf } from '../../adapters/pi/fast-tier'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
@@ -155,6 +156,7 @@ export function createHub(
     profile,
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
+    fastSupport: async () => fastSupportOf(await pi.getModel()),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),

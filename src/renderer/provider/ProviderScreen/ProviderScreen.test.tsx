@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HubBridge, ModelSummary, ProviderSummary } from '../../../shared/bridge'
+import type { FastModeState, HubBridge, ModelSummary, ProviderSummary } from '../../../shared/bridge'
 import type { LoginEvent } from '../../../shared/login/login'
 import { fakeHub } from '../../fake-hub'
 import { ProviderScreen } from './ProviderScreen'
@@ -12,6 +12,10 @@ let providers: ProviderSummary[]
 let models: ModelSummary[]
 /** The fake bridge's provider API. */
 let api: HubBridge['provider']
+/** What the fake server says about the fast mode; undefined is a server from before the switch. */
+let fastMode: FastModeState | undefined
+/** The chosen model Pi no longer offers, if any. */
+let retired: { provider: string; id: string } | undefined
 /** Pushes a login event to the screen, as the main process would. */
 let emit: (event: LoginEvent) => void
 
@@ -40,17 +44,22 @@ beforeEach(() => {
     { provider: 'anthropic', id: 'claude-a', name: 'Claude A' },
     { provider: 'anthropic', id: 'claude-b', name: 'Claude B' }
   ]
+  fastMode = { enabled: false, supported: true, model: 'anthropic/claude-a' }
+  retired = undefined
   const listeners = new Set<(event: LoginEvent) => void>()
   emit = (event) => act(() => listeners.forEach((l) => l(event)))
   api = {
     list: vi.fn(async () => providers),
     listModels: vi.fn(async () => models),
     getModel: vi.fn(async () => models[0]),
+    getRetiredModel: vi.fn(async () => retired),
     setModel: vi.fn(async (provider: string, id: string) => ({ provider, id, name: id })),
     logout: vi.fn(async () => undefined),
     getLocal: vi.fn(async () => undefined),
     connectLocal: vi.fn(async (baseUrl: string) => ({ baseUrl, models: ['qwen3:8b', 'llama3.3'] })),
     disconnectLocal: vi.fn(async () => undefined),
+    getFastMode: vi.fn(async () => fastMode),
+    setFastMode: vi.fn(async (enabled: boolean) => ({ ...(fastMode as FastModeState), enabled })),
     startLogin: vi.fn(async () => 'l1'),
     answerPrompt: vi.fn(async () => undefined),
     cancelLogin: vi.fn(async () => undefined),
@@ -65,9 +74,18 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
+/** The warning for a chosen model Pi no longer offers. */
+const RETIRED =
+  'Pi no longer offers openai/o4-mini, the model you chose. Choose another model for corrections.'
+
 /** The privacy notice (odd/tasks/readiness.md S1); the add-in team gets the same sentence for the task pane. */
 const PRIVACY =
   'The text you analyze and the document’s style profile go only to the provider you choose here; the hub sends nothing else anywhere (no telemetry).'
+
+/** The line under the fast-mode switch for a model with a fast tier. */
+const FAST_SUPPORTED = 'Turning it on makes answers faster, but the provider charges about double for them.'
+/** The line under the switch for a model without a fast tier. */
+const FAST_UNSUPPORTED = 'The current model has no fast mode.'
 
 /** Renders the screen and waits for its first load. */
 async function renderScreen() {
@@ -115,6 +133,21 @@ describe('ProviderScreen', () => {
     fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
 
     await waitFor(() => expect(api.setModel).toHaveBeenCalledWith('anthropic', 'claude-b'))
+  })
+
+  it('says the chosen model is no longer offered and asks for another one', async () => {
+    retired = { provider: 'openai', id: 'o4-mini' }
+    api.getModel = vi.fn(async () => undefined)
+    await renderScreen()
+
+    expect(await screen.findByText(RETIRED)).toBeTruthy()
+  })
+
+  it('says nothing about a retired model while the chosen one is offered', async () => {
+    await renderScreen()
+    await waitFor(() => expect(api.getRetiredModel).toHaveBeenCalled())
+
+    expect(screen.queryByText(RETIRED)).toBeNull()
   })
 
   it('asks to sign in first when no model is available', async () => {
@@ -307,6 +340,66 @@ describe('ProviderScreen', () => {
     fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
 
     expect(await screen.findByText('Model anthropic/claude-b is not available')).toBeTruthy()
+  })
+
+  it('shows the fast mode off by default, and says turning it on costs more for faster answers', async () => {
+    await renderScreen()
+
+    const toggle = (await screen.findByRole('switch', { name: 'Fast mode' })) as HTMLInputElement
+
+    expect(toggle.checked).toBe(false)
+    expect(screen.getByText(FAST_SUPPORTED)).toBeTruthy()
+  })
+
+  it('says the current model has no fast mode when it has none', async () => {
+    fastMode = { enabled: false, supported: false, model: 'groq/llama' }
+    await renderScreen()
+
+    expect(await screen.findByText(FAST_UNSUPPORTED)).toBeTruthy()
+    expect(screen.queryByText(FAST_SUPPORTED)).toBeNull()
+  })
+
+  it('shows no switch on a server from before the fast mode', async () => {
+    fastMode = undefined
+    await renderScreen()
+    await waitFor(() => expect(api.getFastMode).toHaveBeenCalled())
+
+    expect(screen.queryByRole('switch', { name: 'Fast mode' })).toBeNull()
+  })
+
+  it('saves the switch when it is toggled', async () => {
+    await renderScreen()
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Fast mode' }))
+
+    await waitFor(() => expect(api.setFastMode).toHaveBeenCalledWith(true))
+    await waitFor(() =>
+      expect((screen.getByRole('switch', { name: 'Fast mode' }) as HTMLInputElement).checked).toBe(true)
+    )
+  })
+
+  it('puts the switch back and shows why when saving fails', async () => {
+    api.setFastMode = vi.fn(async () => {
+      throw new Error('The hub server could not be reached (ECONNREFUSED).')
+    })
+    await renderScreen()
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Fast mode' }))
+
+    expect(await screen.findByText('The hub server could not be reached (ECONNREFUSED).')).toBeTruthy()
+    expect((screen.getByRole('switch', { name: 'Fast mode' }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('asks the fast mode again after the model changes, because support depends on the model', async () => {
+    await renderScreen()
+    await screen.findByText(FAST_SUPPORTED)
+    fastMode = { enabled: false, supported: false, model: 'anthropic/claude-b' }
+
+    fireEvent.change(screen.getByLabelText('Model for corrections'), {
+      target: { value: 'anthropic/claude-b' }
+    })
+
+    expect(await screen.findByText(FAST_UNSUPPORTED)).toBeTruthy()
   })
 
   it('connects a local model server and lists its models', async () => {

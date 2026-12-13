@@ -155,6 +155,59 @@ export interface ProfileProposal {
   summary: string
 }
 
+/**
+ * Where a proposal stands while it runs, each stage from something that really happened: `reading` while the
+ * hub prepares the request, `waiting` for the model to start, `thinking` and `writing` as the model's own
+ * events say, `checking` while the answer is validated. `working` is only for a server too old to report its
+ * stages: the whole call is one step.
+ */
+export type ProposalStageName = 'reading' | 'waiting' | 'working' | 'thinking' | 'writing' | 'checking'
+
+/** What a proposal reports while it runs: the stage it entered, or a piece of the model's thinking. */
+export type ProposalProgress =
+  { type: 'stage'; stage: ProposalStageName } | { type: 'thinking'; text: string }
+
+/** A picture that goes to the model with a request: its type and its bytes in base64, already resized to fit. */
+export interface ProposalImage {
+  mimeType: string
+  data: string
+}
+
+/** What the hub server's profile proposal can do for the model chosen now. */
+export interface ProposalCapabilities {
+  /** The chosen model reads images, and the server accepts them with a request. */
+  images: boolean
+  /** Why not, in words for the user; present when `images` is false. */
+  imagesReason?: string
+}
+
+/** What a request for a proposal can carry besides its words. */
+export interface ProposeOptions {
+  /** Pictures the request refers to; only for a server and a model that read images (`capabilities`). */
+  images?: ProposalImage[]
+  /** Called with each progress event in order, before the proposal settles. */
+  onProgress?: (progress: ProposalProgress) => void
+}
+
+/**
+ * Where the speech model Pi's voice input runs on stands: not on this computer yet, downloading (bytes of the
+ * whole model), ready to transcribe, or why the last download failed (the next one starts again).
+ */
+export type VoiceStatus =
+  | { state: 'absent' }
+  | { state: 'downloading'; receivedBytes: number; totalBytes: number }
+  | { state: 'ready' }
+  | { state: 'failed'; reason: string }
+
+/** The fast-mode switch as the server reports it (`GET /preferences/fast-mode`, docs/api.md). */
+export interface FastModeState {
+  enabled: boolean
+  /** True when the current default model has a fast tier, so the switch changes what is asked. */
+  supported: boolean
+  /** The current default model as `provider/id`, or null when none is chosen. */
+  model: string | null
+}
+
 /** The API the preload script exposes to the renderer as `window.hub`. */
 export interface HubBridge {
   versions: {
@@ -165,6 +218,8 @@ export interface HubBridge {
     list(): Promise<ProviderSummary[]>
     listModels(): Promise<ModelSummary[]>
     getModel(): Promise<ModelSummary | undefined>
+    /** The chosen model when Pi no longer offers it at all (retired by an update), so the screen can say why none is chosen. */
+    getRetiredModel(): Promise<{ provider: string; id: string } | undefined>
     setModel(provider: string, modelId: string): Promise<ModelSummary>
     logout(providerId: string): Promise<void>
     /** The local model server Pi uses, if one is connected. */
@@ -172,6 +227,10 @@ export interface HubBridge {
     /** Lists the server's models and adds them to Pi; rejects with the reason it cannot. */
     connectLocal(baseUrl: string): Promise<LocalModel>
     disconnectLocal(): Promise<void>
+    /** The fast-mode switch; undefined when the server is older than the switch, so the screen shows none. */
+    getFastMode(): Promise<FastModeState | undefined>
+    /** Turns fast mode on or off; rejects with the reason it could not be saved. */
+    setFastMode(enabled: boolean): Promise<FastModeState>
     /** Starts a sign-in; its progress arrives through `onLoginEvent`. */
     startLogin(providerId: string, type: LoginAuthType): Promise<string>
     answerPrompt(loginId: string, promptId: string, value: string): Promise<void>
@@ -217,8 +276,29 @@ export interface HubBridge {
     save(id: string, markdown: string, expectedUpdatedAt: string | null): Promise<SaveProfileResult>
     /** Sets the document's title; null clears it. */
     rename(id: string, title: string | null): Promise<ProfileDocument>
-    /** Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes. */
-    propose(id: string, markdown: string, request: string): Promise<ProfileProposal>
+    /**
+     * Asks the model to revise `markdown` as `request` says. Nothing is saved; this can take minutes, and
+     * `options.onProgress` hears the stages it goes through (a server that cannot report them gives one).
+     */
+    propose(id: string, markdown: string, request: string, options?: ProposeOptions): Promise<ProfileProposal>
+    /** What a proposal can take now: whether the chosen model and the hub server read images, and why not. */
+    capabilities(): Promise<ProposalCapabilities>
+  }
+  voice: {
+    status(): Promise<VoiceStatus>
+    /**
+     * Downloads the speech model once, when it is not on this computer yet, and resolves with where it ended:
+     * `ready`, `absent` when `cancelDownload` stopped it, or `failed`. Progress arrives through `onStatus`.
+     */
+    download(): Promise<VoiceStatus>
+    cancelDownload(): Promise<void>
+    /** Subscribes to status changes; returns the unsubscribe function. */
+    onStatus(listener: (status: VoiceStatus) => void): () => void
+    /**
+     * Turns a recording (16 kHz mono samples, at most two minutes) into text on this computer; rejects when
+     * the model is missing or decoding fails.
+     */
+    transcribe(pcm: Float32Array): Promise<string>
   }
   word: {
     status(): Promise<WordStatus>

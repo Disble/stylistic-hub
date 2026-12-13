@@ -1,16 +1,9 @@
-import {
-  Button,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-  mergeClasses,
-  Spinner
-} from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components'
 import { MarkdownEditor } from '../markdown-editor'
 import { ANALYSIS_BANNER, EMPTY_NOTE, useStyles } from './editor-column.constants'
 import type { EditorColumnProps } from './editor-column.types'
 
-/** The column beside the index: failures, the analysis banner, the empty-profile note and the editor. */
+/** The column beside the index: failures, the analysis banner and the editor, which holds the empty-profile note. */
 export function EditorColumn({ error, merging, onKeepBoth, fresh, ready, editor }: EditorColumnProps) {
   const styles = useStyles()
   return (
@@ -21,17 +14,22 @@ export function EditorColumn({ error, merging, onKeepBoth, fresh, ready, editor 
         </MessageBar>
       )}
       {merging && (
-        <MessageBar intent="info" className={styles.narrow}>
-          <MessageBarBody>{ANALYSIS_BANNER}</MessageBarBody>
-          <MessageBarActions>
-            <Button appearance="primary" onClick={onKeepBoth}>
-              Keep both
-            </Button>
-          </MessageBarActions>
-        </MessageBar>
+        <div role="status" className={styles.banner}>
+          <svg aria-hidden viewBox="0 0 24 24" className={styles.bannerIcon}>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5 M12 16v.5" />
+          </svg>
+          <span className={styles.bannerText}>{ANALYSIS_BANNER}</span>
+          <Button appearance="primary" className={styles.keep} onClick={onKeepBoth}>
+            Keep both
+          </Button>
+        </div>
       )}
-      {fresh && <p className={mergeClasses(styles.note, styles.narrow)}>{EMPTY_NOTE}</p>}
-      {ready ? <MarkdownEditor {...editor} /> : !error && <Spinner label="Loading the profile…" />}
+      {ready ? (
+        <MarkdownEditor {...editor} note={fresh ? EMPTY_NOTE : undefined} />
+      ) : (
+        !error && <Spinner label="Loading the profile…" />
+      )}
     </div>
   )
 }

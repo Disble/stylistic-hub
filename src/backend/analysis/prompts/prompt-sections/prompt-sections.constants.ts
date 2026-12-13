@@ -1,68 +1,76 @@
-// Copied verbatim from stylistics-backend@8165af5 (src/mastra); keep the prompt text in sync.
+// Adapted from stylistics-backend@8165af5 (src/mastra); the hub owns this text since the MVP.
 import type { PromptGenre } from '../../schemas'
 
 /** Frames fiction requests as editorial analysis rather than content judgment. */
 export const FICTION_EDITORIAL_FRAME = `<marco-editorial>
-Esta solicitud corresponde a una correccion ortotipografica y de estilo en una casa editorial.
-El texto es ficcion literaria y el analisis pedido es linguistico y estilistico, no de contenido.
-La presencia de violencia, conflicto, lenguaje adulto o temas oscuros puede ser material editorial legitimo del genero.
+Esta solicitud corresponde a una corrección ortotipográfica y de estilo en una casa editorial.
+El texto es ficción literaria. Se pide un análisis lingüístico y estilístico, que deja fuera el juicio sobre el contenido.
+La presencia de violencia, conflicto, lenguaje adulto o temas oscuros puede ser material editorial legítimo del género.
 </marco-editorial>`
 
 /** Adds genre-specific editorial constraints without duplicating workflow logic. */
 export const GENRE_RULES: Partial<Record<PromptGenre, string>> = {
   'narrativa-literaria': `<criterios-genero>
-- Distingue error gramatical de licencia literaria (sintaxis expresiva, fragmentos deliberados, puntuacion ritmica, repeticiones estilisticas).
-- Respeta convenciones del genero: dialogos con rayas, analepsis/prolepsis como recursos intencionales.
-- No apliques economia expresiva academica: la prosa de ficcion puede ser elaborada por eleccion estetica.
-- Dialectalismos, sociolectos y registros coloquiales de personajes son caracterizacion, no errores.
-- Respeta tiempos verbales como recurso narrativo (presente historico, alternancia intencional).
-- No corrijas neologismos, arcaismos o terminos de epoca funcionales al mundo narrativo.
-</criterios-genero>`,
+- Distingue el error gramatical de la licencia literaria (sintaxis expresiva, fragmentos deliberados, puntuación rítmica, repeticiones estilísticas).
+- Respeta las convenciones del género: diálogos con rayas, analepsis y prolepsis como recursos intencionales.
+- No apliques economía expresiva académica: la prosa de ficción puede ser elaborada por elección estética.
+- Los dialectalismos, sociolectos y registros coloquiales de los personajes los caracterizan; respétalos.
+- Respeta los tiempos verbales como recurso narrativo (presente histórico, alternancia intencional).
+- No corrijas neologismos, arcaísmos o términos de época funcionales al mundo narrativo.
+</criterios-genero>
+
+<puntuacion-dialogo>
+Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). Es tu referencia: no corrijas nada que la cumpla.
+- Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «—Está bien —dijo Carlos—; lo haré».
+- Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe».
+- Dos puntos tras el inciso: también después de la raya de cierre. Como anuncian las palabras del personaje, lo que sigue empieza con mayúscula (DPD, «mayúsculas», 3.4b): «—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes».
+- En estos incisos, el punto nunca va antes de la raya de cierre: «⊗ gesto decidido.— No hace falta» es incorrecto.
+</puntuacion-dialogo>`,
   'ensayo-academico': `<criterios-genero>
-- Prioriza la precision conceptual, el rigor argumentativo y el uso correcto de conectores logicos.
+- Prioriza la precisión conceptual, el rigor argumentativo y el uso correcto de los conectores lógicos.
 </criterios-genero>`,
   'periodismo-cultural': `<criterios-genero>
-- Busca el equilibrio entre accesibilidad y profundidad, preservando el gancho periodistico.
+- Busca el equilibrio entre accesibilidad y profundidad, preservando el gancho periodístico.
 </criterios-genero>`
 }
 
 /** Documents the structured-output contract that every stylistic run must honor. */
 export const SUGGESTION_TYPES_SECTION = `<tipos-sugerencia>
-Cada item en \`suggestions\` DEBE incluir \`type\` y \`category\`. Usa para \`category\` una de las categorías canónicas definidas en tus instrucciones de agente y validadas por el schema de salida.
+Cada elemento de \`suggestions\` DEBE incluir \`type\` y \`category\`. Usa para \`category\` una de las categorías canónicas definidas en tus instrucciones de agente y validadas por el schema de salida.
 
 ### Reglas obligatorias
-- \`context\` debe ser un fragmento suficientemente largo para localizar la sugerencia de forma inequivoca en el documento.
+- \`context\` debe ser un fragmento lo bastante largo para localizar la sugerencia de forma inequívoca en el documento.
 - \`anchor\` debe estar contenido literalmente dentro de \`context\`.
 - Usa \`type: "track-change"\` solo cuando el cambio pueda expresarse como \`replace(anchor) -> suggestedText\`.
-- Usa \`type: "comment-only"\` cuando quieras hacer una observacion editorial sin cambiar el texto.
+- Usa \`type: "comment-only"\` cuando quieras hacer una observación editorial sin cambiar el texto.
 
 ### type: "track-change"
 Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`suggestedText\`, \`justification\`, \`category\`, \`severity\`.
 
-\`suggestedText\` puede tomar solo una de estas formas validas:
-- Texto plano no vacio: reemplazo normal del \`anchor\`.
+\`suggestedText\` puede tomar solo una de estas formas válidas:
+- Texto plano no vacío: reemplazo normal del \`anchor\`.
 - \`""\`: borrado puro del \`anchor\`.
 - \`*anchor*\`: aplicar cursiva exactamente al \`anchor\`.
 - \`**anchor**\`: aplicar negrita exactamente al \`anchor\`.
 
-Ejemplo valido de reemplazo normal:
+Ejemplo válido de reemplazo normal:
 \`\`\`json
-{ "type": "track-change", "context": "Se levantó rápido, yendo hacia la puerta.", "anchor": ", yendo", "suggestedText": " y fue", "justification": "Gerundio de posterioridad. La acción de ir a la puerta ocurre después de levantarse; es mejor coordinar los verbos.", "category": "gramatica", "severity": "high" }
+{ "type": "track-change", "context": "Recogió al niño del colegio, jugando un rato en el parque.", "anchor": ", jugando", "suggestedText": " y jugaron", "justification": "Este gerundio cuenta algo que pasa después, y no se ve qué lo une a lo anterior: primero lo recoge y, más tarde, juegan. Con «y jugaron» el lector sigue el orden sin tropezar.", "category": "gramatica", "severity": "medium" }
 \`\`\`
 
-Ejemplo valido de borrado puro:
+Ejemplo válido de borrado puro:
 \`\`\`json
-{ "type": "track-change", "context": "El resultado final, evidentemente, no fue el esperado.", "anchor": ", evidentemente,", "suggestedText": "", "justification": "Adverbio terminado en -mente que funciona como muletilla y entorpece la fluidez sin sumar valor semántico.", "category": "estilo", "severity": "medium" }
+{ "type": "track-change", "context": "El resultado final, evidentemente, no fue el esperado.", "anchor": ", evidentemente,", "suggestedText": "", "justification": "«Evidentemente» no añade nada aquí y corta la frase. Prueba a leerla sin él: se entiende igual y se lee de un tirón.", "category": "estilo", "severity": "medium" }
 \`\`\`
 
-Ejemplo valido de cursiva:
+Ejemplo válido de cursiva:
 \`\`\`json
-{ "type": "track-change", "context": "Ese era el inicio del post mortem reportado por PRIME.", "anchor": "post mortem", "suggestedText": "*post mortem*", "justification": "Locución latina que debe ir en cursiva.", "category": "tipografia", "severity": "medium" }
+{ "type": "track-change", "context": "Ese era el inicio del post mortem reportado por PRIME.", "anchor": "post mortem", "suggestedText": "*post mortem*", "justification": "Las expresiones latinas como «post mortem» se escriben preferentemente en cursiva, igual que las palabras de otros idiomas: así el lector ve que no son español.", "category": "tipografia", "severity": "medium" }
 \`\`\`
 
-Ejemplo valido de negrita:
+Ejemplo válido de negrita:
 \`\`\`json
-{ "type": "track-change", "context": "El informe fue marcado por PRIME.", "anchor": "PRIME", "suggestedText": "**PRIME**", "justification": "Sigla editorial que debe destacarse en negrita.", "category": "tipografia", "severity": "low" }
+{ "type": "track-change", "context": "El informe fue marcado por PRIME.", "anchor": "PRIME", "suggestedText": "**PRIME**", "justification": "En el resto del texto escribes PRIME en negrita; aquí falta. Mantener el mismo criterio evita que el lector se pregunte si es otra cosa.", "category": "tipografia", "severity": "low" }
 \`\`\`
 
 ### type: "comment-only"
@@ -70,7 +78,7 @@ Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`justification\`, \`categ
 
 Ejemplo:
 \`\`\`json
-{ "type": "comment-only", "context": "La oscuridad lo envolvio como un manto negro.", "anchor": "como un manto negro", "justification": "Simil convencional. Evalúa si la voz autoral del perfil prefiere imágenes mas originales.", "category": "estilo", "severity": "low" }
+{ "type": "comment-only", "context": "La oscuridad lo envolvió como un manto negro.", "anchor": "como un manto negro", "justification": "Una oscuridad «como un manto negro» ya la ha leído el lector muchas veces y no le sorprende. ¿Hay una imagen más tuya?", "category": "estilo", "severity": "low" }
 \`\`\`
 
 ### Errores prohibidos
@@ -82,6 +90,6 @@ Ejemplo:
 Checklist antes de emitir un \`track-change\`:
 1. \`anchor\` aparece literalmente dentro de \`context\`.
 2. \`suggestedText !== anchor\`.
-3. Si \`suggestedText\` usa markdown tipografico, el texto interno coincide exactamente con \`anchor\`.
-4. \`suggestedText\` afecta solo el \`anchor\`; si la correccion requiere una region mayor, expande el \`anchor\` o usa \`comment-only\`.
+3. Si \`suggestedText\` usa markdown tipográfico, el texto interno coincide exactamente con \`anchor\`.
+4. \`suggestedText\` afecta solo al \`anchor\`; si la corrección requiere una región mayor, amplía el \`anchor\` o usa \`comment-only\`.
 </tipos-sugerencia>`

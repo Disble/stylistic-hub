@@ -16,5 +16,14 @@ export const SUGGESTIONS = [
 /** Griffel classes of the idle panel. */
 export const useStyles = makeStyles({
   hint: { margin: 0, color: tokens.colorNeutralForeground2 },
-  chips: { display: 'flex', flexWrap: 'wrap', gap: '8px' }
+  chips: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
+  chip: {
+    height: '28px',
+    minWidth: 0,
+    padding: '0 10px',
+    fontSize: '12px',
+    fontWeight: tokens.fontWeightRegular,
+    color: tokens.colorNeutralForeground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`
+  }
 })

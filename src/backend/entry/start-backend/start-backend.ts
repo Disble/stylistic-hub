@@ -17,10 +17,14 @@ export async function startBackend(): Promise<void> {
   /** The hub database, migrated before any request; the workflows keep it open. */
   const db = openDatabase(options.db)
   const pi = await createChosenModel(options.pi)
-  /** Structured calls to the model chosen on the Provider screen. */
-  const llm = createPiLlm({ complete: (m, c, o) => pi.runtime.complete(m, c, o), getModel: pi.getModel })
-  const tls = await ensureCertificates(options.certs)
   const repositories = createRepositories(db)
+  /** Structured calls to the model chosen on the Provider screen, at its faster tier while the user's switch is on. */
+  const llm = createPiLlm({
+    stream: (m, c, o) => pi.runtime.stream(m, c, o),
+    getModel: pi.getModel,
+    fastMode: () => repositories.preferences.getFastMode()
+  })
+  const tls = await ensureCertificates(options.certs)
   const engine = await createWorkflowRuntime(options.db, llm, repositories)
   const app = createHub(options, { pi, llm, repositories, engine })
   listenOnLoopback(app, options.port, tls)

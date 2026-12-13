@@ -6,3 +6,9 @@ export const CALL_TIMEOUT_MS = 30_000
  * and the backend's own timeout is what the user sees.
  */
 export const PROPOSAL_TIMEOUT_MS = 200_000
+
+/** Where the server says what its profile proposal can do; a server without it does not stream. */
+export const CAPABILITIES_PATH = '/api/v1/profile/proposal/capabilities'
+
+/** The fast-mode switch (`GET` and `PUT`); a server from before it answers 404. */
+export const FAST_MODE_PATH = '/api/v1/preferences/fast-mode'

@@ -9,6 +9,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       list: async () => [],
       listModels: async () => [],
       getModel: async () => undefined,
+      getRetiredModel: async () => undefined,
       setModel: async () => ({ provider: '', id: '', name: '' }),
       logout: async () => undefined,
       getLocal: async () => undefined,
@@ -18,6 +19,8 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       answerPrompt: async () => undefined,
       cancelLogin: async () => undefined,
       onLoginEvent: () => () => undefined,
+      getFastMode: async () => undefined,
+      setFastMode: async (enabled) => ({ enabled, supported: false, model: null }),
       ...overrides.provider
     },
     server: {
@@ -53,7 +56,17 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
         profile: { markdown: '', updatedAt: null }
       }),
       propose: async (_id, markdown) => ({ markdown, summary: '' }),
+      // A hub whose server and chosen model read images, so the attach controls are on unless a test says otherwise.
+      capabilities: async () => ({ images: true }),
       ...overrides.profiles
+    },
+    voice: {
+      status: async () => ({ state: 'absent' }),
+      download: async () => ({ state: 'ready' }),
+      cancelDownload: async () => undefined,
+      onStatus: () => () => undefined,
+      transcribe: async () => '',
+      ...overrides.voice
     },
     word: {
       status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),

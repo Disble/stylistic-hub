@@ -52,4 +52,35 @@ describe('SqlitePreferencesRepository', () => {
     expect(repository.setCorrectionInstructions(null)).toBeNull()
     db.close()
   })
+
+  it('has fast mode off until it is switched on, with no preferences row yet', () => {
+    const { db, repository } = open()
+
+    expect(repository.getFastMode()).toBe(false)
+    db.close()
+  })
+
+  it('keeps the fast mode switch across connections, apart from the correction instructions', () => {
+    const first = open()
+    first.repository.setCorrectionInstructions('Respeta el voseo')
+    expect(first.repository.setFastMode(true)).toBe(true)
+    first.db.close()
+
+    const second = open()
+    expect(second.repository.getFastMode()).toBe(true)
+    expect(second.repository.getCorrectionInstructions()).toBe('Respeta el voseo')
+    expect(second.repository.setFastMode(false)).toBe(false)
+    second.repository.setCorrectionInstructions(null)
+    expect(second.repository.getFastMode()).toBe(false)
+    second.db.close()
+  })
+
+  it('saves the switch before any instructions exist, leaving them empty', () => {
+    const { db, repository } = open()
+
+    repository.setFastMode(true)
+
+    expect(repository.getCorrectionInstructions()).toBeNull()
+    db.close()
+  })
 })

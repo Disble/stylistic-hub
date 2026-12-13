@@ -1,9 +1,11 @@
-import { MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components'
-import { useCallback, useEffect, useState } from 'react'
+import { Button, MessageBar, MessageBarActions, MessageBarBody, Spinner } from '@fluentui/react-components'
+import { useCallback, useState } from 'react'
 import type { ProfileDocument } from '../../../shared/bridge'
 import { errorMessage } from '../../hub-state'
+import { useServerLoad } from '../../server-ready'
 import { ProfileWorkspace } from '../profile-workspace'
 import { useStyles } from './profiles-screen.constants'
+import { listDocuments } from './profiles-screen.helpers'
 
 /** The Profiles screen: every document the hub knows, and the open one's profile to read, edit and change with Pi. */
 export function ProfilesScreen() {
@@ -11,21 +13,11 @@ export function ProfilesScreen() {
   const [documents, setDocuments] = useState<ProfileDocument[]>()
   const [selectedId, setSelectedId] = useState<string>()
   const [error, setError] = useState<string>()
-
-  useEffect(() => {
-    let live = true
-    window.hub.profiles
-      .list()
-      .then((list) => {
-        if (!live) return
-        setDocuments(list)
-        setSelectedId(list[0]?.id)
-      })
-      .catch((reason: unknown) => live && (setError(errorMessage(reason)), setDocuments([])))
-    return () => {
-      live = false
-    }
+  const onLoaded = useCallback((list: ProfileDocument[]) => {
+    setDocuments(list)
+    setSelectedId((open) => (list.some((item) => item.id === open) ? open : list[0]?.id))
   }, [])
+  const load = useServerLoad(listDocuments, onLoaded)
 
   const replace = useCallback((document: ProfileDocument) => {
     setDocuments((list) => list?.map((item) => (item.id === document.id ? document : item)))
@@ -41,7 +33,20 @@ export function ProfilesScreen() {
     }
   }, [])
 
-  if (!documents) return <Spinner label="Loading the profiles…" />
+  if (load.waiting) return <Spinner label="Starting the hub server…" />
+  if (!documents) {
+    return (
+      <div className={styles.empty}>
+        <h1 className={styles.title}>Profiles</h1>
+        <MessageBar intent="error">
+          <MessageBarBody>{load.error}</MessageBarBody>
+          <MessageBarActions>
+            <Button onClick={load.retry}>Try again</Button>
+          </MessageBarActions>
+        </MessageBar>
+      </div>
+    )
+  }
   if (documents.length === 0 || !selectedId) {
     return (
       <div className={styles.empty}>

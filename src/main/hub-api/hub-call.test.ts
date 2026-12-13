@@ -80,4 +80,46 @@ describe('hubCall', () => {
       code: 'ECONNREFUSED'
     })
   })
+
+  it('hands the pieces of a successful event stream to onData as they arrive, keeping no body', async () => {
+    const { connection } = await serve(() => ({ status: 200, stream: ['one ', 'two ', 'ñ'] }))
+    const pieces: string[] = []
+
+    const response = await hubCall(connection, { path: '/x', timeoutMs: 5000 }, (text) => pieces.push(text))
+
+    expect(response).toEqual({ status: 200, body: '' })
+    expect(pieces.join('')).toBe('one two ñ')
+    expect(pieces.length).toBeGreaterThan(1)
+  })
+
+  it('still resolves an error answer whole when it asked for a stream', async () => {
+    const { connection } = await serve(() => ({ status: 409, body: { detail: 'No model.' } }))
+    const pieces: string[] = []
+
+    const response = await hubCall(connection, { path: '/x', timeoutMs: 5000 }, (text) => pieces.push(text))
+
+    expect(response.status).toBe(409)
+    expect(JSON.parse(response.body)).toEqual({ detail: 'No model.' })
+    expect(pieces).toEqual([])
+  })
+
+  it('rejects with `timeout` when a stream outlasts the deadline, though it keeps sending', async () => {
+    const { connection } = await serve(() => ({
+      status: 200,
+      stream: Array.from({ length: 40 }, () => 'x'),
+      streamGapMs: 20
+    }))
+
+    await expect(
+      hubCall(connection, { path: '/x', timeoutMs: 5000, deadlineMs: 100 }, () => undefined)
+    ).rejects.toThrow('timeout')
+  })
+
+  it('rejects a stream the server cut off before it ended', async () => {
+    const { connection } = await serve(() => ({ status: 200, stream: ['partial'], streamKeepOpenMs: 5000 }))
+    const call = hubCall(connection, { path: '/x', timeoutMs: 5000 }, () => undefined)
+    setTimeout(() => open[0]?.stop(), 150)
+
+    await expect(call).rejects.toThrow()
+  })
 })

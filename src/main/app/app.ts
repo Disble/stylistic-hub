@@ -2,7 +2,7 @@ import { arch, release, type } from 'node:os'
 import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
 import { isApplyFailureMessage } from '../../shared/backend-messages'
 import { WORD_MODULE_ID } from '../../shared/bridge'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
@@ -10,7 +10,7 @@ import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
 import { waitUntilHealthy } from '../health-check'
 import { hubStatusRequest } from '../health-request'
-import { createProfilesApi } from '../hub-api'
+import { createFastModeApi, createProfilesApi } from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
@@ -27,6 +27,8 @@ import { startUpdateChecks } from '../updates/schedule'
 import { startSelfUpdate } from '../updates/self-update-electron'
 import { createWordIntegration } from '../word-integration'
 import { createWordSession } from '../word-session'
+import { createTranscriber, createVoiceModel, IDLE_MS, PARAKEET_MANIFEST, registerVoiceIpc } from '../voice'
+import { VOICE_WORKER_ENTRY } from '../voice/worker-path.constants'
 import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, WORD_DIR } from './app.constants'
 import { createWindow } from './app.helpers'
 
@@ -261,8 +263,19 @@ if (!app.requestSingleInstanceLock()) {
     registerProviderIpc(
       await createPiProvider(paths.piDir),
       createLocalModel({ modelsFile: join(paths.piDir, 'models.json'), fetch }),
-      () => mainWindow?.webContents
+      () => mainWindow?.webContents,
+      createFastModeApi({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert })
     )
+    // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
+    // utility process, started at the first transcription and stopped when idle.
+    const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: PARAKEET_MANIFEST, fetch })
+    const transcriber = createTranscriber({
+      fork: () => utilityProcess.fork(VOICE_WORKER_ENTRY, [], { serviceName: 'stylistic-voice' }),
+      files: voiceModel.files,
+      idleMs: IDLE_MS
+    })
+    app.on('will-quit', () => transcriber.stop())
+    registerVoiceIpc({ model: voiceModel, transcriber }, () => mainWindow?.webContents)
     registerScreenIpc(
       status,
       backend,

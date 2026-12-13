@@ -11,6 +11,7 @@ export function normalizeWorkflowOutput(output: unknown): StylisticWorkflowOutpu
   const parsed = portableStylisticWorkflowOutputSchema.parse(output)
   return stylisticWorkflowOutputSchema.parse({
     suggestions: parsed.suggestions.map(normalizeSuggestion),
-    cleanPatterns: parsed.cleanPatterns
+    cleanPatterns: parsed.cleanPatterns,
+    conventions: parsed.conventions
   })
 }

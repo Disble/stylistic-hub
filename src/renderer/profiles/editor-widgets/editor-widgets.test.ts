@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { BulletWidget, PlaceholderWidget, TagWidget } from './editor-widgets'
+import { PlaceholderWidget, TagWidget } from './editor-widgets'
 
 describe('TagWidget', () => {
   it('draws its label, coloured by who made the change', () => {
@@ -16,13 +16,6 @@ describe('TagWidget', () => {
     expect(tag.eq(new TagWidget('Pi', 'pi'))).toBe(true)
     expect(tag.eq(new TagWidget('Pi', 'analysis'))).toBe(false)
     expect(tag.eq(new TagWidget('Other', 'pi'))).toBe(false)
-  })
-})
-
-describe('BulletWidget', () => {
-  it('draws a bullet and equals any other bullet', () => {
-    expect(new BulletWidget().toDOM().textContent).toBe('•')
-    expect(new BulletWidget().eq()).toBe(true)
   })
 })
 

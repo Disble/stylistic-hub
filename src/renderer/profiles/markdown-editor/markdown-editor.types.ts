@@ -1,3 +1,4 @@
+import type { EditorView } from '@codemirror/view'
 import type { EditorPreview } from '../editor-state'
 
 /** Asks the editor to scroll a line to the top; a new `nonce` asks again for the same line. */
@@ -20,4 +21,29 @@ export interface MarkdownEditorProps {
   reveal?: RevealRequest | undefined
   /** Accessible name of the editing area. */
   label: string
+  /** A note shown inside the editor's frame, above the text. */
+  note?: string | undefined
+  /** When set, selecting text offers "Ask Pi", and choosing it calls this with the selected text. */
+  onQuote?: ((text: string) => void) | undefined
+  /** Called with the zero-based line at the top of the editor each time it changes while the user scrolls. */
+  onTopLine?: ((line: number) => void) | undefined
+}
+
+/** Where the "Ask Pi" action goes and what it quotes. */
+export interface QuoteAnchor {
+  text: string
+  /** Offsets from the editor's top left corner, in px. */
+  x: number
+  y: number
+}
+
+/** What a new editor state is made from. */
+export interface EditorStateOptions {
+  text: string
+  mode: 'live' | 'source'
+  label: string
+  /** Called with the text after each edit the user makes. */
+  report: (text: string) => void
+  /** Called after each change of the selection, the scroll position or the layout. */
+  selected: (view: EditorView) => void
 }

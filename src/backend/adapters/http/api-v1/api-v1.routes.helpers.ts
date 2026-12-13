@@ -81,9 +81,10 @@ export function registerPreferenceRoutes(
   api: OpenAPIHono,
   {
     preferences,
+    fastSupport,
     suggestions,
     reportApplyFailure
-  }: Pick<ApiV1Options, 'preferences' | 'suggestions' | 'reportApplyFailure'>
+  }: Pick<ApiV1Options, 'preferences' | 'fastSupport' | 'suggestions' | 'reportApplyFailure'>
 ): void {
   api.openapi(routes.preferences, (c) =>
     c.json(answerPreferences(preferences.getCorrectionInstructions()), 200)
@@ -94,6 +95,14 @@ export function registerPreferenceRoutes(
       answerPreferences(preferences.setCorrectionInstructions(c.req.valid('json').correctionInstructions)),
       200
     )
+  )
+
+  api.openapi(routes.fastMode, async (c) =>
+    c.json({ enabled: preferences.getFastMode(), ...(await fastSupport()) }, 200)
+  )
+
+  api.openapi(routes.saveFastMode, async (c) =>
+    c.json({ enabled: preferences.setFastMode(c.req.valid('json').enabled), ...(await fastSupport()) }, 200)
   )
 
   api.openapi(routes.reportApplyFailure, (c) => {

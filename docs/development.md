@@ -45,6 +45,14 @@ The project uses [dharness](https://github.com/Disble/dharness) as its developme
 - `commit-msg`: Conventional Commits (`feat:`, `fix:`, `docs:`…).
 - `pre-push`: the test suite.
 
+## Testing screens that read from the local server
+
+The window and the local server start independently, and the server restarts on updates and crashes, so a screen that reads from it cannot assume it is up when it mounts. Such a screen loads through `useServerLoad` (`src/renderer/server-ready/`): it loads only while `ServerStatus.state` is `running`, loads again when the server comes back, and treats "could not be reached" as "not ready" rather than as an answer.
+
+- `fakeHub` always reports a running server. To test a server that is starting or restarting, use `serverLifecycle(STARTING)` from `src/renderer/fake-hub/` and move it with `set(...)`.
+- **Every screen that reads from the server must be listed in `BACKEND_SCREENS` in `src/renderer/server-ready/server-ready.guard.test.tsx`.** The guard mounts each one while the server is not running yet and asserts that it waits without an error and loads once the server runs. Screens served by the main process alone (Library, Word, Provider, Server) do not need it.
+- `window.hub.*` errors reach the renderer with Electron's `Error invoking remote method…` prefix; show them through `errorMessage`, which removes it.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main`, `dev`, `feature/**`, `release/**` and `hotfix/**`, and on pull requests to `main` and `dev`. The dharness gate is local only (it is not built for CI); CI sets `LEFTHOOK=0` and runs the checks as steps:
@@ -53,6 +61,19 @@ The project uses [dharness](https://github.com/Disble/dharness) as its developme
 - **api-contract**: generates the API v1 OpenAPI document of the last `server-v*` tag and of the commit with `scripts/openapi-doc.ts` (no server is started), and runs [oasdiff](https://github.com/oasdiff/oasdiff) `breaking --fail-on ERR` on the pair. Removing a field, a route or a status from v1 fails it; additions pass. A breaking change goes in an `/api/v2` served alongside v1, never in v1. To run it locally, download oasdiff and run the same two commands the job runs.
 - **release-server** and **release-hub**: only on a push to `dev` (beta prereleases) or `main` (stable), after the two checks pass. They run `release:server` and `release:hub`; semantic-release decides from the commits whether there is anything to release, pushes the release commit and tag, and creates the GitHub Release (the hub's with its installer). The hub release builds the add-in from `Disble/stylistic-addon`'s `main` and is skipped with a notice while that branch has no `build:hub`.
 - **catalog-entry**: after **release-hub**, writes the released server and hub versions into `catalog/catalog.source.json` on `main` through one pull request per channel: the job merges a beta one and dispatches the Catalog workflow; a stable one waits for review ([signed releases](signed-releases.md#workflows-and-urls)).
+
+## Find in the profile
+
+With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar built on CodeMirror's `@codemirror/search` (`src/renderer/profiles/find-bar/`; find only, no replace). Typing highlights every match and selects the first one at or after the cursor; Enter and Shift+Enter (or F3 and Ctrl+G) move between matches, the count reads "3 of 12" or "No matches", and Esc closes the bar and returns to the text.
+
+## Voice input (Pi)
+
+The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).
+
+- **Where the model lives:** `%APPDATA%/stylistic-hub/voice/models/parakeet-tdt-0.6b-v3-int8-<commit>/` (Electron's `userData`, `src/main/hub-paths/hub-paths.ts`). It downloads once, on first use, after the writer agrees (~670 MB); a failed or cancelled download is deleted. It is never part of the installer. Delete the folder to see the first-use prompt again.
+- **Try it locally:** `bun run dev`, open Profiles, press the microphone in the Pi panel. The first press offers the download. To skip it while developing, copy an already downloaded model folder (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`) into the folder above under the same name; the hub checks sizes on start.
+- **Engine check without the UI:** `bun run build`, then fork `out/main/worker-*.js` from a small Electron main script, post `{ type: 'load', files, numThreads: 2 }` and then `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono `Float32Array` samples; it replies `loaded`, then `text`. Unit tests never load the real model.
+- **Packaging:** `sherpa-onnx-node` and its platform package hold native DLLs, so `electron-builder.yml` unpacks them from the asar (`asarUnpack`) and `electron.vite.config.ts` keeps them external. `THIRD_PARTY_NOTICES.md` (the model's CC-BY-4.0 attribution) is packed beside the app's resources.
 
 ## Layout
 

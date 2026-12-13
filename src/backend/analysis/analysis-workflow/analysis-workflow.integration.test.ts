@@ -59,7 +59,8 @@ function correctionFor(prompt: string) {
         severity: 'low'
       }
     ],
-    cleanPatterns: ['tildes diacríticas']
+    cleanPatterns: ['tildes diacríticas'],
+    conventions: ['Cita con comillas angulares «»']
   }
 }
 
@@ -87,13 +88,16 @@ function setup({
   profile = INITIAL_STYLE_PROFILE,
   fail,
   failProfile = false,
-  profileAnswer = '# Perfil actualizado'
+  profileAnswer = '# Perfil actualizado',
+  replayed = {}
 }: {
   instructions?: string
   profile?: string
   fail?: string
   failProfile?: boolean
   profileAnswer?: string
+  /** Step outputs OpenWorkflow returns from its store instead of running the step. */
+  replayed?: Record<string, unknown>
 } = {}) {
   const documents = new SqliteDocumentRepository(db)
   documents.resolve({ documentKey: DOC })
@@ -125,7 +129,7 @@ function setup({
   const step: Step = {
     run: async (name, fn) => {
       steps.push(name)
-      return fn()
+      return name in replayed ? (replayed[name] as never) : fn()
     },
     child: async (workflow, input, name) => {
       try {
@@ -316,7 +320,7 @@ describe('analysis workflows', () => {
     expect(calls[0]).toMatchObject({ system: STYLISTIC_AGENT_INSTRUCTIONS, temperature: 0 })
     expect(calls[0]?.prompt).toContain('Ayer fuistes al mercado.')
     expect(calls[0]?.prompt).toContain('PATRONES VIVOS')
-    expect(calls[0]?.prompt).not.toContain('<correcion-previa>')
+    expect(calls[0]?.prompt).not.toContain('<correccion-previa>')
   })
 
   it('runs a preference pass first when the user has correction instructions', async () => {
@@ -325,7 +329,24 @@ describe('analysis workflows', () => {
     await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
 
     expect(calls[0]?.prompt).toContain('Prefiero comillas angulares.')
-    expect(calls[1]?.prompt).toContain('<correcion-previa>')
+    expect(calls[1]?.prompt).toContain('<correccion-previa>')
+  })
+
+  it("gives the integrated correction the user's preferences too, not only the preference pass", async () => {
+    const { run, calls } = setup({ instructions: 'Prefiero comillas angulares.' })
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(calls[1]?.prompt).toContain('<preferencias-usuario>')
+    expect(calls[1]?.prompt).toContain('Prefiero comillas angulares.')
+  })
+
+  it('names no user preferences when the user has none', async () => {
+    const { run, calls } = setup()
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(calls[0]?.prompt).not.toContain('<preferencias-usuario>')
   })
 
   it('frames literary fiction as editorial work', async () => {
@@ -386,6 +407,67 @@ fuera de la sección`
 
     await run([{ id: '0', parts: ['Texto.'] }])
 
-    expect(calls[0]?.prompt).toContain('No hay perfil previo disponible para este autor.')
+    expect(calls[0]?.prompt).toContain('Este documento todavía no tiene perfil.')
+  })
+
+  it('learns the conventions every part observed', async () => {
+    const { run, calls } = setup()
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.', 'Otro texto.'] }])
+
+    const update = calls.find((c) => c.system === DOCUMENT_PROFILE_AGENT_INSTRUCTIONS)
+    expect(update?.prompt).toContain('Convenciones que el texto sigue')
+    expect(update?.prompt.match(/Cita con comillas angulares/g)).toHaveLength(2)
+  })
+
+  it('updates the profile from conventions alone', async () => {
+    const { analyses, bodies, step, calls, documents } = setup()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    const learn = {
+      analysisId: 'a1',
+      documentId: DOC,
+      suggestions: [],
+      cleanPatterns: [],
+      conventions: ['Cifras en letra']
+    }
+
+    await bodies[PROFILE_WORKFLOW]?.(learn, step, { id: 'profile' })
+
+    expect(calls).toHaveLength(1)
+    expect(analyses.get('a1')?.profile).toBe('updated')
+    expect(documents.get(DOC)?.profileMarkdown).toBe('# Perfil actualizado')
+  })
+
+  // OpenWorkflow replays a stored step output as it was saved, before parts reported conventions.
+  it.each([
+    ['correct-text', { suggestions: [], cleanPatterns: ['tildes'] }],
+    ['save', { suggestions: [], cleanPatterns: ['tildes'] }]
+  ])('learns from a part whose stored %s output has no conventions', async (name, stored) => {
+    const { run, calls } = setup({ replayed: { [name]: stored } })
+
+    const analysis = await run([{ id: '0', parts: ['Otro texto.'] }])
+
+    const update = calls.find((c) => c.system === DOCUMENT_PROFILE_AGENT_INSTRUCTIONS)
+    expect(update?.prompt).toMatch(/Convenciones que el texto sigue[^:]*:\n\[\]/)
+    expect(analysis?.profile).toBe('updated')
+  })
+
+  it('learns from a profile update stored before conventions existed', async () => {
+    const { analyses, bodies, step, calls } = setup()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    const learn = { analysisId: 'a1', documentId: DOC, suggestions: [], cleanPatterns: ['tildes'] }
+
+    await bodies[PROFILE_WORKFLOW]?.(learn, step, { id: 'profile' })
+
+    expect(calls[0]?.prompt).toMatch(/Convenciones que el texto sigue[^:]*:\n\[\]/)
+  })
+
+  it('starts a new document with a conventions section between patterns and criteria', () => {
+    const order = ['## PATRONES VIVOS', '## CONVENCIONES', '## CRITERIOS DE INTERVENCIÓN']
+
+    const positions = order.map((heading) => INITIAL_STYLE_PROFILE.indexOf(heading))
+
+    expect(positions.every((at) => at >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
   })
 })

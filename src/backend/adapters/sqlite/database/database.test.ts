@@ -96,7 +96,7 @@ describe('openDatabase', () => {
     })
     expect(db.prepare('SELECT count(*) AS n FROM analysis').get()).toEqual({ n: 0 })
     db.close()
-    expect(userVersion(file)).toBe(5)
+    expect(userVersion(file)).toBe(6)
   })
 
   it('refuses a database written by a newer hub', () => {
@@ -131,14 +131,21 @@ describe('openDatabase', () => {
     expect(() => openDatabase(file)).toThrow(`this hub reads schema ${SCHEMA_VERSION}`)
   })
 
-  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part and custom_title expands', () => {
+  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title and fast_mode expands', () => {
     const file = join(dir, 'stylistic.db')
 
     openDatabase(file).close()
 
-    expect(SCHEMA_VERSION).toBe(5)
-    expect(MIGRATIONS.map((m) => m.kind)).toEqual(['contract', 'contract', 'contract', 'expand', 'expand'])
-    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
+    expect(SCHEMA_VERSION).toBe(6)
+    expect(MIGRATIONS.map((m) => m.kind)).toEqual([
+      'contract',
+      'contract',
+      'contract',
+      'expand',
+      'expand',
+      'expand'
+    ])
+    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
   })
 
   it('takes no backup of a brand-new database or of one with no migration pending', () => {
@@ -171,7 +178,7 @@ describe('openDatabase', () => {
     ])
     expect(backup.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
     backup.close()
-    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
   })
 
   it('opens a 0.0.1 database, backs it up, keeps every row and reports minReaderSchema 3', () => {
@@ -194,7 +201,7 @@ describe('openDatabase', () => {
     db.close()
 
     expect(counts).toEqual([1, 1, 1, 1, 1, 1])
-    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
     expect(existsSync(join(dir, 'backups'))).toBe(true)
   })
 
@@ -222,11 +229,43 @@ describe('openDatabase', () => {
       profile_updated_at: '2026-01-01T00:00:00.000Z',
       custom_title: null
     })
-    expect(readSchemaState(file)).toEqual({ userVersion: 5, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema4-\d{14}\.db$/)
     expect(userVersion(join(dir, 'backups', backups[0]!))).toBe(4)
+  })
+
+  it('adds fast_mode to a schema-5 database as an expand: instructions kept, fast off, minReaderSchema 3, one schema-5 backup', () => {
+    const file = join(dir, 'stylistic.db')
+    const raw = new DatabaseSync(file)
+    for (const migration of MIGRATIONS.slice(0, 5)) raw.exec(migration.sql)
+    raw.exec(`CREATE TABLE schema_meta (id INTEGER PRIMARY KEY CHECK (id = 1), min_reader_schema INTEGER NOT NULL) STRICT;
+    INSERT INTO schema_meta VALUES (1, 3);
+    INSERT INTO preferences VALUES (1, 'Respeta el voseo');
+    PRAGMA user_version = 5;`)
+    raw.close()
+
+    const db = openDatabase(file)
+    const row = db.prepare('SELECT * FROM preferences').get()
+    db.close()
+
+    expect(row).toEqual({ id: 1, correction_instructions: 'Respeta el voseo', fast_mode: 0 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 6, minReaderSchema: 3 })
+    const backups = readdirSync(join(dir, 'backups'))
+    expect(backups).toHaveLength(1)
+    expect(backups[0]).toMatch(/^stylistic-schema5-\d{14}\.db$/)
+  })
+
+  it('keeps a schema-5 server able to read and write preferences in a database with fast_mode', () => {
+    const file = join(dir, 'stylistic.db')
+    openDatabase(file).close()
+    const raw = new DatabaseSync(file)
+
+    raw.exec("INSERT INTO preferences (id, correction_instructions) VALUES (1, 'x')")
+
+    expect(raw.prepare('SELECT fast_mode FROM preferences').get()).toEqual({ fast_mode: 0 })
+    raw.close()
   })
 
   it('uses WAL', () => {
