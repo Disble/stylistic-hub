@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
-import { isApplyFailureMessage } from '../../shared/backend-messages'
+import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
 import { WORD_MODULE_ID } from '../../shared/bridge'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
@@ -15,6 +15,12 @@ import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
 import { createLanguageTool, LANGUAGETOOL_MANIFEST } from '../languagetool'
+import {
+  createLanguageToolHost,
+  LANGUAGETOOL_PORT,
+  LANGUAGETOOL_URL,
+  languagesRequest
+} from '../languagetool-host'
 import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerProviderIpc } from '../ipc-provider'
@@ -80,9 +86,14 @@ if (!app.requestSingleInstanceLock()) {
       port: HUB_PORT,
       token,
       logFile: join(app.getPath('logs'), 'server.log'),
+      languageToolUrl: LANGUAGETOOL_URL,
       // Both callbacks run only after the switch below exists: the first spawn and the first check end later.
       onCrashLoop: () => serverSwitch.crashLoop(),
       onMessage: (message) => {
+        if (isLanguageToolWantedMessage(message))
+          languageToolHost
+            .want()
+            .catch((error: unknown) => log(`languagetool could not start: ${String(error)}`))
         if (isApplyFailureMessage(message))
           applyFailureLog
             .write(message.line)
@@ -289,6 +300,15 @@ if (!app.requestSingleInstanceLock()) {
       else if (status.state === 'ready') log('languagetool ready')
     })
     app.on('will-quit', () => void languageTool.cancel())
+    // The server runs only while an analysis wants it (the backend's message, above) and stops when idle.
+    const languageToolHost = createLanguageToolHost({
+      paths: () => languageTool.paths(),
+      port: LANGUAGETOOL_PORT,
+      logFile: join(app.getPath('logs'), 'languagetool.log'),
+      request: languagesRequest(LANGUAGETOOL_PORT),
+      log
+    })
+    app.on('will-quit', () => languageToolHost.stop())
     registerScreenIpc(
       status,
       backend,

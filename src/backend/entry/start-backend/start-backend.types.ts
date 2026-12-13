@@ -15,6 +15,15 @@ export interface LaunchOptions {
   addin: string | undefined
   token: string
   modules: ServedModule[]
+  /** Where the main process runs LanguageTool, from the environment; absent for an older hub. */
+  languageToolUrl: string | undefined
+}
+
+/** How the analysis reaches LanguageTool: its address, and a request that the main process start it. */
+export interface LanguageToolAccess {
+  url: string | undefined
+  /** Tells the main process an analysis wants the server; it starts it when it is not running. */
+  request: () => void
 }
 
 /** Pi over the directory the main process signs in to. */

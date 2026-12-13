@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { serve } from '@hono/node-server'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ApplyFailureMessage } from '../../../shared/backend-messages'
+import type { ApplyFailureMessage, LanguageToolWantedMessage } from '../../../shared/backend-messages'
 import { SERVER_VERSION } from '../../../shared/versions'
 import { createAnalysisService } from '../../analysis/analysis-service'
 import {
@@ -35,6 +35,7 @@ import { createProfileUpdater } from '../../profile/profile-updater'
 import type {
   ChosenPi,
   HubApp,
+  LanguageToolAccess,
   LaunchOptions,
   PiLlm,
   Repositories,
@@ -85,7 +86,34 @@ export function readLaunchOptions(): LaunchOptions {
     return failLaunch('missing --certs, --db, --pi, --port or STYLISTIC_HUB_TOKEN')
   }
   const { certs, db, pi, port, token: hubToken } = required
-  return { certs, db, pi, port: Number(port), addin: values.addin, token: hubToken, modules: readModules() }
+  return {
+    certs,
+    db,
+    pi,
+    port: Number(port),
+    addin: values.addin,
+    token: hubToken,
+    modules: readModules(),
+    // The environment, not an argument: older hubs do not set it, and a server told more than it knows must start.
+    languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined
+  }
+}
+
+/** The main process's end of this utilityProcess; absent when the backend runs on its own. */
+function parentPortOf() {
+  return (
+    process as {
+      parentPort?: { postMessage(message: ApplyFailureMessage | LanguageToolWantedMessage): void }
+    }
+  ).parentPort
+}
+
+/** LanguageTool as the analysis reaches it; asking for it is a message to the main process, which owns the server. */
+export function languageToolAccess(options: LaunchOptions): LanguageToolAccess {
+  return {
+    url: options.languageToolUrl,
+    request: () => parentPortOf()?.postMessage({ type: 'languagetool-wanted' })
+  }
 }
 
 /** The hub's repositories over one database, and the profile updater that serializes profile writes. */
@@ -101,14 +129,21 @@ export function createRepositories(db: DatabaseSync) {
 }
 
 /** Durable runs in OpenWorkflow's own file next to the hub database, with the workflows both services start. */
-export function createWorkflowRuntime(dbFile: string, llm: PiLlm, repositories: Repositories) {
+export function createWorkflowRuntime(
+  dbFile: string,
+  llm: PiLlm,
+  repositories: Repositories,
+  languageTool: LanguageToolAccess
+) {
   const { documents, analyses, feedback, profile, preferences } = repositories
   const analysisDeps = {
     llm,
     documents,
     analyses,
     profile,
-    correctionInstructions: async () => preferences.getCorrectionInstructions() ?? undefined
+    correctionInstructions: async () => preferences.getCorrectionInstructions() ?? undefined,
+    // Not read yet: the static-check step takes it (odd/tasks/static-checks.md T11).
+    languageTool
   }
   const feedbackDeps = { llm, analyses, feedback, profile }
   return createOpenWorkflowEngine({
@@ -134,9 +169,7 @@ export function createHub(
   }: { pi: ChosenPi; llm: PiLlm; repositories: Repositories; engine: WorkflowRuntime }
 ): HubApp {
   const { documents, analyses, feedback, profile, preferences } = repositories
-  /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
-  const parentPort = (process as { parentPort?: { postMessage(message: ApplyFailureMessage): void } })
-    .parentPort
+  const parentPort = parentPortOf()
   const analysisService = createAnalysisService({
     documents,
     analyses,
