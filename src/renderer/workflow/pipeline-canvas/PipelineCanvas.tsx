@@ -22,6 +22,7 @@ import type { PipelineCanvasProps } from './pipeline-canvas.types'
 export function PipelineCanvas({ steps, models, selectedId, onSelect }: PipelineCanvasProps) {
   const styles = useStyles()
   const { row, learning, onRequest, others } = layoutSteps(steps)
+  const last = row.length - 1
   const list = (listed: typeof steps, connected: boolean) => (
     <StepList
       steps={listed}
@@ -33,28 +34,46 @@ export function PipelineCanvas({ steps, models, selectedId, onSelect }: Pipeline
   )
   return (
     <section aria-label="Workflow diagram" className={styles.canvas}>
-      <ol aria-label={ROW_LABEL} className={styles.row}>
-        {row.map(({ group, steps: grouped }, index) => (
-          <li key={group} className={styles.rowItem}>
-            {group === 'analysis' ? (
-              <GroupBox variant="analysis" title={ANALYSIS_LABEL} caption={ANALYSIS_CAPTION}>
-                {list(grouped, true)}
-              </GroupBox>
-            ) : (
-              list(grouped, true)
-            )}
-            {index < row.length - 1 && <Arrow className={styles.arrow} />}
-          </li>
-        ))}
-      </ol>
-      {learning.length > 0 && (
-        <div className={styles.learning}>
-          <Arrow direction="down-dashed" />
-          <GroupBox variant="learning" title={LEARNING_LABEL} caption={LEARNING_CAPTION}>
-            {list(learning, false)}
-          </GroupBox>
-        </div>
-      )}
+      <div className={styles.flow}>
+        <ol aria-label={ROW_LABEL} className={styles.row}>
+          {row.map(({ group, steps: grouped }, index) => {
+            const content =
+              group === 'analysis' ? (
+                <GroupBox variant="analysis" title={ANALYSIS_LABEL} caption={ANALYSIS_CAPTION}>
+                  {list(grouped, true)}
+                </GroupBox>
+              ) : (
+                list(grouped, true)
+              )
+            return (
+              <li key={group} className={styles.rowItem}>
+                {index === last && learning.length > 0 ? (
+                  <div className={styles.source}>
+                    <div className={styles.spacer} />
+                    {content}
+                    <div className={styles.tail}>
+                      <div className={styles.tailLine} />
+                    </div>
+                  </div>
+                ) : (
+                  content
+                )}
+                {index < last && <Arrow className={styles.arrow} />}
+              </li>
+            )
+          })}
+        </ol>
+        {learning.length > 0 && (
+          <div className={styles.learning}>
+            <div className={styles.landing}>
+              <Arrow direction="down-dashed" />
+            </div>
+            <GroupBox variant="learning" title={LEARNING_LABEL} caption={LEARNING_CAPTION}>
+              {list(learning, false)}
+            </GroupBox>
+          </div>
+        )}
+      </div>
       <div className={styles.below}>
         {onRequest.length > 0 && (
           <GroupBox variant="request" title={ON_REQUEST_LABEL} caption={ON_REQUEST_CAPTION}>

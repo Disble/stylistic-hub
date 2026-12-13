@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
+import { CARD_WIDTH } from '../step-card/step-card.constants'
 
 /** The groups of the connected row, in the order an analysis runs them. */
 export const ROW_GROUPS = ['input', 'analysis', 'output'] as const
@@ -50,5 +51,19 @@ export const useStyles = makeStyles({
   rowItem: { display: 'flex', alignItems: 'center' },
   arrow: { flex: '0 0 28px' },
   below: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '24px' },
-  learning: { display: 'flex', flexDirection: 'column', alignSelf: 'flex-start', paddingLeft: '120px' }
+  // The row and the learning box share their right edge, so the arrow down leaves the row's last card.
+  flow: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', alignSelf: 'flex-start' },
+  source: { display: 'flex', flexDirection: 'column', alignSelf: 'stretch' },
+  spacer: { flex: '1 1 0' },
+  // The dashed line from the bottom of the last card to the bottom of the row, under the card's middle.
+  tail: {
+    flex: '1 1 0',
+    alignSelf: 'flex-end',
+    width: CARD_WIDTH,
+    display: 'flex',
+    justifyContent: 'center'
+  },
+  tailLine: { borderLeft: `1.5px dashed ${tokens.colorNeutralStroke1}` },
+  learning: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' },
+  landing: { width: CARD_WIDTH, display: 'flex', justifyContent: 'center' }
 })
