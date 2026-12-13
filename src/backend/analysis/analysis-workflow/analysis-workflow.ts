@@ -1,4 +1,6 @@
 import type { WorkflowBody } from '../../ports/workflow-engine'
+import type { AnalysisPass, AnalysisSection } from '../analysis'
+import { sectionOf } from '../analysis-progress'
 import { normalizeWorkflowOutput } from '../normalize'
 import { placeable } from '../placement'
 import { buildUpdateProfilePrompt, countProfileCorrectionPatternsWords } from '../profile-update'
@@ -32,16 +34,33 @@ export function analyzePartWorkflow({
   analyses,
   correctionInstructions
 }: AnalysisWorkflowDeps): WorkflowBody {
-  /** One correction call of the stylistic agent: deterministic, normalized output. */
-  const correct = async (prompt: string): Promise<StylisticWorkflowOutput> =>
-    normalizeWorkflowOutput(
+  /**
+   * One correction call of the stylistic agent: deterministic, normalized output. The part's live
+   * progress starts at reading, as some providers send no thinking events, then follows the model.
+   */
+  const correct = async (
+    { analysisId, chunkId, part }: PartInput,
+    pass: AnalysisPass,
+    prompt: string
+  ): Promise<StylisticWorkflowOutput> => {
+    let current: AnalysisSection = 'reading'
+    analyses.setProgress(analysisId, chunkId, part, { pass, section: current })
+    return normalizeWorkflowOutput(
       await llm.structuredCall({
         system: STYLISTIC_AGENT_INSTRUCTIONS,
         prompt,
         schema: portableStylisticWorkflowOutputSchema,
-        temperature: 0
+        temperature: 0,
+        // Thinking deltas arrive by the hundred; only a new section is worth recording.
+        onProgress: (progress) => {
+          const section = sectionOf(progress)
+          if (section === current) return
+          current = section
+          analyses.setProgress(analysisId, chunkId, part, { pass, section })
+        }
       })
     )
+  }
 
   return async (raw, step): Promise<PartOutput> => {
     const input = raw as PartInput
@@ -61,17 +80,26 @@ export function analyzePartWorkflow({
     const previousCorrection = await step.run('preference-guided-correction', async () => {
       const instructions = await correctionInstructions()
       if (!instructions) return null
-      return correct(buildPreferenceGuidedCorrectionPrompt(request, profile, instructions))
+      return correct(
+        input,
+        'instructions',
+        buildPreferenceGuidedCorrectionPrompt(request, profile, instructions)
+      )
     })
 
     // The instructions are read again here, not returned by the preference step: a run persisted
     // before this change replays that step's stored output, whose shape must stay the same.
     const output = await step.run('correct-text', async () =>
-      correct(buildPrompt(request, profile, previousCorrection, await correctionInstructions()))
+      correct(
+        input,
+        'correction',
+        buildPrompt(request, profile, previousCorrection, await correctionInstructions())
+      )
     )
 
     return step.run('save', async () => {
       const { suggestions, dropped } = placeable(input.text, output.suggestions)
+      analyses.clearProgress(input.analysisId, input.chunkId, input.part)
       analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
       // A correction stored before the corrector reported conventions replays without them.
       const conventions = (output as Partial<StylisticWorkflowOutput>).conventions ?? []
@@ -82,13 +110,15 @@ export function analyzePartWorkflow({
 
 /**
  * Updates the document's profile once from a whole analysis, under the document's profile lock so
- * that no other analysis or feedback writes in between; a canceled analysis learns nothing.
+ * that no other analysis or feedback writes in between. It runs after the analysis settled, in the
+ * background of the add-in's results; a canceled analysis learns nothing.
  */
 export function updateProfileWorkflow({ llm, analyses, profile }: AnalysisWorkflowDeps): WorkflowBody {
   return async (raw, step) => {
     const { analysisId, documentId, suggestions, cleanPatterns, conventions = [] } = raw as ProfileInput
     await step.run('update-profile', async () => {
-      if (analyses.get(analysisId)?.status !== 'running') return
+      const status = analyses.get(analysisId)?.status
+      if (status === undefined || status === 'canceled') return
       if (suggestions.length === 0 && cleanPatterns.length === 0 && conventions.length === 0) {
         analyses.setProfile(analysisId, 'unchanged')
         return
@@ -115,9 +145,10 @@ export function updateProfileWorkflow({ llm, analyses, profile }: AnalysisWorkfl
 
 /**
  * Runs every part of an analysis as a child workflow, in parallel, and records a part that failed
- * for good on its chunk while the others go on. Then it updates the document's profile once from
- * all the parts, as another child, and settles the analysis. When the profile update fails for
- * good, the suggestions stand and only the profile is marked failed.
+ * for good on its chunk while the others go on. Then it settles the analysis, so the add-in has its
+ * suggestions at once, and updates the document's profile once from all the parts, as another
+ * child. When the profile update fails for good, the suggestions stand and only the profile is
+ * marked failed.
  */
 export function analysisWorkflow({ analyses }: AnalysisWorkflowDeps): WorkflowBody {
   return async (raw, step) => {
@@ -138,7 +169,10 @@ export function analysisWorkflow({ analyses }: AnalysisWorkflowDeps): WorkflowBo
           }
           const result = await step.child<PartOutput>(PART_WORKFLOW, partInput, name)
           if (result.ok) return result.value
-          await step.run(`${name}-failed`, async () => analyses.failChunk(analysisId, chunk.id, result.error))
+          await step.run(`${name}-failed`, async () => {
+            analyses.clearProgress(analysisId, chunk.id, part)
+            analyses.failChunk(analysisId, chunk.id, result.error)
+          })
           return null
         })
       )
@@ -152,11 +186,11 @@ export function analysisWorkflow({ analyses }: AnalysisWorkflowDeps): WorkflowBo
       conventions: done.flatMap((output) => output.conventions ?? [])
     }
 
-    const updated = await step.child(PROFILE_WORKFLOW, learn, 'update-profile')
-    if (!updated.ok) await step.run('profile-failed', async () => analyses.setProfile(analysisId, 'failed'))
-
     await step.run('finish', async () => {
       analyses.finish(analysisId)
     })
+
+    const updated = await step.child(PROFILE_WORKFLOW, learn, 'update-profile')
+    if (!updated.ok) await step.run('profile-failed', async () => analyses.setProfile(analysisId, 'failed'))
   }
 }

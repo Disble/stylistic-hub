@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ProgressTracker } from '../../../analysis/analysis-progress'
 import type { WorkflowSuggestion } from '../../../analysis/schemas'
 import { SqliteAnalysisRepository } from './analysis-repository'
 import { openDatabase } from '../database'
@@ -43,10 +44,10 @@ const NOTE: WorkflowSuggestion = {
 }
 
 /** Opens the repository on this test's database, with the document already known. */
-function open() {
+function open(tracker = new ProgressTracker()) {
   const db = openDatabase(join(dir, 'stylistic.db'))
   new SqliteDocumentRepository(db).resolve({ documentKey: DOC })
-  return { db, analyses: new SqliteAnalysisRepository(db) }
+  return { db, analyses: new SqliteAnalysisRepository(db, tracker) }
 }
 
 describe('SqliteAnalysisRepository', () => {
@@ -240,6 +241,86 @@ describe('SqliteAnalysisRepository', () => {
       ['completed', undefined],
       ['failed', 'The hub stopped during the analysis']
     ])
+    db.close()
+  })
+
+  it('exposes the least advanced running part as progress, and only while the analysis runs', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 2 }] })
+    expect(analyses.get('a1')?.progress).toBeNull()
+
+    analyses.setProgress('a1', '0', 0, { pass: 'correction', section: 'writing' })
+    analyses.setProgress('a1', '0', 1, { pass: 'instructions', section: 'checking' })
+    expect(analyses.get('a1')?.progress).toEqual({ pass: 'instructions', section: 'checking' })
+
+    analyses.clearProgress('a1', '0', 1)
+    expect(analyses.get('a1')?.progress).toEqual({ pass: 'correction', section: 'writing' })
+
+    analyses.finish('a1')
+    expect(analyses.get('a1')?.progress).toBeNull()
+    db.close()
+  })
+
+  it.each([
+    ['canceled', (a: SqliteAnalysisRepository) => a.cancel('a1')],
+    ['failed', (a: SqliteAnalysisRepository) => a.fail('a1', 'The hub stopped')]
+  ])('drops the progress of an analysis that is %s', (_status, end) => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.setProgress('a1', '0', 0, { pass: 'correction', section: 'reading' })
+
+    end(analyses)
+
+    expect(analyses.get('a1')?.progress).toBeNull()
+    db.close()
+  })
+
+  it.each([
+    ['canceled', (a: SqliteAnalysisRepository) => a.cancel('a1')],
+    ['finished', (a: SqliteAnalysisRepository) => a.finish('a1')]
+  ])('keeps no progress a part reports after the analysis is %s', (_status, end) => {
+    const tracker = new ProgressTracker()
+    const { db, analyses } = open(tracker)
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    end(analyses)
+
+    analyses.setProgress('a1', '0', 0, { pass: 'correction', section: 'writing' })
+
+    expect(tracker.of('a1')).toBeNull()
+    db.close()
+  })
+
+  it('takes the profile outcome after the analysis finished', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.completePart('a1', '0', 0, [FIX], 0)
+    analyses.finish('a1')
+
+    analyses.setProfile('a1', 'updated')
+
+    expect(analyses.get('a1')).toMatchObject({ status: 'completed', profile: 'updated' })
+    db.close()
+  })
+
+  it('takes the profile outcome of an analysis the hub stopped, when its run resumes', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.fail('a1', 'The hub stopped')
+
+    analyses.setProfile('a1', 'updated')
+
+    expect(analyses.get('a1')).toMatchObject({ status: 'failed', profile: 'updated' })
+    db.close()
+  })
+
+  it('never takes the profile outcome once the analysis is canceled', () => {
+    const { db, analyses } = open()
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.cancel('a1')
+
+    analyses.setProfile('a1', 'updated')
+
+    expect(analyses.get('a1')).toMatchObject({ status: 'canceled', profile: 'pending' })
     db.close()
   })
 })

@@ -1,5 +1,15 @@
 # Stylistic Hub changelog
 
+## [1.8.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0...hub-v1.8.0-beta.1) (2026-12-13)
+
+### Features
+
+* **analysis:** report live progress and update the profile in the background ([1423633](https://github.com/Disble/stylistic-hub/commit/14236335173e8dfa202f0f19f9cc49b3e690e147))
+
+### Bug Fixes
+
+* **analysis:** keep no progress after an analysis ends and record only new sections ([76fa02d](https://github.com/Disble/stylistic-hub/commit/76fa02dd4bd2449a4c633641424c31096b40e083))
+
 ## [1.7.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.6.0...hub-v1.7.0) (2026-12-13)
 
 ### Features

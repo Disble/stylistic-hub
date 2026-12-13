@@ -9,6 +9,18 @@ export type ChunkStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cance
 /** What became of the document's style profile once the chunks were done. */
 export type ProfileStatus = 'pending' | 'updated' | 'unchanged' | 'failed'
 
+/** Which correction call of a part is running: the preference-guided one, or the correct-text one. */
+export type AnalysisPass = 'instructions' | 'correction'
+
+/** What the model is doing within a pass: reading the text, writing its answer, or checking it. */
+export type AnalysisSection = 'reading' | 'writing' | 'checking'
+
+/** Where a running analysis is, as live UX only: it is never stored. */
+export interface AnalysisProgress {
+  pass: AnalysisPass
+  section: AnalysisSection
+}
+
 /** A suggestion as the hub hands it out, under the id the add-in writes into Word. */
 export type Suggestion = WorkflowSuggestion & { id: string }
 
@@ -29,6 +41,8 @@ export interface Analysis {
   status: AnalysisStatus
   chunks: ChunkState[]
   profile: ProfileStatus
+  /** The least advanced running part; null when no part is running. */
+  progress?: AnalysisProgress | null
   createdAt: string
   finishedAt?: string
 }
