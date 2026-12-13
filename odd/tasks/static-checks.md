@@ -23,7 +23,7 @@
   - **discards** it with a reason.
 
   Safety net: a finding whose text overlaps a model suggestion is treated as merged, so nothing reaches Word twice. User (L20): "sí, exactamente. Esa es mi idea. Que se pueda fusionarlo, lo dejarlo pasar tal cual."
-- **S11** — Echoes and cacophonies stay. They are a switch in Quick checks (workflow-canvas S3/T7), and there is no personal word list. User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. The filters stay as they are: the tuning for «pero», «aunque» and «solo» was the parent's idea, not the user's, and was cut (L30).
+- **S11** — Echoes and cacophonies stay, and there is no personal word list. Quick checks (workflow-canvas S3/T7) has three switches, as the approved mockup does (L31). The user, verbatim: "Yo preferiría que haya los tres interruptores." The switches: `spelling`, which is LanguageTool, on by default; `styleHabits`, which is the echoes and cacophonies, on by default; and `overusedPhrases`, off by default, shown only if its detection measures well (T8). User (L20), verbatim: "No, no es necesario una lista personal de palabras vigiladas… ellos no te obligan a tener palabras vigiladas a ti." The detection follows word-smith's approach: a window of words, a minimum length and a stop list, nothing to configure. The filters stay as they are: the tuning for «pero», «aunque» and «solo» was the parent's idea, not the user's, and was cut (L30).
 - **S9** — The safety net. While LanguageTool is downloading, or when it fails, the analysis runs without it, as it does today. That is a fault to show and repair, not a setting.
 
 ## Design
@@ -385,3 +385,10 @@ nspell and snowball-stemmers have had no release since 2022. Both are small, fin
         - one was the model's own: «Tu» → «Tú», a rule outside the allowlist.
     - **Cleanup:** java and the server were stopped, and the scratch copy of the credentials and the 298 MB install were deleted.
   - **Remaining:** the echo switch, which waits on workflow-canvas T7.
+- **L31** (2026-12-13). Product change through the workflow-canvas session. The user, verbatim: "Yo preferiría que haya los tres interruptores."
+  - **Groups:** `StaticCheckGroups` became `{ spelling, styleHabits }`. The `static-check` step skips LanguageTool when spelling is off, and the echoes and cacophonies when style habits is off.
+  - **Defaults:** the mockup's, both on. Echoes being off by default had been the parent's choice, not the user's.
+  - **Ownership:** workflow-canvas makes `groups()` read the stored switches.
+  - **The other two items:**
+    - The user chose "Medir y luego mostrar (Recommended)" for overused phrases and long sentences. Overused phrases: the user answered workflow-canvas "Claro, probemos." That is T8, word-smith's Spanish cliché pack, licence first, then measured on the novel and adapted. The user's words: "lo mejor sería que lo adaptemos a lo que tenemos nosotros. No solo tratar como de encajarnos a la fuerza sobre lo que otras personas han hecho."
+    - Long sentences: workflow-canvas dropped them, citing design.md. The parent pointed out that the user's answer covered them too.

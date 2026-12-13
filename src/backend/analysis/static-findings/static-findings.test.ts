@@ -41,13 +41,31 @@ describe('runStaticCheck', () => {
     const result = await runStaticCheck(TEXT, {
       languageTool: checker([find('ayer', 'languagetool', 'B'), find('de que', 'languagetool', 'A')]),
       echoes: checker([]),
-      groups: async () => ({ echoes: false })
+      groups: async () => ({ spelling: true, styleHabits: false })
     })
 
     expect(result.map(({ id, rule }) => [id, rule])).toEqual([
       ['s1', 'A'],
       ['s2', 'B']
     ])
+  })
+
+  it('leaves LanguageTool out when spelling is off, without asking it', async () => {
+    let asked = false
+    const languageTool: StaticChecker = {
+      check: async () => {
+        asked = true
+        return [find('de que', 'languagetool')]
+      }
+    }
+    const result = await runStaticCheck(TEXT, {
+      languageTool,
+      echoes: checker([find('lentamente', 'stylistic-lint', 'STYLE_CACOPHONY')]),
+      groups: async () => ({ spelling: false, styleHabits: true })
+    })
+
+    expect(result.map((f) => f.source)).toEqual(['stylistic-lint'])
+    expect(asked).toBe(false)
   })
 
   it('leaves the echoes out unless the groups switch them on, without asking the checker', async () => {
@@ -61,7 +79,7 @@ describe('runStaticCheck', () => {
     const off = await runStaticCheck(TEXT, {
       languageTool: checker([find('de que', 'languagetool')]),
       echoes,
-      groups: async () => ({ echoes: false })
+      groups: async () => ({ spelling: true, styleHabits: false })
     })
     expect(off.map((f) => f.source)).toEqual(['languagetool'])
     expect(asked).toBe(false)
@@ -69,7 +87,7 @@ describe('runStaticCheck', () => {
     const on = await runStaticCheck(TEXT, {
       languageTool: checker([find('de que', 'languagetool')]),
       echoes,
-      groups: async () => ({ echoes: true })
+      groups: async () => ({ spelling: true, styleHabits: true })
     })
     expect(on.map((f) => f.source)).toEqual(['languagetool', 'stylistic-lint'])
   })
@@ -78,7 +96,7 @@ describe('runStaticCheck', () => {
     const result = await runStaticCheck(TEXT, {
       languageTool: checker([]),
       echoes: checker([find('lentamente', 'stylistic-lint', 'STYLE_CACOPHONY')]),
-      groups: async () => ({ echoes: true })
+      groups: async () => ({ spelling: true, styleHabits: true })
     })
 
     expect(result).toEqual([expect.objectContaining({ id: 's1', rule: 'STYLE_CACOPHONY' })])

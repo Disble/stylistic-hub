@@ -5,10 +5,12 @@ export interface StaticCheckFinding extends StaticFinding {
   id: string
 }
 
-/** Which optional groups of checks are on. */
+/** Which groups of checks are on: the Quick checks switches (workflow-canvas T7). */
 interface StaticCheckGroups {
+  /** LanguageTool's allowlisted spelling, accent and grammar rules. */
+  spelling: boolean
   /** The echoes and cacophonies of `stylistic-lint`. */
-  echoes: boolean
+  styleHabits: boolean
 }
 
 /** What the `static-check` step runs: LanguageTool, the echoes, and which groups are switched on. */
