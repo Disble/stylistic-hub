@@ -1,0 +1,180 @@
+import { chromium, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { CONTROLS, FIELD_ROLES, IGNORED_CONSOLE, POPUPS, PROBE_POINTS } from './review.constants'
+
+/** A visible control, marked in the page with `data-ui-review=<key>` so a locator can click it. */
+export interface Control {
+  key: string
+  label: string
+  popup: boolean
+  field: boolean
+}
+
+/** Lists the visible controls of open popups, then of the screen, with keys that stay the same across renders. */
+export function scanControls(page: Page, parent: string): Promise<{ list: Control[]; popupOpen: boolean }> {
+  return page.evaluate(
+    ({ CONTROLS, POPUPS, FIELD_ROLES, parent }) => {
+      const visible = (el: Element) => {
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+      }
+      const label = (el: Element) =>
+        (
+          el.getAttribute('aria-label') ||
+          (el as HTMLElement).innerText ||
+          el.getAttribute('placeholder') ||
+          el.tagName
+        )
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 60)
+      const popups = [...document.querySelectorAll(POPUPS)].filter(visible)
+      const scopes: [Element, string][] = [
+        ...popups.map((p) => [p, `${parent}>`] as [Element, string]),
+        ...[...document.querySelectorAll('main')].map((m) => [m, ''] as [Element, string])
+      ]
+      const seen = new Map<string, number>()
+      const list: Control[] = []
+      for (const [scope, prefix] of scopes) {
+        scope.querySelectorAll(CONTROLS).forEach((el) => {
+          if (!visible(el) || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true')
+            return
+          const role = el.getAttribute('role')
+          const base = `${prefix}${role ?? el.tagName.toLowerCase()}|${label(el)}`
+          const n = seen.get(base) ?? 0
+          seen.set(base, n + 1)
+          const key = `${base}#${n}`
+          el.setAttribute('data-ui-review', key)
+          list.push({ key, label: label(el), popup: prefix !== '', field: FIELD_ROLES.includes(role ?? '') })
+        })
+      }
+      return { list, popupOpen: popups.length > 0 }
+    },
+    { CONTROLS, POPUPS, FIELD_ROLES, parent }
+  )
+}
+
+/** Describes every probe point whose topmost element is neither the app nor a popup surface: a layer covers the app. */
+export function coveredAt(page: Page): Promise<string[]> {
+  return page.evaluate(
+    ({ POPUPS, PROBE_POINTS }) => {
+      const bad: string[] = []
+      for (const [fx, fy] of PROBE_POINTS) {
+        const x = Math.round(innerWidth * fx)
+        const y = Math.round(innerHeight * fy)
+        const hit = document.elementFromPoint(x, y)
+        if (hit && !document.getElementById('root')!.contains(hit) && !hit.closest(POPUPS))
+          bad.push(
+            `(${x},${y}) hits <${hit.tagName.toLowerCase()} class="${String(hit.className).slice(0, 60)}">, outside the app`
+          )
+      }
+      return bad
+    },
+    { POPUPS, PROBE_POINTS }
+  )
+}
+
+/** The length of the screen's text, or -1 when there is no `main` at all. */
+export function mainTextLength(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector('main')?.innerText.trim().length ?? -1)
+}
+
+/** A file-name-safe version of a control's label. */
+export function slug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40)
+}
+
+/** Runs one review and sets the exit code: 0 for PASS, 1 for FAIL. */
+export async function runReview(): Promise<void> {
+  const { values } = parseArgs({
+    options: {
+      out: { type: 'string' },
+      query: { type: 'string', default: 'tab=Workflow' },
+      viewport: { type: 'string', default: '1440x900' },
+      url: { type: 'string', default: 'http://localhost:5199/' },
+      'max-clicks': { type: 'string', default: '80' }
+    }
+  })
+  const out = values.out
+  if (!out) throw new Error('Pass --out <folder> (outside the worktree) for the screenshots.')
+  const [width, height] = (values.viewport as string).split('x').map(Number) as [number, number]
+  mkdirSync(out, { recursive: true })
+
+  const browser = await chromium.launch({ channel: 'msedge' })
+  const page = await browser.newPage({ viewport: { width, height } })
+  const problems: string[] = []
+  const raised: string[] = []
+  page.on('pageerror', (e) => raised.push(`exception: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !IGNORED_CONSOLE.test(m.text()))
+      raised.push(`console error: ${m.text().slice(0, 300)}`)
+  })
+  const selectedTab = () => page.locator('[role=tab][aria-selected=true]').first().innerText()
+
+  let step = 0
+  const check = async (name: string): Promise<void> => {
+    await page.waitForTimeout(450)
+    const found = [...(await coveredAt(page)).map((c) => `covering layer: ${c}`), ...raised.splice(0)]
+    if ((await mainTextLength(page)) <= 0) found.push('the screen content disappeared')
+    for (const f of found) problems.push(`after "${name}": ${f}`)
+    await page.screenshot({ path: join(out, `${String(step++).padStart(2, '0')}-${slug(name)}.png`) })
+  }
+
+  await page.goto(`${values.url}?${values.query}`)
+  await page.waitForSelector('main')
+  const home = await selectedTab()
+  await check('initial')
+
+  const visited = new Set<string>()
+  let parent = ''
+  let consecutiveFailures = 0
+  for (let clicks = 0; clicks < Number(values['max-clicks']); clicks++) {
+    const { list, popupOpen } = await scanControls(page, parent)
+    // Popup items first, then fields, then buttons: a button such as "Done" can close the panel that holds the fields.
+    const todo = list.filter((c) => !visited.has(c.key))
+    const next = todo.find((c) => c.popup) ?? todo.find((c) => c.field) ?? todo[0]
+    if (!next) {
+      if (!popupOpen) break
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(200)
+      if ((await scanControls(page, parent)).popupOpen) {
+        problems.push('a popup stayed open after Escape')
+        break
+      }
+      continue
+    }
+    visited.add(next.key)
+    if (!next.popup) parent = next.key
+    const before = problems.length
+    try {
+      await page.locator(`[data-ui-review="${next.key}"]`).click({ timeout: 2500 })
+    } catch (e) {
+      problems.push(
+        `click on "${next.label}" failed (something covers it or it is gone): ${(e as Error).message.split('\n')[0]}`
+      )
+    }
+    await check(next.label)
+    // A control may send the user to another screen; return to the screen under review with the real tab.
+    if ((await selectedTab()) !== home) await page.locator('[role=tab]', { hasText: home }).click()
+    consecutiveFailures = problems.length > before ? consecutiveFailures + 1 : 0
+    if (consecutiveFailures >= 3) {
+      problems.push('stopped after three failing clicks in a row')
+      break
+    }
+  }
+
+  await browser.close()
+  console.log(`${visited.size} controls clicked, ${step} screenshots in ${out}`)
+  if (problems.length > 0) {
+    console.log(`FAIL\n${problems.map((p) => `- ${p}`).join('\n')}`)
+    process.exitCode = 1
+    return
+  }
+  console.log('PASS')
+}

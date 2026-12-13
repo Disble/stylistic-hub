@@ -1,0 +1,108 @@
+import { createElement, StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { App } from '../../../src/renderer/App'
+import { fakeHub } from '../../../src/renderer/fake-hub'
+import { createPipelineService } from '../../../src/backend/pipeline/pipeline-service'
+import {
+  GLOBAL_MODEL,
+  INSTRUCTIONS,
+  MIXED_SETTINGS,
+  MODELS,
+  PROVIDERS,
+  REAL_GLOBAL_MODEL,
+  REAL_MODEL_LIST,
+  REAL_PROVIDERS
+} from './preview.constants'
+
+/** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
+export function plain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+/** Waits up to five seconds for an element, then clicks it; marks the page title when it never appears. */
+export async function click(find: () => Element | undefined | null): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const el = find()
+    if (el) {
+      ;(el as HTMLElement).click()
+      return
+    }
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  document.title = 'MISSING ' + find.toString()
+}
+
+/** Finds the first element matching `selector` whose text contains `text`. */
+export function byText(selector: string, text: string): () => Element | undefined {
+  return () => [...document.querySelectorAll(selector)].find((e) => e.textContent?.includes(text))
+}
+
+/** Mounts the app over a fake hub whose workflow side runs the real pipeline service on in-memory settings. */
+export function mountPreview(): void {
+  const params = new URLSearchParams(location.search)
+  const real = params.get('real') === '1'
+  const providers = real ? REAL_PROVIDERS : PROVIDERS
+  const models = real ? REAL_MODEL_LIST : MODELS
+  const global = real ? REAL_GLOBAL_MODEL : GLOBAL_MODEL
+  const settings: Record<string, Record<string, unknown>> = real || params.get('mix') === 'none'
+    ? {}
+    : structuredClone(MIXED_SETTINGS)
+  let fast = false
+  let instructions: string | null = INSTRUCTIONS
+  const service = createPipelineService({
+    settings: {
+      all: () => structuredClone(settings),
+      set: (step, option, value) => {
+        ;(settings[step] ??= {})[option] = value
+      },
+      delete: (step, option) => {
+        delete settings[step]?.[option]
+      },
+      deleteModels: () => {
+        for (const s of Object.values(settings)) delete s.model
+      }
+    },
+    preferences: {
+      getCorrectionInstructions: () => instructions,
+      setCorrectionInstructions: (v) => (instructions = v),
+      getFastMode: () => fast,
+      setFastMode: (v) => (fast = v)
+    },
+    effectiveModel: async (chosen) => chosen ?? global
+  })
+  const scene = params.get('scene')
+
+  window.hub = fakeHub({
+    provider: {
+      list: async () => providers,
+      listModels: async () => models,
+      getModel: async () => models[0],
+      getFastMode: async () => ({ enabled: false, supported: true, model: global })
+    },
+    pipeline: {
+      get: async () =>
+        scene === 'wait'
+          ? new Promise<never>(() => undefined)
+          : scene === 'old'
+            ? undefined
+            : plain(await service.view()),
+      setOption: async (step, option, value) => plain(await service.setOption(step, option, value)) as never,
+      useModelEverywhere: async () => plain(await service.clearModels())
+    }
+  })
+
+  createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))
+
+  void (async () => {
+    const tab = params.get('tab') ?? (scene ? 'Workflow' : null)
+    if (tab) await click(byText('[role=tab]', tab))
+    const card = params.get('card')
+    if (card) await click(byText('button', card))
+    if (params.get('edit')) await click(byText('button', 'Change for this step'))
+    const pick = params.get('pick')
+    if (pick) {
+      await click(() => document.querySelector('[role=combobox]'))
+      await click(byText('[role=option]', pick))
+    }
+  })()
+}
