@@ -1,5 +1,15 @@
 # Local server changelog
 
+## [server-v1.6.0-beta.4](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.3...server-v1.6.0-beta.4) (2026-12-14)
+
+### Features
+
+* **server:** report the Quick checks pass in an analysis's progress ([4a2c137](https://github.com/Disble/stylistic-hub/commit/4a2c13719df0705f117d9a16728e929c9991a58d))
+
+### Bug Fixes
+
+* **server:** declare the progress pass an extensible enum ([b0883b2](https://github.com/Disble/stylistic-hub/commit/b0883b2ac7e9f2c9a0e930af2b9c14c83581bb47))
+
 ## [server-v1.6.0-beta.3](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.2...server-v1.6.0-beta.3) (2026-12-14)
 
 ### Bug Fixes
