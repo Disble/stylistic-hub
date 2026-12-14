@@ -21,7 +21,7 @@ export function buildPrompt(
   correctionInstructions?: string | null,
   findings?: readonly StaticCheckFinding[]
 ) {
-  const promptIntroduction = buildPromptIntroduction(input.genero)
+  const promptIntroduction = buildPromptIntroduction(input.genero, input.text)
   const authorProfileSection = buildAuthorProfileSection(authorProfile)
   const previousCorrectionSection = buildPreviousCorrectionSection(previousCorrection)
   const userPreferencesSection = buildUserPreferencesSection(correctionInstructions)

@@ -12,7 +12,7 @@ export function buildPreferenceGuidedCorrectionPrompt(
   authorProfile: string | null | undefined,
   correctionInstructions: string
 ) {
-  const promptIntroduction = buildPromptIntroduction(input.genero)
+  const promptIntroduction = buildPromptIntroduction(input.genero, input.text)
   const authorProfileSection = buildAuthorProfileSection(authorProfile)
 
   return `${promptIntroduction}<contrato>

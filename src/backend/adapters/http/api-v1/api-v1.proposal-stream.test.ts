@@ -181,7 +181,7 @@ describe('API v1 streamed profile proposal', { timeout: 30_000 }, () => {
 
       socket.destroy()
 
-      await expect.poll(() => aborted.length, { timeout: 1000, interval: 20 }).toBe(1)
+      await expect.poll(() => aborted.length, { interval: 20 }).toBe(1)
     } finally {
       socket.destroy()
       server.close()
