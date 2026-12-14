@@ -1,5 +1,12 @@
 # Stylistic Hub changelog
 
+## [1.9.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.1...hub-v1.9.0-beta.2) (2026-12-14)
+
+### Features
+
+* **hub:** show a running analysis live on the Workflow canvas ([7444b36](https://github.com/Disble/stylistic-hub/commit/7444b368d2c55abc2bf63543ca3303512673b965))
+* **server:** list the running analyses for the hub ([fd91938](https://github.com/Disble/stylistic-hub/commit/fd919388f2f289dfb7f94801f0001e15dced0f53))
+
 ## [1.9.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.8.0...hub-v1.9.0-beta.1) (2026-12-14)
 
 ### Features
