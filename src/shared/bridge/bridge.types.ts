@@ -199,6 +199,16 @@ export type VoiceStatus =
   | { state: 'ready' }
   | { state: 'failed'; reason: string }
 
+/**
+ * Where the static checks' Java runtime and LanguageTool stand: not on this computer yet, downloading (bytes of
+ * both archives together), ready, or why the last download failed.
+ */
+export type LanguageToolStatus =
+  | { state: 'absent' }
+  | { state: 'downloading'; receivedBytes: number; totalBytes: number }
+  | { state: 'ready' }
+  | { state: 'failed'; reason: string }
+
 /** The fast-mode switch as the server reports it (`GET /preferences/fast-mode`, docs/api.md). */
 export interface FastModeState {
   enabled: boolean
@@ -400,6 +410,13 @@ export interface HubBridge {
      * the model is missing or decoding fails.
      */
     transcribe(pcm: Float32Array): Promise<string>
+  }
+  languageTool: {
+    status(): Promise<LanguageToolStatus>
+    /** Downloads what is missing again, and resolves with where it ended; progress arrives through `onStatus`. */
+    retry(): Promise<LanguageToolStatus>
+    /** Subscribes to status changes; returns the unsubscribe function. */
+    onStatus(listener: (status: LanguageToolStatus) => void): () => void
   }
   word: {
     status(): Promise<WordStatus>

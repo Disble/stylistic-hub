@@ -14,5 +14,7 @@ export const useStyles = makeStyles({
   },
   item: { display: 'flex', gap: '6px', alignItems: 'center' },
   done: { color: tokens.colorPaletteGreenForeground1 },
+  working: { color: tokens.colorNeutralForeground3 },
+  failed: { color: tokens.colorPaletteRedForeground1 },
   todo: { color: tokens.colorPaletteDarkOrangeForeground1 }
 })
