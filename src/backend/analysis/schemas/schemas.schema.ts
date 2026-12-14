@@ -41,6 +41,12 @@ export const portableStylisticSuggestionSchema = stylisticSuggestionBaseSchema
       .optional()
       .describe(
         'Representación textual del reemplazo del anchor. Solo es obligatoria para track-change; comment-only debe omitirla.'
+      ),
+    covers: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'Ids de los hallazgos estáticos que esta sugerencia ya resuelve. Omítelo si no hay hallazgos.'
       )
   })
   .strict()
@@ -64,8 +70,24 @@ export const stylisticSuggestionSchema = z.discriminatedUnion('type', [
   stylisticCommentOnlySuggestionSchema
 ])
 
+/**
+ * What the model answers about the step-1 findings besides `covers`. Both fields are optional: an
+ * output stored before findings existed has neither, and a part without findings needs neither.
+ */
+const findingDecisionsShape = {
+  passThrough: z
+    .array(z.string())
+    .optional()
+    .describe('Ids de hallazgos estáticos que aceptas tal cual; el hub construye la sugerencia.'),
+  discarded: z
+    .array(z.object({ id: z.string(), reason: z.string() }))
+    .optional()
+    .describe('Hallazgos estáticos que descartas, cada uno con el motivo.')
+}
+
 /** Describes the portable structured output requested from the model transport. */
 export const portableStylisticWorkflowOutputSchema = z.object({
+  ...findingDecisionsShape,
   suggestions: z
     .array(portableStylisticSuggestionSchema)
     .describe('Corrections to apply. Each item must describe one localized change only.'),
@@ -81,6 +103,7 @@ export const portableStylisticWorkflowOutputSchema = z.object({
 
 /** Describes the normalized workflow output returned to correction callers. */
 export const stylisticWorkflowOutputSchema = z.object({
+  ...findingDecisionsShape,
   suggestions: z
     .array(stylisticSuggestionSchema)
     .describe('Corrections to apply. Each item must describe one localized change only.'),

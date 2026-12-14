@@ -1,0 +1,7 @@
+// UI preview: the real hub renderer over invented data, for `bun run ui:review` and the ui-review skill.
+// Scenarios, all query parameters: tab=<name>, real=1 (the real models list), mix=none (one model for every step),
+// scene=old (a server without the workflow API), scene=wait (a server that never answers), lt=absent|downloading|failed|ready (the spelling and grammar download; its Try again downloads, then is ready), scene=running (an analysis running: section 3 of 8), card=<text> (select a
+// card), edit=1 (open its model picker), pick=<model name> (choose it). Every name and instruction here is invented.
+import { mountPreview } from './preview/index'
+
+mountPreview()

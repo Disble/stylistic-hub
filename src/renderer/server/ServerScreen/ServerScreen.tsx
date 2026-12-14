@@ -1,8 +1,9 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { ArrowClockwise20Regular, ArrowDownload20Regular, FolderOpen20Regular } from '@fluentui/react-icons'
 import { useCallback, useState } from 'react'
-import { errorMessage, useServerStatus, type Screen } from '../../hub-state'
+import { errorMessage, useLanguageToolStatus, useServerStatus, type Screen } from '../../hub-state'
 import { Details, Page, Section, Surface } from '../../ui/layout'
+import { LanguageToolService } from '../language-tool-service'
 import { ProviderSection } from '../provider-section'
 import { ServerAlerts } from '../server-alerts'
 import { SERVER_STATE } from '../server-state'
@@ -14,6 +15,7 @@ import { useStyles } from './server-screen.constants'
 export function ServerScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
   const styles = useStyles()
   const status = useServerStatus()
+  const languageTool = useLanguageToolStatus()
   const [error, setError] = useState<string | undefined>()
   /** Where the last diagnostics bundle was saved. */
   const [saved, setSaved] = useState<string | undefined>()
@@ -97,6 +99,7 @@ export function ServerScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
             color="success"
             lines={['Hub token · this computer only', 'No accounts: one hub per Windows user']}
           />
+          <LanguageToolService status={languageTool} />
         </div>
       </Section>
 

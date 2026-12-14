@@ -18,8 +18,16 @@ describe('App', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main' })
     expect(within(navigation).getByRole('img', { name: 'Stylistic' })).toBeTruthy()
     const tabs = within(navigation).getAllByRole('tab')
-    expect(tabs).toHaveLength(6)
-    for (const [index, name] of ['Home', 'Word', 'Server', 'Provider', 'Library', 'Profiles'].entries())
+    expect(tabs).toHaveLength(7)
+    for (const [index, name] of [
+      'Home',
+      'Word',
+      'Server',
+      'Provider',
+      'Library',
+      'Profiles',
+      'Workflow'
+    ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
   })
@@ -29,7 +37,8 @@ describe('App', () => {
     ['Server', 'Local server'],
     ['Provider', 'AI provider'],
     ['Library', 'Library'],
-    ['Profiles', 'Profiles']
+    ['Profiles', 'Profiles'],
+    ['Workflow', 'Workflow']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
     render(<App />)
 
@@ -79,5 +88,68 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Local server' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Server', selected: true })).toBeTruthy()
+  })
+
+  /** A pipeline whose two AI steps run different models. */
+  const MIXED = {
+    schemaVersion: 1,
+    fastMode: false,
+    steps: ['a', 'b'].map((id, order) => ({
+      id,
+      group: 'analysis',
+      order,
+      fixed: false,
+      usesModel: true,
+      title: `Step ${id}`,
+      summary: '',
+      description: '',
+      available: true,
+      model: { chosen: null, effective: `p/${id}`, fallback: false },
+      options: []
+    }))
+  }
+
+  it('goes from the Workflow summary to AI provider', async () => {
+    window.hub = fakeHub({ pipeline: { get: async () => MIXED } })
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Workflow' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Use one model for all steps' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'AI provider' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Provider', selected: true })).toBeTruthy()
+  })
+
+  it('goes from the AI provider breakdown to the Workflow screen', async () => {
+    window.hub = fakeHub({ pipeline: { get: async () => MIXED } })
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Provider' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Change one step in Workflow' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Workflow' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Workflow', selected: true })).toBeTruthy()
+  })
+
+  it('keeps popups from covering the window: their layer takes none of the window layout', async () => {
+    window.hub = fakeHub({
+      provider: {
+        list: async () => [{ id: 'openai', name: 'OpenAI', configured: true, authMethods: [] }],
+        listModels: async () => [{ provider: 'openai', id: 'gpt-5', name: 'GPT-5' }]
+      }
+    })
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Provider' }))
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Model for every AI step' }))
+    await screen.findByRole('option', { name: 'GPT-5', hidden: true })
+
+    const shell = screen.getByRole('navigation', { name: 'Main' }).parentElement!
+    const layers = [...document.body.children].filter((node) => node.querySelector('[role=listbox]'))
+    expect(layers.length).toBeGreaterThan(0)
+    for (const layer of layers) {
+      expect(layer.contains(shell)).toBe(false)
+      expect(getComputedStyle(layer).height).not.toBe(getComputedStyle(shell).height)
+      expect(getComputedStyle(layer).display).not.toBe('flex')
+    }
   })
 })

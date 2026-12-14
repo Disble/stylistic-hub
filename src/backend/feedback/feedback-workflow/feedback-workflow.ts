@@ -1,3 +1,4 @@
+import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { WorkflowBody } from '../../ports/workflow-engine'
 import { DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS } from '../prompts/document-feedback-agent.prompt'
 import { buildProcessFeedbackPrompt } from '../prompts/process-feedback.prompt'
@@ -54,7 +55,8 @@ export function processFeedbackWorkflow({
             documentUuid: documentId,
             authorProfile: current
           }),
-          schema: processFeedbackResultSchema
+          schema: processFeedbackResultSchema,
+          step: PIPELINE_STEP.feedback
         })
         summary = result.decisionSummary
         if (result.status !== 'updated') return undefined

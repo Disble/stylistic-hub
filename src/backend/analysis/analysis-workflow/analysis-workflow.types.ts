@@ -4,6 +4,7 @@ import type { LlmPort } from '../../ports/llm'
 import type { DocumentGenre } from '../../profile/document-context'
 import type { ProfileUpdater } from '../../profile/profile-updater'
 import type { WorkflowSuggestion } from '../schemas'
+import type { StaticChecks } from '../static-findings'
 
 /** What the analysis workflow is started with; the chunks are already split into parts. */
 export interface AnalysisInput {
@@ -53,4 +54,6 @@ export interface AnalysisWorkflowDeps {
   profile: ProfileUpdater
   /** The user's standing correction instructions, when there are any. */
   correctionInstructions(): Promise<string | undefined>
+  /** The part's static checks; without them the `static-check` step records no findings. */
+  staticChecks?: StaticChecks | undefined
 }

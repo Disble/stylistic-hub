@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   HubBridge,
+  LanguageToolStatus,
   ProfileProposal,
   ProposalProgress,
   ServerStatus,
@@ -33,6 +34,15 @@ export function createHubBridge(): HubBridge {
         ipcRenderer.invoke('hub:login:answer', loginId, promptId, value),
       cancelLogin: (loginId) => ipcRenderer.invoke('hub:login:cancel', loginId),
       onLoginEvent: (listener) => subscribe<LoginEvent>('hub:login-event', listener)
+    },
+    pipeline: {
+      get: () => ipcRenderer.invoke('hub:pipeline:get'),
+      setOption: (step, option, value) => ipcRenderer.invoke('hub:pipeline:set-option', step, option, value),
+      useModelEverywhere: (provider, modelId) =>
+        ipcRenderer.invoke('hub:pipeline:use-model-everywhere', provider, modelId)
+    },
+    analyses: {
+      running: () => ipcRenderer.invoke('hub:analyses:running')
     },
     server: {
       status: () => ipcRenderer.invoke('hub:server:status'),
@@ -84,6 +94,11 @@ export function createHubBridge(): HubBridge {
       cancelDownload: () => ipcRenderer.invoke('hub:voice:cancel-download'),
       transcribe: (pcm) => ipcRenderer.invoke('hub:voice:transcribe', pcm),
       onStatus: (listener) => subscribe<VoiceStatus>('hub:voice-status', listener)
+    },
+    languageTool: {
+      status: () => ipcRenderer.invoke('hub:languagetool:status'),
+      retry: () => ipcRenderer.invoke('hub:languagetool:retry'),
+      onStatus: (listener) => subscribe<LanguageToolStatus>('hub:languagetool-status', listener)
     },
     word: {
       status: () => ipcRenderer.invoke('hub:word:status'),

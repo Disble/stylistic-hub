@@ -58,11 +58,31 @@ export function registerDocumentRoutes(
 /** Analyses and the feedback on their suggestions. */
 export function registerAnalysisRoutes(
   api: OpenAPIHono,
-  { analyses, feedback }: Pick<ApiV1Options, 'analyses' | 'feedback'>
+  {
+    analyses,
+    feedback,
+    suggestions,
+    documents
+  }: Pick<ApiV1Options, 'analyses' | 'feedback' | 'suggestions' | 'documents'>
 ): void {
   api.openapi(routes.startAnalysis, async (c) => {
     const analysis = await analyses.start(c.req.valid('param').documentId, c.req.valid('json'))
     return c.json(analysis, 202)
+  })
+
+  api.openapi(routes.runningAnalyses, async (c) => {
+    // Read through the service, which settles a run that stopped without finishing, and drop those.
+    const read = await Promise.all(suggestions.runningIds().map((id) => analyses.get(id)))
+    const running = read.filter((analysis) => analysis.status === 'running')
+    return c.json(
+      {
+        analyses: running.map((analysis) => ({
+          ...analysis,
+          documentTitle: documents.get(analysis.documentId)?.title ?? null
+        }))
+      },
+      200
+    )
   })
 
   api.openapi(routes.analysis, async (c) => c.json(await analyses.get(c.req.valid('param').analysisId), 200))

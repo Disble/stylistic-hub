@@ -42,7 +42,7 @@ describe('HomeScreen', () => {
     window.hub = fakeHub({ provider: { list: async () => [CHATGPT], getModel: async () => SOL } })
     render(<HomeScreen onOpen={() => undefined} />)
 
-    expect(await screen.findByText('2 of 3 done')).toBeTruthy()
+    expect(await screen.findByText('2 of 4 done')).toBeTruthy()
     expect(screen.getByRole('listitem', { name: 'Local server running · done' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: 'AI provider connected · GPT-5.6 Sol · done' })).toBeTruthy()
     expect(screen.getByRole('listitem', { name: 'Stylistic added to Word · to do' })).toBeTruthy()
@@ -102,7 +102,7 @@ describe('HomeScreen', () => {
     })
     render(<HomeScreen onOpen={() => undefined} />)
 
-    expect(await screen.findByText('3 of 3 done')).toBeTruthy()
+    expect(await screen.findByText('3 of 4 done')).toBeTruthy()
     const next = screen.getByRole('region', { name: 'Next step' })
     expect(within(next).getByRole('heading', { name: 'Stylistic is ready in Word' })).toBeTruthy()
     expect(within(next).queryByRole('button')).toBeNull()
@@ -252,12 +252,12 @@ describe('HomeScreen', () => {
     })
     render(<HomeScreen onOpen={() => undefined} />)
 
-    expect(await screen.findByText('2 of 3 done')).toBeTruthy()
+    expect(await screen.findByText('2 of 4 done')).toBeTruthy()
     wordCurrent.value = { ...WORD_READY }
     act(() => {
       for (const listener of listeners) listener()
     })
 
-    expect(await screen.findByText('3 of 3 done')).toBeTruthy()
+    expect(await screen.findByText('3 of 4 done')).toBeTruthy()
   })
 })

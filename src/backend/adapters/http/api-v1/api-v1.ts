@@ -2,13 +2,14 @@ import { OpenAPIHono, z } from '@hono/zod-openapi'
 import { bodyLimit } from 'hono/body-limit'
 import { Problem } from '../../../analysis/errors'
 import { problem } from '../problem'
-import { MAX_BODY_BYTES, PROBLEM_STATUS } from './api-v1.constants'
+import { API_CODE, MAX_BODY_BYTES, PROBLEM_STATUS } from './api-v1.constants'
 import {
   registerAnalysisRoutes,
   registerDocumentRoutes,
   registerPreferenceRoutes,
   registerStatusRoutes
 } from './api-v1.routes.helpers'
+import { registerPipelineRoutes } from './api-v1.pipeline.helpers'
 import { registerProposalRoutes } from './api-v1.proposal.helpers'
 import type { ApiV1Options } from './api-v1.types'
 
@@ -26,7 +27,8 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
   })
 
   api.onError((error, c) => {
-    if (error instanceof Problem) return problem(c, PROBLEM_STATUS[error.code], error.code, error.message)
+    if (error instanceof Problem)
+      return problem(c, PROBLEM_STATUS[error.code], API_CODE[error.code], error.message)
     throw error
   })
 
@@ -43,6 +45,7 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
   registerProposalRoutes(api, options)
   registerAnalysisRoutes(api, options)
   registerPreferenceRoutes(api, options)
+  registerPipelineRoutes(api, options)
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
     type: 'http',

@@ -2,7 +2,7 @@ import { mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { VoiceStatus } from '../../../shared/bridge'
 import { PROGRESS_STEP } from './model.constants'
-import { downloadFile, hasPinnedSize, modelFilesIn } from './model.helpers'
+import { downloadModelFile, hasPinnedSize, modelFilesIn } from './model.helpers'
 import type { VoiceModel, VoiceModelOptions } from './model.types'
 
 /**
@@ -46,7 +46,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
       await mkdir(stagingDir, { recursive: true })
       publish({ state: 'downloading', receivedBytes: 0, totalBytes })
       for (const file of manifest.files) {
-        await downloadFile({
+        await downloadModelFile({
           manifest,
           file,
           target: join(stagingDir, file.name),

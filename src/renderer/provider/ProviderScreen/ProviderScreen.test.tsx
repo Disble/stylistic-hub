@@ -80,12 +80,21 @@ const RETIRED =
 
 /** The privacy notice (odd/tasks/readiness.md S1); the add-in team gets the same sentence for the task pane. */
 const PRIVACY =
-  'The text you analyze and the document’s style profile go only to the provider you choose here; the hub sends nothing else anywhere (no telemetry).'
+  'The text you analyze and the document’s style profile go only to the providers your AI steps use; the hub sends nothing else anywhere (no telemetry).'
 
 /** The line under the fast-mode switch for a model with a fast tier. */
 const FAST_SUPPORTED = 'Turning it on makes answers faster, but the provider charges about double for them.'
 /** The line under the switch for a model without a fast tier. */
 const FAST_UNSUPPORTED = 'The current model has no fast mode.'
+
+/** The model combobox. */
+const modelBox = () => screen.getByRole('combobox', { name: 'Model for every AI step' }) as HTMLInputElement
+
+/** Opens the model list and picks a model by its name. */
+function chooseModel(name: string) {
+  fireEvent.click(modelBox())
+  fireEvent.click(screen.getByRole('option', { name }))
+}
 
 /** Renders the screen and waits for its first load. */
 async function renderScreen() {
@@ -127,10 +136,9 @@ describe('ProviderScreen', () => {
 
   it('shows the chosen model and stores a new choice', async () => {
     await renderScreen()
-    const select = screen.getByLabelText('Model for corrections') as HTMLSelectElement
-    await waitFor(() => expect(select.value).toBe('anthropic/claude-a'))
+    await waitFor(() => expect(modelBox().value).toBe('Claude A'))
 
-    fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
+    chooseModel('Claude B')
 
     await waitFor(() => expect(api.setModel).toHaveBeenCalledWith('anthropic', 'claude-b'))
   })
@@ -209,7 +217,9 @@ describe('ProviderScreen', () => {
     const key = await screen.findByLabelText('Groq API key')
     expect(key.getAttribute('type')).toBe('password')
     fireEvent.change(key, { target: { value: 'gsk-1' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    // Swapping the prompt drops focus outside the dialog, and tabster lifts its aria-hidden on a timer of its
+    // own that a loaded machine delays past the query, so look past it (like the subscription test above).
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue', hidden: true }))
     await waitFor(() => expect(api.answerPrompt).toHaveBeenCalledWith('l1', 'p1', 'gsk-1'))
 
     emit({ loginId: 'l1', providerId: 'groq', type: 'login-prompt-closed', promptId: 'p1' })
@@ -228,7 +238,7 @@ describe('ProviderScreen', () => {
       }
     })
     fireEvent.click(await screen.findByLabelText('United States'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue', hidden: true }))
 
     await waitFor(() => expect(api.answerPrompt).toHaveBeenCalledWith('l1', 'p2', 'us'))
   })
@@ -279,8 +289,8 @@ describe('ProviderScreen', () => {
       cancelled: false
     })
     expect(await screen.findByText('Token exchange failed')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Close', hidden: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull())
   })
 
   it('signs out of a connected provider', async () => {
@@ -334,10 +344,9 @@ describe('ProviderScreen', () => {
       throw new Error('Model anthropic/claude-b is not available')
     })
     await renderScreen()
-    const select = screen.getByLabelText('Model for corrections')
-    await waitFor(() => expect((select as HTMLSelectElement).value).toBe('anthropic/claude-a'))
+    await waitFor(() => expect(modelBox().value).toBe('Claude A'))
 
-    fireEvent.change(select, { target: { value: 'anthropic/claude-b' } })
+    chooseModel('Claude B')
 
     expect(await screen.findByText('Model anthropic/claude-b is not available')).toBeTruthy()
   })
@@ -395,9 +404,7 @@ describe('ProviderScreen', () => {
     await screen.findByText(FAST_SUPPORTED)
     fastMode = { enabled: false, supported: false, model: 'anthropic/claude-b' }
 
-    fireEvent.change(screen.getByLabelText('Model for corrections'), {
-      target: { value: 'anthropic/claude-b' }
-    })
+    chooseModel('Claude B')
 
     expect(await screen.findByText(FAST_UNSUPPORTED)).toBeTruthy()
   })

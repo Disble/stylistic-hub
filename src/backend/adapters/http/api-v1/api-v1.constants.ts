@@ -25,7 +25,15 @@ export const PROPOSAL_IMAGE_MAX_LENGTH = 2_000_000
 export const PROPOSAL_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
 
 /** The status of each domain problem. */
-export const PROBLEM_STATUS = { not_found: 404, no_model: 409, conflict: 409 } as const
+export const PROBLEM_STATUS = { not_found: 404, no_model: 409, conflict: 409, invalid_value: 422 } as const
+
+/** The API's code for each domain problem: a value an option refuses is a failed validation, as for any other body. */
+export const API_CODE = {
+  not_found: 'not_found',
+  no_model: 'no_model',
+  conflict: 'conflict',
+  invalid_value: 'validation_failed'
+} as const
 
 /** Every route requires the hub token. */
 export const security = [{ Bearer: [] }]

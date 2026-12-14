@@ -5,7 +5,10 @@ import type { PortableWorkflowSuggestion, WorkflowSuggestion } from '../schemas'
  * track-change without a replacement, or whose replacement equals its anchor, is a comment.
  */
 export function normalizeSuggestion(suggestion: PortableWorkflowSuggestion): WorkflowSuggestion {
-  const { suggestedText, ...rest } = suggestion
+  // `covers` only tells the hub which findings the model merged; the stored suggestion has no use for it.
+  const { suggestedText, ...withCovers } = suggestion
+  const rest = { ...withCovers }
+  delete rest.covers
   if (
     suggestion.type === 'comment-only' ||
     typeof suggestedText !== 'string' ||

@@ -18,6 +18,8 @@ import {
   ProfileProposalStreamRequestSchema,
   ProfileProposalSchema,
   ProposalCapabilitiesSchema,
+  RunningAnalysesSchema,
+  RunningQuerySchema,
   ProfileSaveSchema,
   RenameSchema,
   SaveFastModeSchema,
@@ -137,6 +139,14 @@ export const routes = {
     answer: AnalysisSchema,
     description: 'The analysis, started',
     errors: { 409: problemResponse('No AI model is chosen in the hub') }
+  }),
+  runningAnalyses: createRoute({
+    method: 'get',
+    path: '/analyses',
+    security,
+    summary: 'The analyses that are running, most recent first, for the hub; belongs to no module scope',
+    request: { query: RunningQuerySchema },
+    responses: { 200: json(RunningAnalysesSchema, 'The running analyses'), ...refused }
   }),
   analysis: resourceRoute({
     method: 'get',

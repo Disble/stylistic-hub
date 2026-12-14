@@ -13,7 +13,8 @@ describe('hubPaths', () => {
       caCert: join(userData, 'certs', 'ca.pem'),
       leafCert: join(userData, 'certs', 'localhost.pem'),
       token: join(userData, 'hub-token'),
-      voiceModels: join(userData, 'voice', 'models')
+      voiceModels: join(userData, 'voice', 'models'),
+      languageTool: join(userData, 'languagetool')
     })
   })
 })

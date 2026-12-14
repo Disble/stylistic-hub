@@ -466,6 +466,7 @@ describe('API v1', { timeout: 30_000 }, () => {
     expect(doc.openapi).toBe('3.1.0')
     expect(doc.servers).toEqual([{ url: '/api/v1' }])
     expect(Object.keys(doc.paths).sort()).toEqual([
+      '/analyses',
       '/analyses/{analysisId}',
       '/analyses/{analysisId}/cancel',
       '/diagnostics/apply-failures',
@@ -479,6 +480,9 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/feedback',
       '/feedback/{feedbackId}',
       '/modules',
+      '/pipeline',
+      '/pipeline/models',
+      '/pipeline/steps/{step}/options/{option}',
       '/preferences',
       '/preferences/fast-mode',
       '/profile/proposal/capabilities',

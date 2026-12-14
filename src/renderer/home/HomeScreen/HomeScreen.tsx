@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   errorMessage,
   providerReady,
+  useLanguageToolStatus,
   useLibrary,
   useProviderState,
   useServerStatus,
@@ -13,6 +14,7 @@ import {
 } from '../../hub-state'
 import { Page, Section } from '../../ui/layout'
 import { StepList } from '../../StepList'
+import { languageToolStep } from '../language-tool-step'
 import { NextStepCard, nextStep } from '../next-step-card'
 import { ServerCard } from '../server-card'
 import { ServerPill } from '../server-pill'
@@ -25,6 +27,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
   const server = useServerStatus()
   const provider = useProviderState()
   const { status: word } = useWordStatus()
+  const languageTool = useLanguageToolStatus()
   const { library, refresh } = useLibrary()
   const [installing, setInstalling] = useState(false)
   const [installError, setInstallError] = useState<string | undefined>()
@@ -47,7 +50,8 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
       label: withModel ? `AI provider connected · ${provider?.model?.name}` : 'AI provider connected',
       done: withModel
     },
-    { label: 'Stylistic added to Word', done: inWord }
+    { label: 'Stylistic added to Word', done: inWord },
+    languageToolStep(languageTool)
   ]
 
   return (

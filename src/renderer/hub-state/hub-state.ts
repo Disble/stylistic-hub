@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
+  LanguageToolStatus,
   Library,
   LibraryComponent,
   ProviderSummary,
@@ -18,6 +19,23 @@ export function useServerStatus(): ServerStatus | undefined {
     let live = true
     void window.hub.server.status().then((current) => live && setStatus(current))
     const unsubscribe = window.hub.server.onStatus(setStatus)
+    return () => {
+      live = false
+      unsubscribe()
+    }
+  }, [])
+
+  return status
+}
+
+/** The static checks' download state, read once and then kept current by the main process's notifications. */
+export function useLanguageToolStatus(): LanguageToolStatus | undefined {
+  const [status, setStatus] = useState<LanguageToolStatus | undefined>()
+
+  useEffect(() => {
+    let live = true
+    void window.hub.languageTool.status().then((current) => live && setStatus(current))
+    const unsubscribe = window.hub.languageTool.onStatus(setStatus)
     return () => {
       live = false
       unsubscribe()

@@ -11,6 +11,8 @@ import { openDatabase } from '../../sqlite/database'
 import { SqliteDocumentRepository } from '../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
+import { SqliteStepSettingsRepository } from '../../sqlite/step-settings-repository'
+import { createPipelineService } from '../../../pipeline/pipeline-service'
 import { createProfileUpdater } from '../../../profile/profile-updater'
 import { createHttpApp } from './app'
 
@@ -30,6 +32,7 @@ function services() {
     get: async () => undefined,
     cancel: async () => {}
   }
+  const preferences = new SqlitePreferencesRepository(db)
   return {
     serverVersion: '0.0.1',
     analyses: createAnalysisService({
@@ -46,7 +49,12 @@ function services() {
       prepare: async () => async () => ({ markdown: '', summary: '' }),
       imageSupport: async () => ({ supported: false, model: undefined })
     },
-    preferences: new SqlitePreferencesRepository(db),
+    preferences,
+    pipeline: createPipelineService({
+      settings: new SqliteStepSettingsRepository(db),
+      preferences,
+      effectiveModel: async () => null
+    }),
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
@@ -368,6 +376,16 @@ describe('createHttpApp', () => {
       )
     const documentId = '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'
 
+    it('still lets the analyses scope read and cancel one analysis, whose route the list shares a prefix with', async () => {
+      const id = '9b34d854-0136-4120-bfe3-300a8ecbcc0e'
+
+      const read = await call(`/api/v1/analyses/${id}`, moduleToken('module-a'))
+      const cancel = await call(`/api/v1/analyses/${id}/cancel`, moduleToken('module-a'), { method: 'POST' })
+
+      expect(read.status).toBe(404)
+      expect(cancel.status).toBe(404)
+    })
+
     it('accepts a module token on a scope the module declared', async () => {
       const status = await call('/api/v1/status', moduleToken('module-a'))
       const analysis = await call(`/api/v1/documents/${documentId}/analyses`, moduleToken('module-a'), {
@@ -384,6 +402,8 @@ describe('createHttpApp', () => {
       ['the preferences scope', '/api/v1/preferences'],
       ['the preferences scope, on its fast mode route', '/api/v1/preferences/fast-mode'],
       ['the modules scope', '/api/v1/modules'],
+      ['the pipeline, which is in no scope and so only the hub reaches', '/api/v1/pipeline'],
+      ['the list of running analyses, which is in no scope', '/api/v1/analyses?status=running'],
       ['the feedback scope', '/api/v1/feedback/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'],
       ['the diagnostics scope', '/api/v1/diagnostics/apply-failures'],
       ['the OpenAPI document, which is in no scope', '/api/v1/openapi.json'],
@@ -437,6 +457,7 @@ describe('createHttpApp', () => {
         '/api/v1/status',
         '/api/v1/modules',
         '/api/v1/preferences',
+        '/api/v1/pipeline',
         '/api/v1/openapi.json'
       ]) {
         expect((await call(path, token)).status).toBe(200)

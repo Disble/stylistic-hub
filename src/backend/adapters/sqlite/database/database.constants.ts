@@ -94,6 +94,18 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     kind: 'expand',
     sql: 'ALTER TABLE preferences ADD COLUMN fast_mode INTEGER NOT NULL DEFAULT 0 CHECK (fast_mode IN (0, 1))'
+  },
+  // The settings of the pipeline's steps (odd/tasks/workflow-canvas.md P4): one row per step and option, the value
+  // as JSON. No CHECK on step names, so a new step or option needs no migration; rows of a removed step are ignored.
+  // Expand: a new table that schema-6 servers never read, so they can still open the database (minReaderSchema stays 3).
+  {
+    kind: 'expand',
+    sql: `CREATE TABLE step_settings (
+    step TEXT NOT NULL,
+    option TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (step, option)
+  ) STRICT`
   }
 ]
 

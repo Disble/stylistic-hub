@@ -34,11 +34,15 @@ describe('ProgressTracker', () => {
     expect(tracker.of('a1')).toEqual({ pass: 'correction', section: 'reading' })
   })
 
-  it('reports the least advanced part: first by pass, then by section', () => {
+  it('reports the least advanced part: first by pass, the Quick checks first, then by section', () => {
     const tracker = new ProgressTracker()
+    tracker.set('a1', '2', 0, { pass: 'static-check', section: 'checking' })
     tracker.set('a1', '0', 0, { pass: 'correction', section: 'reading' })
     tracker.set('a1', '0', 1, { pass: 'instructions', section: 'checking' })
     tracker.set('a1', '1', 0, { pass: 'instructions', section: 'writing' })
+    expect(tracker.of('a1')).toEqual({ pass: 'static-check', section: 'checking' })
+
+    tracker.clear('a1', '2', 0)
     expect(tracker.of('a1')).toEqual({ pass: 'instructions', section: 'writing' })
 
     tracker.clear('a1', '1', 0)

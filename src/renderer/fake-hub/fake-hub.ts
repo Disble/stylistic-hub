@@ -23,6 +23,18 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       setFastMode: async (enabled) => ({ enabled, supported: false, model: null }),
       ...overrides.provider
     },
+    pipeline: {
+      get: async () => undefined,
+      setOption: async () => {
+        throw new Error('This fake hub has no pipeline.')
+      },
+      useModelEverywhere: async () => undefined,
+      ...overrides.pipeline
+    },
+    analyses: {
+      running: async () => [],
+      ...overrides.analyses
+    },
     server: {
       status: async () => RUNNING,
       restart: async () => undefined,
@@ -67,6 +79,12 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       onStatus: () => () => undefined,
       transcribe: async () => '',
       ...overrides.voice
+    },
+    languageTool: {
+      status: async () => ({ state: 'absent' }),
+      retry: async () => ({ state: 'ready' }),
+      onStatus: () => () => undefined,
+      ...overrides.languageTool
     },
     word: {
       status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),

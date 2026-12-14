@@ -96,4 +96,25 @@ describe('extractZip', () => {
     expect(await extract(Buffer.from('not a zip at all'))).toBe('bad_zip')
     expect(existsSync(dest)).toBe(false)
   })
+
+  it('writes only the entries `include` accepts and counts only those toward the cap', async () => {
+    const zip = await makeZip([
+      { name: 'keep.txt', data: '12345' },
+      { name: 'skip/big.bin', data: '0123456789' }
+    ])
+    const file = join(scratch, 'in.zip')
+    await writeFile(file, zip)
+
+    expect(await extractZip(file, dest, 5, (name) => name === 'keep.txt')).toBe('ok')
+    expect(await readFile(join(dest, 'keep.txt'), 'utf8')).toBe('12345')
+    expect(existsSync(join(dest, 'skip'))).toBe(false)
+  })
+
+  it('still rejects an entry `include` turns down when its name is unsafe', async () => {
+    const zip = await withEntry({ name: 'skip/nul.txt', data: 'x' })
+    const file = join(scratch, 'in.zip')
+    await writeFile(file, zip)
+
+    expect(await extractZip(file, dest, 1_000, (name) => name === 'ok.txt')).toBe('reserved_name')
+  })
 })
