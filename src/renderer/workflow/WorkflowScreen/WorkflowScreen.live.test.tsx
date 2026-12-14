@@ -16,16 +16,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** Eight chunks: two done, one running, five queued; the Style review (`review`) step is the one working. */
+/** An analysis whose Style review (`review`) step is the one working. */
 const RUNNING: RunningAnalysis = {
   id: 'run-1',
   documentTitle: 'Chapter 3',
-  chunks: [
-    { status: 'completed' },
-    { status: 'completed' },
-    { status: 'running' },
-    ...Array.from({ length: 5 }, () => ({ status: 'queued' }))
-  ],
   progress: { pass: 'review', section: 'writing' }
 }
 
@@ -47,18 +41,18 @@ async function showLive(answers: RunningAnalysis[][]) {
 const tick = () => act(async () => void (await vi.advanceTimersByTimeAsync(1000)))
 
 describe('a running analysis', () => {
-  it('says which section it is in, and that Word stays usable', async () => {
+  it('says which document it is analyzing, and that Word stays usable', async () => {
     await showLive([[RUNNING]])
 
     const banner = await screen.findByRole('status')
-    expect(banner.textContent).toBe('Analyzing “Chapter 3” · section 3 of 8. You can keep writing in Word.')
+    expect(banner.textContent).toBe('Analyzing “Chapter 3”. You can keep writing in Word.')
   })
 
   it('falls back to "your document" when the document has no title', async () => {
     await showLive([[{ ...RUNNING, documentTitle: null }]])
 
     expect((await screen.findByRole('status')).textContent).toBe(
-      'Analyzing your document · section 3 of 8. You can keep writing in Word.'
+      'Analyzing your document. You can keep writing in Word.'
     )
   })
 
@@ -77,14 +71,15 @@ describe('a running analysis', () => {
     expect([badge('feedback'), badge('chat'), badge('future')]).toEqual(['Later', undefined, undefined])
   })
 
-  it('shows the section and a bar of 3 in 8 on the working card only', async () => {
+  it('marks the working card only, with no section and no bar', async () => {
     await showLive([[RUNNING]])
-    await screen.findByRole('status')
+    const banner = await screen.findByRole('status')
 
-    expect(within(card('review')).getByText(/^\S+ · section 3 of 8$/)).toBeTruthy()
-    expect(within(card('review')).getByTestId('live-bar').style.width).toBe('37%')
-    expect(within(card('prefs')).queryByText(/section/)).toBeNull()
-    expect(within(card('prefs')).queryByTestId('live-bar')).toBeNull()
+    expect(card('review').dataset['working']).toBe('true')
+    expect(card('prefs').dataset['working']).toBeUndefined()
+    expect(within(card('review')).queryByText(/section/)).toBeNull()
+    expect(within(banner).queryByText(/section/)).toBeNull()
+    expect(screen.queryByTestId('live-bar')).toBeNull()
   })
 
   it('tells the panel that changes apply to the next analysis', async () => {
@@ -129,16 +124,6 @@ describe('polling', () => {
 
     expect(screen.queryByRole('status')).toBeNull()
     expect(within(card('review')).queryByText('Working')).toBeNull()
-  })
-
-  it('follows the section as the next poll answers it', async () => {
-    const next = { ...RUNNING, chunks: RUNNING.chunks.map((c, i) => (i === 2 ? { status: 'completed' } : c)) }
-    await showLive([[RUNNING], [next]])
-    await screen.findByRole('status')
-
-    await tick()
-
-    expect(screen.getByRole('status').textContent).toContain('section 4 of 8')
   })
 
   it('drops the live state when the server cannot be asked', async () => {

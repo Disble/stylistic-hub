@@ -18,11 +18,6 @@ export function liveTone(badge: NonNullable<LiveState['badges'][string]>): LiveT
   return badge === 'Working' ? 'working' : 'waiting'
 }
 
-/** How much of the bar the working step fills, in whole percent: 3 sections of 8 is 37%. */
-export function barPercent({ k, n }: LiveState['section']): number {
-  return n === 0 ? 0 : Math.floor((k / n) * 100)
-}
-
 /** What a card says about the instructions the step holds, for a step that has a text option. */
 export function instructionsLine(step: PipelineStep): string | undefined {
   const text = step.options.find((option) => option.kind === 'text')

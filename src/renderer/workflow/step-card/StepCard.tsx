@@ -2,7 +2,7 @@ import { mergeClasses } from '@fluentui/react-components'
 import { ChevronRight16Regular, LockClosed16Regular } from '@fluentui/react-icons'
 import { StepIcon } from '../step-icon'
 import { ADJUST, HANDLED, NEEDS_SIGN_IN, useStyles } from './step-card.constants'
-import { barPercent, instructionsLine, liveTone, modelLine, tileTone, togglesLine } from './step-card.helpers'
+import { instructionsLine, liveTone, modelLine, tileTone, togglesLine } from './step-card.helpers'
 import type { StepCardProps } from './step-card.types'
 
 /** A step of the pipeline as a button: picking it opens its details. */
@@ -18,9 +18,11 @@ export function StepCard({ step, models, selected, onSelect, live }: StepCardPro
     <button
       type="button"
       aria-current={selected ? 'true' : undefined}
+      data-working={working ? 'true' : undefined}
       className={mergeClasses(styles.card, step.fixed && styles.fixed, selected && styles.selected)}
       onClick={() => onSelect(step.id)}
     >
+      {working && <span aria-hidden className={styles.glow} />}
       <span className={styles.top}>
         <span className={mergeClasses(styles.tile, styles[tileTone(step)])}>
           <StepIcon name={step.icon} />
@@ -37,16 +39,7 @@ export function StepCard({ step, models, selected, onSelect, live }: StepCardPro
       {switches && <span className={styles.text}>{switches}</span>}
       {model && (
         <span className={mergeClasses(styles.text, model.known ? styles.model : styles.noModel)}>
-          {working ? `${model.text} · section ${live.section.k} of ${live.section.n}` : model.text}
-        </span>
-      )}
-      {working && (
-        <span aria-hidden className={styles.track}>
-          <span
-            data-testid="live-bar"
-            className={styles.fill}
-            style={{ width: `${barPercent(live.section)}%` }}
-          />
+          {model.text}
         </span>
       )}
       {adjustable ? (
