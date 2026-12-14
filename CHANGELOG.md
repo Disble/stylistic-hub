@@ -1,5 +1,43 @@
 # Stylistic Hub changelog
 
+## [1.9.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.8.0...hub-v1.9.0-beta.1) (2026-12-14)
+
+### Features
+
+* **backend:** choose a model per pipeline step and expose the pipeline ([3de0aca](https://github.com/Disble/stylistic-hub/commit/3de0acaa04029ecde89427683af345c34b6d142f))
+* **backend:** let the model merge, pass through or discard the static findings ([fae30a1](https://github.com/Disble/stylistic-hub/commit/fae30a14abe0618d354f42b0f3d040650448ec29))
+* **backend:** record LanguageTool's checks and the echoes before each part ([473c77b](https://github.com/Disble/stylistic-hub/commit/473c77b3602521a55692b38988d37038f9a0e1e1))
+* **backend:** store per-step pipeline settings ([7df4e1e](https://github.com/Disble/stylistic-hub/commit/7df4e1ee8baad10057f19f1e900fb95e3e28b239))
+* **backend:** switch LanguageTool and the style habits by Quick checks group ([e4f6a38](https://github.com/Disble/stylistic-hub/commit/e4f6a38e0bb29e9cd9609a5f63b4354d8b3b6b9b))
+* **hub:** add Quick checks with spelling and style habits switches (T7) ([322301d](https://github.com/Disble/stylistic-hub/commit/322301d22a83b662d0dd59642e06c26162445818))
+* **hub:** center the server waiting state and draw it with the brand quill ([a7a8c40](https://github.com/Disble/stylistic-hub/commit/a7a8c4079a92e0f6f5f3d2825adc2a337ed0afa1))
+* **hub:** download LanguageTool and its Java runtime on first launch ([1fb8743](https://github.com/Disble/stylistic-hub/commit/1fb87435e51135c5434342b292a2f4319c824a11))
+* **hub:** match the Workflow screen to the approved mockup ([22edd9f](https://github.com/Disble/stylistic-hub/commit/22edd9f0b19f7ac035b36444858875517a051feb))
+* **hub:** pick models from a searchable list grouped by provider ([7dd3d3f](https://github.com/Disble/stylistic-hub/commit/7dd3d3fbc2b911e5f040b0a0511ceab1878af1be))
+* **hub:** reach the server's pipeline from the window ([1b5ad71](https://github.com/Disble/stylistic-hub/commit/1b5ad71e875a5983040bfc65d72d805c80e855da))
+* **hub:** run LanguageTool on demand under the supervisor ([2a59170](https://github.com/Disble/stylistic-hub/commit/2a59170f93976211745520be59bbc7fffc39f185))
+* **hub:** set one model for every AI step on AI provider ([bccc887](https://github.com/Disble/stylistic-hub/commit/bccc88763c7ede73d88936a1dd1eae6c7eb27827))
+* **hub:** show the analysis pipeline on a Workflow screen ([5ac2307](https://github.com/Disble/stylistic-hub/commit/5ac2307dc8702fc72006de14ee5b178de384f17a))
+* **pipeline:** describe the analysis pipeline as a step catalog ([6078146](https://github.com/Disble/stylistic-hub/commit/6078146001894fbb049a7871482b1318280b1aac))
+* **stylistic-lint:** flag the worn-out phrases that proved precise on the novel ([44b4188](https://github.com/Disble/stylistic-hub/commit/44b41880b39ed35d6a16929071793569827f5e5a))
+* **stylistic-lint:** wire the package into the hub as a Bun workspace ([622ea37](https://github.com/Disble/stylistic-hub/commit/622ea373806eb35d44dc630b701741085aedfee6))
+
+### Bug Fixes
+
+* **backend:** skip a step setting that is not JSON ([6426f86](https://github.com/Disble/stylistic-hub/commit/6426f86715b5ed258e19109c9e59f0b66057e897))
+* clear the SonarCloud findings of the Workflow branch ([122eed0](https://github.com/Disble/stylistic-hub/commit/122eed02965d2cff14f5eaa2b413955d1ea8e246))
+* **hub:** ask to update an older server instead of listing the steps ([84cb336](https://github.com/Disble/stylistic-hub/commit/84cb3362d10d7c54d7cff4bdcb135f6878f4ac64))
+* **hub:** draw the arrow to learning from the last step of the row ([6835c15](https://github.com/Disble/stylistic-hub/commit/6835c151f7190d7d3d72d2784003fe9a87e70cc2))
+* **hub:** harden the LanguageTool download against stalls, locks and oversize bodies ([9f5d48f](https://github.com/Disble/stylistic-hub/commit/9f5d48f0037e553a7ce4ac7d1216e958174f0404))
+* **hub:** keep a model id that contains the suggestions prefix ([bc7d533](https://github.com/Disble/stylistic-hub/commit/bc7d53342d28a0d1aad36e24d2baa0a0a4a33128))
+* **hub:** keep popups from covering the whole window ([3ad20ee](https://github.com/Disble/stylistic-hub/commit/3ad20ee5e66b255614f7b60b3bd0c91001efcb88))
+* **hub:** keep the step models when the confirmation is dismissed ([59e14d6](https://github.com/Disble/stylistic-hub/commit/59e14d69832d021f7f8411f6f91e0664af11f701))
+* **hub:** let the model picker be erased and typed again ([ff1f6e6](https://github.com/Disble/stylistic-hub/commit/ff1f6e6ce89952c48541ecf8abc5e21dd9ebc5a0))
+* **hub:** survive a java that cannot start, and make the host's stop final ([ea1197d](https://github.com/Disble/stylistic-hub/commit/ea1197d3159e446f8e99b4213ef0466a9deaff9a))
+* **hub:** tidy the model breakdown, the confirm dialog and fast mode ([9878d1e](https://github.com/Disble/stylistic-hub/commit/9878d1ee1b1ada96f7e811a9f6d54b2b6a334065))
+* **release:** keep the server install flat and workspace-aware ([5bc58ea](https://github.com/Disble/stylistic-hub/commit/5bc58eae69cb20239d78252e88adc77f26174402))
+* **stylistic-lint:** clear the SonarCloud reliability and security findings ([04f628f](https://github.com/Disble/stylistic-hub/commit/04f628fba41d39a4306aa6af0639cfb9b76ecb08))
+
 ## [1.8.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.7.0...hub-v1.8.0) (2026-12-13)
 
 ### Features
