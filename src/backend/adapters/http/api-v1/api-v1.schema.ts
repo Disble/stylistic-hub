@@ -49,7 +49,10 @@ const ChunkSchema = z
 /** What a running part is doing: which correction pass, and which section of it. */
 const ProgressSchema = z
   .object({
-    pass: z.enum(['static-check', 'instructions', 'correction']).openapi({
+    // An extensible enum: a newer hub adds passes (`static-check` came after the other two), and a
+    // client keeps showing the last pass it knew.
+    pass: z.string().openapi({
+      'x-extensible-enum': ['static-check', 'instructions', 'correction'],
       description:
         '`static-check` is the Quick checks, which use no model; `instructions` is the pass guided by the user’s preferences; `correction` is the correct-text pass.'
     }),
