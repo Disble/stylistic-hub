@@ -113,7 +113,8 @@ describe('analysis workflows', () => {
 
     await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
 
-    expect(setProgress.mock.calls.map(([, , , progress]) => progress.section)).toEqual(['reading', 'writing'])
+    const recorded = setProgress.mock.calls.map(([, , , progress]) => `${progress.pass}:${progress.section}`)
+    expect(recorded).toEqual(['static-check:checking', 'correction:reading', 'correction:writing'])
   })
 
   it('reports reading as soon as a call starts, with a provider that sends no events', async () => {
