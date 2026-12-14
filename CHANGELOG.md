@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.9.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.3...hub-v1.9.0-beta.4) (2026-12-14)
+
+### Features
+
+* **hub:** the working step breathes a glow, and the canvas drops its section count ([cf13cb0](https://github.com/Disble/stylistic-hub/commit/cf13cb0ae2988d7f7682d011408e6a2012f7bebd))
+
 ## [1.9.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.2...hub-v1.9.0-beta.3) (2026-12-14)
 
 ### Features
