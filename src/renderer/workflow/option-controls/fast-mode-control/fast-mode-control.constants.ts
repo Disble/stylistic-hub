@@ -16,5 +16,5 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200,
     color: tokens.colorNeutralForeground2
   },
-  switch: { flex: '0 0 auto' }
+  switch: { flex: '0 0 40px', width: '40px', padding: 0, marginTop: '2px', '> label': { display: 'none' } }
 })

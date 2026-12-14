@@ -70,6 +70,22 @@ export const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2
   },
   model: { fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
+  done: { backgroundColor: '#f1faf1', color: '#0e700e' },
+  working: { backgroundColor: '#ebf3fc', color: tokens.colorBrandForeground1 },
+  waiting: { backgroundColor: '#f3f2f1', color: tokens.colorNeutralForeground2 },
+  track: {
+    display: 'block',
+    width: '100%',
+    height: '4px',
+    borderRadius: '2px',
+    backgroundColor: tokens.colorNeutralStroke3
+  },
+  fill: {
+    display: 'block',
+    height: '4px',
+    borderRadius: '2px',
+    backgroundColor: tokens.colorBrandForeground1
+  },
   noModel: { color: '#8a3707' },
   footer: {
     marginTop: 'auto',

@@ -25,6 +25,8 @@ export interface StoredSuggestion {
 export interface AnalysisRepository {
   create(analysis: NewAnalysis): Analysis
   get(id: string): Analysis | undefined
+  /** The ids of the analyses still running, the most recently created first. */
+  runningIds(): string[]
   setRunId(id: string, runId: string): void
   runId(id: string): string | undefined
   /** Marks a chunk running; false when the analysis was canceled and the part must not run. */

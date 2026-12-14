@@ -78,6 +78,17 @@ describe('SqliteAnalysisRepository', () => {
     db.close()
   })
 
+  it('lists the ids of the running analyses, the most recently created first', () => {
+    const { db, analyses } = open()
+    for (const id of ['a1', 'a2', 'a3', 'a4'])
+      analyses.create({ id, documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    analyses.cancel('a2')
+    analyses.finish('a3')
+
+    expect(analyses.runningIds()).toEqual(['a4', 'a1'])
+    db.close()
+  })
+
   it('has nothing for an unknown analysis', () => {
     const { db, analyses } = open()
 

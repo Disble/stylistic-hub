@@ -40,6 +40,9 @@ export function createHubBridge(): HubBridge {
       useModelEverywhere: (provider, modelId) =>
         ipcRenderer.invoke('hub:pipeline:use-model-everywhere', provider, modelId)
     },
+    analyses: {
+      running: () => ipcRenderer.invoke('hub:analyses:running')
+    },
     server: {
       status: () => ipcRenderer.invoke('hub:server:status'),
       restart: () => ipcRenderer.invoke('hub:server:restart'),

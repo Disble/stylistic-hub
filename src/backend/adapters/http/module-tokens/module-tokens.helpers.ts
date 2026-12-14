@@ -4,13 +4,15 @@ import type { ApiScope } from './module-tokens.types'
 
 /**
  * The scope of an API path: its first segment under `/api/v1`, except that starting an analysis
- * (`/documents/{id}/analyses`) belongs to `analyses`. Undefined for a path in no scope
+ * (`/documents/{id}/analyses`) belongs to `analyses`, while the list of running analyses
+ * (`/analyses`) is the hub's own and belongs to none. Undefined for a path in no scope
  * (`/openapi.json`), which only the hub token reaches.
  */
 export function scopeOf(path: string): ApiScope | undefined {
-  const [, api, version, group, , child] = path.split('/')
+  const [, api, version, group, id, child] = path.split('/')
   if (api !== 'api' || version !== 'v1') return undefined
   if (group === 'documents' && child === 'analyses') return 'analyses'
+  if (group === 'analyses' && id === undefined) return undefined
   return API_SCOPES.find((scope) => scope === group)
 }
 
