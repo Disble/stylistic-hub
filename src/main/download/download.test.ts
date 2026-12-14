@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,6 +53,28 @@ describe('downloadFile', () => {
     )
     expect(received).toBe(0)
     expect(chunks).toBeLessThan(5)
+  })
+
+  it('has closed its file by the time it fails, so the caller can delete it for good', async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error('offline')
+    })
+
+    await expect(downloadFile(optionsFor(fetch, 10, 'x'))).rejects.toThrow('offline')
+    rmSync(join(dir, 'a.bin'), { force: true })
+    // A file still being opened would be created after this delete.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(existsSync(join(dir, 'a.bin'))).toBe(false)
+  })
+
+  it('reports why it failed even when its file could not be opened', async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    const options = { ...optionsFor(fetch, 10, 'x'), target: join(dir, 'missing', 'a.bin') }
+
+    await expect(downloadFile(options)).rejects.toThrow('offline')
   })
 
   it('writes a file of exactly the pinned size and checks its digest', async () => {

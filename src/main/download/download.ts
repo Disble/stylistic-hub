@@ -76,7 +76,9 @@ export async function downloadFile({
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', relay)
-    out.destroy()
+    // The file opens asynchronously: wait until it is closed, or a caller's cleanup runs before it exists.
+    // A file that could not open closes too; its error must not replace the reason the download failed.
+    if (!out.closed) await new Promise<void>((resolve) => out.destroy().once('close', () => resolve()))
   }
   if (size !== pinnedSize) throw new Error(`${name} is ${size} bytes, expected ${pinnedSize}.`)
   if (hash.digest('hex') !== sha256) throw new Error(`${name} does not match its sha256.`)
