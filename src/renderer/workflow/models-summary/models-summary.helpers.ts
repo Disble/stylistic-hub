@@ -5,18 +5,18 @@ export function summaryCopy(names: string[]): SummaryCopy {
   if (names.length === 0)
     return {
       title: 'No AI model yet',
-      text: 'Sign in on AI provider and pick a model. Every AI step will use it.',
+      text: 'Sign in on AI provider to pick one.',
       action: 'Go to AI provider'
     }
   if (names.length === 1)
     return {
       title: `Every AI step uses ${names[0]}`,
-      text: 'Change it for all steps on AI provider, or for a single step in its panel.',
+      text: 'Or change it for one step in its panel.',
       action: 'Change for all steps'
     }
   return {
     title: `Your AI steps use ${names.length} models`,
-    text: 'Each card shows its model. To go back to one model for everything, pick it on AI provider.',
+    text: 'Each card shows the model it uses.',
     action: 'Use one model for all steps'
   }
 }

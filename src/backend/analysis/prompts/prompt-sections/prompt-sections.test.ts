@@ -39,6 +39,46 @@ describe('prompt sections', () => {
     expect(prompt).toContain('—Solo nos queda esto —le enseñó unos pocos billetes— para el resto del viaje')
   })
 
+  it("quotes the DPD's dialogue examples whole and keeps their italics", () => {
+    const prompt = buildPrompt({ ...fiction, text: '—Me voy ya —dijo.' })
+
+    for (const example of [
+      '«*—Está bien —dijo Carlos—; lo haré, pero que sea la última vez que me lo pides*»',
+      '«*—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe. Conozco el camino*»',
+      '«*—Solo nos queda esto —le enseñó unos pocos billetes— para el resto del viaje*»',
+      '«*—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes*»'
+    ]) {
+      expect(prompt).toContain(example)
+    }
+  })
+
+  it("gives every genre the DPD's semicolon and colon norm, quoted with its italics", () => {
+    for (const genero of [
+      'narrativa-literaria',
+      'ensayo-academico',
+      'periodismo-cultural',
+      'general'
+    ] as const) {
+      const prompt = buildPrompt({ ...fiction, genero, text: 'Llegó tarde, nadie lo esperaba.' })
+
+      for (const quote of [
+        '<puntuacion-punto-y-coma-dos-puntos>',
+        'el sintagma (*Habló muy claro; demasiado*)',
+        'La elección de uno u otro signo depende de la vinculación semántica que quien escribe considera',
+        'En la mayoría de estos casos los dos puntos son sustituibles por la coma.',
+        'Debe evitarse el uso repetido de los dos puntos en un mismo enunciado: *⊗ Se requieren'
+      ]) {
+        expect(prompt).toContain(quote)
+      }
+    }
+  })
+
+  it('leaves the semicolon and colon norm out of a part without a period, comma, semicolon or colon', () => {
+    expect(buildPrompt({ ...fiction, genero: 'general', text: '¿Quién llama?' })).not.toContain(
+      '<puntuacion-punto-y-coma-dos-puntos>'
+    )
+  })
+
   it('sends the dialogue rules only to a part that has a dialogue dash', () => {
     expect(buildPrompt({ ...fiction, text: 'Nadie habló aquella noche.' })).not.toContain(
       '<puntuacion-dialogo>'

@@ -2,10 +2,9 @@ import { makeStyles, tokens } from '@fluentui/react-components'
 
 /** What the screen is for; the marked word is the one the cards use for a step that can be adjusted. */
 export const DESCRIPTION = {
-  before:
-    'How Stylistic reviews your manuscript, from Word and back. The steps always run in this order. Steps marked ',
+  before: "Your manuscript's path, from Word and back. Steps marked ",
   mark: 'Adjust',
-  after: ' are yours to change; the rest are handled for you.'
+  after: ' are yours to change.'
 }
 
 /** Griffel classes: the header band of the approved mockup. */
@@ -22,6 +21,7 @@ export const useStyles = makeStyles({
     borderBottom: `1px solid ${tokens.colorNeutralStroke3}`
   },
   heading: { flex: '1 1 480px', maxWidth: '680px' },
+  settings: { flex: '0 1 auto', display: 'flex', gap: '16px', alignItems: 'stretch' },
   title: {
     margin: '0 0 6px',
     fontSize: tokens.fontSizeHero800,

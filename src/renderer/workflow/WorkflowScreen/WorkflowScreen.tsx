@@ -1,6 +1,7 @@
 import { MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { modelName, modelsInUse, usePipeline } from '../../pipeline'
+import { fastModeOption, modelName, modelsInUse, usePipeline } from '../../pipeline'
 import { ServerWaiting } from '../../ui/server-waiting'
+import { FastModeSetting } from '../fast-mode-setting'
 import { ModelsSummary } from '../models-summary'
 import { useModelCatalog } from '../use-model-catalog'
 import { useRunningAnalysis } from '../use-running-analysis'
@@ -19,14 +20,23 @@ export function WorkflowScreen({ onOpenProvider }: WorkflowScreenProps) {
   if (pipeline.waiting || !catalog.loaded || (state.status === 'loading' && !error))
     return <ServerWaiting label={WAITING} />
   const notices = error || state.status === 'absent'
+  const fast = state.status === 'ready' ? fastModeOption(state.view) : undefined
   return (
     <div className={styles.screen}>
       <WorkflowHeader>
         {state.status === 'ready' && (
-          <ModelsSummary
-            names={modelsInUse(state.view).map((model) => modelName(catalog.models, model))}
-            onOpenProvider={onOpenProvider}
-          />
+          <>
+            {fast && (
+              <FastModeSetting
+                option={fast.option}
+                onSave={(enabled) => void pipeline.saveOption(fast.step, fast.option.id, enabled)}
+              />
+            )}
+            <ModelsSummary
+              names={modelsInUse(state.view).map((model) => modelName(catalog.models, model))}
+              onOpenProvider={onOpenProvider}
+            />
+          </>
         )}
       </WorkflowHeader>
       {notices && (
