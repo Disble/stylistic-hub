@@ -139,13 +139,13 @@ export function createStaticChecks(
       log: (line) => console.warn(`backend: ${line}`)
     }),
     echoes: createEchoChecker(),
-    groups: async () => {
+    groups: () => {
       const switches = pipeline.toggles(PIPELINE_STEP.staticCheck, STATIC_CHECK_GROUPS_OPTION_ID)
-      return {
+      return Promise.resolve({
         spelling: switches['spelling'] === true,
         styleHabits: switches['styleHabits'] === true,
         overusedPhrases: switches['overusedPhrases'] === true
-      }
+      })
     }
   }
 }
@@ -193,7 +193,7 @@ export function createWorkflowRuntime(
     documents,
     analyses,
     profile,
-    correctionInstructions: async () => preferences.getCorrectionInstructions() ?? undefined,
+    correctionInstructions: () => Promise.resolve(preferences.getCorrectionInstructions() ?? undefined),
     staticChecks: createStaticChecks(languageTool, pipeline)
   }
   const feedbackDeps = { llm, analyses, feedback, profile }

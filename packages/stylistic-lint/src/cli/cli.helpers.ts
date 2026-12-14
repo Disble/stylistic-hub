@@ -6,7 +6,7 @@ import type { CliFinding, CliIO, CliValues, LineColumn, OutputFormat } from './c
 /** Returns a function from UTF-16 offset to line and column, for any number of lookups on one text. */
 export function lineColumn(text: string): (offset: number) => LineColumn {
   const starts = [0]
-  for (let i = 0; i < text.length; i += 1) if (text.charCodeAt(i) === 10) starts.push(i + 1)
+  for (let i = 0; i < text.length; i += 1) if (text[i] === '\n') starts.push(i + 1)
   return (offset) => {
     let lo = 0
     let hi = starts.length - 1

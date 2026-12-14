@@ -18,7 +18,7 @@ Run this when a UI change is done and before telling the user it is. Each step e
 ## Steps
 
 1. **Start the harness.** `bun run ui:preview` in the background (port 5199). It mounts the real `App` over `fakeHub` with invented data and the page styles of `src/renderer/index.html`. Scenarios are query parameters (`tab`, `real=1`, `mix=none`, `scene=old|wait`, `card`, `edit=1`, `pick`), listed at the top of `scripts/ui-preview/preview.tsx`. A scenario the change needs and the harness lacks: add it there, with invented data only (the repo is public).
-2. **Click everything.** For each touched screen and scenario, with `<shots>` a folder outside the worktree:
+2. **Click everything.** For each touched screen and scenario, with `<shots>` a folder inside the system temp folder (the driver refuses any other):
    `bun run ui:review --out <shots>/<screen>-<scenario> --query "tab=<Screen>&<scenario>" --viewport <mockup viewport>`
    It clicks every control (including panels, comboboxes, switches that appear) with real mouse input, fails on a layer covering the app, an exception, a console error or blank content, and saves one screenshot per state. Any FAIL is a defect: fix it, rerun. Never weaken a check.
 3. **Compare with the mockup.** Render the approved mockup at the same viewport, then for each state: `ffmpeg -y -i mockup.png -i shot.png -filter_complex hstack out.png` (mockup left, screenshot right). Crop or scale to equal height first when they differ.

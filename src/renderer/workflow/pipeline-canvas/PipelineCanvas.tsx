@@ -36,7 +36,7 @@ export function PipelineCanvas({ steps, models, selectedId, onSelect, live }: Pi
     />
   )
   return (
-    <section aria-label="Workflow diagram" tabIndex={0} className={styles.canvas}>
+    <section aria-label="Workflow diagram" className={styles.canvas}>
       {live && <LiveBanner live={live} />}
       <div className={styles.flow}>
         <ol aria-label={ROW_LABEL} className={styles.row}>

@@ -69,16 +69,16 @@ export function mountPreview(): void {
       getFastMode: () => fast,
       setFastMode: (v) => (fast = v)
     },
-    effectiveModel: async (chosen) => chosen ?? global
+    effectiveModel: (chosen) => Promise.resolve(chosen ?? global)
   })
   const scene = params.get('scene')
 
   window.hub = fakeHub({
     provider: {
-      list: async () => providers,
-      listModels: async () => models,
-      getModel: async () => models[0],
-      getFastMode: async () => ({ enabled: false, supported: true, model: global })
+      list: () => Promise.resolve(providers),
+      listModels: () => Promise.resolve(models),
+      getModel: () => Promise.resolve(models[0]),
+      getFastMode: () => Promise.resolve({ enabled: false, supported: true, model: global })
     },
     pipeline: {
       get: async () =>

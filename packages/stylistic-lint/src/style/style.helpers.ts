@@ -70,9 +70,15 @@ export function clicheExpression(pattern: string): RegExp {
           VOWEL_CLASSES[char] ?? (char === ' ' ? '[\\s,;:]+' : char.replace(/[.*+?^$()[\]\\]/g, '\\$&'))
       )
       .join('')
-  const body = pattern.replace(/\{([^}]*)\}|[^{]+/g, (whole, choices?: string) =>
-    choices === undefined ? literal(whole) : `(?:${choices.split('|').map(literal).join('|')})`
-  )
+  // Each piece after a `{` is `choices}rest`; the first piece has no choices.
+  const body = pattern
+    .split('{')
+    .map((piece, index) => {
+      if (index === 0) return literal(piece)
+      const close = piece.indexOf('}')
+      return `(?:${piece.slice(0, close).split('|').map(literal).join('|')})${literal(piece.slice(close + 1))}`
+    })
+    .join('')
   return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'giu')
 }
 
