@@ -17,15 +17,7 @@ export const GENRE_RULES: Partial<Record<PromptGenre, string>> = {
 - Los dialectalismos, sociolectos y registros coloquiales de los personajes los caracterizan; respétalos.
 - Respeta los tiempos verbales como recurso narrativo (presente histórico, alternancia intencional).
 - No corrijas neologismos, arcaísmos o términos de época funcionales al mundo narrativo.
-</criterios-genero>
-
-<puntuacion-dialogo>
-Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). Es tu referencia: no corrijas nada que la cumpla.
-- Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «—Está bien —dijo Carlos—; lo haré».
-- Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe».
-- Dos puntos tras el inciso: también después de la raya de cierre. Como anuncian las palabras del personaje, lo que sigue empieza con mayúscula (DPD, «mayúsculas», 3.4b): «—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes».
-- En estos incisos, el punto nunca va antes de la raya de cierre: «⊗ gesto decidido.— No hace falta» es incorrecto.
-</puntuacion-dialogo>`,
+</criterios-genero>`,
   'ensayo-academico': `<criterios-genero>
 - Prioriza la precisión conceptual, el rigor argumentativo y el uso correcto de los conectores lógicos.
 </criterios-genero>`,
@@ -33,6 +25,31 @@ Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3
 - Busca el equilibrio entre accesibilidad y profundidad, preservando el gancho periodístico.
 </criterios-genero>`
 }
+
+/** A norm the prompt carries only for its genre and only when the part's text can need it. */
+interface NormSection {
+  genre: PromptGenre
+  /** Matches the text that can need the norm; a part without a match pays no tokens for it. */
+  appliesTo: RegExp
+  text: string
+}
+
+/** The norm sections, each sent only to the parts its `appliesTo` matches. */
+export const NORM_SECTIONS: readonly NormSection[] = [
+  {
+    genre: 'narrativa-literaria',
+    // The em dash authors type in Word and the horizontal bar the DPD prints.
+    appliesTo: /[—―]/,
+    text: `<puntuacion-dialogo>
+Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). Es tu referencia: no corrijas nada que la cumpla.
+- Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «—Está bien —dijo Carlos—; lo haré».
+- Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe».
+- Inciso intercalado en mitad de un enunciado que continúa tras la raya de cierre: empieza en minúscula aunque sea una acción y no lleve verbo de habla (DPD, «raya», 2.3e): «—Solo nos queda esto —le enseñó unos pocos billetes— para el resto del viaje».
+- Dos puntos tras el inciso: también después de la raya de cierre. Como anuncian las palabras del personaje, lo que sigue empieza con mayúscula (DPD, «mayúsculas», 3.4b): «—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes».
+- En estos incisos, el punto nunca va antes de la raya de cierre: «⊗ gesto decidido.— No hace falta» es incorrecto.
+</puntuacion-dialogo>`
+  }
+]
 
 /** Documents the structured-output contract that every stylistic run must honor. */
 export const SUGGESTION_TYPES_SECTION = `<tipos-sugerencia>
