@@ -1,7 +1,7 @@
 import { DESCRIPTION, useStyles } from './workflow-header.constants'
 import type { WorkflowHeaderProps } from './workflow-header.types'
 
-/** The band over the screen: its title and what it is for on the left, the models summary on the right. */
+/** The band over the screen: its title and what it is for on the left, the settings of every AI step on the right. */
 export function WorkflowHeader({ children }: WorkflowHeaderProps) {
   const styles = useStyles()
   return (
@@ -14,7 +14,7 @@ export function WorkflowHeader({ children }: WorkflowHeaderProps) {
           {DESCRIPTION.after}
         </p>
       </div>
-      {children}
+      {children && <div className={styles.settings}>{children}</div>}
     </header>
   )
 }

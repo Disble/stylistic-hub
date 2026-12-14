@@ -84,40 +84,48 @@ describe('fast mode', () => {
       ]
     })
 
-  it('offers the switch on a step that has the option, described, and on no other', async () => {
+  /** The header box of the switch, which applies to every AI step. */
+  const fastBox = () => screen.getByRole('region', { name: 'Fast mode' })
+
+  it('shows the switch in the header, described, and in no step panel', async () => {
     show(pipeline(fastStep(false)))
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
 
-    expect(screen.queryByRole('switch', { name: 'Fast mode' })).toBeNull()
-    fireEvent.click(card('review'))
     const fast = await screen.findByRole('switch', { name: 'Fast mode' })
-    expect(fast.getAttribute('aria-describedby')).toBeTruthy()
-    expect(screen.getByText('Answers sooner.')).toBeTruthy()
 
-    fireEvent.click(card('input'))
-    expect(screen.queryByRole('switch', { name: 'Fast mode' })).toBeNull()
+    expect(within(fastBox()).getByRole('switch')).toBe(fast)
+    expect(fast.getAttribute('aria-describedby')).toBeTruthy()
+    expect(within(fastBox()).getByText('Speeds up AI steps; may use more subscription.')).toBeTruthy()
+    fireEvent.click(card('review'))
+    expect(within(screen.getByRole('complementary')).queryByRole('switch', { name: 'Fast mode' })).toBeNull()
+    expect(screen.getAllByRole('switch', { name: 'Fast mode' })).toHaveLength(1)
   })
 
-  it('saves the whole value of the option when the switch changes', async () => {
+  it('saves the whole value of the option and shows it on once saved', async () => {
     const setOption = vi.fn(async () => fastStep(true))
     show(pipeline(fastStep(false)), { setOption })
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
-    fireEvent.click(card('review'))
 
     fireEvent.click(await screen.findByRole('switch', { name: 'Fast mode' }))
 
     await waitFor(() => expect(setOption).toHaveBeenCalledWith('review', 'fast-mode', true))
+    await waitFor(() =>
+      expect((screen.getByRole('switch', { name: 'Fast mode' }) as HTMLInputElement).checked).toBe(true)
+    )
   })
 
   it('shows the switch on when it is on, and disables it when the model has no faster tier', async () => {
     show(pipeline(fastStep(true, false)))
-    await screen.findByRole('list', { name: 'Workflow steps, in order' })
-    fireEvent.click(card('review'))
 
     const fast = (await screen.findByRole('switch', { name: 'Fast mode' })) as HTMLInputElement
 
     expect(fast.checked).toBe(true)
     expect(fast.disabled).toBe(true)
+  })
+
+  it('shows no switch when no step has the option', async () => {
+    show(pipeline())
+    await screen.findByRole('list', { name: 'Workflow steps, in order' })
+
+    expect(screen.queryByRole('switch', { name: 'Fast mode' })).toBeNull()
   })
 })
 
@@ -126,9 +134,10 @@ describe('header summary', () => {
     const onOpenProvider = show(pipeline())
 
     expect(await screen.findByText('Every AI step uses GPT-5')).toBeTruthy()
-    expect(
-      screen.getByText('Change it for all steps on AI provider, or for a single step in its panel.')
-    ).toBeTruthy()
+    expect(screen.getByRole('banner').textContent).toContain(
+      "Your manuscript's path, from Word and back. Steps marked Adjust are yours to change."
+    )
+    expect(screen.getByText('Or change it for one step in its panel.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Change for all steps' }))
 
     expect(onOpenProvider).toHaveBeenCalledTimes(1)
@@ -144,11 +153,7 @@ describe('header summary', () => {
     )
 
     expect(await screen.findByText('Your AI steps use 2 models')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Each card shows its model. To go back to one model for everything, pick it on AI provider.'
-      )
-    ).toBeTruthy()
+    expect(screen.getByText('Each card shows the model it uses.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Use one model for all steps' }))
 
     expect(onOpenProvider).toHaveBeenCalledTimes(1)
@@ -166,9 +171,7 @@ describe('header summary', () => {
     )
 
     expect(await screen.findByText('No AI model yet')).toBeTruthy()
-    expect(
-      screen.getByText('Sign in on AI provider and pick a model. Every AI step will use it.')
-    ).toBeTruthy()
+    expect(screen.getByText('Sign in on AI provider to pick one.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Go to AI provider' }))
 
     expect(onOpenProvider).toHaveBeenCalledTimes(1)

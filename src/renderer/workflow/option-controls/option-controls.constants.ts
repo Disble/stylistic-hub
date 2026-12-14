@@ -1,6 +1,5 @@
 import type { ComponentType } from 'react'
 import type { PipelineOption } from '../../../shared/bridge'
-import { FastModeControl } from './fast-mode-control'
 import { ModelControl } from './model-control'
 import type { OptionControlProps } from './option-controls.types'
 import { TextControl } from './text-control'
@@ -15,6 +14,7 @@ export const OPTION_CONTROLS: { [K in PipelineOption['kind']]: ComponentType<Opt
   toggles: TogglesControl,
   model: ModelControl,
   text: TextControl,
-  fastMode: FastModeControl,
+  // Fast mode applies to every AI step, so the header shows it, never the panel of one step.
+  fastMode: () => null,
   unknown: UnknownControl
 }
