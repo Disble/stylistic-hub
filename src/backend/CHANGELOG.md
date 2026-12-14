@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.6.0-beta.3](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.2...server-v1.6.0-beta.3) (2026-12-14)
+
+### Bug Fixes
+
+* **analysis:** allow a mid-statement narrator aside in lowercase (DPD raya 2.3e) ([057f135](https://github.com/Disble/stylistic-hub/commit/057f1354ab3e4d8736085f2161b58482493c27a4))
+
 ## [server-v1.6.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.1...server-v1.6.0-beta.2) (2026-12-14)
 
 ### Features
