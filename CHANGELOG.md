@@ -1,5 +1,12 @@
 # Stylistic Hub changelog
 
+## [1.9.0-beta.7](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.6...hub-v1.9.0-beta.7) (2026-12-14)
+
+### Features
+
+* **analysis:** quote the DPD on the semicolon and the colon for every genre ([84c4631](https://github.com/Disble/stylistic-hub/commit/84c463141a7fc64d22b7ca176fe367d44d905ebb))
+* **hub:** show fast mode in its own box in the Workflow header ([6e78088](https://github.com/Disble/stylistic-hub/commit/6e7808849258125b546994cad8220669b5f51ce6))
+
 ## [1.9.0-beta.6](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.5...hub-v1.9.0-beta.6) (2026-12-14)
 
 ### Features
