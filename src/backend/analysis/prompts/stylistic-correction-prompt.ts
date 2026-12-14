@@ -21,7 +21,7 @@ export function buildPromptIntroduction(genero: PromptGenre, text: string) {
   }
 
   for (const norm of NORM_SECTIONS) {
-    if (norm.genre === genero && norm.appliesTo.test(text)) sections.push(norm.text)
+    if ((norm.genre ?? genero) === genero && norm.appliesTo.test(text)) sections.push(norm.text)
   }
 
   return sections.length > 0 ? `${sections.join('\n\n')}\n\n` : ''

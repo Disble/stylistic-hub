@@ -28,7 +28,8 @@ export const GENRE_RULES: Partial<Record<PromptGenre, string>> = {
 
 /** A norm the prompt carries only for its genre and only when the part's text can need it. */
 interface NormSection {
-  genre: PromptGenre
+  /** The genre that needs the norm; without one, every genre gets it. */
+  genre?: PromptGenre
   /** Matches the text that can need the norm; a part without a match pays no tokens for it. */
   appliesTo: RegExp
   text: string
@@ -42,12 +43,49 @@ export const NORM_SECTIONS: readonly NormSection[] = [
     appliesTo: /[—―]/,
     text: `<puntuacion-dialogo>
 Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). Es tu referencia: no corrijas nada que la cumpla.
-- Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «—Está bien —dijo Carlos—; lo haré».
-- Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe».
-- Inciso intercalado en mitad de un enunciado que continúa tras la raya de cierre: empieza en minúscula aunque sea una acción y no lleve verbo de habla (DPD, «raya», 2.3e): «—Solo nos queda esto —le enseñó unos pocos billetes— para el resto del viaje».
-- Dos puntos tras el inciso: también después de la raya de cierre. Como anuncian las palabras del personaje, lo que sigue empieza con mayúscula (DPD, «mayúsculas», 3.4b): «—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes».
+- Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «*—Está bien —dijo Carlos—; lo haré, pero que sea la última vez que me lo pides*».
+- Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «*—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe. Conozco el camino*».
+- Inciso intercalado en mitad de un enunciado que continúa tras la raya de cierre: empieza en minúscula aunque sea una acción y no lleve verbo de habla (DPD, «raya», 2.3e): «*—Solo nos queda esto —le enseñó unos pocos billetes— para el resto del viaje*».
+- Dos puntos tras el inciso: también después de la raya de cierre. Como anuncian las palabras del personaje, lo que sigue empieza con mayúscula (DPD, «mayúsculas», 3.4b): «*—Anoche estuve en una fiesta —me confesó, y añadió—: Conocí a personas muy interesantes*».
 - En estos incisos, el punto nunca va antes de la raya de cierre: «⊗ gesto decidido.— No hace falta» es incorrecto.
 </puntuacion-dialogo>`
+  },
+  {
+    // Any part with a comma, period, semicolon or colon: these signs can stand in for each other.
+    appliesTo: /[.,;:]/,
+    text: `<puntuacion-punto-y-coma-dos-puntos>
+Norma de la RAE para el punto y coma y los dos puntos, citada del DPD (2.ª ed.). Es tu referencia: no corrijas nada que la cumpla.
+
+DPD, «punto y coma», 1:
+> Signo de puntuación (;) que se utiliza para delimitar unidades lingüísticas inferiores al enunciado, como la oración (*No sabía nada con seguridad; lo intuía*) o el sintagma (*Habló muy claro; demasiado*). Su empleo implica mayor vinculación entre los miembros del enunciado que la indicada por el punto y menor que la sugerida por la coma…
+
+DPD, «punto y coma», 2:
+> El punto y coma es, de todos los signos de puntuación, el que presenta un mayor grado de subjetividad en su empleo, pues, en muchos casos, es posible optar, en su lugar, por otro signo de puntuación, como el punto y seguido, los dos puntos o la coma; pero esto no significa que el punto y coma sea un signo prescindible.
+
+DPD, «punto y coma», 3a:
+> Para separar oraciones sintácticamente independientes entre las que existe una estrecha relación semántica:
+>
+> *Era necesario que el hospital permaneciese abierto toda la noche; hubo que establecer turnos*.
+>
+> *Todo el mundo a casa; ya no hay nada más que hacer*.
+>
+> En la mayor parte de estos casos, se podría utilizar el punto y seguido. La elección de uno u otro signo depende de la vinculación semántica que quien escribe considera que existe entre los enunciados. Si el vínculo se estima débil, se prefiere usar el punto y seguido; si se juzga más sólido, es conveniente optar por el punto y coma. También se podrían usar los dos puntos, puesto que casi siempre subyacen las mismas relaciones que expresan estos cuando conectan oraciones (→ dos puntos, → 2.5).
+
+DPD, «dos puntos», 2.5:
+> Se usan también para conectar oraciones relacionadas entre sí sin necesidad de emplear otro nexo. Son varias las relaciones que pueden expresar:
+>
+> a) Causa-efecto: *Se ha quedado sin trabajo: no podrá ir de vacaciones este verano*.
+>
+> b) Conclusión, consecuencia o resumen de la oración anterior: *El arbitraje fue injusto y se cometieron demasiados errores: al final se perdió el partido*. En este caso se usa también el punto y coma (→ punto y coma, → 3a).
+>
+> c) Verificación o explicación de la oración anterior, que suele tener un sentido más general: *La paella es un plato muy completo y nutritivo: tiene la fécula del arroz, las proteínas de sus carnes y pescados, y la fibra de sus verduras*. En este caso se usa también el punto y coma (→ punto y coma, → 3a).
+
+DPD, «dos puntos», 2.6:
+> Sirven para detener el discurso, con intención enfática, tras conectores discursivos de carácter introductorio, como *a saber*, *ahora bien*, *pues bien*, *esto es*, *dicho de otro modo*, *en otras palabras*, *más aún* … La oración que los sigue se inicia con minúscula: *Nunca me ha molestado colaborar. Dicho de otro modo: me gusta ayudar a los demás*; *¿Recuerdas lo que te conté de Ramiro? Pues bien: ha vuelto a hacerlo*. En la mayoría de estos casos los dos puntos son sustituibles por la coma. La diferencia entre el uso de uno u otro signo está en que con la coma el énfasis desaparece y la expectación creada en el lector con respecto a lo que se va a decir es menor.
+
+DPD, «dos puntos», 2.12:
+> Debe evitarse el uso repetido de los dos puntos en un mismo enunciado: *⊗ Se requieren dos tratamientos: uno físico y otro psicológico: el primero con un fisioterapeuta y el segundo con un equipo de psicólogos*. Debió escribirse *Se requieren dos tratamientos, uno físico y otro psicológico: el primero con un fisioterapeuta y el segundo con un equipo de psicólogos*.
+</puntuacion-punto-y-coma-dos-puntos>`
   }
 ]
 
