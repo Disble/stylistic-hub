@@ -25,6 +25,7 @@ import {
 import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
+import { registerLanguageToolIpc } from '../ipc-languagetool'
 import { registerPipelineIpc } from '../ipc-pipeline'
 import { registerProviderIpc } from '../ipc-provider'
 import { registerScreenIpc } from '../ipc-screens'
@@ -309,6 +310,7 @@ if (!app.requestSingleInstanceLock()) {
       else if (status.state === 'ready') log('languagetool ready')
     })
     app.on('will-quit', () => void languageTool.cancel())
+    registerLanguageToolIpc(languageTool, () => mainWindow?.webContents)
     // The server runs only while an analysis wants it (the backend's message, above) and stops when idle.
     const host = createLanguageToolHost({
       paths: () => languageTool.paths(),

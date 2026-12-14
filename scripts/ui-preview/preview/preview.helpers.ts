@@ -1,11 +1,14 @@
 import { createElement, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '../../../src/renderer/App'
+import type { LanguageToolStatus } from '../../../src/shared/bridge'
 import { fakeHub } from '../../../src/renderer/fake-hub'
 import { createPipelineService } from '../../../src/backend/pipeline/pipeline-service'
 import {
   GLOBAL_MODEL,
   INSTRUCTIONS,
+  LANGUAGE_TOOL_RETRY_MS,
+  LANGUAGE_TOOL_SCENES,
   MIXED_SETTINGS,
   MODELS,
   PROVIDERS,
@@ -36,6 +39,30 @@ export async function click(find: () => Element | undefined | null): Promise<voi
 /** Finds the first element matching `selector` whose text contains `text`. */
 export function byText(selector: string, text: string): () => Element | undefined {
   return () => [...document.querySelectorAll(selector)].find((e) => e.textContent?.includes(text))
+}
+
+/** The spelling and grammar side of `lt=<state>`; its retry shows the download for a moment, then finishes. */
+export function languageToolScene(
+  scene: string | null
+): NonNullable<Parameters<typeof fakeHub>[0]['languageTool']> {
+  let status: LanguageToolStatus = LANGUAGE_TOOL_SCENES[scene ?? 'ready'] ?? { state: 'ready' }
+  const listeners = new Set<(status: LanguageToolStatus) => void>()
+  const set = (next: LanguageToolStatus) => {
+    status = next
+    listeners.forEach((listener) => listener(next))
+  }
+  return {
+    status: async () => status,
+    retry: async () => {
+      set(LANGUAGE_TOOL_SCENES.downloading!)
+      setTimeout(() => set({ state: 'ready' }), LANGUAGE_TOOL_RETRY_MS)
+      return status
+    },
+    onStatus: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    }
+  }
 }
 
 /** Mounts the app over a fake hub whose workflow side runs the real pipeline service on in-memory settings. */
@@ -90,6 +117,7 @@ export function mountPreview(): void {
       setOption: async (step, option, value) => plain(await service.setOption(step, option, value)) as never,
       useModelEverywhere: async () => plain(await service.clearModels())
     },
+    languageTool: languageToolScene(params.get('lt')),
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     }

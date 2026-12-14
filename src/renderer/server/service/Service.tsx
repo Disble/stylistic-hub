@@ -4,7 +4,7 @@ import { useStyles } from './service.constants'
 import type { ServiceProps } from './service.types'
 
 /** One service the local server provides, with its state. */
-export function Service({ title, state, color, lines }: ServiceProps) {
+export function Service({ title, state, color, lines, children }: ServiceProps) {
   const styles = useStyles()
   return (
     <Surface as="article" label={title}>
@@ -18,6 +18,7 @@ export function Service({ title, state, color, lines }: ServiceProps) {
         <p className={styles.mono}>{lines[0]}</p>
         <p className={styles.muted}>{lines[1]}</p>
       </div>
+      {children && <div className={styles.extra}>{children}</div>}
     </Surface>
   )
 }

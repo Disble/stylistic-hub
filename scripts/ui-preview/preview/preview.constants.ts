@@ -1,4 +1,9 @@
-import type { ModelSummary, ProviderSummary, RunningAnalysis } from '../../../src/shared/bridge'
+import type {
+  LanguageToolStatus,
+  ModelSummary,
+  ProviderSummary,
+  RunningAnalysis
+} from '../../../src/shared/bridge'
 import REAL_MODELS from './real-models.json'
 
 /** Invented providers of the default scenario. */
@@ -57,3 +62,14 @@ export const RUNNING_ANALYSIS: RunningAnalysis = {
   ],
   progress: { pass: 'correction', section: 'writing' }
 }
+
+/** The `lt=` scenarios: where the spelling and grammar download stands (invented sizes and reason). */
+export const LANGUAGE_TOOL_SCENES: Record<string, LanguageToolStatus> = {
+  absent: { state: 'absent' },
+  downloading: { state: 'downloading', receivedBytes: 124_000_000, totalBytes: 301_000_000 },
+  failed: { state: 'failed', reason: 'connection timed out' },
+  ready: { state: 'ready' }
+}
+
+/** How long the preview's retry shows the download before it finishes. */
+export const LANGUAGE_TOOL_RETRY_MS = 1500

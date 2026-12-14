@@ -80,6 +80,12 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       transcribe: async () => '',
       ...overrides.voice
     },
+    languageTool: {
+      status: async () => ({ state: 'absent' }),
+      retry: async () => ({ state: 'ready' }),
+      onStatus: () => () => undefined,
+      ...overrides.languageTool
+    },
     word: {
       status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),
       connect: async () => undefined,

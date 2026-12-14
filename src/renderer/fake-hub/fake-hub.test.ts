@@ -16,6 +16,7 @@ describe('fakeHub', () => {
     expect(await hub.word.status()).toMatchObject({ available: true, addinRegistered: false })
     expect(await hub.profiles.list()).toEqual([])
     expect(await hub.voice.status()).toEqual({ state: 'absent' })
+    expect(await hub.languageTool.status()).toEqual({ state: 'absent' })
   })
 
   it('answers the remaining calls with nothing to do', async () => {
@@ -49,6 +50,8 @@ describe('fakeHub', () => {
     expect(hub.voice.onStatus(() => undefined)()).toBeUndefined()
     expect(await hub.voice.download()).toEqual({ state: 'ready' })
     expect(await hub.voice.transcribe(new Float32Array(1))).toBe('')
+    expect(hub.languageTool.onStatus(() => undefined)()).toBeUndefined()
+    expect(await hub.languageTool.retry()).toEqual({ state: 'ready' })
   })
 
   it('answers the profile calls with an empty general document', async () => {

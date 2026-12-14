@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   HubBridge,
+  LanguageToolStatus,
   ProfileProposal,
   ProposalProgress,
   ServerStatus,
@@ -93,6 +94,11 @@ export function createHubBridge(): HubBridge {
       cancelDownload: () => ipcRenderer.invoke('hub:voice:cancel-download'),
       transcribe: (pcm) => ipcRenderer.invoke('hub:voice:transcribe', pcm),
       onStatus: (listener) => subscribe<VoiceStatus>('hub:voice-status', listener)
+    },
+    languageTool: {
+      status: () => ipcRenderer.invoke('hub:languagetool:status'),
+      retry: () => ipcRenderer.invoke('hub:languagetool:retry'),
+      onStatus: (listener) => subscribe<LanguageToolStatus>('hub:languagetool-status', listener)
     },
     word: {
       status: () => ipcRenderer.invoke('hub:word:status'),

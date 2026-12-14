@@ -139,6 +139,23 @@ describe('preload bridge', () => {
     expect(electron.listeners.get('hub:voice-status')).toEqual([])
   })
 
+  it('exposes the LanguageTool area on its own channels and streams its status until unsubscribed', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.languageTool.status()
+    await hub.languageTool.retry()
+    const seen: unknown[] = []
+    const unsubscribe = hub.languageTool.onStatus((status) => seen.push(status))
+    const [listener] = electron.listeners.get('hub:languagetool-status') ?? []
+    listener?.({}, { state: 'failed', reason: 'connection timed out' })
+    unsubscribe()
+
+    expect(electron.invoked).toEqual([['hub:languagetool:status'], ['hub:languagetool:retry']])
+    expect(seen).toEqual([{ state: 'failed', reason: 'connection timed out' }])
+    expect(electron.listeners.get('hub:languagetool-status')).toEqual([])
+  })
+
   it('passes listeners only the payload, and unsubscribes with the identical handler', () => {
     const hub = electron.exposed.get('hub') as HubBridge
     const seen: unknown[] = []
@@ -167,6 +184,7 @@ describe('preload bridge', () => {
 
     expect(Object.keys(hub).sort()).toEqual([
       'analyses',
+      'languageTool',
       'library',
       'pipeline',
       'profiles',
