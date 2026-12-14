@@ -298,8 +298,6 @@ export interface RunningAnalysis {
   id: string
   /** The document's title; null when it has none. */
   documentTitle: string | null
-  /** Each chunk's state: `queued`, `running`, `completed`, `failed`, `canceled`, or one a newer server adds. */
-  chunks: { status: string }[]
   /** Where the analysis is, for display only; null when no part runs, or the server does not say. */
   progress: { pass: string; section: string } | null
 }

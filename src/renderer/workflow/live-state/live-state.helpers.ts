@@ -1,13 +1,5 @@
 import type { PipelineStep, RunningAnalysis } from '../../../shared/bridge'
-import { UNFINISHED } from './live-state.constants'
-import type { LiveBadge, LiveSection, LiveState } from './live-state.types'
-
-/** The section being worked on: the chunks no longer queued or running, plus one, never past the last. */
-export function sectionOf(chunks: RunningAnalysis['chunks']): LiveSection {
-  const n = chunks.length
-  const finished = chunks.filter((chunk) => !UNFINISHED.has(chunk.status)).length
-  return { k: Math.min(finished + 1, n), n }
-}
+import type { LiveBadge, LiveState } from './live-state.types'
 
 /**
  * The live state of a pipeline: the working step is the analysis step whose id is the analysis's `progress.pass`,
@@ -25,7 +17,6 @@ export function liveState(steps: PipelineStep[], analysis: RunningAnalysis): Liv
   }
   return {
     title: analysis.documentTitle,
-    section: sectionOf(analysis.chunks),
     workingId: working?.id,
     badges
   }

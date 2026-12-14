@@ -9,7 +9,6 @@ export const RunningAnalysesSchema = z.object({
     z.object({
       id: z.string(),
       documentTitle: z.string().nullable(),
-      chunks: z.array(z.object({ status: z.string() })),
       progress: z
         .object({ pass: z.string(), section: z.string() })
         .nullish()

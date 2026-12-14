@@ -20,7 +20,6 @@ afterEach(async () => {
 const RUNNING: RunningAnalysis = {
   id: '3f0e9d7c-0000-4000-8000-000000000001',
   documentTitle: 'Chapter 3',
-  chunks: [{ status: 'completed' }, { status: 'running' }],
   progress: { pass: 'correction', section: 'writing' }
 }
 
@@ -59,7 +58,7 @@ describe('analyses api', () => {
   })
 
   it('reads an analysis without progress, as an older analysis reports it', async () => {
-    const bare = { id: RUNNING.id, documentTitle: RUNNING.documentTitle, chunks: RUNNING.chunks }
+    const bare = { id: RUNNING.id, documentTitle: RUNNING.documentTitle }
     const { api } = await setup(() => ({ status: 200, body: { analyses: [bare] } }))
 
     await expect(api.running()).resolves.toEqual([{ ...bare, progress: null }])

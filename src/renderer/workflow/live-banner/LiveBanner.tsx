@@ -1,10 +1,10 @@
 import { KEEP_WRITING, UNTITLED, useStyles } from './live-banner.constants'
 import type { LiveBannerProps } from './live-banner.types'
 
-/** Says that an analysis is running, which document, and which section it is in. */
+/** Says that an analysis is running, on which document, and that Word stays usable. */
 export function LiveBanner({ live }: LiveBannerProps) {
   const styles = useStyles()
-  const { title, section } = live
+  const { title } = live
   return (
     <div role="status" className={styles.banner}>
       <svg
@@ -22,7 +22,7 @@ export function LiveBanner({ live }: LiveBannerProps) {
       </svg>
       <span>
         <b className={styles.title}>{title === null ? `Analyzing ${UNTITLED}` : `Analyzing “${title}”`}</b>
-        {` · section ${section.k} of ${section.n}. ${KEEP_WRITING}`}
+        {`. ${KEEP_WRITING}`}
       </span>
     </div>
   )
