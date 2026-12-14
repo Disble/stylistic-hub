@@ -27,6 +27,26 @@ describe('static-check step', () => {
       groups: async () => ({ spelling: true, styleHabits: echoes, overusedPhrases: false })
     })
 
+    it('reports the Quick checks pass while the checks run', async () => {
+      let during: unknown
+      const { run, analyses } = setup({
+        staticChecks: {
+          languageTool: {
+            check: async () => {
+              during = analyses.get('a1')?.progress
+              return []
+            }
+          },
+          echoes: checker([]),
+          groups: async () => ({ spelling: true, styleHabits: false, overusedPhrases: false })
+        }
+      })
+
+      await run([{ id: '0', parts: [TEXT] }])
+
+      expect(during).toEqual({ pass: 'static-check', section: 'checking' })
+    })
+
     it('runs after load-profile and before the preference pass, and records the findings', async () => {
       const recorded: unknown[] = []
       const { run, steps, step } = setup({

@@ -16,7 +16,12 @@ import {
   type StylisticWorkflowInput,
   type StylisticWorkflowOutput
 } from '../schemas'
-import { PART_WORKFLOW, PASS_STEP, PROFILE_WORKFLOW } from './analysis-workflow.constants'
+import {
+  PART_WORKFLOW,
+  PASS_STEP,
+  PROFILE_WORKFLOW,
+  STATIC_CHECK_PROGRESS
+} from './analysis-workflow.constants'
 import type {
   AnalysisInput,
   AnalysisWorkflowDeps,
@@ -79,7 +84,10 @@ export function analyzePartWorkflow({
     // A run persisted before this step existed has no stored result under this name, so the step runs
     // and records on replay; the correction call hints at the findings, and the steps after it keep
     // their stored outputs, which name no finding, so such a run applies none.
-    const findings = await step.run('static-check', async () => runStaticCheck(input.text, staticChecks))
+    const findings = await step.run('static-check', async () => {
+      analyses.setProgress(input.analysisId, input.chunkId, input.part, STATIC_CHECK_PROGRESS)
+      return runStaticCheck(input.text, staticChecks)
+    })
 
     const request: StylisticWorkflowInput = {
       text: input.text,

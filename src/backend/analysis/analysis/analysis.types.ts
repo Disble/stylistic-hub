@@ -15,9 +15,12 @@ export type AnalysisPass = 'instructions' | 'correction'
 /** What the model is doing within a pass: reading the text, writing its answer, or checking it. */
 export type AnalysisSection = 'reading' | 'writing' | 'checking'
 
-/** Where a running analysis is, as live UX only: it is never stored. */
+/**
+ * Where a running analysis is, as live UX only: it is never stored. The pass is the Quick checks
+ * (`static-check`, named as its pipeline step, which uses no model) or one of the correction calls.
+ */
 export interface AnalysisProgress {
-  pass: AnalysisPass
+  pass: 'static-check' | AnalysisPass
   section: AnalysisSection
 }
 
