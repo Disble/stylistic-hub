@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.9.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.2...hub-v1.9.0-beta.3) (2026-12-14)
+
+### Features
+
+* **hub:** show the spelling and grammar engine download on Home and Local server ([cc3485d](https://github.com/Disble/stylistic-hub/commit/cc3485d36016069c0569e0db696f039bbca43a6e))
+
 ## [1.9.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0-beta.1...hub-v1.9.0-beta.2) (2026-12-14)
 
 ### Features
