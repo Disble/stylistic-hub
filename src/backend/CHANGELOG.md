@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.6.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.1...server-v1.6.0-beta.2) (2026-12-14)
+
+### Features
+
+* **server:** list the running analyses for the hub ([fd91938](https://github.com/Disble/stylistic-hub/commit/fd919388f2f289dfb7f94801f0001e15dced0f53))
+
 ## [server-v1.6.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.5.0...server-v1.6.0-beta.1) (2026-12-14)
 
 ### Features
