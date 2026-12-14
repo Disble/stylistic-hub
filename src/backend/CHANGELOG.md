@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.6.0-beta.5](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.4...server-v1.6.0-beta.5) (2026-12-14)
+
+### Features
+
+* **analysis:** quote the DPD on the semicolon and the colon for every genre ([84c4631](https://github.com/Disble/stylistic-hub/commit/84c463141a7fc64d22b7ca176fe367d44d905ebb))
+
 ## [server-v1.6.0-beta.4](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.3...server-v1.6.0-beta.4) (2026-12-14)
 
 ### Features
