@@ -403,11 +403,12 @@ describe('ProfilesScreen: Pi', () => {
     await open([HOUSE], { propose: async () => ({ markdown: PROPOSED.trimEnd(), summary: 'Done.' }) })
     ask('fix')
     await screen.findByRole('button', { name: 'Keep' })
+    // CodeMirror paints the preview after the button shows.
+    await waitFor(() => expect(document.querySelectorAll('.cm-tag-pi')).toHaveLength(2))
 
     // The preview ends as the text does, and no line of its own carries a mark.
     expect(editorView().state.doc.toString().endsWith('.\n')).toBe(true)
     expect(editorView().state.doc.toString().endsWith('\n\n')).toBe(false)
-    expect(document.querySelectorAll('.cm-tag-pi')).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
     expect(editorView().state.doc.toString()).toBe(PROPOSED)
