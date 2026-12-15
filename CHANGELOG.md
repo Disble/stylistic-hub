@@ -6,6 +6,12 @@
 
 * **hub:** show the state of API keys and the local model server ([96cb469](https://github.com/Disble/stylistic-hub/commit/96cb4696b40c1551e29cc75f9c1e9726ef86126d))
 
+## [1.9.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0...hub-v1.9.1) (2026-12-15)
+
+### Bug Fixes
+
+* **analysis:** stop treating a comma between juxtaposed clauses as an error ([5410950](https://github.com/Disble/stylistic-hub/commit/54109508d5dc1f00fb7c2f2769f01515444086d0))
+
 ## [1.9.1-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.0...hub-v1.9.1-beta.1) (2026-12-15)
 
 ### Bug Fixes
