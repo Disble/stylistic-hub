@@ -33,6 +33,7 @@ describe('createPiProvider', () => {
 
     expect(providers.length).toBeGreaterThan(10)
     expect(anthropic?.configured).toBe(false)
+    expect(anthropic?.credential).toBeUndefined()
     expect(anthropic?.authMethods.map((m) => m.type)).toEqual(['oauth', 'api_key'])
     expect(providers.map((p) => p.name)).toEqual(
       [...providers.map((p) => p.name)].sort((a, b) => a.localeCompare(b))
@@ -54,6 +55,8 @@ describe('createPiProvider', () => {
     const models = await provider.listModels()
 
     expect(providers.find((p) => p.id === 'anthropic')?.configured).toBe(true)
+    // Anthropic also offers a subscription: the key must not pass for one.
+    expect(providers.find((p) => p.id === 'anthropic')?.credential).toBe('api_key')
     expect(providers.find((p) => p.id === 'anthropic')?.authError).toBeUndefined()
     expect(models.length).toBeGreaterThan(0)
     expect(models.every((m) => m.provider === 'anthropic')).toBe(true)
@@ -71,6 +74,7 @@ describe('createPiProvider', () => {
 
     expect(codex).toMatchObject({
       configured: true,
+      credential: 'oauth',
       authError:
         'OAuth refresh failed for openai-codex: OpenAI Codex token refresh failed (401): {"error":"invalid_grant"}'
     })

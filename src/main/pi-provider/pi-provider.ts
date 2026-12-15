@@ -44,6 +44,7 @@ export async function createPiProvider(agentDir: string): Promise<PiProvider> {
             id: p.id,
             name: p.name,
             configured,
+            ...(configured && { credential: runtime.isUsingOAuth(p.id) ? 'oauth' : 'api_key' }),
             ...(error === undefined ? {} : { authError: error }),
             authMethods: [
               ...(p.auth.oauth
