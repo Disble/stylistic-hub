@@ -26,6 +26,7 @@ export function createHubBridge(): HubBridge {
       logout: (providerId) => ipcRenderer.invoke('hub:provider:logout', providerId),
       getLocal: () => ipcRenderer.invoke('hub:provider:get-local'),
       connectLocal: (baseUrl) => ipcRenderer.invoke('hub:provider:connect-local', baseUrl),
+      checkLocal: () => ipcRenderer.invoke('hub:provider:check-local'),
       disconnectLocal: () => ipcRenderer.invoke('hub:provider:disconnect-local'),
       getFastMode: () => ipcRenderer.invoke('hub:provider:get-fast-mode'),
       setFastMode: (enabled) => ipcRenderer.invoke('hub:provider:set-fast-mode', enabled),

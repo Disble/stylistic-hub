@@ -6,6 +6,8 @@ export interface ProviderSummary {
   name: string
   /** True once the provider has a credential. */
   configured: boolean
+  /** How it is signed in: with a subscription or with an API key. Absent while it has no credential. */
+  credential?: LoginAuthType
   /**
    * Why the stored credential no longer works, such as a subscription sign-in that expired and could not
    * be refreshed. Absent while it works or when there is none; the provider then needs a new sign-in.
@@ -320,6 +322,8 @@ export interface HubBridge {
     getLocal(): Promise<LocalModel | undefined>
     /** Lists the server's models and adds them to Pi; rejects with the reason it cannot. */
     connectLocal(baseUrl: string): Promise<LocalModel>
+    /** Asks the connected model server for its models; the reason it does not answer, undefined when it does. */
+    checkLocal(): Promise<string | undefined>
     disconnectLocal(): Promise<void>
     /** The fast-mode switch; undefined when the server is older than the switch, so the screen shows none. */
     getFastMode(): Promise<FastModeState | undefined>

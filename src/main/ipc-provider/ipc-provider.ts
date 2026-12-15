@@ -39,6 +39,7 @@ export function registerProviderIpc(
   )
   ipcMain.handle('hub:provider:logout', (_e, providerId: string) => provider.logout(providerId))
   ipcMain.handle('hub:provider:get-local', () => local.get())
+  ipcMain.handle('hub:provider:check-local', () => local.check())
   ipcMain.handle('hub:provider:connect-local', async (_e, baseUrl: string) => {
     const connected = await local.connect(baseUrl)
     await provider.reload()
