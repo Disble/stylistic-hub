@@ -9,6 +9,8 @@ import {
   INSTRUCTIONS,
   LANGUAGE_TOOL_RETRY_MS,
   LANGUAGE_TOOL_SCENES,
+  LIBRARY_CHECK_MS,
+  LIBRARY_SCENES,
   MIXED_SETTINGS,
   MODELS,
   PROVIDERS,
@@ -61,6 +63,27 @@ export function languageToolScene(
     onStatus: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
+    }
+  }
+}
+
+/** The Library of `library=<state>`; its check runs for a moment, then ends as that state says. */
+export function libraryScene(scene: string | null): NonNullable<Parameters<typeof fakeHub>[0]['library']> {
+  const library = LIBRARY_SCENES[scene ?? 'current'] ?? LIBRARY_SCENES.current!
+  let checking = false
+  let checked: () => void = () => undefined
+  return {
+    list: async () => ({ ...library, checking }),
+    check: async () => {
+      checking = true
+      setTimeout(() => {
+        checking = false
+        checked()
+      }, LIBRARY_CHECK_MS)
+    },
+    onChecked: (listener) => {
+      checked = listener
+      return () => undefined
     }
   }
 }
@@ -118,6 +141,7 @@ export function mountPreview(): void {
       useModelEverywhere: async () => plain(await service.clearModels())
     },
     languageTool: languageToolScene(params.get('lt')),
+    library: libraryScene(params.get('library')),
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     }

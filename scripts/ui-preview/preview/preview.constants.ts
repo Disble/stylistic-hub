@@ -1,5 +1,7 @@
 import type {
   LanguageToolStatus,
+  Library,
+  LibraryComponent,
   ModelSummary,
   ProviderSummary,
   RunningAnalysis
@@ -67,3 +69,44 @@ export const LANGUAGE_TOOL_SCENES: Record<string, LanguageToolStatus> = {
 
 /** How long the preview's retry shows the download before it finishes. */
 export const LANGUAGE_TOOL_RETRY_MS = 1500
+
+/** A component installed and current at 1.2.0 on the stable channel. */
+const INSTALLED: Omit<LibraryComponent, 'id' | 'kind'> = {
+  installed: '1.2.0',
+  requested: false,
+  channel: 'stable',
+  available: '1.2.0',
+  offers: { stable: '1.2.0', beta: '1.2.0' },
+  history: []
+}
+
+/** The server card, current. */
+const SERVER_COMPONENT: LibraryComponent = { ...INSTALLED, id: 'server', kind: 'server' }
+
+/** The Library with every component current. */
+const CURRENT_LIBRARY: Library = {
+  firstRun: false,
+  catalog: true,
+  lastCheck: { time: '2026-10-22T15:54:00.000Z', result: 'ok' },
+  components: [
+    SERVER_COMPONENT,
+    { ...INSTALLED, id: 'stylistic-hub', kind: 'hub', update: { state: 'up-to-date' } },
+    { ...INSTALLED, id: 'stylistic-word-addin', kind: 'module' }
+  ]
+}
+
+/** The `library=<state>` scenarios: all current, a server update pending, and a check that failed. */
+export const LIBRARY_SCENES: Record<string, Library> = {
+  current: CURRENT_LIBRARY,
+  pending: {
+    ...CURRENT_LIBRARY,
+    components: [
+      { ...SERVER_COMPONENT, available: '1.3.0', offers: { stable: '1.3.0', beta: '1.3.0' } },
+      ...CURRENT_LIBRARY.components.slice(1)
+    ]
+  },
+  failed: { ...CURRENT_LIBRARY, lastCheck: { time: '2026-10-22T15:54:00.000Z', result: 'network' } }
+}
+
+/** How long the preview's Check now runs. */
+export const LIBRARY_CHECK_MS = 1500

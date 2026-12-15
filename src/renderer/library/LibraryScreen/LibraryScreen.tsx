@@ -1,12 +1,12 @@
 import { Button, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components'
-import { ArrowSync20Regular } from '@fluentui/react-icons'
+import { ArrowSync20Regular, CheckmarkCircle16Filled } from '@fluentui/react-icons'
 import { useCallback, useEffect, useState } from 'react'
 import type { Library } from '../../../shared/bridge'
 import { errorMessage } from '../../hub-state'
 import { Page, Section } from '../../ui/layout'
 import { LibraryCard } from '../library-card'
 import { useStyles } from './library-screen.constants'
-import { checkText } from './library-screen.helpers'
+import { checkText, isUpToDate } from './library-screen.helpers'
 
 /** The library (odd/tasks/module-library.md S5): every component the hub installs, kept current after each check. */
 export function LibraryScreen() {
@@ -36,7 +36,17 @@ export function LibraryScreen() {
     <Page
       title="Library"
       description="The server, the hub and the modules this hub installs and updates from the signed catalog."
-      meta={checkText(library)}
+      meta={
+        <span role="status" className={styles.check}>
+          {isUpToDate(library) && (
+            <span className={styles.upToDate}>
+              <CheckmarkCircle16Filled aria-hidden />
+              Everything is up to date.
+            </span>
+          )}
+          <span>{checkText(library)}</span>
+        </span>
+      }
       actions={
         <Button
           icon={library.checking ? <Spinner size="tiny" /> : <ArrowSync20Regular />}
