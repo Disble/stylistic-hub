@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.12.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.11.0...hub-v1.12.0) (2026-12-15)
+
+### Features
+
+* **hub:** fit the Workflow canvas to the window ([fc8fb45](https://github.com/Disble/stylistic-hub/commit/fc8fb45c6c56671d3cb3e03d0c48e56e6cfef06f))
+
 ## [1.11.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.10.0...hub-v1.11.0) (2026-12-15)
 
 ### Features
