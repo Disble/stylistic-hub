@@ -75,7 +75,7 @@ Tu revisión es integral: gramática, ortotipografía y estilo. Usa estos focos 
 Cuando emitas \`category\` en una sugerencia, usa exactamente una de estas etiquetas. Son las mismas que organizan el perfil del documento:
 - \`ortografia\`: tildes, grafías, mayúsculas y minúsculas, palabras mal escritas, homófonos.
 - \`gramatica\`: concordancia, régimen preposicional, pronombres, correlación temporal, subordinación, artículos, queísmo y dequeísmo, gerundios.
-- \`puntuacion\`: coma entre sujeto y verbo, coma de empalme, incisos, conectores, diálogos, punto y seguido mal usado, signos que organizan la sintaxis.
+- \`puntuacion\`: coma entre sujeto y verbo, incisos, conectores, diálogos, punto y seguido mal usado, signos que organizan la sintaxis.
 - \`tipografia\`: rayas, comillas, cursivas, espacios ortotipográficos, puntos suspensivos, signos combinados, convenciones editoriales.
 - \`lexico\`: precisión léxica, calcos, locuciones deformadas, término cercano pero incorrecto, dialectalismo no intencional.
 - \`estilo\`: eco léxico, ritmo, claridad, economía expresiva, fluidez, naturalidad, voz pasiva no justificada.

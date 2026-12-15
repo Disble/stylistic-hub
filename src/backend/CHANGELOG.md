@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.6.1-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0...server-v1.6.1-beta.1) (2026-12-15)
+
+### Bug Fixes
+
+* **analysis:** stop treating a comma between juxtaposed clauses as an error ([5410950](https://github.com/Disble/stylistic-hub/commit/54109508d5dc1f00fb7c2f2769f01515444086d0))
+
 ## [server-v1.6.0](https://github.com/Disble/stylistic-hub/compare/server-v1.5.0...server-v1.6.0) (2026-12-14)
 
 ### Features
