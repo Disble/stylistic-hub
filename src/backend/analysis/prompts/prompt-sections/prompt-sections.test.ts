@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { StylisticWorkflowInput } from '../../schemas'
 import { buildPrompt } from '../correct-text.prompt'
 import { buildPreferenceGuidedCorrectionPrompt } from '../preference-guided-correction.prompt'
+import { PROFILE_AGENT_SKILL } from '../profile-agent.skill'
+import { STYLISTIC_AGENT_INSTRUCTIONS } from '../stylistic-agent.prompt'
 import { GENRE_RULES, SUGGESTION_TYPES_SECTION } from './prompt-sections.constants'
 
 /** A fiction part; each test gives it the text it needs. */
@@ -70,6 +72,17 @@ describe('prompt sections', () => {
       ]) {
         expect(prompt).toContain(quote)
       }
+    }
+  })
+
+  it('teaches that a comma between juxtaposed clauses is correct Spanish, not a comma splice', () => {
+    const prompt = buildPrompt({ ...fiction, text: 'Llegó tarde, nadie lo esperaba.' })
+
+    expect(prompt).toContain('en la escritura se separan con comas (o, a veces, con punto y coma)')
+    expect(prompt).toContain('*Átate los cordones, te vas a caer*')
+    // "Coma de empalme" is the English "comma splice"; as a category it made the model report it.
+    for (const instructions of [prompt, STYLISTIC_AGENT_INSTRUCTIONS, PROFILE_AGENT_SKILL]) {
+      expect(instructions).not.toMatch(/coma de empalme/i)
     }
   })
 
