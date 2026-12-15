@@ -71,6 +71,20 @@ describe('createLocalModel', () => {
     expect(await local.get()).toBeUndefined()
   })
 
+  it('checks that the connected server still answers, and says why when it does not', async () => {
+    const fetch = serverWith(['m'])
+    const local = createLocalModel({ modelsFile, fetch })
+    expect(await local.check()).toBeUndefined()
+    expect(fetch).not.toHaveBeenCalled()
+    await local.connect('http://localhost:1234/v1')
+
+    expect(await local.check()).toBeUndefined()
+
+    fetch.mockRejectedValueOnce(new TypeError('fetch failed'))
+    expect(await local.check()).toBe('Could not reach http://localhost:1234/v1. Is the model server running?')
+    expect(await local.get()).toEqual({ baseUrl: 'http://localhost:1234/v1', models: ['m'] })
+  })
+
   it('has no local model before one is connected', async () => {
     expect(await createLocalModel({ modelsFile, fetch: serverWith([]) }).get()).toBeUndefined()
     expect(existsSync(modelsFile)).toBe(false)

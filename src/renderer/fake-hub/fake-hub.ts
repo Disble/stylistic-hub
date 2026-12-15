@@ -14,6 +14,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       logout: async () => undefined,
       getLocal: async () => undefined,
       connectLocal: async (baseUrl) => ({ baseUrl, models: [] }),
+      checkLocal: async () => undefined,
       disconnectLocal: async () => undefined,
       startLogin: async () => '',
       answerPrompt: async () => undefined,

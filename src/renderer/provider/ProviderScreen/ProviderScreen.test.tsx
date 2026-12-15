@@ -33,6 +33,7 @@ beforeEach(() => {
       id: 'anthropic',
       name: 'Anthropic',
       configured: true,
+      credential: 'oauth',
       authMethods: [
         { type: 'oauth', label: 'Claude Pro/Max' },
         { type: 'api_key', label: 'Anthropic API key' }
@@ -57,6 +58,7 @@ beforeEach(() => {
     logout: vi.fn(async () => undefined),
     getLocal: vi.fn(async () => undefined),
     connectLocal: vi.fn(async (baseUrl: string) => ({ baseUrl, models: ['qwen3:8b', 'llama3.3'] })),
+    checkLocal: vi.fn(async () => undefined),
     disconnectLocal: vi.fn(async () => undefined),
     getFastMode: vi.fn(async () => fastMode),
     setFastMode: vi.fn(async (enabled: boolean) => ({ ...(fastMode as FastModeState), enabled })),
@@ -186,7 +188,9 @@ describe('ProviderScreen', () => {
       'https://auth.test/x'
     )
 
-    providers = providers.map((p) => (p.id === 'openai-codex' ? { ...p, configured: true } : p))
+    providers = providers.map((p) =>
+      p.id === 'openai-codex' ? { ...p, configured: true, credential: 'oauth' } : p
+    )
     emit({ loginId: 'l1', providerId: 'openai-codex', type: 'login-done' })
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -304,14 +308,77 @@ describe('ProviderScreen', () => {
     await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2))
   })
 
-  it('signs out of a provider connected with an API key', async () => {
-    providers = providers.map((p) => (p.id === 'groq' ? { ...p, configured: true } : p))
+  it('lists the saved API keys with their state and signs out of one', async () => {
+    providers = providers.map((p) =>
+      p.id === 'groq' ? { ...p, configured: true, credential: 'api_key' } : p
+    )
     await renderScreen()
+    const card = within(screen.getByRole('article', { name: 'Use an API key' }))
 
-    fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'groq' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out of Groq' }))
+    const groq = within(card.getByRole('listitem', { name: 'Groq' }))
+    expect(groq.getByText('Key saved')).toBeTruthy()
+    // The keys pile up below the selector, so a new one never moves it.
+    const order = card.getByLabelText('Provider').compareDocumentPosition(card.getByRole('list'))
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Anthropic is connected with a subscription, not with a key.
+    expect(card.queryByRole('listitem', { name: 'Anthropic' })).toBeNull()
+    fireEvent.click(groq.getByRole('button', { name: 'Sign out' }))
 
     await waitFor(() => expect(api.logout).toHaveBeenCalledWith('groq'))
+  })
+
+  it('does not show an API key as a connected subscription', async () => {
+    providers = providers.map((p) => (p.id === 'anthropic' ? { ...p, credential: 'api_key' } : p))
+    await renderScreen()
+
+    const subscriptions = within(screen.getByRole('article', { name: 'Sign in with a subscription' }))
+    const anthropic = within(subscriptions.getByRole('listitem', { name: 'Anthropic' }))
+    expect(anthropic.queryByText('Connected')).toBeNull()
+    expect(anthropic.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('does not list the local model server among the API keys', async () => {
+    // Pi counts the connected local server as a provider with a key (local-model.ts writes a placeholder).
+    providers = [
+      ...providers,
+      {
+        id: 'local',
+        name: 'Local model',
+        configured: true,
+        credential: 'api_key',
+        authMethods: [{ type: 'api_key', label: 'API key' }]
+      }
+    ]
+    await renderScreen()
+
+    const card = within(screen.getByRole('article', { name: 'Use an API key' }))
+    expect(card.queryByRole('listitem', { name: 'Local model' })).toBeNull()
+    expect(card.queryByRole('option', { name: 'Local model' })).toBeNull()
+  })
+
+  it('says when no API key is saved', async () => {
+    await renderScreen()
+
+    expect(screen.getByText('No API keys saved.')).toBeTruthy()
+  })
+
+  it('shows that the local model server answers', async () => {
+    api.getLocal = vi.fn(async () => ({ baseUrl: 'http://localhost:11434/v1', models: ['qwen3:8b'] }))
+    await renderScreen()
+
+    const card = within(screen.getByRole('article', { name: 'Local model' }))
+    expect(await card.findByText('Connected')).toBeTruthy()
+  })
+
+  it('shows that the local model server does not answer, and why', async () => {
+    api.getLocal = vi.fn(async () => ({ baseUrl: 'http://localhost:11434/v1', models: ['qwen3:8b'] }))
+    api.checkLocal = vi.fn(async () => 'Could not reach http://localhost:11434/v1.')
+    await renderScreen()
+
+    const card = within(screen.getByRole('article', { name: 'Local model' }))
+    expect(await card.findByText('Not responding')).toBeTruthy()
+    expect(card.getByText('Could not reach http://localhost:11434/v1.')).toBeTruthy()
+    expect(card.queryByText('Connected')).toBeNull()
   })
 
   it('shows the links of an information notice', async () => {
