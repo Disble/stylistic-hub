@@ -51,7 +51,7 @@ En JSON se usan valores estables sin tildes; en Markdown se usan encabezados leg
 | --- | --- | --- |
 | \`ortografia\` | \`### Ortografía\` | tildes, grafías, mayúsculas/minúsculas, palabras mal escritas, homófonos |
 | \`gramatica\` | \`### Gramática\` | concordancia, régimen preposicional, pronombres, correlación temporal, subordinación, artículos, queísmo/dequeísmo, gerundios gramaticales |
-| \`puntuacion\` | \`### Puntuación\` | coma criminal, coma de empalme, incisos, conectores, diálogos, punto seguido mal usado, signos que organizan sintaxis |
+| \`puntuacion\` | \`### Puntuación\` | coma criminal, incisos, conectores, diálogos, punto seguido mal usado, signos que organizan sintaxis |
 | \`tipografia\` | \`### Tipografía\` | rayas, comillas, cursivas, espacios ortotipográficos, ellipsis, signos combinados, convenciones editoriales |
 | \`lexico\` | \`### Léxico\` | precisión léxica, calcos, locuciones deformadas, término cercano pero incorrecto, dialectalismo no intencional |
 | \`estilo\` | \`### Estilo\` | eco léxico, ritmo, claridad, economía expresiva, fluidez, naturalidad, voz pasiva no justificada |

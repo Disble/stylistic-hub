@@ -54,7 +54,13 @@ Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3
     // Any part with a comma, period, semicolon or colon: these signs can stand in for each other.
     appliesTo: /[.,;:]/,
     text: `<puntuacion-punto-y-coma-dos-puntos>
-Norma de la RAE para el punto y coma y los dos puntos, citada del DPD (2.ª ed.). Es tu referencia: no corrijas nada que la cumpla.
+Norma de la RAE para la coma entre oraciones yuxtapuestas, el punto y coma y los dos puntos, citada del DPD (2.ª ed.). Es tu referencia: no corrijas nada que la cumpla.
+
+DPD, términos lingüísticos, «oración», 32 (oración yuxtapuesta):
+> La que, dentro de un enunciado, se une a otra u otras del mismo nivel sintáctico sin nexo o palabra de enlace entre ellas; en la escritura se separan con comas (o, a veces, con punto y coma): *En vacaciones mis hijos hacen deporte, yo leo, mi marido toma el sol; en fin, cada uno hace lo que le gusta*.
+
+DPD, términos lingüísticos, «yuxtaposición», 1:
+> Unión de palabras, sintagmas u oraciones que están al mismo nivel sintáctico sin ningún enlace gramatical expreso, como sucede en *Átate los cordones, te vas a caer*.
 
 DPD, «punto y coma», 1:
 > Signo de puntuación (;) que se utiliza para delimitar unidades lingüísticas inferiores al enunciado, como la oración (*No sabía nada con seguridad; lo intuía*) o el sintagma (*Habló muy claro; demasiado*). Su empleo implica mayor vinculación entre los miembros del enunciado que la indicada por el punto y menor que la sugerida por la coma…
