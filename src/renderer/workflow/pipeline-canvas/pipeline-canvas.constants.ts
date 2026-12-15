@@ -25,19 +25,30 @@ export const ON_REQUEST_CAPTION = 'Not part of an analysis. Only when you ask.'
 /** Names the connected row for assistive technology. */
 export const ROW_LABEL = 'Workflow steps, in order'
 
-/** Griffel classes: the dotted canvas fills its column and scrolls inside itself. */
+/** Griffel classes: the dotted canvas fills its column and fits the drawing inside itself. */
 export const useStyles = makeStyles({
   canvas: {
     flex: '999 1 560px',
     minWidth: 0,
-    overflow: 'auto',
     display: 'flex',
     flexDirection: 'column',
-    gap: '16px',
-    padding: '24px 28px 28px',
     backgroundColor: tokens.colorNeutralBackground3,
     backgroundImage: `radial-gradient(${tokens.colorNeutralStroke1} 1px, transparent 1px)`,
     backgroundSize: '20px 20px'
+  },
+  banner: { flex: '0 0 auto', display: 'flex', padding: '24px 28px 0' },
+  // Scrolls only when the drawing is at its smallest readable scale and still does not fit.
+  stage: { flex: '1 1 auto', minWidth: 0, minHeight: 0, overflow: 'auto', display: 'flex' },
+  // Auto margins center it and, unlike centering by alignment, leave its start reachable when it scrolls.
+  frame: { flex: '0 0 auto', margin: 'auto', overflow: 'hidden' },
+  drawing: {
+    boxSizing: 'border-box',
+    width: 'max-content',
+    transformOrigin: '0 0',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    padding: '24px 28px 28px'
   },
   // The row and what hangs under it share one width, so the learning box ends under the last card.
   flow: { display: 'flex', flexDirection: 'column', gap: '16px', alignSelf: 'flex-start' },
@@ -55,5 +66,13 @@ export const useStyles = makeStyles({
   learning: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginLeft: 'auto' },
   // The dashed arrow leaves the middle of the last card of the row.
   landing: { width: CARD_WIDTH, display: 'flex', justifyContent: 'center' },
-  below: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '24px' }
+  // Wraps at the width of the rest instead of widening the drawing.
+  below: {
+    width: 0,
+    minWidth: '100%',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: '24px'
+  }
 })
