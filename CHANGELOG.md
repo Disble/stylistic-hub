@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.11.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.10.0...hub-v1.11.0) (2026-12-15)
+
+### Features
+
+* **hub:** say when everything in the Library is up to date ([f9dc2a7](https://github.com/Disble/stylistic-hub/commit/f9dc2a7ec091e2334fad65ae26969ac2133497d4))
+
 ## [1.10.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.1...hub-v1.10.0) (2026-12-15)
 
 ### Features
