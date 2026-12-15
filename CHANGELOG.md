@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.10.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.1...hub-v1.10.0) (2026-12-15)
+
+### Features
+
+* **hub:** show the state of API keys and the local model server ([96cb469](https://github.com/Disble/stylistic-hub/commit/96cb4696b40c1551e29cc75f9c1e9726ef86126d))
+
 ## [1.10.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.9.1-beta.1...hub-v1.10.0-beta.1) (2026-12-15)
 
 ### Features
