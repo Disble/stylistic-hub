@@ -136,6 +136,62 @@ describe('WordScreen', () => {
     await waitFor(() => expect(install).toHaveBeenCalledWith(WORD_MODULE_ID))
   })
 
+  /** An old Word with only the first add-in installed. */
+  const LEGACY = 'word-for-old-word'
+  const MISFIT: WordStatus = { ...DOWNLOADING, moduleId: LEGACY, misfit: WORD_MODULE_ID }
+  const SWITCH_SENTENCE = 'The add-in installed here does not work with this Word.'
+
+  it('offers one button to switch to the add-in for this Word, and switches through the Library', async () => {
+    const calls: string[] = []
+    renderWith(
+      MISFIT,
+      {},
+      {
+        ...libraryWith([wordModule({ id: LEGACY })]),
+        install: async (id: string) => void calls.push(`install ${id}`),
+        uninstall: async (id: string) => void calls.push(`uninstall ${id}`)
+      }
+    )
+
+    expect(await screen.findByText(SWITCH_SENTENCE)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Install Stylistic for Word' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch to the add-in for this Word' }))
+
+    await waitFor(() => expect(calls).toEqual([`install ${LEGACY}`, `uninstall ${WORD_MODULE_ID}`]))
+  })
+
+  it('shows why the switch failed, and uninstalls nothing', async () => {
+    const uninstall = vi.fn(async () => undefined)
+    renderWith(
+      MISFIT,
+      {},
+      {
+        ...libraryWith([wordModule({ id: LEGACY })]),
+        install: async () => Promise.reject(new Error('The install was refused')),
+        uninstall
+      }
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch to the add-in for this Word' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('The install was refused')
+    expect(uninstall).not.toHaveBeenCalled()
+  })
+
+  it('says the add-in does not fit, without a button, when the catalog does not offer the other one', async () => {
+    renderWith(MISFIT, {}, libraryWith([wordModule({ id: LEGACY, available: null })]))
+
+    expect(await screen.findByText(SWITCH_SENTENCE)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Switch to the add-in for this Word' })).toBeNull()
+  })
+
+  it('shows no switch when no add-in that does not fit is installed', async () => {
+    renderWith({ ...DOWNLOADING, moduleId: LEGACY }, {}, libraryWith([wordModule({ id: LEGACY })]))
+
+    expect(await screen.findByRole('button', { name: 'Install Stylistic for Word' })).toBeTruthy()
+    expect(screen.queryByText(SWITCH_SENTENCE)).toBeNull()
+  })
+
   it('installs the module the Word status names, not the normal one', async () => {
     const install = vi.fn(async () => undefined)
     const legacy = 'stylistic-word-addin-legacy'

@@ -98,6 +98,49 @@ describe('LibraryScreen', () => {
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
   })
 
+  it('shows a Word module that does not fit this Word disabled, with the Word it works with', async () => {
+    const install = vi.fn(async () => undefined)
+    const old = card('word-old', 'module', {
+      available: '1.0.0',
+      offers: { stable: '1.0.0', beta: '1.0.0' },
+      worksWith: 'Word before version 2308',
+      notForThisWord: true
+    })
+    await renderLibrary({ ...LIBRARY, components: [...LIBRARY.components, old] }, { library: { install } })
+
+    const article = await screen.findByRole('article', { name: 'Stylistic for Word before version 2308' })
+    expect(within(article).getByText('Not for the Word on this computer')).toBeTruthy()
+    expect(within(article).getByText('Works with Word before version 2308')).toBeTruthy()
+    const button = within(article).getByRole('button', { name: 'Install' })
+    expect(button.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(button)
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('keeps Uninstall working, and disables the channel, on an installed module that does not fit', async () => {
+    const uninstall = vi.fn(async () => undefined)
+    const old = card('word-old', 'module', {
+      installed: '1.0.0',
+      worksWith: 'Word before version 2308',
+      notForThisWord: true
+    })
+    await renderLibrary({ ...LIBRARY, components: [...LIBRARY.components, old] }, { library: { uninstall } })
+
+    const article = await screen.findByRole('article', { name: 'Stylistic for Word before version 2308' })
+    expect(within(article).getByRole('combobox', { name: 'Channel' }).hasAttribute('disabled')).toBe(true)
+    fireEvent.click(within(article).getByRole('button', { name: 'Uninstall' }))
+
+    await waitFor(() => expect(uninstall).toHaveBeenCalledWith('word-old'))
+  })
+
+  it('leaves the card of a module that fits as it is', async () => {
+    await renderLibrary(LIBRARY)
+
+    const glossary = await screen.findByRole('article', { name: 'glossary' })
+    expect(glossary.textContent).not.toContain('Not for the Word on this computer')
+    expect(within(glossary).getByRole('button', { name: 'Install' }).hasAttribute('disabled')).toBe(false)
+  })
+
   it('uninstalls a module, or cancels its request', async () => {
     const uninstall = vi.fn(async () => undefined)
     const requested = { ...LIBRARY, components: [card('word-addin', 'module', { requested: true })] }

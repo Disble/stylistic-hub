@@ -14,6 +14,7 @@ import {
 } from '../../hub-state'
 import { Page, Section } from '../../ui/layout'
 import { StepList } from '../../StepList'
+import { useWordSwitch } from '../../word/use-word-switch'
 import { languageToolStep } from '../language-tool-step'
 import { NextStepCard, nextStep } from '../next-step-card'
 import { ServerCard } from '../server-card'
@@ -29,6 +30,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
   const { status: word } = useWordStatus()
   const languageTool = useLanguageToolStatus()
   const { library, refresh } = useLibrary()
+  const wordSwitch = useWordSwitch(word, library)
   const [installing, setInstalling] = useState(false)
   const [installError, setInstallError] = useState<string | undefined>()
   const inWord = wordReady(word)
@@ -77,6 +79,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
             installing={installing}
             installError={installError}
             onInstall={installWord}
+            wordSwitch={wordSwitch}
             onOpen={onOpen}
           />
           <ServerCard server={server} onOpen={onOpen} />

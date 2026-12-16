@@ -14,10 +14,13 @@ export function LibraryCard({ component, catalog, run }: LibraryCardProps) {
   const inState = kind !== 'module' || Boolean(component.installed) || component.requested
   const offerText = (on: Channel) => (catalog ? (offers[on] ?? 'None offered') : 'Not checked yet')
   const { title, description } = nameOf(component)
+  const unfit = component.notForThisWord === true
   return (
     <Surface as="article" label={title}>
       <h3 className={styles.cardTitle}>{title}</h3>
       {description && <p className={styles.status}>{description}</p>}
+      {unfit && <p className={styles.status}>Not for the Word on this computer</p>}
+      {unfit && component.worksWith && <p className={styles.status}>{`Works with ${component.worksWith}`}</p>}
       <Details
         items={[
           { term: 'Installed', value: installedText(component), mono: true },
@@ -31,6 +34,7 @@ export function LibraryCard({ component, catalog, run }: LibraryCardProps) {
       {inState && (
         <Field label="Channel">
           <Select
+            disabled={unfit}
             value={channel}
             onChange={(_event, data) =>
               run(() => window.hub.server.setChannel(kind === 'hub' ? 'hub' : id, data.value as Channel))
@@ -50,7 +54,11 @@ export function LibraryCard({ component, catalog, run }: LibraryCardProps) {
           {inState ? (
             <Button onClick={() => run(() => window.hub.library.uninstall(id))}>Uninstall</Button>
           ) : (
-            <Button appearance="primary" onClick={() => run(() => window.hub.library.install(id))}>
+            <Button
+              appearance="primary"
+              disabled={unfit}
+              onClick={() => run(() => window.hub.library.install(id))}
+            >
               Install
             </Button>
           )}

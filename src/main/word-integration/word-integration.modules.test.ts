@@ -189,8 +189,38 @@ describe('the module Word gets by what modules declare', () => {
       caTrusted: false,
       addinRegistered: false,
       moduleId: LEGACY,
-      worksWith: 'Word before version 2308'
+      worksWith: 'Word before version 2308',
+      misfit: WORD_MODULE_ID
     })
+  })
+
+  it('reports the installed module that does not fit only while the chosen one is not installed', async () => {
+    const both = wordWith(OLD, [WORD_MODULE_ID, LEGACY], [undeclared, legacy])
+    const alone = wordWith(OLD, [LEGACY], [undeclared, legacy])
+
+    expect(await both.word.status()).not.toHaveProperty('misfit')
+    expect(await alone.word.status()).not.toHaveProperty('misfit')
+  })
+
+  it('reports nothing for a current Word, or one whose build cannot be read, with the first module only', async () => {
+    for (const build of [CURRENT, undefined]) {
+      const { word } = wordWith(build, [WORD_MODULE_ID], [undeclared, legacy])
+      expect(await word.status()).not.toHaveProperty('misfit')
+    }
+  })
+
+  it('registers the chosen module and drops the other registration once the switch is served', async () => {
+    const registry = new Map([[officeId(WORD_MODULE_ID), manifestOf(WORD_MODULE_ID)]])
+    const { word } = wordWith(OLD, [LEGACY], [undeclared, legacy], registry)
+
+    await word.sync()
+
+    expect([...registry]).toEqual([[officeId(LEGACY), manifestOf(LEGACY)]])
+  })
+
+  it('tells the Word build it read, for the Library to judge the cards', async () => {
+    expect(await wordWith(OLD, [], []).word.build()).toBe(OLD)
+    expect(await wordWith(undefined, [], []).word.build()).toBeUndefined()
   })
 
   it('keeps a current Word on the undeclared module, ignoring a legacy one that is also installed', async () => {

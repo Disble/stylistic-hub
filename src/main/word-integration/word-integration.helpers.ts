@@ -87,17 +87,42 @@ export function worksWith(candidate: WordCandidate): string | undefined {
   return before === undefined ? `${first} or later` : `${first} up to ${nameOfBuild(before)}`
 }
 
+/** `candidates` without a later listing of an id already listed: a module listed twice counts as its first. */
+function firstListings(candidates: readonly WordCandidate[]): WordCandidate[] {
+  const seen = new Set<string>()
+  return candidates.filter(({ id }) => !seen.has(id) && seen.add(id))
+}
+
+/**
+ * Whether `candidate` is a Word module whose declared range does not hold Word build `build`. A build that
+ * cannot be read counts as a current Word, as in `wordModuleFor`.
+ */
+export function misfits(candidate: WordCandidate, build: string | undefined): boolean {
+  return isWordModule(candidate) && !holds(declaredRange(candidate), build)
+}
+
 /**
  * The module Word gets for its installed `build`: the Word module among `candidates` that supports it, the
  * hub's own default (`WORD_MODULE_ID`) first, else the first listed. A module listed twice counts as its first
  * listing, so list the installed components before the catalog. `WORD_MODULE_ID` when none fits or none is known.
  */
 export function wordModuleFor(build: string | undefined, candidates: readonly WordCandidate[]): string {
-  const seen = new Set<string>()
-  const fitting = candidates.filter((candidate) => {
-    if (seen.has(candidate.id)) return false
-    seen.add(candidate.id)
-    return isWordModule(candidate) && holds(declaredRange(candidate), build)
-  })
+  const fitting = firstListings(candidates).filter(
+    (candidate) => isWordModule(candidate) && holds(declaredRange(candidate), build)
+  )
   return (fitting.find(({ id }) => id === WORD_MODULE_ID) ?? fitting[0])?.id ?? WORD_MODULE_ID
+}
+
+/**
+ * The first of `candidates` that is installed (`isInstalled`) and does not fit `build`, as its first listing
+ * declares it: the module the user has that this Word cannot use.
+ */
+export function installedMisfit(
+  build: string | undefined,
+  candidates: readonly WordCandidate[],
+  isInstalled: (id: string) => boolean
+): string | undefined {
+  return firstListings(candidates).find(
+    ({ id, ...rest }) => isInstalled(id) && misfits({ id, ...rest }, build)
+  )?.id
 }
