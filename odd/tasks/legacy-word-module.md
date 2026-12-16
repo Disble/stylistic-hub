@@ -42,7 +42,7 @@ beyond what S2 forces, choosing the module by hand.
 ## Tasks
 
 - [x] T1 S1-S5 delegated (context backstop). Writer ran typecheck, lint and the full suite (1786 tests) green; parent re-ran word-integration (39 tests). Not yet run against a real old Word.
-- [ ] T2 S1, S2, S6-S8 delegated (context backstop): selection by declaration.
+- [x] T2 S1, S2, S6-S8 delegated (context backstop): selection by declaration. Writer: 15 tests RED then green; typecheck, lint, 1796 tests green; parent re-ran 58 focused tests.
 
 ## Log
 

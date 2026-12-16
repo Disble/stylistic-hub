@@ -6,6 +6,7 @@ import type { CheckReport, UpdateEngine } from '../updates/engine'
 import { HUB_ID } from '../updates/install'
 import type { SelfUpdate } from '../updates/self-update'
 import type { UpdateState } from '../updates/state'
+import type { WordCandidate } from '../word-integration/word-integration.types'
 import { HISTORY_LINES } from './library.constants'
 import { hubReplaces, kindOf } from './library.helpers'
 import type { Verified } from './library.types'
@@ -107,6 +108,14 @@ export function createLibrary({
       await engine.uninstall(id)
       checkNow()
     },
+    /** What the modules of the last verified catalog declare, for choosing the module Word gets. */
+    wordModules: (): WordCandidate[] =>
+      (verified?.catalog.components ?? []).map(({ id, kind, provides, requires }) => ({
+        id,
+        kind,
+        ...(provides && { provides }),
+        ...(requires && { requires })
+      })),
     check: checkNow
   }
 }

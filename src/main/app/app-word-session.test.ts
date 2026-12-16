@@ -15,6 +15,8 @@ const hub = vi.hoisted(() => {
   }
   /** The options the Word session was created with, and the trigger documents that exist on disk. */
   const sessionOptions: { document?: () => string } = {}
+  /** The options the Word integration was created with. */
+  const wordOptions: { wordModules?: () => Promise<unknown[]> } = {}
   const triggers = new Set<string>()
   const session = { start: vi.fn(), stop: vi.fn() }
   const backend = { stop: vi.fn() }
@@ -27,6 +29,7 @@ const hub = vi.hoisted(() => {
   return {
     word,
     sessionOptions,
+    wordOptions,
     triggers,
     session,
     backend,
@@ -47,7 +50,12 @@ const hub = vi.hoisted(() => {
           resolve()
         }
       })
-      createModules.mockReturnValue({ start: () => ready, manifests: () => [], refresh: vi.fn() })
+      createModules.mockReturnValue({
+        start: () => ready,
+        manifests: () => [],
+        declarations: async () => [{ id: 'installed-one', kind: 'office-addin' }],
+        refresh: vi.fn()
+      })
       createServer.mockReturnValue({
         start: vi.fn(async () => undefined),
         restartAllowed: () => true
@@ -104,7 +112,12 @@ vi.mock('../module-switch', () => ({
   moduleDirFlags: () => ({}),
   wordTriggerOf: (root: string, id: string) => join(root, id, 'Stylistic.docx')
 }))
-vi.mock('../word-integration', () => ({ createWordIntegration: () => hub.word }))
+vi.mock('../word-integration', () => ({
+  createWordIntegration: (options: typeof hub.wordOptions) => {
+    Object.assign(hub.wordOptions, options)
+    return hub.word
+  }
+}))
 vi.mock('../word-session', () => ({
   createWordSession: (options: { document: () => string }) => {
     hub.sessionOptions.document = options.document
@@ -118,7 +131,9 @@ vi.mock('../ipc-analyses', () => ({ registerAnalysesIpc: vi.fn() }))
 vi.mock('../ipc-languagetool', () => ({ registerLanguageToolIpc: vi.fn() }))
 vi.mock('../ipc-pipeline', () => ({ registerPipelineIpc: vi.fn() }))
 vi.mock('../ipc-screens', () => ({ registerScreenIpc: hub.registerScreens }))
-vi.mock('../library', () => ({ createLibrary: () => ({}) }))
+vi.mock('../library', () => ({
+  createLibrary: () => ({ wordModules: () => [{ id: 'catalog-one', kind: 'office-addin' }] })
+}))
 vi.mock('../voice', () => ({
   createTranscriber: () => ({ stop: vi.fn() }),
   createVoiceModel: () => ({ files: vi.fn() }),
@@ -330,21 +345,23 @@ describe('the Word trigger document', () => {
   /** The trigger the module switch writes for module `id`, beside its stable manifest. */
   const triggerOf = (id: string) => join('isolated-hub', 'components', id, 'Stylistic.docx')
 
-  it.each(['stylistic-word-addin', 'stylistic-word-addin-legacy'])(
+  it.each(['stylistic-word-addin', 'word-for-old-word'])(
     'is the one of %s when this Word gets that module',
     async (id) => {
       hub.word.moduleId.mockReturnValue(id)
-      hub.triggers.add(triggerOf('stylistic-word-addin')).add(triggerOf('stylistic-word-addin-legacy'))
+      hub.triggers.add(triggerOf('stylistic-word-addin')).add(triggerOf('word-for-old-word'))
       await boot()
 
       expect(hub.sessionOptions.document?.()).toBe(triggerOf(id))
     }
   )
 
-  it('is written for the legacy module as well as the normal one', async () => {
+  it('gives Word the modules the installed components declare, then those of the catalog', async () => {
     await boot()
 
-    const options = hub.createModules.mock.calls[0]?.[0] as { wordTrigger: { id: string[] } }
-    expect(options.wordTrigger.id).toEqual(['stylistic-word-addin', 'stylistic-word-addin-legacy'])
+    expect(await hub.wordOptions.wordModules?.()).toEqual([
+      { id: 'installed-one', kind: 'office-addin' },
+      { id: 'catalog-one', kind: 'office-addin' }
+    ])
   })
 })

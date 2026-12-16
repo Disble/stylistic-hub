@@ -8,11 +8,11 @@ export const DEVELOPER_KEY = 'HKCU\\SOFTWARE\\Microsoft\\Office\\16.0\\Wef\\Deve
  */
 export const MIN_WORD = { name: 'version 2308', build: '16.0.16731.20234' }
 
-/**
- * The catalog component id of the add-in built for a Word older than `MIN_WORD` (version 2016 and later builds
- * without WordApi 1.6). It carries the same Office `<Id>` as `WORD_MODULE_ID`, so Word lists only one of the two.
- */
-export const WORD_LEGACY_MODULE_ID = 'stylistic-word-addin-legacy'
+/** The kind of component a Word module is. */
+export const WORD_MODULE_KIND = 'office-addin'
+
+/** The `provides.role` of a module that corrects style inside Word, the only role the hub registers in Word. */
+export const WORD_CORRECTOR_ROLE = 'word-corrector'
 
 /**
  * Prints the file version of the installed WINWORD.EXE, which is Word's build for every kind of Office install.

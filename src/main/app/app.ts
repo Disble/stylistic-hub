@@ -4,7 +4,6 @@ import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
 import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
-import { WORD_MODULE_ID } from '../../shared/bridge'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
@@ -37,7 +36,6 @@ import { channelControls } from '../updates/channels'
 import { startUpdateChecks } from '../updates/schedule'
 import { startSelfUpdate } from '../updates/self-update-electron'
 import { createWordIntegration } from '../word-integration'
-import { WORD_LEGACY_MODULE_ID } from '../word-integration/word-integration.constants'
 import { createWordSession } from '../word-session'
 import { createTranscriber, createVoiceModel, IDLE_MS, PARAKEET_MANIFEST, registerVoiceIpc } from '../voice'
 import { VOICE_WORKER_ENTRY } from '../voice/worker-path.constants'
@@ -190,6 +188,8 @@ if (!app.requestSingleInstanceLock()) {
       manifestFile: LEGACY_ADDIN_MANIFEST,
       moduleManifests: () => moduleSwitch.manifests(),
       manifestOf: (id) => moduleSwitch.manifestOf(id),
+      // The installed components first: a module in both sources counts as its installed version.
+      wordModules: async () => [...(await moduleSwitch.declarations()), ...library.wordModules()],
       componentsRoot: join(userData, 'components')
     })
     const wordSession = createWordSession({
@@ -226,10 +226,7 @@ if (!app.requestSingleInstanceLock()) {
     const moduleSwitch = createModuleSwitch({
       engine: updates.engine,
       componentsRoot: join(userData, 'components'),
-      wordTrigger: {
-        id: [WORD_MODULE_ID, WORD_LEGACY_MODULE_ID],
-        template: join(WORD_DIR, 'Stylistic.docx')
-      },
+      wordTrigger: { template: join(WORD_DIR, 'Stylistic.docx') },
       // `--module <id>=<dir>` serves a development build of a module (unpackaged hub only).
       devModules: moduleDirFlags(process.argv, app.isPackaged),
       // A restart for a new module set waits for the server's running health check, which it would cut short.

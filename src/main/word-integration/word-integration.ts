@@ -4,8 +4,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import type { WordStatus } from '../../shared/bridge'
 import { WORD_MODULE_ID } from '../../shared/bridge'
-import { DEVELOPER_KEY, WORD_LEGACY_MODULE_ID, WORD_VERSION_SCRIPT } from './word-integration.constants'
-import { changedSinceRegistered, hashFileOf, hashOf, wordModuleIdFor } from './word-integration.helpers'
+import { DEVELOPER_KEY, WORD_VERSION_SCRIPT } from './word-integration.constants'
+import { changedSinceRegistered, hashFileOf, hashOf, wordModuleFor } from './word-integration.helpers'
 import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
 /** Runs a command with `execFile`, so no shell parses the paths. */
@@ -32,6 +32,7 @@ export function createWordIntegration({
   manifestFile,
   moduleManifests = () => [],
   manifestOf,
+  wordModules = async () => [],
   componentsRoot
 }: WordIntegrationOptions) {
   /** The build of this Word, read once per process for the status and again by each `connect`. */
@@ -43,14 +44,16 @@ export function createWordIntegration({
   const knownBuild = async () => {
     if (!word) await (reading ??= readBuild())
   }
-  /** The module this Word gets; the normal one until the build was read. */
-  const moduleId = () => wordModuleIdFor(word?.build)
-  const served = () => moduleManifests().filter((file) => existsSync(file))
-  /** What Word should load: the stable manifests of the served modules, less the Word module it does not get. */
-  const targets = () => {
-    const other = moduleId() === WORD_LEGACY_MODULE_ID ? WORD_MODULE_ID : WORD_LEGACY_MODULE_ID
-    return served().filter((file) => !manifestOf || file !== manifestOf(other))
+  /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
+  let chosen = WORD_MODULE_ID
+  const moduleId = () => chosen
+  /** Decides `chosen` for the build read, from the modules known now; a source that cannot be read adds none. */
+  const choose = async () => {
+    chosen = wordModuleFor(word?.build, await wordModules().catch(() => []))
   }
+  const served = () => moduleManifests().filter((file) => existsSync(file))
+  /** What Word should load: the stable manifest of the module this Word gets, when it is served. */
+  const targets = () => served().filter((file) => !manifestOf || file === manifestOf(chosen))
   /** Every manifest Stylistic may be registered with: those of `list`, then the bundled one. */
   const known = (list = targets()) => [
     ...new Set([...list, ...(existsSync(manifestFile) ? [manifestFile] : [])])
@@ -140,8 +143,8 @@ export function createWordIntegration({
 
     async status(): Promise<WordStatus> {
       await knownBuild()
-      const id = moduleId()
-      const which = id === WORD_MODULE_ID ? {} : { moduleId: id }
+      await choose()
+      const which = chosen === WORD_MODULE_ID ? {} : { moduleId: chosen }
       if (!available()) return { available: false, caTrusted: false, addinRegistered: false, ...which }
       const version = manifestValue(targets()[0] ?? manifestFile, 'Version')
       return {
@@ -159,6 +162,7 @@ export function createWordIntegration({
         throw new Error('The local server has not started yet, so there is no certificate for Word to trust')
       // Read again on each connect, so a Word updated while the hub runs gets the other module.
       await readBuild()
+      await choose()
       if (targets().length === 0) throw notDownloaded()
       if (
         !(await caTrusted()) &&
@@ -180,6 +184,7 @@ export function createWordIntegration({
       const values = await listed()
       if (!values.some(({ path }) => ours(path))) return
       await knownBuild()
+      await choose()
       const wanted = targets()
       if (wanted.length === 0) {
         for (const { name, path } of values) if (ours(path) && !existsSync(path)) await remove(name)

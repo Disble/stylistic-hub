@@ -8,9 +8,11 @@ import { join, resolve } from 'node:path'
 import { pointAtHub } from '../../shared/hub-origin'
 import { componentSchema } from '../../shared/signing/documents'
 import type { UpdateEngine } from '../updates/engine'
+import type { WordCandidate } from '../word-integration/word-integration.types'
 import { writeWordTrigger } from '../word-trigger'
 import { MODULE_SCOPES } from './module-switch.constants'
-import { servable, servedVersion, stableManifest } from './module-switch.helpers'
+import { isWordModule } from '../word-integration/word-integration.helpers'
+import { declaredVersion, servable, servedVersion, stableManifest } from './module-switch.helpers'
 import type { ModuleBackend, ModuleSet } from './module-switch.types'
 
 /**
@@ -61,11 +63,11 @@ export function createModuleSwitch({
   /** False while the server switch rolls back: it starts the backend itself, with the modules set here. */
   restartAllowed: () => boolean
   /**
-   * The module(s) Word loads through the trigger document, and the bundled trigger it is written from: each
-   * switch of such a module rewrites `wordTriggerOf(componentsRoot, id)` to refer to the version now registered.
-   * Several ids are the Word modules the hub offers; Word loads the one its build gets.
+   * The bundled trigger Word's trigger documents are written from: each switch of a module that corrects style
+   * in Word (by what it declares, `isWordModule`) rewrites `wordTriggerOf(componentsRoot, id)` to refer to the
+   * `<Id>` and version now registered. Word loads the one of the module its build gets (app.ts).
    */
-  wordTrigger?: { id: string | readonly string[]; template: string }
+  wordTrigger?: { template: string }
   /** Waits for module `id`'s manifest and task pane at `/m/<id>/`: true when both answered 200 in time. */
   healthy: (id: string) => Promise<boolean>
   /** Waits for the server's own health check; a module gets no verdict while the server is down. */
@@ -178,8 +180,10 @@ export function createModuleSwitch({
         log(`module ${id} ${version}: cannot write its stable manifest: ${String(error)}`)
         return undefined
       })
-    if (wordTrigger && [wordTrigger.id].flat().includes(id))
-      writeTrigger(id, version, manifest, wordTrigger.template)
+    if (wordTrigger) {
+      const declared = await declaredVersion(componentsRoot, id, version)
+      if (declared && isWordModule(declared)) writeTrigger(id, version, manifest, wordTrigger.template)
+    }
     return {
       check: check(id, version, run).catch((error: unknown) =>
         log(`module ${id} ${version}: ${String(error)}`)
@@ -243,6 +247,11 @@ export function createModuleSwitch({
     },
     /** The stable manifests of the installed modules served now, for Word's registration (S4). */
     manifests: (): string[] => [...versions.keys()].map((id) => stableManifest(componentsRoot, id)),
+    /** What each installed module served now declares, for choosing the module Word gets; unreadable ones are left out. */
+    declarations: async (): Promise<WordCandidate[]> =>
+      (
+        await Promise.all([...versions].map(([id, version]) => declaredVersion(componentsRoot, id, version)))
+      ).filter((declared) => declared !== undefined),
     /** The stable manifest of module `id`. */
     manifestOf: (id: string): string => stableManifest(componentsRoot, id)
   }

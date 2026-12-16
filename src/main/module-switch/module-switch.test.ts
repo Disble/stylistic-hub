@@ -30,7 +30,8 @@ function manifestOf(version: string): string {
 async function install(
   version: string,
   requires: Record<string, unknown> = { scopes: ['status', 'documents', 'no-such-scope', 7] },
-  manifest = manifestOf(version)
+  manifest = manifestOf(version),
+  provides: Record<string, unknown> = {}
 ) {
   const release = await makeRelease(
     {
@@ -38,7 +39,7 @@ async function install(
       kind: 'office-addin',
       publisher: ADDON_PUBLISHER,
       version,
-      provides: {},
+      provides,
       requires,
       items: [
         { name: 'manifest.xml', data: manifest },
@@ -77,7 +78,7 @@ function makeSwitch({
   servesModules?: () => Promise<boolean>
   devModules?: Record<string, string>
   restartAllowed?: () => boolean
-  wordTrigger?: { id: string | readonly string[]; template: string }
+  wordTrigger?: { template: string }
 } = {}) {
   const backend = { setModules: vi.fn<(value: string | undefined) => void>(), restart: vi.fn() }
   const onChange = vi.fn()
@@ -135,7 +136,7 @@ function triggerReference(): string | undefined {
 describe('word trigger', () => {
   it('refers to the version of the module manifest registered in Word', async () => {
     await install('1.1.0')
-    const { moduleSwitch } = makeSwitch({ wordTrigger: { id: ID, template: makeTriggerTemplate() } })
+    const { moduleSwitch } = makeSwitch({ wordTrigger: { template: makeTriggerTemplate() } })
 
     await moduleSwitch.start()
 
@@ -145,11 +146,18 @@ describe('word trigger', () => {
     expect(new AdmZip(trigger()).readAsText('word/document.xml')).toBe('<w:document/>')
   })
 
-  it('writes the trigger of whichever Word module is installed when the hub names several', async () => {
-    await install('1.1.0')
-    const { moduleSwitch } = makeSwitch({
-      wordTrigger: { id: ['another-word-module', ID], template: makeTriggerTemplate() }
-    })
+  it('writes no trigger for a module that provides another role than the Word corrector', async () => {
+    await install('1.1.0', undefined, undefined, { role: 'docs-corrector' })
+    const { moduleSwitch } = makeSwitch({ wordTrigger: { template: makeTriggerTemplate() } })
+
+    await moduleSwitch.start()
+
+    expect(existsSync(trigger())).toBe(false)
+  })
+
+  it('writes the trigger of a module that declares the Word corrector role', async () => {
+    await install('1.1.0', undefined, undefined, { role: 'word-corrector' })
+    const { moduleSwitch } = makeSwitch({ wordTrigger: { template: makeTriggerTemplate() } })
 
     await moduleSwitch.start()
 
@@ -158,7 +166,7 @@ describe('word trigger', () => {
 
   it('follows the module to its next version, and survives the install that brings it', async () => {
     await install('1.0.0')
-    const { moduleSwitch } = makeSwitch({ wordTrigger: { id: ID, template: makeTriggerTemplate() } })
+    const { moduleSwitch } = makeSwitch({ wordTrigger: { template: makeTriggerTemplate() } })
     await moduleSwitch.start()
     expect(triggerReference()).toContain('version="1.0.0.0"')
 
@@ -177,7 +185,7 @@ describe('word trigger', () => {
       .mockResolvedValue(true)
     const { moduleSwitch, onChange } = makeSwitch({
       healthy,
-      wordTrigger: { id: ID, template: makeTriggerTemplate() }
+      wordTrigger: { template: makeTriggerTemplate() }
     })
 
     await moduleSwitch.start()
@@ -189,7 +197,7 @@ describe('word trigger', () => {
   it('keeps the trigger it had when it cannot write the next one, and says why', async () => {
     await install('1.0.0')
     const template = makeTriggerTemplate()
-    const { moduleSwitch, log } = makeSwitch({ wordTrigger: { id: ID, template } })
+    const { moduleSwitch, log } = makeSwitch({ wordTrigger: { template } })
     await moduleSwitch.start()
     writeFileSync(template, 'not a zip')
 
@@ -209,7 +217,7 @@ describe('word trigger', () => {
     await install('1.0.0')
     const template = join(world.root, '..', 'not-a-trigger.docx')
     writeFileSync(template, 'not a zip')
-    const { moduleSwitch, log } = makeSwitch({ wordTrigger: { id: ID, template } })
+    const { moduleSwitch, log } = makeSwitch({ wordTrigger: { template } })
 
     await moduleSwitch.start()
 
@@ -219,6 +227,30 @@ describe('word trigger', () => {
         /^module word-addin 1\.0\.0: cannot write its Word trigger, so Word keeps the one it had: /
       )
     )
+  })
+})
+
+describe('declarations', () => {
+  it('reads what each served module declares from its verified component.json', async () => {
+    const requires = { word: { before: '16.0.16731.20234' } }
+    await install('1.1.0', requires, undefined, { role: 'word-corrector' })
+    const { moduleSwitch } = makeSwitch()
+    expect(await moduleSwitch.declarations()).toEqual([])
+
+    await moduleSwitch.start()
+
+    expect(await moduleSwitch.declarations()).toEqual([
+      { id: ID, kind: 'office-addin', provides: { role: 'word-corrector' }, requires }
+    ])
+  })
+
+  it('leaves out a served module whose installed record cannot be read', async () => {
+    await install('1.1.0', undefined, undefined, { role: 'word-corrector' })
+    const { moduleSwitch } = makeSwitch()
+    await moduleSwitch.start()
+    await rm(join(world.root, ID, '1.1.0.json'))
+
+    expect(await moduleSwitch.declarations()).toEqual([])
   })
 })
 

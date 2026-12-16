@@ -20,6 +20,8 @@ The envelope names its signer, so a verifier can tell an unknown key from a know
 
 For the server, `provides` is `{ "api": ["v1"], "schemaVersion": <n>, "minReaderSchema": <n> }`; both numbers are the database schema version the server migrates to (M4 gives `minReaderSchema` its own value), and `requires` is `{}`.
 
+A catalog entry may also carry `provides` and `requires`, copied from the component's `component.json` when it declares `provides.role` (`scripts/catalog/catalog-entry.ts`), so the hub can choose between modules (for Word, `requires.word`: [add-in contract](addin-contract.md#modules)) before anything is installed; an entry without them is unchanged.
+
 Formats evolve only by adding optional fields. The schemas keep fields they do not know, so the signature, which covers every received field, still verifies on hubs released before the field existed. A new value in an existing enum (a new key role or channel) fails parsing on those hubs, so it needs a hub release first.
 
 ## Verification
