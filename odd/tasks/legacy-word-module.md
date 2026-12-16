@@ -81,3 +81,14 @@ beyond what S2 forces, choosing the module by hand.
   supports, the hub reads it. S1 and S2 rewritten, S6-S8 added, T2 opened. Checked first: `component.json`
   `requires`/`provides` and catalog entries are loose objects (documents.schema.ts), so hubs already
   installed ignore the new fields. The legacy module gets its own Office id in its repository.
+- L6 (2026-12-16, evidence) T2 on a real Word 16.0.9126 (VM), local installer of commit 50f6744, live catalog
+  listing `stylistic-word-addin-legacy` 0.1.0-beta.4 (catalog PR #99) with its declaration
+  (`provides.role: word-corrector`, `requires.word.before: 16.0.16731.20234`) and its own Office id
+  `e28b042d-…`. From a state with no Word module and an empty sideload key: the Home card named the legacy
+  module; the Library installed it from the catalog; "Add to Word" wrote one registry value, named after the
+  module's own id; the trigger document carried that id and version `0.1.0.4`; the session loader logged
+  "loaded Stylistic in Word (attempt 1)"; the Home-tab button opened the pane.
+  Found: the module exists only on the beta channel, so with the default (stable) channel the Home card says
+  "Download: Not offered" and the Library's Install stays at "Install requested" until the card is switched
+  to Beta. Not a defect of this change: it needs a stable release of the module (the user's decision).
+  Not run: a computer with a current Word and this build (covered by tests only).
