@@ -15,5 +15,11 @@ export const ONLINE_KEYS = [
     secret: 'STYLISTIC_COMPONENT_KEY',
     role: 'component',
     scope: 'stylistic-addon'
+  },
+  {
+    repo: 'Disble/stylistic-addon-legacy',
+    secret: 'STYLISTIC_COMPONENT_KEY',
+    role: 'component',
+    scope: 'stylistic-addon-legacy'
   }
 ] as const
