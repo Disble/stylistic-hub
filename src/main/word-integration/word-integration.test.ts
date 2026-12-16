@@ -487,3 +487,37 @@ describe('module manifests', () => {
     expect(run).toHaveBeenCalledWith('reg', ['delete', developerKey, '/v', addinId, '/f'])
   })
 })
+
+describe('createWordIntegration and the installed Word', () => {
+  const connectWith = (stdout: string, code = 0) => {
+    const run = commands({ powershell: { code, stdout } })
+    const word = createWordIntegration({ run, caFile, manifestFile, moduleManifests: () => [manifestFile] })
+    return { run, word }
+  }
+
+  it('refuses a Word older than the add-in supports, names both versions and changes nothing', async () => {
+    const { run, word } = connectWith('16.0.4266.1001\r\n')
+
+    await expect(word.connect()).rejects.toThrow(
+      'This computer has Word build 16.0.4266.1001. Stylistic for Word needs Word version 2308 (build 16.0.16731.20234) or later, so it cannot be added to this Word.'
+    )
+    expect(run).not.toHaveBeenCalledWith('certutil', expect.anything())
+    expect(run).not.toHaveBeenCalledWith('reg', expect.arrayContaining(['add']))
+  })
+
+  it('adds Stylistic to a Word at exactly the oldest supported build', async () => {
+    const { run, word } = connectWith('16.0.16731.20234\r\n')
+
+    await word.connect()
+
+    expect(run).toHaveBeenCalledWith('reg', expect.arrayContaining(['add', manifestFile]))
+  })
+
+  it('still adds Stylistic when the version of Word cannot be read', async () => {
+    const { run, word } = connectWith('', 1)
+
+    await word.connect()
+
+    expect(run).toHaveBeenCalledWith('reg', expect.arrayContaining(['add', manifestFile]))
+  })
+})

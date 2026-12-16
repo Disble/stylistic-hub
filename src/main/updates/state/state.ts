@@ -2,26 +2,44 @@
 // last seen catalog serial and key list version, the installed versions per component, and the history.
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { HISTORY_LIMIT, pending } from './state.constants'
-import { stateFile } from './state.helpers'
+import { fresh, stateFile } from './state.helpers'
 import { stateSchema, type ComponentState, type HistoryEntry, type UpdateState } from './state.schema'
 
 /** Reads `state.json`; a hub that never checked starts from serial 0 and key list version 0 (trust on first use). */
 export async function readState(root: string): Promise<UpdateState> {
   const file = stateFile(root)
-  if (!existsSync(file)) return { serial: 0, keysVersion: 0, components: {}, history: [] }
-  return stateSchema.parse(JSON.parse(await readFile(file, 'utf8')))
+  if (!existsSync(file)) return fresh()
+  const text = await readFile(file, 'utf8')
+  let json: unknown
+  try {
+    json = JSON.parse(text)
+  } catch {
+    // A power cut can leave the file filled with zeros. The hub then starts over, as when the file is missing,
+    // instead of failing every catalog check until someone deletes it; the next write replaces it.
+    console.warn(`${file} is not JSON, so the update state starts over`)
+    return fresh()
+  }
+  return stateSchema.parse(json)
 }
 
 /**
- * Writes `data` to `file` through a temporary file in the same directory and a rename, so it is never partial.
+ * Writes `data` to `file` through a temporary file in the same directory, flushed to disk, and a rename, so it is
+ * never partial.
  * The temporary name is unique per write, so two writers never write into the same temporary file.
  */
 export async function writeAtomic(file: string, data: string): Promise<void> {
   const temp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`
   try {
-    await writeFile(temp, data)
+    // Flushed before the rename: without it a power cut can leave the renamed file with its size and no content.
+    const handle = await open(temp, 'w')
+    try {
+      await handle.writeFile(data)
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
     await rename(temp, file)
   } catch (error) {
     await rm(temp, { recursive: true, force: true })
