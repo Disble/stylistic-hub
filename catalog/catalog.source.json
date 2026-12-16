@@ -77,6 +77,25 @@
       "componentUrl": "https://github.com/Disble/stylistic-addon/releases/download/v1.3.1-beta.7/component.json",
       "rolloutPercent": 100,
       "blocked": []
+    },
+    {
+      "id": "stylistic-word-addin-legacy",
+      "kind": "office-addin",
+      "publisher": "stylistic-addon-legacy",
+      "channel": "beta",
+      "version": "0.1.0-beta.4",
+      "sha256": "a72f53bca5e097094d2a5835378d144a1c901d7b89f6f9f267b160375f9fcc26",
+      "size": 58531,
+      "artifactUrl": "https://github.com/Disble/stylistic-addon-legacy/releases/download/v0.1.0-beta.4/stylistic-word-addin-legacy-0.1.0-beta.4.zip",
+      "componentUrl": "https://github.com/Disble/stylistic-addon-legacy/releases/download/v0.1.0-beta.4/component.json",
+      "rolloutPercent": 100,
+      "blocked": [],
+      "provides": { "role": "word-corrector" },
+      "requires": {
+        "api": ["v1"],
+        "scopes": ["status", "analyses", "feedback", "preferences", "diagnostics"],
+        "word": { "before": "16.0.16731.20234" }
+      }
     }
   ]
 }
