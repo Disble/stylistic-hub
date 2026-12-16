@@ -24,6 +24,7 @@ import type { PiLlmDeps, StreamFn } from './pi-llm.types'
 export function createPiLlm({
   stream,
   getModel,
+  modelFor,
   timeoutMs = 180_000,
   fastMode = () => false,
   log = (message) => console.error(`backend: ${message}`)
@@ -59,10 +60,13 @@ export function createPiLlm({
     return attempt(stream, input, model, timeout, undefined)
   }
 
+  /** The model a call runs with: its step's own model when it names a step and steps have models, else the chosen one. */
+  const modelOf = (step: string | undefined) => (step && modelFor ? modelFor(step) : getModel())
+
   return {
     async structuredCall(input) {
       const { schema, images } = input
-      const model = await getModel()
+      const model = await modelOf(input.step)
       if (!model) throw new Error('Choose a model on the Provider screen first')
       if (images?.length && !readsImages(model)) throw new Error(imagesRefusal(model))
 
@@ -72,8 +76,8 @@ export function createPiLlm({
       return parseSubmitted(schema, submittedArguments(message, model, timeout.aborted, timeoutMs))
     },
 
-    async imageSupport() {
-      const model = await getModel()
+    async imageSupport(step) {
+      const model = await modelOf(step)
       return { supported: model !== undefined && readsImages(model), model: model?.name }
     }
   }

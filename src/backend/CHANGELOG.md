@@ -1,5 +1,92 @@
 # Local server changelog
 
+## [server-v1.6.1](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0...server-v1.6.1) (2026-12-15)
+
+### Bug Fixes
+
+* **analysis:** stop treating a comma between juxtaposed clauses as an error ([5410950](https://github.com/Disble/stylistic-hub/commit/54109508d5dc1f00fb7c2f2769f01515444086d0))
+
+## [server-v1.6.1-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0...server-v1.6.1-beta.1) (2026-12-15)
+
+### Bug Fixes
+
+* **analysis:** stop treating a comma between juxtaposed clauses as an error ([5410950](https://github.com/Disble/stylistic-hub/commit/54109508d5dc1f00fb7c2f2769f01515444086d0))
+
+## [server-v1.6.0](https://github.com/Disble/stylistic-hub/compare/server-v1.5.0...server-v1.6.0) (2026-12-14)
+
+### Features
+
+* **analysis:** quote the DPD on the semicolon and the colon for every genre ([84c4631](https://github.com/Disble/stylistic-hub/commit/84c463141a7fc64d22b7ca176fe367d44d905ebb))
+* **backend:** choose a model per pipeline step and expose the pipeline ([3de0aca](https://github.com/Disble/stylistic-hub/commit/3de0acaa04029ecde89427683af345c34b6d142f))
+* **backend:** let the model merge, pass through or discard the static findings ([fae30a1](https://github.com/Disble/stylistic-hub/commit/fae30a14abe0618d354f42b0f3d040650448ec29))
+* **backend:** record LanguageTool's checks and the echoes before each part ([473c77b](https://github.com/Disble/stylistic-hub/commit/473c77b3602521a55692b38988d37038f9a0e1e1))
+* **backend:** store per-step pipeline settings ([7df4e1e](https://github.com/Disble/stylistic-hub/commit/7df4e1ee8baad10057f19f1e900fb95e3e28b239))
+* **backend:** switch LanguageTool and the style habits by Quick checks group ([e4f6a38](https://github.com/Disble/stylistic-hub/commit/e4f6a38e0bb29e9cd9609a5f63b4354d8b3b6b9b))
+* **hub:** add Quick checks with spelling and style habits switches (T7) ([322301d](https://github.com/Disble/stylistic-hub/commit/322301d22a83b662d0dd59642e06c26162445818))
+* **hub:** match the Workflow screen to the approved mockup ([22edd9f](https://github.com/Disble/stylistic-hub/commit/22edd9f0b19f7ac035b36444858875517a051feb))
+* **hub:** run LanguageTool on demand under the supervisor ([2a59170](https://github.com/Disble/stylistic-hub/commit/2a59170f93976211745520be59bbc7fffc39f185))
+* **pipeline:** describe the analysis pipeline as a step catalog ([6078146](https://github.com/Disble/stylistic-hub/commit/6078146001894fbb049a7871482b1318280b1aac))
+* **server:** list the running analyses for the hub ([fd91938](https://github.com/Disble/stylistic-hub/commit/fd919388f2f289dfb7f94801f0001e15dced0f53))
+* **server:** report the Quick checks pass in an analysis's progress ([4a2c137](https://github.com/Disble/stylistic-hub/commit/4a2c13719df0705f117d9a16728e929c9991a58d))
+* **stylistic-lint:** flag the worn-out phrases that proved precise on the novel ([44b4188](https://github.com/Disble/stylistic-hub/commit/44b41880b39ed35d6a16929071793569827f5e5a))
+
+### Bug Fixes
+
+* **analysis:** allow a mid-statement narrator aside in lowercase (DPD raya 2.3e) ([057f135](https://github.com/Disble/stylistic-hub/commit/057f1354ab3e4d8736085f2161b58482493c27a4))
+* **backend:** skip a step setting that is not JSON ([6426f86](https://github.com/Disble/stylistic-hub/commit/6426f86715b5ed258e19109c9e59f0b66057e897))
+* clear the SonarCloud findings of the Workflow branch ([122eed0](https://github.com/Disble/stylistic-hub/commit/122eed02965d2cff14f5eaa2b413955d1ea8e246))
+* **hub:** keep the step models when the confirmation is dismissed ([59e14d6](https://github.com/Disble/stylistic-hub/commit/59e14d69832d021f7f8411f6f91e0664af11f701))
+* **server:** declare the progress pass an extensible enum ([b0883b2](https://github.com/Disble/stylistic-hub/commit/b0883b2ac7e9f2c9a0e930af2b9c14c83581bb47))
+
+## [server-v1.6.0-beta.5](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.4...server-v1.6.0-beta.5) (2026-12-14)
+
+### Features
+
+* **analysis:** quote the DPD on the semicolon and the colon for every genre ([84c4631](https://github.com/Disble/stylistic-hub/commit/84c463141a7fc64d22b7ca176fe367d44d905ebb))
+
+## [server-v1.6.0-beta.4](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.3...server-v1.6.0-beta.4) (2026-12-14)
+
+### Features
+
+* **server:** report the Quick checks pass in an analysis's progress ([4a2c137](https://github.com/Disble/stylistic-hub/commit/4a2c13719df0705f117d9a16728e929c9991a58d))
+
+### Bug Fixes
+
+* **server:** declare the progress pass an extensible enum ([b0883b2](https://github.com/Disble/stylistic-hub/commit/b0883b2ac7e9f2c9a0e930af2b9c14c83581bb47))
+
+## [server-v1.6.0-beta.3](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.2...server-v1.6.0-beta.3) (2026-12-14)
+
+### Bug Fixes
+
+* **analysis:** allow a mid-statement narrator aside in lowercase (DPD raya 2.3e) ([057f135](https://github.com/Disble/stylistic-hub/commit/057f1354ab3e4d8736085f2161b58482493c27a4))
+
+## [server-v1.6.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0-beta.1...server-v1.6.0-beta.2) (2026-12-14)
+
+### Features
+
+* **server:** list the running analyses for the hub ([fd91938](https://github.com/Disble/stylistic-hub/commit/fd919388f2f289dfb7f94801f0001e15dced0f53))
+
+## [server-v1.6.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.5.0...server-v1.6.0-beta.1) (2026-12-14)
+
+### Features
+
+* **backend:** choose a model per pipeline step and expose the pipeline ([3de0aca](https://github.com/Disble/stylistic-hub/commit/3de0acaa04029ecde89427683af345c34b6d142f))
+* **backend:** let the model merge, pass through or discard the static findings ([fae30a1](https://github.com/Disble/stylistic-hub/commit/fae30a14abe0618d354f42b0f3d040650448ec29))
+* **backend:** record LanguageTool's checks and the echoes before each part ([473c77b](https://github.com/Disble/stylistic-hub/commit/473c77b3602521a55692b38988d37038f9a0e1e1))
+* **backend:** store per-step pipeline settings ([7df4e1e](https://github.com/Disble/stylistic-hub/commit/7df4e1ee8baad10057f19f1e900fb95e3e28b239))
+* **backend:** switch LanguageTool and the style habits by Quick checks group ([e4f6a38](https://github.com/Disble/stylistic-hub/commit/e4f6a38e0bb29e9cd9609a5f63b4354d8b3b6b9b))
+* **hub:** add Quick checks with spelling and style habits switches (T7) ([322301d](https://github.com/Disble/stylistic-hub/commit/322301d22a83b662d0dd59642e06c26162445818))
+* **hub:** match the Workflow screen to the approved mockup ([22edd9f](https://github.com/Disble/stylistic-hub/commit/22edd9f0b19f7ac035b36444858875517a051feb))
+* **hub:** run LanguageTool on demand under the supervisor ([2a59170](https://github.com/Disble/stylistic-hub/commit/2a59170f93976211745520be59bbc7fffc39f185))
+* **pipeline:** describe the analysis pipeline as a step catalog ([6078146](https://github.com/Disble/stylistic-hub/commit/6078146001894fbb049a7871482b1318280b1aac))
+* **stylistic-lint:** flag the worn-out phrases that proved precise on the novel ([44b4188](https://github.com/Disble/stylistic-hub/commit/44b41880b39ed35d6a16929071793569827f5e5a))
+
+### Bug Fixes
+
+* **backend:** skip a step setting that is not JSON ([6426f86](https://github.com/Disble/stylistic-hub/commit/6426f86715b5ed258e19109c9e59f0b66057e897))
+* clear the SonarCloud findings of the Workflow branch ([122eed0](https://github.com/Disble/stylistic-hub/commit/122eed02965d2cff14f5eaa2b413955d1ea8e246))
+* **hub:** keep the step models when the confirmation is dismissed ([59e14d6](https://github.com/Disble/stylistic-hub/commit/59e14d69832d021f7f8411f6f91e0664af11f701))
+
 ## [server-v1.5.0](https://github.com/Disble/stylistic-hub/compare/server-v1.4.0...server-v1.5.0) (2026-12-13)
 
 ### Features

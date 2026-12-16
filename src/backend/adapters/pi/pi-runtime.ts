@@ -15,16 +15,35 @@ export async function createChosenModel(agentDir: string) {
   })
   const settings = SettingsManager.create(agentDir, agentDir)
 
+  /** The model Pi offers under this provider and id, once its provider is signed in; nothing otherwise. */
+  const find = async (provider: string, id: string): Promise<Model<Api> | undefined> => {
+    const offered = async () => (await runtime.getAvailable(provider)).find((m) => m.id === id)
+    // The hub may have added it to models.json (a local model) after this runtime read the file.
+    return (await offered()) ?? (await runtime.refresh({ allowNetwork: false }), await offered())
+  }
+
   /** The chosen model while its provider is signed in; re-read on every call, since main changes it. */
   const getModel = async (): Promise<Model<Api> | undefined> => {
     await settings.reload()
     const provider = settings.getDefaultProvider()
     const id = settings.getDefaultModel()
     if (!provider || !id) return undefined
-    const find = async () => (await runtime.getAvailable(provider)).find((m) => m.id === id)
-    // The hub may have added it to models.json (a local model) after this runtime read the file.
-    return (await find()) ?? (await runtime.refresh({ allowNetwork: false }), await find())
+    return find(provider, id)
   }
 
-  return { runtime, getModel }
+  /**
+   * The model a pipeline step runs with, the one place that decides it: the step's own `provider/id` while Pi
+   * still offers it, otherwise the model chosen on the Provider screen. A choice whose provider signed out,
+   * whose model Pi retired, or that is not `provider/id` falls back, so an analysis never fails over it.
+   */
+  const modelFor = async (chosen: string | null): Promise<Model<Api> | undefined> => {
+    const slash = chosen?.indexOf('/') ?? -1
+    const own =
+      chosen && slash > 0 && slash < chosen.length - 1
+        ? await find(chosen.slice(0, slash), chosen.slice(slash + 1))
+        : undefined
+    return own ?? getModel()
+  }
+
+  return { runtime, getModel, modelFor }
 }

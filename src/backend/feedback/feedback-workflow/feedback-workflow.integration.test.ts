@@ -11,6 +11,7 @@ import type { LlmPort, StructuredCallInput } from '../../ports/llm'
 import { messageOf } from '../../analysis/errors'
 import type { WorkflowSuggestion } from '../../analysis/schemas'
 import type { Step, WorkflowBody } from '../../ports/workflow-engine'
+import { PIPELINE_STEP, stepById } from '../../pipeline/pipeline-catalog'
 import { INITIAL_STYLE_PROFILE } from '../../profile/document-context'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import {
@@ -131,6 +132,15 @@ describe('feedbackWorkflow', () => {
     expect(calls[0]?.prompt).toContain('fuistes')
     expect(calls[0]?.prompt).toContain('PATRONES VIVOS')
     expect(documents.get(DOC)?.profileMarkdown).toBe('# Perfil con voseo')
+  })
+
+  it('asks the model under the feedback step, which uses a model', async () => {
+    const { run, calls } = setup()
+
+    await run('reject', 'Uso voseo a propósito.')
+
+    expect(calls.map((call) => call.step)).toEqual([PIPELINE_STEP.feedback])
+    expect(stepById(calls[0]?.step ?? '')?.usesModel).toBe(true)
   })
 
   it('describes a comment-only suggestion without suggested text', async () => {

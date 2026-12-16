@@ -49,9 +49,12 @@ const ChunkSchema = z
 /** What a running part is doing: which correction pass, and which section of it. */
 const ProgressSchema = z
   .object({
-    pass: z.enum(['instructions', 'correction']).openapi({
+    // An extensible enum: a newer hub adds passes (`static-check` came after the other two), and a
+    // client keeps showing the last pass it knew.
+    pass: z.string().openapi({
+      'x-extensible-enum': ['static-check', 'instructions', 'correction'],
       description:
-        '`instructions` is the pass guided by the user’s preferences; `correction` is the correct-text pass.'
+        '`static-check` is the Quick checks, which use no model; `instructions` is the pass guided by the user’s preferences; `correction` is the correct-text pass.'
     }),
     section: z.enum(['reading', 'writing', 'checking']).openapi({
       description: 'What the model is doing in that pass, from its own streaming signals.'
@@ -78,6 +81,21 @@ export const AnalysisSchema = z
     finishedAt: z.string().optional()
   })
   .openapi('Analysis')
+
+/** A running analysis as the hub lists it: the analysis, and the title of its document. */
+const RunningAnalysisSchema = AnalysisSchema.extend({
+  documentTitle: z.string().nullable().openapi({
+    description: 'The document’s title as the hub shows it; `null` when the document has none.'
+  })
+}).openapi('RunningAnalysis')
+
+/** The running analyses, the most recently created first. */
+export const RunningAnalysesSchema = z
+  .object({ analyses: z.array(RunningAnalysisSchema) })
+  .openapi('RunningAnalyses')
+
+/** The only filter `GET /analyses` takes. */
+export const RunningQuerySchema = z.object({ status: z.literal('running') })
 
 /** A request to analyze a document; unknown fields are refused, as `PUT /preferences` does. */
 export const AnalysisRequestSchema = z

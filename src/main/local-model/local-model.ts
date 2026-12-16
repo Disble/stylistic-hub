@@ -40,11 +40,25 @@ export function createLocalModel({
     return ids
   }
 
+  const get = async (): Promise<LocalModel | undefined> => {
+    const entry = (await read()).providers?.[LOCAL_PROVIDER]
+    if (!entry?.baseUrl) return undefined
+    return { baseUrl: entry.baseUrl, models: (entry.models ?? []).map((m) => m.id) }
+  }
+
   return {
-    async get(): Promise<LocalModel | undefined> {
-      const entry = (await read()).providers?.[LOCAL_PROVIDER]
-      if (!entry?.baseUrl) return undefined
-      return { baseUrl: entry.baseUrl, models: (entry.models ?? []).map((m) => m.id) }
+    get,
+
+    /** Why the connected server does not answer now; undefined when it does or none is connected. */
+    async check(): Promise<string | undefined> {
+      const connected = await get()
+      if (!connected) return undefined
+      try {
+        await listModels(connected.baseUrl)
+        return undefined
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
     },
 
     async connect(address: string): Promise<LocalModel> {

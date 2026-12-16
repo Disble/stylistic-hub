@@ -22,6 +22,7 @@ import {
 } from '../../../../feedback/feedback-workflow'
 import { processFeedbackResultSchema } from '../../../../feedback/schemas'
 import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../ports/llm'
+import { createPipelineService } from '../../../../pipeline/pipeline-service'
 import { createProfileProposer } from '../../../../profile/profile-proposal'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
 import { createOpenWorkflowEngine } from '../../../openworkflow/engine'
@@ -30,6 +31,7 @@ import { openDatabase } from '../../../sqlite/database'
 import { SqliteDocumentRepository } from '../../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
+import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
 import { apiV1 } from '../api-v1'
 
 /** A document id as the add-in stores it. */
@@ -95,7 +97,8 @@ export function useApiV1() {
     images = true,
     correctionProgress = [],
     hold = false,
-    fast = { supported: false, model: `${FLASH.provider}/${FLASH.id}` }
+    fast = { supported: false, model: `${FLASH.provider}/${FLASH.id}` },
+    offered = []
   }: {
     model?: ChosenModel | null
     fail?: string
@@ -107,6 +110,8 @@ export function useApiV1() {
     hold?: boolean
     /** What the chosen model offers for fast mode: whether it has a faster tier, and its `provider/id`. */
     fast?: { supported: boolean; model: string | null }
+    /** The `provider/id` models Pi offers besides the chosen one, which a step may pick for itself. */
+    offered?: string[]
   } = {}) {
     const documents = new SqliteDocumentRepository(db)
     const analyses = new SqliteAnalysisRepository(db)
@@ -183,6 +188,14 @@ export function useApiV1() {
       engine,
       model: async () => model ?? undefined
     })
+    const preferences = new SqlitePreferencesRepository(db)
+    const pipeline = createPipelineService({
+      settings: new SqliteStepSettingsRepository(db),
+      preferences,
+      effectiveModel: async (chosen) =>
+        chosen && offered.includes(chosen) ? chosen : model ? `${model.provider}/${model.id}` : null,
+      fastSupported: async () => fast.supported
+    })
     const api = apiV1({
       serverVersion: '0.0.1',
       analyses: analysisService,
@@ -190,7 +203,8 @@ export function useApiV1() {
       documents,
       profile,
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
-      preferences: new SqlitePreferencesRepository(db),
+      preferences,
+      pipeline,
       fastSupport: async () => fast,
       suggestions: analyses,
       reportApplyFailure: (line) => reported.push(line),

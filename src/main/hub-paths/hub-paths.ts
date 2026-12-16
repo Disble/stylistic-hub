@@ -11,6 +11,7 @@ export function hubPaths(userData: string): HubPaths {
     caCert: join(userData, 'certs', 'ca.pem'),
     // The leaf filename is the backend's own (its certificates module writes localhost.pem).
     leafCert: join(userData, 'certs', 'localhost.pem'),
-    voiceModels: join(userData, 'voice', 'models')
+    voiceModels: join(userData, 'voice', 'models'),
+    languageTool: join(userData, 'languagetool')
   }
 }

@@ -1,57 +1,33 @@
 import { MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { LocalModel, ModelSummary, ProviderSummary } from '../../../shared/bridge'
+import { useEffect, useRef, useState } from 'react'
+import type { ProviderSummary } from '../../../shared/bridge'
 import type { LoginAuthType } from '../../../shared/login/login'
 import { errorMessage } from '../../hub-state'
 import { Page } from '../../ui/layout'
 import { ApiKeyCard } from '../api-key-card'
+import { ConfirmModelDialog } from '../confirm-model-dialog'
 import { FastModeSection } from '../fast-mode-section'
 import { LocalModelCard } from '../local-model-card'
 import { LoginDialog } from '../LoginDialog'
+import { breakdownRows, ModelBreakdown } from '../model-breakdown'
 import { loginStarted, reduceLogin, type LoginState } from '../login-state'
 import { ModelPicker } from '../model-picker'
-import { RetiredModelNotice, type ModelRef } from '../retired-model-notice'
+import { RetiredModelNotice } from '../retired-model-notice'
 import { SubscriptionCard } from '../subscription-card'
+import { useModelField } from '../use-model-field'
+import { useProviderData } from '../use-provider-data'
 import { useStyles } from './provider-screen.constants'
 import { offers } from './provider-screen.helpers'
+import type { ProviderScreenProps } from './provider-screen.types'
 
-/** Sign in to the providers Pi offers and choose the model the corrections use. */
-export function ProviderScreen() {
+/** Sign in to the providers Pi offers and choose the model every AI step uses. */
+export function ProviderScreen({ onOpenWorkflow }: ProviderScreenProps) {
   const styles = useStyles()
   const api = window.hub.provider
-  const [data, setData] = useState<{ providers: ProviderSummary[]; models: ModelSummary[] }>({
-    providers: [],
-    models: []
-  })
-  const [model, setModel] = useState<ModelSummary | undefined>()
-  const [retired, setRetired] = useState<ModelRef | undefined>()
-  const [local, setLocal] = useState<LocalModel | undefined>()
-  const [reloads, setReloads] = useState(0)
+  const { data, model, setModel, retired, local, setLocal, refresh } = useProviderData()
   const [login, setLogin] = useState<LoginState | undefined>()
   const [error, setError] = useState<string | undefined>()
   const loginId = useRef<string | undefined>(undefined)
-  const refresh = useCallback(() => setReloads((n) => n + 1), [])
-
-  useEffect(() => {
-    let live = true
-    void Promise.all([
-      api.list(),
-      api.listModels(),
-      api.getModel(),
-      api.getLocal(),
-      api.getRetiredModel()
-    ]).then(([providers, models, chosen, server, gone]) => {
-      if (!live) return
-      setData({ providers, models })
-      setModel(chosen)
-      setLocal(server)
-      setRetired(gone)
-    })
-    return () => {
-      live = false
-    }
-  }, [api, reloads])
-
   useEffect(
     () =>
       api.onLoginEvent((event) => {
@@ -92,29 +68,25 @@ export function ProviderScreen() {
     setLogin(undefined)
   }
 
+  const modelField = useModelField({
+    models: data.models,
+    global: model,
+    run,
+    saveGlobal: async (provider, id) => setModel(await api.setModel(provider, id)),
+    refresh
+  })
+  const shownError = error ?? modelField.error
+
   return (
     <Page
       title="AI provider"
       description="Stylistic uses your own AI account. Credentials stay on this computer, managed by Pi."
-      actions={
-        <ModelPicker
-          models={data.models}
-          model={model}
-          providers={data.providers}
-          onChoose={(provider, modelId) => run(async () => setModel(await api.setModel(provider, modelId)))}
-        />
-      }
+      actions={<ModelPicker models={data.models} providers={data.providers} {...modelField.picker} />}
     >
-      {/* The privacy notice (odd/tasks/readiness.md S1): shown here, where the provider is chosen, and nowhere else. */}
-      <Text as="p" className={styles.privacy}>
-        The text you analyze and the document’s style profile go only to the provider you choose here; the hub
-        sends nothing else anywhere (no telemetry).
-      </Text>
       <RetiredModelNotice chosen={model !== undefined} retired={retired} />
-      <FastModeSection model={model && `${model.provider}/${model.id}`} />
-      {error && (
+      {shownError && (
         <MessageBar intent="error">
-          <MessageBarBody>{error}</MessageBarBody>
+          <MessageBarBody>{shownError}</MessageBarBody>
         </MessageBar>
       )}
 
@@ -143,6 +115,19 @@ export function ProviderScreen() {
         />
       </section>
 
+      {/* The privacy notice (odd/tasks/readiness.md S1): shown here, where the provider is chosen, and nowhere else. */}
+      <Text as="p" className={styles.privacy}>
+        The text you analyze and the document’s style profile go only to the providers your AI steps use; the
+        hub sends nothing else anywhere (no telemetry).
+      </Text>
+      <FastModeSection model={model && `${model.provider}/${model.id}`} />
+      {modelField.mixedSteps && (
+        <ModelBreakdown
+          rows={breakdownRows(modelField.mixedSteps, data.models, data.providers)}
+          onOpenWorkflow={onOpenWorkflow}
+        />
+      )}
+      {modelField.confirmation && <ConfirmModelDialog {...modelField.confirmation} />}
       {login && (
         <LoginDialog
           state={login}

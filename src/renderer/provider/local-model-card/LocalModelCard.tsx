@@ -1,16 +1,8 @@
-import {
-  Badge,
-  Button,
-  Field,
-  Input,
-  MessageBar,
-  MessageBarBody,
-  Spinner,
-  Text
-} from '@fluentui/react-components'
+import { Button, Field, Input, MessageBar, MessageBarBody, Spinner, Text } from '@fluentui/react-components'
 import { Desktop20Regular } from '@fluentui/react-icons'
 import { useState } from 'react'
 import { errorMessage } from '../../hub-state'
+import { LocalServerStatus } from '../local-server-status'
 import { OptionCard } from '../option-card'
 import { useStyles } from './local-model-card.constants'
 import type { LocalModelCardProps } from './local-model-card.types'
@@ -30,7 +22,6 @@ export function LocalModelCard({ local, onConnect, onDisconnect }: LocalModelCar
       .finally(() => setBusy(false))
   }
 
-  const count = local && (local.models.length === 1 ? '1 model' : `${local.models.length} models`)
   return (
     <OptionCard
       title="Local model"
@@ -39,16 +30,9 @@ export function LocalModelCard({ local, onConnect, onDisconnect }: LocalModelCar
     >
       {local ? (
         <>
-          <div className={styles.head}>
-            <Text size={200} font="monospace" className={styles.rowName}>
-              {`${local.baseUrl} · ${count}`}
-            </Text>
-            <Badge appearance="tint" color="success">
-              Connected
-            </Badge>
-          </div>
+          <LocalServerStatus local={local} />
           <Text size={200} className={styles.muted}>
-            Its models are listed under Model for corrections.
+            Its models are listed under Model for every AI step.
           </Text>
           <div className={styles.actions}>
             <Button disabled={busy} onClick={() => run(onDisconnect)}>

@@ -25,10 +25,12 @@
   // - preload / renderer: the UI side sees only the shared contracts.
   // - scripts: build and packaging tools run by package.json (add-in bundle, installer staging, release signing);
   //   import only shared, so signing and verification share one canonical JSON and one set of schemas.
+  // - stylistic-lint: the workspace package packages/stylistic-lint (odd/tasks/static-checks.md), a library that
+  //   imports nothing from the hub; the backend reaches it through its adapter.
   "boundaries": {
     "zones": [
       { "name": "integration", "patterns": ["src/backend/**/*.integration.test.ts"] },
-      { "name": "domain", "patterns": ["src/backend/analysis/**", "src/backend/feedback/**", "src/backend/profile/**"] },
+      { "name": "domain", "patterns": ["src/backend/analysis/**", "src/backend/feedback/**", "src/backend/pipeline/**", "src/backend/profile/**"] },
       { "name": "ports", "patterns": ["src/backend/ports/**"] },
       { "name": "adapters", "patterns": ["src/backend/adapters/**"] },
       { "name": "backend", "patterns": ["src/backend/*.ts", "src/backend/entry/**", "src/backend/check-providers/**", "src/backend/modules/**"] },
@@ -36,23 +38,25 @@
       { "name": "shell", "patterns": ["src/main/**"] },
       { "name": "preload", "patterns": ["src/preload/**"] },
       { "name": "renderer", "patterns": ["src/renderer/**"] },
-      { "name": "scripts", "patterns": ["scripts/**"] }
+      { "name": "scripts", "patterns": ["scripts/**"] },
+      { "name": "stylistic-lint", "patterns": ["packages/stylistic-lint/**"] }
     ],
     "rules": [
       { "from": "integration", "allow": ["domain", "ports", "adapters"] },
       { "from": "domain", "allow": ["ports"] },
       { "from": "ports", "allow": [], "allowTypeOnly": ["domain"] },
-      { "from": "adapters", "allow": ["ports", "domain"] },
+      { "from": "adapters", "allow": ["ports", "domain", "stylistic-lint"] },
       { "from": "backend", "allow": ["domain", "ports", "adapters", "shared"] },
       { "from": "shared", "allow": [] },
       { "from": "shell", "allow": ["shared"] },
       { "from": "preload", "allow": [], "allowTypeOnly": ["shared"] },
       { "from": "renderer", "allow": [], "allowTypeOnly": ["shared"] },
-      { "from": "scripts", "allow": ["shared"] }
+      { "from": "scripts", "allow": ["shared"] },
+      { "from": "stylistic-lint", "allow": [] }
     ],
     "coverage": {
       "requireAllFiles": true,
-      "allowUnmatched": ["*.config.ts", "*.config.js", "vitest.setup.ts", "resources/**"]
+      "allowUnmatched": ["*.config.ts", "*.config.js", "vitest.setup/**", "resources/**"]
     }
   }
 }

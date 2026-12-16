@@ -1,0 +1,164 @@
+import { createElement, StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { App } from '../../../src/renderer/App'
+import type { LanguageToolStatus } from '../../../src/shared/bridge'
+import { fakeHub } from '../../../src/renderer/fake-hub'
+import { createPipelineService } from '../../../src/backend/pipeline/pipeline-service'
+import {
+  GLOBAL_MODEL,
+  INSTRUCTIONS,
+  LANGUAGE_TOOL_RETRY_MS,
+  LANGUAGE_TOOL_SCENES,
+  LIBRARY_CHECK_MS,
+  LIBRARY_SCENES,
+  MIXED_SETTINGS,
+  MODELS,
+  PROVIDERS,
+  REAL_GLOBAL_MODEL,
+  REAL_MODEL_LIST,
+  REAL_PROVIDERS,
+  RUNNING_ANALYSIS
+} from './preview.constants'
+
+/** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
+export function plain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+/** Waits up to five seconds for an element, then clicks it; marks the page title when it never appears. */
+export async function click(find: () => Element | undefined | null): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const el = find()
+    if (el) {
+      ;(el as HTMLElement).click()
+      return
+    }
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  document.title = 'MISSING ' + find.toString()
+}
+
+/** Finds the first element matching `selector` whose text contains `text`. */
+export function byText(selector: string, text: string): () => Element | undefined {
+  return () => [...document.querySelectorAll(selector)].find((e) => e.textContent?.includes(text))
+}
+
+/** The spelling and grammar side of `lt=<state>`; its retry shows the download for a moment, then finishes. */
+export function languageToolScene(
+  scene: string | null
+): NonNullable<Parameters<typeof fakeHub>[0]['languageTool']> {
+  let status: LanguageToolStatus = LANGUAGE_TOOL_SCENES[scene ?? 'ready'] ?? { state: 'ready' }
+  const listeners = new Set<(status: LanguageToolStatus) => void>()
+  const set = (next: LanguageToolStatus) => {
+    status = next
+    listeners.forEach((listener) => listener(next))
+  }
+  return {
+    status: async () => status,
+    retry: async () => {
+      set(LANGUAGE_TOOL_SCENES.downloading!)
+      setTimeout(() => set({ state: 'ready' }), LANGUAGE_TOOL_RETRY_MS)
+      return status
+    },
+    onStatus: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    }
+  }
+}
+
+/** The Library of `library=<state>`; its check runs for a moment, then ends as that state says. */
+export function libraryScene(scene: string | null): NonNullable<Parameters<typeof fakeHub>[0]['library']> {
+  const library = LIBRARY_SCENES[scene ?? 'current'] ?? LIBRARY_SCENES.current!
+  let checking = false
+  let checked: () => void = () => undefined
+  return {
+    list: async () => ({ ...library, checking }),
+    check: async () => {
+      checking = true
+      setTimeout(() => {
+        checking = false
+        checked()
+      }, LIBRARY_CHECK_MS)
+    },
+    onChecked: (listener) => {
+      checked = listener
+      return () => undefined
+    }
+  }
+}
+
+/** Mounts the app over a fake hub whose workflow side runs the real pipeline service on in-memory settings. */
+export function mountPreview(): void {
+  const params = new URLSearchParams(location.search)
+  const real = params.get('real') === '1'
+  const providers = real ? REAL_PROVIDERS : PROVIDERS
+  const models = real ? REAL_MODEL_LIST : MODELS
+  const global = real ? REAL_GLOBAL_MODEL : GLOBAL_MODEL
+  const settings: Record<string, Record<string, unknown>> = real || params.get('mix') === 'none'
+    ? {}
+    : structuredClone(MIXED_SETTINGS)
+  let fast = false
+  let instructions: string | null = INSTRUCTIONS
+  const service = createPipelineService({
+    settings: {
+      all: () => structuredClone(settings),
+      set: (step, option, value) => {
+        ;(settings[step] ??= {})[option] = value
+      },
+      delete: (step, option) => {
+        delete settings[step]?.[option]
+      },
+      deleteModels: () => {
+        for (const s of Object.values(settings)) delete s.model
+      }
+    },
+    preferences: {
+      getCorrectionInstructions: () => instructions,
+      setCorrectionInstructions: (v) => (instructions = v),
+      getFastMode: () => fast,
+      setFastMode: (v) => (fast = v)
+    },
+    effectiveModel: (chosen) => Promise.resolve(chosen ?? global)
+  })
+  const scene = params.get('scene')
+
+  window.hub = fakeHub({
+    provider: {
+      list: () => Promise.resolve(providers),
+      listModels: () => Promise.resolve(models),
+      getModel: () => Promise.resolve(models[0]),
+      getFastMode: () => Promise.resolve({ enabled: false, supported: true, model: global })
+    },
+    pipeline: {
+      get: async () =>
+        scene === 'wait'
+          ? new Promise<never>(() => undefined)
+          : scene === 'old'
+            ? undefined
+            : plain(await service.view()),
+      setOption: async (step, option, value) => plain(await service.setOption(step, option, value)) as never,
+      useModelEverywhere: async () => plain(await service.clearModels())
+    },
+    languageTool: languageToolScene(params.get('lt')),
+    library: libraryScene(params.get('library')),
+    analyses: {
+      running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
+    }
+  })
+
+  createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))
+
+  void (async () => {
+    const tab = params.get('tab') ?? (scene ? 'Workflow' : null)
+    if (tab) await click(byText('[role=tab]', tab))
+    const card = params.get('card')
+    if (card) await click(byText('button', card))
+    if (params.get('edit')) await click(byText('button', 'Change for this step'))
+    const pick = params.get('pick')
+    if (pick) {
+      await click(() => document.querySelector('[role=combobox]'))
+      await click(byText('[role=option]', pick))
+    }
+  })()
+}

@@ -3,9 +3,10 @@ import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { serve } from '@hono/node-server'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ApplyFailureMessage } from '../../../shared/backend-messages'
+import type { ApplyFailureMessage, LanguageToolWantedMessage } from '../../../shared/backend-messages'
 import { SERVER_VERSION } from '../../../shared/versions'
 import { createAnalysisService } from '../../analysis/analysis-service'
+import type { StaticChecks } from '../../analysis/static-findings'
 import {
   ANALYSIS_WORKFLOW,
   analysisWorkflow,
@@ -14,6 +15,8 @@ import {
   PROFILE_WORKFLOW,
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
+import { createLanguageToolChecker } from '../../adapters/languagetool'
+import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { createHttpApp } from '../../adapters/http/app'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
@@ -21,6 +24,7 @@ import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-reposit
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../adapters/sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../adapters/sqlite/preferences-repository'
+import { SqliteStepSettingsRepository } from '../../adapters/sqlite/step-settings-repository'
 import type { ensureCertificates } from '../../adapters/tls/certificates'
 import { createFeedbackService } from '../../feedback/feedback-service'
 import {
@@ -29,12 +33,16 @@ import {
   PROCESS_FEEDBACK_WORKFLOW,
   processFeedbackWorkflow
 } from '../../feedback/feedback-workflow'
+import { createPipelineService } from '../../pipeline/pipeline-service'
+import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
+import type { PipelineService } from '../../pipeline/pipeline-service'
 import type {
   ChosenPi,
   HubApp,
+  LanguageToolAccess,
   LaunchOptions,
   PiLlm,
   Repositories,
@@ -85,7 +93,61 @@ export function readLaunchOptions(): LaunchOptions {
     return failLaunch('missing --certs, --db, --pi, --port or STYLISTIC_HUB_TOKEN')
   }
   const { certs, db, pi, port, token: hubToken } = required
-  return { certs, db, pi, port: Number(port), addin: values.addin, token: hubToken, modules: readModules() }
+  return {
+    certs,
+    db,
+    pi,
+    port: Number(port),
+    addin: values.addin,
+    token: hubToken,
+    modules: readModules(),
+    // The environment, not an argument: older hubs do not set it, and a server told more than it knows must start.
+    languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined
+  }
+}
+
+/** The main process's end of this utilityProcess; absent when the backend runs on its own. */
+function parentPortOf() {
+  return (
+    process as {
+      parentPort?: { postMessage(message: ApplyFailureMessage | LanguageToolWantedMessage): void }
+    }
+  ).parentPort
+}
+
+/** LanguageTool as the analysis reaches it; asking for it is a message to the main process, which owns the server. */
+export function languageToolAccess(options: LaunchOptions): LanguageToolAccess {
+  return {
+    url: options.languageToolUrl,
+    request: () => parentPortOf()?.postMessage({ type: 'languagetool-wanted' })
+  }
+}
+
+/**
+ * The checks of the `static-check` step, built once per backend process. The Quick checks switches are
+ * read from the pipeline on each part, so a switch applies to the next analysis, and each group keeps the
+ * catalog's default until someone changes it.
+ */
+export function createStaticChecks(
+  languageTool: LanguageToolAccess,
+  pipeline: Pick<PipelineService, 'toggles'>
+): StaticChecks {
+  return {
+    languageTool: createLanguageToolChecker({
+      access: languageTool,
+      fetch,
+      log: (line) => console.warn(`backend: ${line}`)
+    }),
+    echoes: createEchoChecker(),
+    groups: () => {
+      const switches = pipeline.toggles(PIPELINE_STEP.staticCheck, STATIC_CHECK_GROUPS_OPTION_ID)
+      return Promise.resolve({
+        spelling: switches['spelling'] === true,
+        styleHabits: switches['styleHabits'] === true,
+        overusedPhrases: switches['overusedPhrases'] === true
+      })
+    }
+  }
 }
 
 /** The hub's repositories over one database, and the profile updater that serializes profile writes. */
@@ -93,6 +155,7 @@ export function createRepositories(db: DatabaseSync) {
   const documents = new SqliteDocumentRepository(db)
   return {
     preferences: new SqlitePreferencesRepository(db),
+    stepSettings: new SqliteStepSettingsRepository(db),
     documents,
     analyses: new SqliteAnalysisRepository(db),
     feedback: new SqliteFeedbackRepository(db),
@@ -100,15 +163,38 @@ export function createRepositories(db: DatabaseSync) {
   }
 }
 
+/**
+ * The analysis pipeline over its stores. A step's model is resolved in one place, Pi's `modelFor`, which the
+ * view here and the structured calls both use, so what the Workflow screen says is what runs.
+ */
+export function createPipeline({ stepSettings, preferences }: Repositories, pi: ChosenPi) {
+  return createPipelineService({
+    settings: stepSettings,
+    preferences,
+    effectiveModel: async (chosen) => {
+      const model = await pi.modelFor(chosen)
+      return model ? `${model.provider}/${model.id}` : null
+    },
+    fastSupported: async () => fastSupportOf(await pi.getModel()).supported
+  })
+}
+
 /** Durable runs in OpenWorkflow's own file next to the hub database, with the workflows both services start. */
-export function createWorkflowRuntime(dbFile: string, llm: PiLlm, repositories: Repositories) {
+export function createWorkflowRuntime(
+  dbFile: string,
+  llm: PiLlm,
+  repositories: Repositories,
+  languageTool: LanguageToolAccess,
+  pipeline: PipelineService
+) {
   const { documents, analyses, feedback, profile, preferences } = repositories
   const analysisDeps = {
     llm,
     documents,
     analyses,
     profile,
-    correctionInstructions: async () => preferences.getCorrectionInstructions() ?? undefined
+    correctionInstructions: () => Promise.resolve(preferences.getCorrectionInstructions() ?? undefined),
+    staticChecks: createStaticChecks(languageTool, pipeline)
   }
   const feedbackDeps = { llm, analyses, feedback, profile }
   return createOpenWorkflowEngine({
@@ -130,13 +216,18 @@ export function createHub(
     pi,
     llm,
     repositories,
+    pipeline,
     engine
-  }: { pi: ChosenPi; llm: PiLlm; repositories: Repositories; engine: WorkflowRuntime }
+  }: {
+    pi: ChosenPi
+    llm: PiLlm
+    repositories: Repositories
+    pipeline: PipelineService
+    engine: WorkflowRuntime
+  }
 ): HubApp {
   const { documents, analyses, feedback, profile, preferences } = repositories
-  /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
-  const parentPort = (process as { parentPort?: { postMessage(message: ApplyFailureMessage): void } })
-    .parentPort
+  const parentPort = parentPortOf()
   const analysisService = createAnalysisService({
     documents,
     analyses,
@@ -156,6 +247,7 @@ export function createHub(
     profile,
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
+    pipeline,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.

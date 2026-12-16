@@ -14,6 +14,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       logout: async () => undefined,
       getLocal: async () => undefined,
       connectLocal: async (baseUrl) => ({ baseUrl, models: [] }),
+      checkLocal: async () => undefined,
       disconnectLocal: async () => undefined,
       startLogin: async () => '',
       answerPrompt: async () => undefined,
@@ -22,6 +23,18 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       getFastMode: async () => undefined,
       setFastMode: async (enabled) => ({ enabled, supported: false, model: null }),
       ...overrides.provider
+    },
+    pipeline: {
+      get: async () => undefined,
+      setOption: async () => {
+        throw new Error('This fake hub has no pipeline.')
+      },
+      useModelEverywhere: async () => undefined,
+      ...overrides.pipeline
+    },
+    analyses: {
+      running: async () => [],
+      ...overrides.analyses
     },
     server: {
       status: async () => RUNNING,
@@ -67,6 +80,12 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       onStatus: () => () => undefined,
       transcribe: async () => '',
       ...overrides.voice
+    },
+    languageTool: {
+      status: async () => ({ state: 'absent' }),
+      retry: async () => ({ state: 'ready' }),
+      onStatus: () => () => undefined,
+      ...overrides.languageTool
     },
     word: {
       status: async () => ({ available: true, caTrusted: false, addinRegistered: false, version: '1.0.0.0' }),

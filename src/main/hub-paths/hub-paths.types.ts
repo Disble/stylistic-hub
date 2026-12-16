@@ -14,4 +14,6 @@ export interface HubPaths {
   leafCert: string
   /** The speech models Pi's voice input runs on, one folder each; downloaded on first use, never bundled. */
   voiceModels: string
+  /** The Java runtime and LanguageTool for the static checks, one folder per pinned pair; downloaded at launch, never bundled. */
+  languageTool: string
 }

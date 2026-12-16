@@ -6,6 +6,8 @@ export interface ProviderSummary {
   name: string
   /** True once the provider has a credential. */
   configured: boolean
+  /** How it is signed in: with a subscription or with an API key. Absent while it has no credential. */
+  credential?: LoginAuthType
   /**
    * Why the stored credential no longer works, such as a subscription sign-in that expired and could not
    * be refreshed. Absent while it works or when there is none; the provider then needs a new sign-in.
@@ -199,6 +201,16 @@ export type VoiceStatus =
   | { state: 'ready' }
   | { state: 'failed'; reason: string }
 
+/**
+ * Where the static checks' Java runtime and LanguageTool stand: not on this computer yet, downloading (bytes of
+ * both archives together), ready, or why the last download failed.
+ */
+export type LanguageToolStatus =
+  | { state: 'absent' }
+  | { state: 'downloading'; receivedBytes: number; totalBytes: number }
+  | { state: 'ready' }
+  | { state: 'failed'; reason: string }
+
 /** The fast-mode switch as the server reports it (`GET /preferences/fast-mode`, docs/api.md). */
 export interface FastModeState {
   enabled: boolean
@@ -206,6 +218,90 @@ export interface FastModeState {
   supported: boolean
   /** The current default model as `provider/id`, or null when none is chosen. */
   model: string | null
+}
+
+/**
+ * Where a step sits on the Workflow screen. A group this hub does not know comes from a newer server and is drawn
+ * as a section of its own, not connected to the pipeline.
+ */
+type PipelineGroup = 'input' | 'analysis' | 'output' | 'learning' | 'on-request' | (string & {})
+
+/**
+ * One adjustable thing of a step with its current value (`GET /pipeline`, docs/api.md). The hub knows these kinds,
+ * never the steps; a kind it does not know (from a newer server) arrives as `unknown` and is shown, not edited.
+ */
+export type PipelineOption =
+  | {
+      id: string
+      kind: 'toggles'
+      label: string
+      groups: { id: string; label: string; description: string; defaultOn: boolean }[]
+      value: Record<string, boolean>
+    }
+  | { id: string; kind: 'model'; label: string; value: string | null }
+  | {
+      id: string
+      kind: 'text'
+      label: string
+      maxLength: number
+      /** An example shown while the text is empty. */
+      placeholder?: string | undefined
+      value: string
+    }
+  | {
+      id: string
+      kind: 'fastMode'
+      label: string
+      description: string
+      value: boolean
+      /** False when the chosen model has no faster tier, so the switch changes nothing. */
+      supported: boolean
+    }
+  | { id: string; kind: 'unknown'; label: string }
+
+/** The model of a step: its own choice, what it runs with now, and whether the choice is not honored. */
+interface PipelineModel {
+  /** The `provider/id` chosen for this step, or null when it follows the global model. */
+  chosen: string | null
+  /** The `provider/id` it runs with now, or null when no model exists at all. */
+  effective: string | null
+  /** True when the chosen model is not available, so the step runs with the global model. */
+  fallback: boolean
+}
+
+/** One step of the analysis pipeline as the server describes it. */
+export interface PipelineStep {
+  id: string
+  group: PipelineGroup
+  order: number
+  fixed: boolean
+  usesModel: boolean
+  title: string
+  /** The name of the picture on the step's card; the hub draws a generic one for a name it does not know. */
+  icon?: string | undefined
+  summary: string
+  description: string
+  modelHint?: string | undefined
+  available: boolean
+  unavailableReason?: string | undefined
+  model?: PipelineModel | undefined
+  options: PipelineOption[]
+}
+
+/** The analysis pipeline with its current values. */
+export interface PipelineView {
+  schemaVersion: number
+  steps: PipelineStep[]
+  fastMode: boolean
+}
+
+/** An analysis running now, with what the Workflow canvas shows of it (`GET /analyses?status=running`). */
+export interface RunningAnalysis {
+  id: string
+  /** The document's title; null when it has none. */
+  documentTitle: string | null
+  /** Where the analysis is, for display only; null when no part runs, or the server does not say. */
+  progress: { pass: string; section: string } | null
 }
 
 /** The API the preload script exposes to the renderer as `window.hub`. */
@@ -226,6 +322,8 @@ export interface HubBridge {
     getLocal(): Promise<LocalModel | undefined>
     /** Lists the server's models and adds them to Pi; rejects with the reason it cannot. */
     connectLocal(baseUrl: string): Promise<LocalModel>
+    /** Asks the connected model server for its models; the reason it does not answer, undefined when it does. */
+    checkLocal(): Promise<string | undefined>
     disconnectLocal(): Promise<void>
     /** The fast-mode switch; undefined when the server is older than the switch, so the screen shows none. */
     getFastMode(): Promise<FastModeState | undefined>
@@ -237,6 +335,21 @@ export interface HubBridge {
     cancelLogin(loginId: string): Promise<void>
     /** Subscribes to sign-in events; returns the unsubscribe function. */
     onLoginEvent(listener: (event: LoginEvent) => void): () => void
+  }
+  pipeline: {
+    /** The pipeline; undefined when the server is older than it, so the screen shows it read-only. */
+    get(): Promise<PipelineView | undefined>
+    /** Saves one option of one step and returns the step as saved; rejects with the reason it could not. */
+    setOption(step: string, option: string, value: unknown): Promise<PipelineStep>
+    /**
+     * Makes one model the model of every AI step: the global model becomes it and each step's own choice is
+     * forgotten. Returns the pipeline, or undefined when the server is older than per-step models.
+     */
+    useModelEverywhere(provider: string, modelId: string): Promise<PipelineView | undefined>
+  }
+  analyses: {
+    /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
+    running(): Promise<RunningAnalysis[]>
   }
   server: {
     status(): Promise<ServerStatus>
@@ -299,6 +412,13 @@ export interface HubBridge {
      * the model is missing or decoding fails.
      */
     transcribe(pcm: Float32Array): Promise<string>
+  }
+  languageTool: {
+    status(): Promise<LanguageToolStatus>
+    /** Downloads what is missing again, and resolves with where it ended; progress arrives through `onStatus`. */
+    retry(): Promise<LanguageToolStatus>
+    /** Subscribes to status changes; returns the unsubscribe function. */
+    onStatus(listener: (status: LanguageToolStatus) => void): () => void
   }
   word: {
     status(): Promise<WordStatus>

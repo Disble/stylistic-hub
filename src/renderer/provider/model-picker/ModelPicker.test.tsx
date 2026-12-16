@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ModelSummary, ProviderSummary } from '../../../shared/bridge'
 import { ModelPicker } from './ModelPicker'
 
+beforeAll(() => {
+  // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
+  Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
+})
 afterEach(cleanup)
 
 /** A provider as the picker names it. */
@@ -33,23 +37,29 @@ describe('ModelPicker', () => {
 
   it('offers a placeholder while no model is chosen, grouped by provider name or id', () => {
     render(<ModelPicker models={MODELS} model={undefined} providers={PROVIDERS} onChoose={vi.fn()} />)
-    expect(screen.getByRole('option', { name: 'Choose a model' })).toBeTruthy()
+    const box = screen.getByRole('combobox', { name: 'Model for every AI step' }) as HTMLInputElement
+    expect(box.value).toBe('')
+    expect(box.placeholder).toBe('Choose a model')
+    fireEvent.click(box)
     expect(screen.getByRole('group', { name: 'Anthropic' })).toBeTruthy()
     expect(screen.getByRole('group', { name: 'local' })).toBeTruthy()
   })
 
-  it('selects the chosen model without a placeholder and reports a change, splitting at the first slash', () => {
+  it('shows the chosen model and reports another choice', () => {
     const onChoose = vi.fn()
     render(<ModelPicker models={MODELS} model={MODELS[0]} providers={PROVIDERS} onChoose={onChoose} />)
-    expect(screen.queryByRole('option', { name: 'Choose a model' })).toBeNull()
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'local/m1' } })
+    const box = screen.getByRole('combobox', { name: 'Model for every AI step' }) as HTMLInputElement
+    expect(box.value).toBe('Claude One')
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('option', { name: 'Local One' }))
     expect(onChoose).toHaveBeenCalledWith('local', 'm1')
   })
 
   it('keeps slashes of the model id', () => {
     const onChoose = vi.fn()
     render(<ModelPicker models={MODELS} model={MODELS[1]} providers={PROVIDERS} onChoose={onChoose} />)
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'anthropic/claude/one' } })
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: 'Claude One' }))
     expect(onChoose).toHaveBeenCalledWith('anthropic', 'claude/one')
   })
 })

@@ -3,11 +3,11 @@
  * Shares the stable editorial prompt fragments reused by stylistic workflow
  * steps that emit the canonical structured correction payload.
  */
-import { FICTION_EDITORIAL_FRAME, GENRE_RULES } from './prompt-sections'
+import { FICTION_EDITORIAL_FRAME, GENRE_RULES, NORM_SECTIONS } from './prompt-sections'
 import type { PromptGenre } from '../schemas'
 
-/** Restores the compact prompt prelude that existed before prompt inflation. */
-export function buildPromptIntroduction(genero: PromptGenre) {
+/** Restores the compact prompt prelude that existed before prompt inflation, plus the norms `text` can need. */
+export function buildPromptIntroduction(genero: PromptGenre, text: string) {
   const sections: string[] = []
 
   if (genero === 'narrativa-literaria') {
@@ -18,6 +18,10 @@ export function buildPromptIntroduction(genero: PromptGenre) {
 
   if (genreRules) {
     sections.push(genreRules)
+  }
+
+  for (const norm of NORM_SECTIONS) {
+    if ((norm.genre ?? genero) === genero && norm.appliesTo.test(text)) sections.push(norm.text)
   }
 
   return sections.length > 0 ? `${sections.join('\n\n')}\n\n` : ''

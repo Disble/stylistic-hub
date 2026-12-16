@@ -12,6 +12,9 @@ export function normalizeWorkflowOutput(output: unknown): StylisticWorkflowOutpu
   return stylisticWorkflowOutputSchema.parse({
     suggestions: parsed.suggestions.map(normalizeSuggestion),
     cleanPatterns: parsed.cleanPatterns,
-    conventions: parsed.conventions
+    conventions: parsed.conventions,
+    // Left out when the model gave none, so an output without findings keeps the shape it always had.
+    ...(parsed.passThrough && { passThrough: parsed.passThrough }),
+    ...(parsed.discarded && { discarded: parsed.discarded })
   })
 }

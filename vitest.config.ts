@@ -10,12 +10,15 @@ export default withCoverageTiers(
 defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
-    setupFiles: ['./vitest.setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
+    setupFiles: ['./vitest.setup/vitest.setup.ts'],
     // The pre-commit hook runs this suite beside the typecheck and the linters; the default five seconds
     // time out tests that take one on an idle machine.
     testTimeout: 20_000,
-    hookTimeout: 20_000
+    hookTimeout: 20_000,
+    // The same load makes a background step outlast the default second of expect.poll; vi.waitFor gets
+    // the same 15 s in vitest.setup.ts, which findBy/waitFor already have.
+    expect: { poll: { timeout: 15_000 } }
   }
 })
 // dharness:coverage-tiers-input end

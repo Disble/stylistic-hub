@@ -18,6 +18,11 @@ export interface PiLlmDeps {
   stream: StreamFn
   /** The model chosen on the Provider screen, or nothing when none is. */
   getModel(): Promise<Model<Api> | undefined>
+  /**
+   * The model a pipeline step runs with: its own choice while Pi offers it, else the one chosen on the Provider
+   * screen. Without it every call runs with `getModel`; a call without a step always does.
+   */
+  modelFor?(step: string): Promise<Model<Api> | undefined>
   /** How long one call may take before it is abandoned; a hung call would hold a worker slot. */
   timeoutMs?: number
   /**

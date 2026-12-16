@@ -1,171 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
-import { openDatabase } from '../../adapters/sqlite/database'
-import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
-import type { LlmPort, LlmProgress, StructuredCallInput } from '../../ports/llm'
-import type { Step, WorkflowBody } from '../../ports/workflow-engine'
+import { describe, expect, it, vi } from 'vitest'
+import type { LlmPort, LlmProgress } from '../../ports/llm'
+import type { Step } from '../../ports/workflow-engine'
 import { INITIAL_STYLE_PROFILE } from '../../profile/document-context'
 import { createProfileUpdater } from '../../profile/profile-updater'
-import {
-  ANALYSIS_WORKFLOW,
-  analysisWorkflow,
-  analyzePartWorkflow,
-  PART_WORKFLOW,
-  PROFILE_WORKFLOW,
-  updateProfileWorkflow,
-  type AnalysisInput
-} from './index'
-import type { Analysis } from '../analysis'
-import { messageOf } from '../errors'
+import { analyzePartWorkflow, PART_WORKFLOW, PROFILE_WORKFLOW } from './index'
 import { DOCUMENT_PROFILE_AGENT_INSTRUCTIONS } from '../prompts/document-profile-agent.prompt'
 import { STYLISTIC_AGENT_INSTRUCTIONS } from '../prompts/stylistic-agent.prompt'
-import { updateDocumentStyleProfileResultSchema } from '../schemas'
-
-/** A document key as the add-in generates it. */
-const DOC = '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'
-
-/** What the correction model answers for a part: a replacement, one that is really a comment, one unplaceable. */
-function correctionFor(prompt: string) {
-  const text = prompt.includes('Ayer fuistes al mercado.') ? 'Ayer fuistes al mercado.' : 'Otro texto.'
-  return {
-    suggestions: [
-      {
-        type: 'track-change',
-        context: text,
-        anchor: text.split(' ')[1],
-        suggestedText: 'fuiste',
-        justification: 'Segunda persona del pretérito sin -s.',
-        category: 'gramatica',
-        severity: 'high'
-      },
-      {
-        type: 'track-change',
-        context: 'al mercado.',
-        anchor: 'mercado',
-        suggestedText: 'mercado',
-        justification: 'Sin cambio.',
-        category: 'estilo',
-        severity: 'low'
-      },
-      {
-        type: 'comment-only',
-        context: 'al mercado.',
-        anchor: 'la plaza',
-        justification: 'El anchor no está en el contexto.',
-        category: 'estilo',
-        severity: 'low'
-      }
-    ],
-    cleanPatterns: ['tildes diacríticas'],
-    conventions: ['Cita con comillas angulares «»']
-  }
-}
-
-/** Fresh folder for each test's database file. */
-let dir: string
-/** This test's database. */
-let db: DatabaseSync
-
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-analysis-wf-'))
-  db = openDatabase(join(dir, 'stylistic.db'))
-})
-
-afterEach(() => {
-  db.close()
-  rmSync(dir, { recursive: true, force: true })
-})
-
-/**
- * The analysis workflows over real repositories, run by an inline engine: steps run at once and
- * a child runs its body in place, a throw becoming a failed result as the engine reports it. `fail` makes a correction call throw for prompts containing it.
- */
-function setup({
-  instructions,
-  profile = INITIAL_STYLE_PROFILE,
-  fail,
-  failProfile = false,
-  profileAnswer = '# Perfil actualizado',
-  progress = [],
-  replayed = {}
-}: {
-  instructions?: string
-  profile?: string
-  fail?: string
-  failProfile?: boolean
-  profileAnswer?: string
-  /** What the model reports while it answers each correction call. */
-  progress?: LlmProgress[]
-  /** Step outputs OpenWorkflow returns from its store instead of running the step. */
-  replayed?: Record<string, unknown>
-} = {}) {
-  const documents = new SqliteDocumentRepository(db)
-  documents.resolve({ documentKey: DOC })
-  if (profile !== INITIAL_STYLE_PROFILE) documents.updateStyleProfile(DOC, profile)
-  const analyses = new SqliteAnalysisRepository(db)
-  const steps: string[] = []
-  const calls: StructuredCallInput<unknown>[] = []
-  /** The analysis as the API would read it each time the model starts or reports, and when the profile call starts. */
-  const seen: Analysis['progress'][] = []
-  let atProfile: Analysis | undefined
-  const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
-    calls.push(input)
-    if (input.schema === updateDocumentStyleProfileResultSchema) {
-      atProfile = analyses.get('a1')
-      if (failProfile) throw new Error('The model request failed: 529 overloaded')
-      return { profileMarkdown: profileAnswer, changeSummary: 'Añadido un patrón.' }
-    }
-    seen.push(analyses.get('a1')?.progress)
-    for (const event of progress) {
-      input.onProgress?.(event)
-      seen.push(analyses.get('a1')?.progress)
-    }
-    if (fail && input.prompt.includes(fail)) throw new Error('The model request failed: 400 bad request')
-    return input.schema.parse(correctionFor(input.prompt))
-  }
-  const deps = {
-    llm: { structuredCall } as LlmPort,
-    documents,
-    analyses,
-    profile: createProfileUpdater(documents),
-    correctionInstructions: async () => instructions
-  }
-  const bodies: Record<string, WorkflowBody> = {
-    [ANALYSIS_WORKFLOW]: analysisWorkflow(deps),
-    [PART_WORKFLOW]: analyzePartWorkflow(deps),
-    [PROFILE_WORKFLOW]: updateProfileWorkflow(deps)
-  }
-  const step: Step = {
-    run: async (name, fn) => {
-      steps.push(name)
-      return name in replayed ? (replayed[name] as never) : fn()
-    },
-    child: async (workflow, input, name) => {
-      try {
-        return { ok: true, value: (await bodies[workflow]?.(input, step, { id: name })) as never }
-      } catch (error) {
-        return { ok: false, error: messageOf(error) }
-      }
-    }
-  }
-  /** Creates the analysis as the API does and runs it to the end. */
-  const run = async (chunks: AnalysisInput['chunks'], genre: AnalysisInput['genre'] = 'general') => {
-    analyses.create({
-      id: 'a1',
-      documentId: DOC,
-      chunks: chunks.map((c) => ({ id: c.id, parts: c.parts.length }))
-    })
-    await bodies[ANALYSIS_WORKFLOW]?.({ analysisId: 'a1', documentId: DOC, genre, chunks }, step, {
-      id: 'run'
-    })
-    return analyses.get('a1')
-  }
-  return { run, steps, calls, documents, analyses, bodies, step, seen, profileSeen: () => atProfile }
-}
+import { DOC, database, setup } from '../../adapters/openworkflow/__tests__/analysis-workflow-harness'
+import { PIPELINE_STEP, stepById } from '../../pipeline/pipeline-catalog'
 
 describe('analysis workflows', () => {
   it('corrects each part, keeps only placeable suggestions, and completes the analysis', async () => {
@@ -185,12 +27,26 @@ describe('analysis workflows', () => {
     expect(steps).toEqual([
       'start',
       'load-profile',
+      'static-check',
       'preference-guided-correction',
       'correct-text',
       'save',
       'finish',
       'update-profile'
     ])
+  })
+
+  it('asks each model call under the pipeline step it belongs to, and only under a step that uses a model', async () => {
+    const { run, calls } = setup({ instructions: 'Prefiero comillas angulares.' })
+
+    await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
+
+    expect(calls.map((call) => call.step)).toEqual([
+      PIPELINE_STEP.instructions,
+      PIPELINE_STEP.correction,
+      PIPELINE_STEP.profileUpdate
+    ])
+    for (const call of calls) expect(stepById(call.step ?? '')?.usesModel).toBe(true)
   })
 
   it('settles the analysis before it updates the profile, which then reports its outcome', async () => {
@@ -257,7 +113,8 @@ describe('analysis workflows', () => {
 
     await run([{ id: '0', parts: ['Ayer fuistes al mercado.'] }])
 
-    expect(setProgress.mock.calls.map(([, , , progress]) => progress.section)).toEqual(['reading', 'writing'])
+    const recorded = setProgress.mock.calls.map(([, , , progress]) => `${progress.pass}:${progress.section}`)
+    expect(recorded).toEqual(['static-check:checking', 'correction:reading', 'correction:writing'])
   })
 
   it('reports reading as soon as a call starts, with a provider that sends no events', async () => {
@@ -405,8 +262,8 @@ describe('analysis workflows', () => {
     const chunk = analyses.get('a1')?.chunks[0]
     expect(chunk).toMatchObject({ status: 'running', dropped: 1 })
     expect(chunk?.suggestions).toHaveLength(2)
-    expect(db.prepare('SELECT parts_done FROM analysis_chunk').get()).toEqual({ parts_done: 1 })
-    expect(db.prepare('SELECT count(*) AS n FROM suggestion').get()).toEqual({ n: 2 })
+    expect(database().prepare('SELECT parts_done FROM analysis_chunk').get()).toEqual({ parts_done: 1 })
+    expect(database().prepare('SELECT count(*) AS n FROM suggestion').get()).toEqual({ n: 2 })
   })
 
   it('corrects with the stylistic agent at temperature 0 and the document profile in the prompt', async () => {

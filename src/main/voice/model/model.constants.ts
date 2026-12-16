@@ -41,8 +41,5 @@ export const PARAKEET_MANIFEST: ModelManifest = {
   ]
 }
 
-/** Redirects followed for one file before the download fails. */
-export const MAX_REDIRECTS = 5
-
 /** Progress is published each time this share of the model arrived, not for every chunk. */
 export const PROGRESS_STEP = 0.005

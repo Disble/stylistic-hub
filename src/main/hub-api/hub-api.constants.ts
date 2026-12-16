@@ -12,3 +12,9 @@ export const CAPABILITIES_PATH = '/api/v1/profile/proposal/capabilities'
 
 /** The fast-mode switch (`GET` and `PUT`); a server from before it answers 404. */
 export const FAST_MODE_PATH = '/api/v1/preferences/fast-mode'
+
+/** The analysis pipeline (`GET`), its options (`PUT …/steps/{step}/options/{option}`) and step models (`DELETE …/models`); a server from before it answers 404. */
+export const PIPELINE_PATH = '/api/v1/pipeline'
+
+/** The analyses (`GET ?status=running` lists the running ones); a server from before it answers 404. */
+export const ANALYSES_PATH = '/api/v1/analyses'

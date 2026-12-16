@@ -243,6 +243,34 @@ describe('LibraryScreen', () => {
     expect(screen.getByText(`The check at ${at} failed: expired.`)).toBeTruthy()
   })
 
+  it('says everything is up to date only after a good check that left nothing newer to install', async () => {
+    const message = 'Everything is up to date.'
+    const ok = { time: '2026-10-22T15:54:00.000Z', result: 'ok' as const }
+    const current: Library = {
+      ...LIBRARY,
+      lastCheck: ok,
+      components: LIBRARY.components.map((c) => (c.kind === 'server' ? { ...c, available: '1.0.0' } : c))
+    }
+    // The glossary is offered but not installed: it is a choice, not a pending update.
+    await renderLibrary(current)
+    expect(screen.getByRole('status').textContent).toContain(message)
+    cleanup()
+
+    const others: Library[] = [
+      { ...LIBRARY, lastCheck: ok },
+      { firstRun: false, catalog: true, components: current.components },
+      { ...current, checking: true },
+      { ...current, lastCheck: { ...ok, result: 'expired' } },
+      { ...current, firstRun: true },
+      { ...current, components: [...current.components, card('other', 'module', { requested: true })] }
+    ]
+    for (const library of others) {
+      await renderLibrary(library)
+      expect(screen.queryByText(message)).toBeNull()
+      cleanup()
+    }
+  })
+
   it('sets a channel through the Server screen’s call: `hub` for the hub, the id otherwise', async () => {
     const setChannel = vi.fn(async () => undefined)
     await renderLibrary(LIBRARY, { server: { setChannel } })
