@@ -36,6 +36,8 @@ $installed = @{}
 $noted = @{}
 $nextRound = @{}
 $failedRounds = @{}
+# Per Word session, the trigger documents that would not close: no new trigger is opened while one is left.
+$leftovers = @{}
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $ui = [System.Windows.Automation.AutomationElement]
@@ -143,6 +145,24 @@ public static class WordWindow {
 }
 '@
 
+# Closes the documents named $Names without saving, insisting for five seconds: Word rejects calls while it is busy,
+# and a trigger left open is a window the user has to close. Returns the names still open, and says why once.
+function Close-Named($App, [string[]]$Names) {
+  $left = @($Names)
+  $why = $null
+  for ($i = 0; $i -lt 20 -and $left.Count; $i++) {
+    if ($i) { Start-Sleep -Milliseconds 250 }
+    try {
+      foreach ($doc in @($App.Documents | Where-Object { $left -contains $_.Name })) {
+        try { $doc.Close([ref]0) } catch { $why = $_.Exception.Message }
+      }
+      $left = @($App.Documents | Where-Object { $left -contains $_.Name } | ForEach-Object { $_.Name })
+    } catch { $why = $_.Exception.Message }
+  }
+  if ($left.Count) { Write-Log "could not close the trigger $($left -join ', ')$(if ($why) { ": $why" })" }
+  ,$left
+}
+
 function Get-WordWindow([int]$WordId) {
   @($ui::RootElement.FindAll($scope::Children, (New-Object System.Windows.Automation.PropertyCondition($ui::ProcessIdProperty, $WordId))))
 }
@@ -194,6 +214,14 @@ while ($true) {
           Write-Once "$($word.Id):nodocument" "Word $($word.Id) has no document open yet; waiting"
           continue
         }
+        if ($leftovers[$word.Id]) {
+          $leftovers[$word.Id] = Close-Named $app $leftovers[$word.Id]
+          if ($leftovers[$word.Id].Count) {
+            $nextRound[$word.Id] = (Get-Date).AddMinutes($RetryAfterMinutes)
+            continue
+          }
+          Write-Log "closed the trigger left open in Word $($word.Id)"
+        }
         # The loader has not loaded the add-in in this session yet, so a pane here is normally one Word restored from an
         # earlier session, and it stays empty. (A document that refers to the add-in can load it a few seconds earlier
         # and let the user open the pane before this runs; measured, such a pane has no close button yet and stays.)
@@ -208,10 +236,12 @@ while ($true) {
         $attempt = 0
         while ($attempt -lt $TriggerAttempts) {
           $attempt++
+          $triggerName = $null
           try {
             # Documents.Add(Template, NewTemplate, DocumentType, Visible). Opening the file instead would take the
             # place of an untouched blank document the user just started.
             $trigger = $app.Documents.Add($Document, $false, 0, $true)
+            $triggerName = $trigger.Name
             $triggerWindow = $ui::FromHandle([IntPtr][int]$trigger.ActiveWindow.Hwnd)
             $deadline = (Get-Date).AddSeconds($LoadTimeoutSeconds)
             $pane = 0
@@ -225,25 +255,11 @@ while ($true) {
               Start-Sleep -Milliseconds 700
               [void](Close-Pane @($triggerWindow))
             }
-            # Close does not always take the first time: a trigger left open would keep Word running, off screen,
-            # after the user closes their documents. Check by name and try again.
-            $triggerName = $trigger.Name
-            $trigger.Close(0)
-            for ($i = 0; $i -lt 20; $i++) {
-              $left = @($app.Documents | Where-Object { $_.Name -eq $triggerName })
-              if ($left.Count -eq 0) { break }
-              if ($i -eq 0) { Write-Log "the trigger $triggerName is still open; closing it again" }
-              Start-Sleep -Milliseconds 250
-              foreach ($doc in $left) { try { $doc.Close(0) } catch { } }
-            }
-            if ($left.Count) { Write-Log "could not close the trigger $triggerName" }
           } finally {
-            if ($trigger) {
-              # Whatever went wrong, the trigger must not outlive the attempt: with the hook off, a document Word
-              # still has open keeps a window the user would see.
-              try { $trigger.Close(0) } catch { }
-              [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($trigger)
-            }
+            # Whatever went wrong, the trigger must not outlive the attempt: a document Word still has open keeps a
+            # window the user would see. Close does not always take the first time, so it is checked by name.
+            if ($triggerName) { $leftovers[$word.Id] = Close-Named $app @($triggerName) }
+            if ($trigger) { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($trigger) }
             $trigger = $null
           }
           # The pane only says Word created a host for it. What the user gets is the add-in's own UI in a window of
@@ -255,6 +271,8 @@ while ($true) {
             $loaded = Test-AddinPresent $word.Id
           }
           if ($loaded) { break }
+          # One trigger that would not close is enough: opening the next one would leave the user two windows.
+          if ($leftovers[$word.Id].Count) { break }
           $fetched = Test-PageFetched
           $why = if ($pane) {
             "the trigger's task pane opened, but the add-in's UI is not in the window"
@@ -268,7 +286,7 @@ while ($true) {
         if (-not $loaded) {
           $failedRounds[$word.Id] = [int]$failedRounds[$word.Id] + 1
           $nextRound[$word.Id] = (Get-Date).AddMinutes($RetryAfterMinutes)
-          Write-Log "Stylistic is not loaded in Word $($word.Id) after $TriggerAttempts attempts; trying again in ${RetryAfterMinutes} minutes"
+          Write-Log "Stylistic is not loaded in Word $($word.Id) after $attempt of $TriggerAttempts attempts; trying again in ${RetryAfterMinutes} minutes"
           continue
         }
         try { $view.Activate() } catch { }
