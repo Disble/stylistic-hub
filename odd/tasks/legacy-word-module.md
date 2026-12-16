@@ -49,3 +49,13 @@ beyond what S2 forces, choosing the module by hand.
   1.12.1's refusal never fired on that machine). The script now also tries
   `Office\16.0\Word\InstallRoot` and the program of Word's COM class; it printed `16.0.9126.2116` in the VM
   and `16.0.20625.20206` on a current Word.
+- L4 (2026-12-16, evidence, same VM) A local installer of this branch (1.12.2-beta.1 + these commits) with the
+  published `stylistic-word-addin-legacy` 0.1.0-beta.1 placed in `components/` by hand (its signed
+  `component.json`, envelope and zip; it is not in the catalog yet). The hub read the build, showed the Word
+  card as Added with version 0.1.0.1, wrote that module's `manifest.xml` and `Stylistic.docx`, and replaced the
+  registry value of the Office id (it pointed at the normal module's manifest) with the legacy manifest. Word
+  16.0.9126 opened that trigger document with the "Stylistic (Word 2016)" pane, and Analizar got the hub's own
+  answer over HTTPS: "Choose an AI provider and a model in the Stylistic Hub first." Not run: an analysis with a
+  real provider (the VM has none), `connect()` from a clean registry (the value already existed from 1.12.0).
+  Seen and not changed: the Home card still reads "Word version 2308 or later, on Windows" for the legacy
+  module, and the Library has no name for it.
