@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.12.2-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.1...hub-v1.12.2-beta.1) (2026-12-16)
+
+### Bug Fixes
+
+* **hub:** keep the sign-in notice of a workflow step inside its box ([9912fdb](https://github.com/Disble/stylistic-hub/commit/9912fdbcfee29f4313ce907d90315330458149bc))
+
 ## [1.12.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.0...hub-v1.12.1) (2026-12-16)
 
 ### Bug Fixes
