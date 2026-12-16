@@ -75,3 +75,9 @@ the modules themselves, new screens.
   en teoría tenemos detección automática, creo que no debería haber mucho problema. Igual puedes poner en el
   detalle la compilación". Year chosen by me: 2024 (Microsoft's update history: Office LTSC 2021 is version
   2108 build 14332, Office LTSC 2024 is version 2408 build 17932; the bound 16731 lies between). S4-S6 added.
+- L5 (2026-12-16, evidence) VM, Word 16.0.9126, combined test build after T2: Home card "Word before 2024, on
+  Windows"; Word screen details "Works with: Word before 2024" and "Word build: before 16.0.16731.20234";
+  Library: the card "Stylistic for Word" says "Not for the Word on this computer" and "Works with Word 2024 or
+  later, and Microsoft 365" with Install disabled, and the old-Word card is titled "Stylistic for Word before
+  2024". Not seen in the VM: the switch warning after the width fix (measured in a browser by the writer),
+  and any screen on a current Word.
