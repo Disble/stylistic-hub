@@ -194,9 +194,11 @@ describe('StepPanel', () => {
 
     fireEvent.click(card('review'))
 
-    expect(
-      within(screen.getByRole('complementary')).getByText('Sign in to an AI provider to use this step.')
-    ).toBeTruthy()
+    const reason = within(screen.getByRole('complementary')).getByText(
+      'Sign in to an AI provider to use this step.'
+    )
+    // The panel is a scrolling column: a notice that can shrink there is cut to one line and its text spills out.
+    expect(getComputedStyle(reason.closest('.fui-MessageBar')!).flexShrink).toBe('0')
   })
 
   it('says the unknown option kinds of a newer server cannot be changed here', async () => {
