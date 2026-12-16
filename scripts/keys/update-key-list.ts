@@ -3,7 +3,7 @@
 // new private key as the target's GitHub secret through gh's stdin, never a file, and keeps the old key listed
 // until a later --revoke, once no current release depends on it. Both bump `version`, reset
 // `expires` (+13 months) and sign with the root key; commit keys/ afterwards, and the catalog job publishes it.
-// Usage: bun scripts/keys/update-key-list.ts (--rotate <catalog|stylistic-hub|stylistic-addon> | --revoke <keyId>)
+// Usage: bun scripts/keys/update-key-list.ts (--rotate <catalog|stylistic-hub|stylistic-addon|stylistic-addon-legacy> | --revoke <keyId>)
 //   [--root <encrypted root key>] [--public <dir>]
 import { createPrivateKey, type KeyObject } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
