@@ -20,3 +20,12 @@ export function changedSinceRegistered(file: string): boolean {
   const hashFile = hashFileOf(file)
   return !existsSync(hashFile) || readFileSync(hashFile, 'utf8') !== hashOf(file)
 }
+
+/** Whether build `version` (`16.0.4266.1001`) comes before build `minimum`, number by number. */
+export function olderThan(version: string, minimum: string): boolean {
+  const have = version.split('.').map(Number)
+  for (const [index, wanted] of minimum.split('.').map(Number).entries()) {
+    if (have[index] !== wanted) return Number(have[index]) < wanted
+  }
+  return false
+}

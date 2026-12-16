@@ -25,7 +25,7 @@ export function WordCard({
   return (
     <ComponentCard
       title="Word add-in"
-      caption="Word 2019 or later and Microsoft 365, on Windows"
+      caption="Word version 2308 or later, on Windows"
       icon={DocumentText24Regular}
       iconClass={styles.wordIcon}
       badge={
