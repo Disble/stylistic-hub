@@ -4,8 +4,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import type { WordStatus } from '../../shared/bridge'
 import { WORD_MODULE_ID } from '../../shared/bridge'
-import { DEVELOPER_KEY, MIN_WORD, WORD_VERSION_SCRIPT } from './word-integration.constants'
-import { changedSinceRegistered, hashFileOf, hashOf, olderThan } from './word-integration.helpers'
+import { DEVELOPER_KEY, WORD_VERSION_SCRIPT } from './word-integration.constants'
+import {
+  changedSinceRegistered,
+  hashFileOf,
+  hashOf,
+  wordModuleFor,
+  worksWith
+} from './word-integration.helpers'
 import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
 /** Runs a command with `execFile`, so no shell parses the paths. */
@@ -31,12 +37,38 @@ export function createWordIntegration({
   caFile,
   manifestFile,
   moduleManifests = () => [],
+  manifestOf,
+  wordModules = async () => [],
   componentsRoot
 }: WordIntegrationOptions) {
-  /** What Word should load: the stable manifests of the served modules, nothing else. */
-  const targets = () => moduleManifests().filter((file) => existsSync(file))
-  /** Every manifest Stylistic may be registered with now: the targets, then the bundled one. */
-  const known = () => [...new Set([...targets(), ...(existsSync(manifestFile) ? [manifestFile] : [])])]
+  /** The build of this Word, read once per process for the status and again by each `connect`. */
+  let word: { build: string | undefined } | undefined
+  let reading: Promise<void> | undefined
+  const readBuild = async () => {
+    word = { build: await wordBuild() }
+  }
+  const knownBuild = async () => {
+    if (!word) await (reading ??= readBuild())
+  }
+  /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
+  let chosen = WORD_MODULE_ID
+  /** Which Word the chosen module says it works with; undefined when it declares none. */
+  let chosenWorksWith: string | undefined
+  const moduleId = () => chosen
+  /** Decides `chosen` for the build read, from the modules known now; a source that cannot be read adds none. */
+  const choose = async () => {
+    const modules = await wordModules().catch(() => [])
+    chosen = wordModuleFor(word?.build, modules)
+    const declared = modules.find(({ id }) => id === chosen)
+    chosenWorksWith = declared && worksWith(declared)
+  }
+  const served = () => moduleManifests().filter((file) => existsSync(file))
+  /** What Word should load: the stable manifest of the module this Word gets, when it is served. */
+  const targets = () => served().filter((file) => !manifestOf || file === manifestOf(chosen))
+  /** Every manifest Stylistic may be registered with: those of `list`, then the bundled one. */
+  const known = (list = targets()) => [
+    ...new Set([...list, ...(existsSync(manifestFile) ? [manifestFile] : [])])
+  ]
   const available = () => existsSync(caFile) && targets().length > 0
   const thumbprint = () => new X509Certificate(readFileSync(caFile)).fingerprint.replaceAll(':', '')
   const manifestValue = (file: string, tag: string) =>
@@ -79,6 +111,11 @@ export function createWordIntegration({
     }))
   }
 
+  const notDownloaded = () =>
+    new Error(
+      `Stylistic for Word is not downloaded yet. Install "${moduleId()}" from the Library screen, then add it to Word here.`
+    )
+
   /** Registers `file` under its add-in id; a module manifest's hash is kept for the next `sync`. */
   const register = async (file: string, values: Listed[]) => {
     // An earlier hub, or an earlier version of the manifest, may have listed it under another add-in id; Word
@@ -113,29 +150,34 @@ export function createWordIntegration({
   }
 
   return {
+    moduleId,
+
     async status(): Promise<WordStatus> {
-      if (!available()) return { available: false, caTrusted: false, addinRegistered: false }
+      await knownBuild()
+      await choose()
+      const which = {
+        ...(chosen !== WORD_MODULE_ID && { moduleId: chosen }),
+        ...(chosenWorksWith && { worksWith: chosenWorksWith })
+      }
+      if (!available()) return { available: false, caTrusted: false, addinRegistered: false, ...which }
       const version = manifestValue(targets()[0] ?? manifestFile, 'Version')
       return {
         available: true,
         caTrusted: await caTrusted(),
         addinRegistered: await addinRegistered(),
-        ...(version ? { version } : {})
+        ...(version ? { version } : {}),
+        ...which
       }
     },
 
     async connect(): Promise<void> {
-      if (targets().length === 0)
-        throw new Error(
-          `Stylistic for Word is not downloaded yet. Install "${WORD_MODULE_ID}" from the Library screen, then add it to Word here.`
-        )
+      if (served().length === 0) throw notDownloaded()
       if (!existsSync(caFile))
         throw new Error('The local server has not started yet, so there is no certificate for Word to trust')
-      const build = await wordBuild()
-      if (build && olderThan(build, MIN_WORD.build))
-        throw new Error(
-          `This computer has Word build ${build}. Stylistic for Word needs Word ${MIN_WORD.name} (build ${MIN_WORD.build}) or later, so it cannot be added to this Word.`
-        )
+      // Read again on each connect, so a Word updated while the hub runs gets the other module.
+      await readBuild()
+      await choose()
+      if (targets().length === 0) throw notDownloaded()
       if (
         !(await caTrusted()) &&
         (await run('certutil', ['-user', '-addstore', 'Root', caFile])).code !== 0
@@ -155,6 +197,8 @@ export function createWordIntegration({
     async sync(): Promise<void> {
       const values = await listed()
       if (!values.some(({ path }) => ours(path))) return
+      await knownBuild()
+      await choose()
       const wanted = targets()
       if (wanted.length === 0) {
         for (const { name, path } of values) if (ours(path) && !existsSync(path)) await remove(name)
@@ -165,7 +209,7 @@ export function createWordIntegration({
 
     async disconnect(): Promise<void> {
       const values = await listed()
-      for (const file of known()) await remove(addinId(file))
+      for (const file of known(served())) await remove(addinId(file))
       // A stale entry names a file that is gone, so its id cannot be read back: remove it by its listed name.
       for (const { name, path } of values) if (ours(path)) await remove(name)
       // `reg delete` also fails when the value is already gone, so check the outcome instead.

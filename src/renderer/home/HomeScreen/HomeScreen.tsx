@@ -7,8 +7,8 @@ import {
   useProviderState,
   useServerStatus,
   useWordStatus,
-  WORD_MODULE_ID,
   wordModule,
+  wordModuleId,
   wordReady,
   type Screen
 } from '../../hub-state'
@@ -39,7 +39,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
     setInstalling(true)
     setInstallError(undefined)
     window.hub.library
-      .install(WORD_MODULE_ID)
+      .install(wordModuleId(word))
       .then(refresh, (reason: unknown) => setInstallError(errorMessage(reason)))
       .finally(() => setInstalling(false))
   }
@@ -72,7 +72,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
           <WordCard
             word={word}
             server={server}
-            module={wordModule(library)}
+            module={wordModule(library, wordModuleId(word))}
             catalogKnown={Boolean(library?.catalog)}
             installing={installing}
             installError={installError}

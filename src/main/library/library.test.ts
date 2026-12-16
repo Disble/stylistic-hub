@@ -304,6 +304,55 @@ describe('createLibrary', () => {
     expect(listed.components.map((c) => c.id)).toEqual(['server', HUB_ID, 'addin'])
   })
 
+  it('tells what the modules of the last verified catalog declare, for choosing the Word module', () => {
+    const library = createLibrary({ engine: fakeEngine(state()), check: vi.fn(), hubVersion: '1.0.0' })
+    expect(library.wordModules()).toEqual([])
+
+    library.observe({
+      catalog: 'ok',
+      installs: [],
+      verified: verified([
+        entry('word-old', '1.0.0', {
+          kind: 'office-addin',
+          provides: { role: 'word-corrector' },
+          requires: { word: { before: '16.0.16731.20234' } }
+        }),
+        entry('plain', '1.0.0', { kind: 'office-addin' })
+      ])
+    } as unknown as CheckReport)
+
+    expect(library.wordModules()).toEqual([
+      {
+        id: 'word-old',
+        kind: 'office-addin',
+        provides: { role: 'word-corrector' },
+        requires: { word: { before: '16.0.16731.20234' } }
+      },
+      { id: 'plain', kind: 'office-addin' }
+    ])
+  })
+
+  it('tells which Word a module of the catalog works with, when the module declares it', async () => {
+    const library = createLibrary({ engine: fakeEngine(state()), check: vi.fn(), hubVersion: '1.0.0' })
+    library.observe({
+      catalog: 'ok',
+      installs: [],
+      verified: verified([
+        entry('word-old', '1.0.0', {
+          kind: 'office-addin',
+          provides: { role: 'word-corrector' },
+          requires: { word: { before: '16.0.16731.20234' } }
+        }),
+        entry('plain', '1.0.0', { kind: 'office-addin' })
+      ])
+    } as unknown as CheckReport)
+
+    const { components } = await library.list()
+
+    expect(components.find((c) => c.id === 'word-old')?.worksWith).toBe('Word before version 2308')
+    expect(components.find((c) => c.id === 'plain')).not.toHaveProperty('worksWith')
+  })
+
   it('requests a module and then runs a catalog check, which installs it', async () => {
     const engine = fakeEngine(state())
     const check = vi.fn()

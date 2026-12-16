@@ -4,7 +4,6 @@ import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
 import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
-import { WORD_MODULE_ID } from '../../shared/bridge'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
@@ -188,13 +187,16 @@ if (!app.requestSingleInstanceLock()) {
       caFile: paths.caCert,
       manifestFile: LEGACY_ADDIN_MANIFEST,
       moduleManifests: () => moduleSwitch.manifests(),
+      manifestOf: (id) => moduleSwitch.manifestOf(id),
+      // The installed components first: a module in both sources counts as its installed version.
+      wordModules: async () => [...(await moduleSwitch.declarations()), ...library.wordModules()],
       componentsRoot: join(userData, 'components')
     })
     const wordSession = createWordSession({
       script: join(WORD_DIR, 'word-session.ps1'),
-      // The trigger written for the registered module version; the bundled one until a module is switched in.
+      // The trigger written for the registered version of the module this Word gets; the bundled one until it is switched in.
       document: () => {
-        const trigger = wordTriggerOf(join(userData, 'components'), WORD_MODULE_ID)
+        const trigger = wordTriggerOf(join(userData, 'components'), word.moduleId())
         return existsSync(trigger) ? trigger : join(WORD_DIR, 'Stylistic.docx')
       },
       parentPid: process.pid,
@@ -224,7 +226,7 @@ if (!app.requestSingleInstanceLock()) {
     const moduleSwitch = createModuleSwitch({
       engine: updates.engine,
       componentsRoot: join(userData, 'components'),
-      wordTrigger: { id: WORD_MODULE_ID, template: join(WORD_DIR, 'Stylistic.docx') },
+      wordTrigger: { template: join(WORD_DIR, 'Stylistic.docx') },
       // `--module <id>=<dir>` serves a development build of a module (unpackaged hub only).
       devModules: moduleDirFlags(process.argv, app.isPackaged),
       // A restart for a new module set waits for the server's running health check, which it would cut short.

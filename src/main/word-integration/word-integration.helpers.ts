@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { WORD_MODULE_ID } from '../../shared/bridge'
+import { MIN_WORD, WORD_CORRECTOR_ROLE, WORD_MODULE_KIND } from './word-integration.constants'
+import type { WordCandidate } from './word-integration.types'
 
 /** The sha256 of a manifest's content. */
 export function hashOf(file: string): string {
@@ -28,4 +31,73 @@ export function olderThan(version: string, minimum: string): boolean {
     if (have[index] !== wanted) return Number(have[index]) < wanted
   }
   return false
+}
+
+/** Whether `value` is a Word build such as `16.0.4266.1001`. */
+const isBuild = (value: unknown): value is string => typeof value === 'string' && /^\d+(\.\d+)+$/.test(value)
+
+/** Whether `candidate` is a module that corrects style in Word: an office-addin whose role is `word-corrector`. */
+export function isWordModule({ kind, provides }: WordCandidate): boolean {
+  return kind === WORD_MODULE_KIND && (provides?.['role'] ?? WORD_CORRECTOR_ROLE) === WORD_CORRECTOR_ROLE
+}
+
+/** The Word range a module declares: `from` is the first build it supports, `before` the first it no longer does. */
+interface WordRange {
+  from?: unknown
+  before?: unknown
+}
+
+/**
+ * The Word range `candidate` declares in `requires.word`. A module that declares neither a role nor a range
+ * supports every build from `MIN_WORD` (all versions published before declarations existed); one that declares
+ * a role without a range supports every build.
+ */
+function declaredRange({ provides, requires }: WordCandidate): WordRange {
+  const declared = requires?.['word']
+  if (typeof declared === 'object' && declared !== null) return declared
+  return provides?.['role'] === undefined && declared === undefined ? { from: MIN_WORD.build } : {}
+}
+
+/**
+ * Whether `build` is inside `range`. A build that cannot be read counts as a current Word, so it fits a range
+ * with no `before`. A bound that is not a build makes the range fit nothing.
+ */
+function holds({ from, before }: WordRange, build: string | undefined): boolean {
+  const bounds = [from, before].filter((bound) => bound !== undefined)
+  if (!bounds.every(isBuild)) return false
+  if (!build) return before === undefined
+  const supported = from === undefined || !olderThan(build, String(from))
+  return supported && (before === undefined || olderThan(build, String(before)))
+}
+
+/** How the hub names `build`: the name of the oldest Word the first add-in supports, else the build itself. */
+const nameOfBuild = (build: unknown) => (build === MIN_WORD.build ? MIN_WORD.name : `build ${String(build)}`)
+
+/**
+ * Which Word the module `candidate` works with, in words for a screen ("Word before version 2308"); undefined
+ * for a module that is not a Word module or declares no usable Word range, whose screens keep their own text.
+ */
+export function worksWith(candidate: WordCandidate): string | undefined {
+  const declared = candidate.requires?.['word']
+  if (!isWordModule(candidate) || typeof declared !== 'object' || declared === null) return undefined
+  const { from, before }: WordRange = declared
+  if (![from, before].filter((bound) => bound !== undefined).every(isBuild)) return undefined
+  if (from === undefined) return before === undefined ? undefined : `Word before ${nameOfBuild(before)}`
+  const first = `Word ${nameOfBuild(from)}`
+  return before === undefined ? `${first} or later` : `${first} up to ${nameOfBuild(before)}`
+}
+
+/**
+ * The module Word gets for its installed `build`: the Word module among `candidates` that supports it, the
+ * hub's own default (`WORD_MODULE_ID`) first, else the first listed. A module listed twice counts as its first
+ * listing, so list the installed components before the catalog. `WORD_MODULE_ID` when none fits or none is known.
+ */
+export function wordModuleFor(build: string | undefined, candidates: readonly WordCandidate[]): string {
+  const seen = new Set<string>()
+  const fitting = candidates.filter((candidate) => {
+    if (seen.has(candidate.id)) return false
+    seen.add(candidate.id)
+    return isWordModule(candidate) && holds(declaredRange(candidate), build)
+  })
+  return (fitting.find(({ id }) => id === WORD_MODULE_ID) ?? fitting[0])?.id ?? WORD_MODULE_ID
 }

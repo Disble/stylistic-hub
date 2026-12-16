@@ -28,6 +28,24 @@ describe('DetailsAside', () => {
     expect(screen.getByText('1.2.3.4')).toBeTruthy()
   })
 
+  it('says which Word the add-in works with: the status when it tells, else version 2308 or later', () => {
+    const { rerender } = render(
+      <DetailsAside status={REGISTERED} address="a" busy={undefined} onAction={vi.fn()} />
+    )
+    expect(screen.getByText('Word version 2308 or later')).toBeTruthy()
+
+    rerender(
+      <DetailsAside
+        status={{ ...REGISTERED, worksWith: 'Word before version 2308' }}
+        address="a"
+        busy={undefined}
+        onAction={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Word before version 2308')).toBeTruthy()
+    expect(screen.queryByText('Word version 2308 or later')).toBeNull()
+  })
+
   it('repairs or removes once added', () => {
     const onAction = vi.fn()
     render(<DetailsAside status={REGISTERED} address="a" busy={undefined} onAction={onAction} />)

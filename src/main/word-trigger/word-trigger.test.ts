@@ -46,6 +46,33 @@ describe('writeWordTrigger', () => {
     expect(existsSync(`${output}.tmp`)).toBe(false)
   })
 
+  it('refers the trigger to the manifest add-in id too, so a module with its own id loads from it', () => {
+    const output = join(dir, 'Stylistic.docx')
+
+    writeWordTrigger(
+      template('<we:reference id="5d0c6b1e" version="1.0.0.0" store="developer" />'),
+      MANIFEST,
+      output
+    )
+
+    expect(new AdmZip(output).readAsText(PART)).toBe(
+      '<we:reference id="module-id" version="1.2.0.0" store="developer" />'
+    )
+  })
+
+  it('names the missing manifest id and writes nothing', () => {
+    const output = join(dir, 'Stylistic.docx')
+
+    expect(() =>
+      writeWordTrigger(
+        template('<we:reference id="x" version="1.0.0.0" />'),
+        '<OfficeApp><Version>1.0.0.0</Version></OfficeApp>',
+        output
+      )
+    ).toThrow('its manifest has no <Id>')
+    expect(existsSync(output)).toBe(false)
+  })
+
   it('leaves the previous trigger and no staged file when it cannot write the next one', () => {
     const output = join(dir, 'Stylistic.docx')
     const good = template('<we:reference id="module-id" version="1.0.0.0" store="developer" />')

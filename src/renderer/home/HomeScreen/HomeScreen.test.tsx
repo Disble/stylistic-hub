@@ -32,6 +32,11 @@ function wordModule(extra: Partial<LibraryComponent> = {}): LibraryComponent {
   }
 }
 
+/** The module for a Word older than the add-in supports. */
+const LEGACY_ID = 'stylistic-word-addin-legacy'
+/** Word with nothing downloaded. */
+const NO_WORD = { available: false, caTrusted: false, addinRegistered: false }
+
 /** A library whose catalog check succeeded and lists the Word module. */
 function libraryWith(module: LibraryComponent) {
   return { firstRun: false, catalog: true, components: [module] }
@@ -171,6 +176,37 @@ describe('HomeScreen', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Install Stylistic for Word' }))
 
     await waitFor(() => expect(install).toHaveBeenCalledWith(WORD_MODULE_ID))
+  })
+
+  it('installs the module the Word status names, not the normal one', async () => {
+    const install = vi.fn(async () => undefined)
+    window.hub = fakeHub({
+      word: { status: async () => ({ ...NO_WORD, moduleId: LEGACY_ID }) },
+      library: { list: async () => libraryWith(wordModule({ id: LEGACY_ID })), install }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Install Stylistic for Word' }))
+
+    await waitFor(() => expect(install).toHaveBeenCalledWith(LEGACY_ID))
+  })
+
+  it('says on the Word card which Word the add-in works with', async () => {
+    window.hub = fakeHub({
+      word: {
+        status: async () => ({ ...NO_WORD, moduleId: LEGACY_ID, worksWith: 'Word before version 2308' })
+      }
+    })
+    const { unmount } = render(<HomeScreen onOpen={() => undefined} />)
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    await waitFor(() => expect(card.textContent).toContain('Word before version 2308, on Windows'))
+    unmount()
+
+    window.hub = fakeHub({})
+    render(<HomeScreen onOpen={() => undefined} />)
+    const plain = await screen.findByRole('article', { name: 'Word add-in' })
+    expect(plain.textContent).toContain('Word version 2308 or later, on Windows')
   })
 
   it('shows the pending download once the Word module is requested', async () => {

@@ -44,7 +44,11 @@ export function catalogEntry({
     artifactUrl: new URL(artifact, release).href,
     componentUrl: new URL('component.json', release).href,
     rolloutPercent: 100,
-    blocked: []
+    blocked: [],
+    // A role is what the hub needs before anything is installed (which Word module to offer).
+    ...(component.provides['role'] === undefined
+      ? {}
+      : { provides: component.provides, requires: component.requires })
   }
 }
 

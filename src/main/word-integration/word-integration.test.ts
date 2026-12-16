@@ -2,11 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import 'reflect-metadata'
-import { createHash, webcrypto, X509Certificate } from 'node:crypto'
-import * as x509 from '@peculiar/x509'
+import { createHash, X509Certificate } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WORD_MODULE_ID } from '../../shared/bridge'
 import { createWordIntegration, execute } from './word-integration'
+import { DEVELOPER_KEY } from './word-integration.constants'
+import { writeCa } from './word-integration.fixtures'
 import type { RunCommand } from './word-integration.types'
 
 /** The Word module id the signed catalog actually offers: the request id cannot hide behind a literal. */
@@ -22,7 +23,7 @@ function catalogWordId(): string {
 /** The add-in's manifest id. */
 const addinId = 'b821964a-4f1e-4939-83c8-0ddba48f3dff'
 /** Office's sideload list for the current user. */
-const developerKey = 'HKCU\\SOFTWARE\\Microsoft\\Office\\16.0\\Wef\\Developer'
+const developerKey = DEVELOPER_KEY
 
 /** Folder with the CA and the built add-in. */
 let dir: string
@@ -35,23 +36,9 @@ let thumbprint: string
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'hub-word-'))
-  const keys = (await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
-    'sign',
-    'verify'
-  ])) as webcrypto.CryptoKeyPair
-  const caCert = (
-    await x509.X509CertificateGenerator.createSelfSigned({
-      serialNumber: '01',
-      name: 'CN=Test CA',
-      notBefore: new Date('2026-10-01T00:00:00Z'),
-      notAfter: new Date('2036-10-01T00:00:00Z'),
-      keys,
-      signingAlgorithm: { name: 'ECDSA', hash: 'SHA-256' }
-    })
-  ).toString('pem')
-  caFile = join(dir, 'ca.pem')
-  writeFileSync(caFile, caCert)
-  thumbprint = new X509Certificate(caCert).fingerprint.replaceAll(':', '')
+  const ca = await writeCa(dir)
+  caFile = ca.file
+  thumbprint = new X509Certificate(ca.pem).fingerprint.replaceAll(':', '')
   manifestFile = join(dir, 'manifest.xml')
   writeFileSync(manifestFile, `<OfficeApp><Id>${addinId}</Id><Version>1.0.0.0</Version></OfficeApp>`)
 })
@@ -67,8 +54,6 @@ function commands(answers: Record<string, { code: number; stdout?: string }>) {
     return { code: answer.code, stdout: answer.stdout ?? '' }
   })
 }
-
-x509.cryptoProvider.set(webcrypto as unknown as Parameters<typeof x509.cryptoProvider.set>[0])
 
 describe('createWordIntegration', () => {
   it('reports a trusted CA and a registered add-in', async () => {
@@ -135,7 +120,8 @@ describe('createWordIntegration', () => {
     await expect(word.connect()).rejects.toThrow(
       `not downloaded yet. Install "${WORD_MODULE_ID}" from the Library`
     )
-    expect(run).not.toHaveBeenCalled()
+    // Only the Word build was read, for the status: it tells which module to install.
+    expect(run.mock.calls.map(([command]) => command)).toEqual(['powershell'])
   })
 
   it('says the server has not started yet when a module is served but the CA is missing', async () => {
@@ -494,16 +480,6 @@ describe('createWordIntegration and the installed Word', () => {
     const word = createWordIntegration({ run, caFile, manifestFile, moduleManifests: () => [manifestFile] })
     return { run, word }
   }
-
-  it('refuses a Word older than the add-in supports, names both versions and changes nothing', async () => {
-    const { run, word } = connectWith('16.0.4266.1001\r\n')
-
-    await expect(word.connect()).rejects.toThrow(
-      'This computer has Word build 16.0.4266.1001. Stylistic for Word needs Word version 2308 (build 16.0.16731.20234) or later, so it cannot be added to this Word.'
-    )
-    expect(run).not.toHaveBeenCalledWith('certutil', expect.anything())
-    expect(run).not.toHaveBeenCalledWith('reg', expect.arrayContaining(['add']))
-  })
 
   it('adds Stylistic to a Word at exactly the oldest supported build', async () => {
     const { run, word } = connectWith('16.0.16731.20234\r\n')

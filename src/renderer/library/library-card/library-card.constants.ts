@@ -14,6 +14,9 @@ export const useStyles = makeStyles({
   }
 })
 
+/** What a Word module is, on its card. */
+export const WORD_PANE = 'The Stylistic pane in Word.'
+
 /** Plain names and one-line descriptions; a module the hub does not know keeps its catalog id and no description. */
 export const NAMES: Record<string, { title: string; description: string }> = {
   server: { title: 'Server', description: 'Runs the analysis on this computer.' },
@@ -21,7 +24,7 @@ export const NAMES: Record<string, { title: string; description: string }> = {
     title: 'Stylistic Hub',
     description: 'This app. It installs the other components and keeps them up to date.'
   },
-  [WORD_MODULE_ID]: { title: 'Stylistic for Word', description: 'The Stylistic pane in Word.' }
+  [WORD_MODULE_ID]: { title: 'Stylistic for Word', description: WORD_PANE }
 }
 
 /** The channels a card lists, with their labels. */
