@@ -1,6 +1,6 @@
 # Stylistic Hub changelog
 
-## [1.12.1-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.0...hub-v1.12.1-beta.1) (2026-12-16)
+## [1.12.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.0...hub-v1.12.1) (2026-12-16)
 
 ### Bug Fixes
 
