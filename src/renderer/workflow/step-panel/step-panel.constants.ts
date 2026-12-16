@@ -25,6 +25,8 @@ export const useStyles = makeStyles({
     fontSize: '13px',
     lineHeight: '18px'
   },
+  // flexShrink 0: Fluent gives the bar a minimum height of one line, so the column would cut it when its text wraps.
+  unavailable: { flexShrink: 0 },
   intro: { display: 'flex', flexDirection: 'column', gap: '4px' },
   title: {
     margin: 0,
