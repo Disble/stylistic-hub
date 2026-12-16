@@ -98,7 +98,7 @@ describe('buildDiagnostics', () => {
   })
 
   it('records why Word status or the components state could not be read, instead of failing', async () => {
-    writeFileSync(join(sources.componentsRoot, 'state.json'), '{ not json')
+    writeFileSync(join(sources.componentsRoot, 'state.json'), JSON.stringify({ serial: 'nine' }))
     sources.wordStatus = async () => {
       throw new Error('certutil failed')
     }

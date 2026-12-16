@@ -4,8 +4,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import type { WordStatus } from '../../shared/bridge'
 import { WORD_MODULE_ID } from '../../shared/bridge'
-import { DEVELOPER_KEY } from './word-integration.constants'
-import { changedSinceRegistered, hashFileOf, hashOf } from './word-integration.helpers'
+import { DEVELOPER_KEY, MIN_WORD, WORD_VERSION_SCRIPT } from './word-integration.constants'
+import { changedSinceRegistered, hashFileOf, hashOf, olderThan } from './word-integration.helpers'
 import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
 /** Runs a command with `execFile`, so no shell parses the paths. */
@@ -58,6 +58,16 @@ export function createWordIntegration({
   const addinRegistered = async () => {
     for (const file of known()) if (await registered(file)) return true
     return false
+  }
+  /** The build of the installed Word; undefined when it cannot be read, which never blocks adding the add-in. */
+  const wordBuild = async () => {
+    const { code, stdout } = await run('powershell', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      WORD_VERSION_SCRIPT
+    ])
+    return code === 0 ? /^\d+(\.\d+){3}/.exec(stdout.trim())?.[0] : undefined
   }
   const remove = (name: string) => run('reg', ['delete', DEVELOPER_KEY, '/v', name, '/f'])
   /** The values of Office's sideload list. */
@@ -121,6 +131,11 @@ export function createWordIntegration({
         )
       if (!existsSync(caFile))
         throw new Error('The local server has not started yet, so there is no certificate for Word to trust')
+      const build = await wordBuild()
+      if (build && olderThan(build, MIN_WORD.build))
+        throw new Error(
+          `This computer has Word build ${build}. Stylistic for Word needs Word ${MIN_WORD.name} (build ${MIN_WORD.build}) or later, so it cannot be added to this Word.`
+        )
       if (
         !(await caTrusted()) &&
         (await run('certutil', ['-user', '-addstore', 'Root', caFile])).code !== 0

@@ -7,12 +7,24 @@ import { addHistory, readState, updateState } from './state'
 
 /** When set, the next rename fails, as a full disk or a lock would. */
 const failRename = vi.hoisted(() => ({ next: false }))
+/** What the state writer did to the disk, in order. */
+const disk = vi.hoisted(() => ({ events: [] as string[] }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...actual,
+    open: async (...args: Parameters<typeof actual.open>) => {
+      const handle = await actual.open(...args)
+      const sync = handle.sync.bind(handle)
+      handle.sync = async () => {
+        disk.events.push('sync')
+        return sync()
+      }
+      return handle
+    },
     rename: async (...args: Parameters<typeof actual.rename>) => {
+      disk.events.push('rename')
       if (failRename.next) {
         failRename.next = false
         throw new Error('EBUSY: rename failed')
@@ -26,6 +38,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 let root: string
 
 beforeEach(async () => {
+  disk.events = []
   root = join(await mkdtemp(join(tmpdir(), 'stylistic-state-')), 'components')
 })
 
@@ -121,5 +134,27 @@ describe('state.json', () => {
       state.serial = 9
     })
     expect((await readState(root)).serial).toBe(9)
+  })
+
+  it('starts over, as a hub that never checked, when a power cut left the state file filled with zeros', async () => {
+    await mkdir(root, { recursive: true })
+    await writeFile(join(root, 'state.json'), Buffer.alloc(771))
+
+    expect(await readState(root)).toEqual({ serial: 0, keysVersion: 0, components: {}, history: [] })
+    expect((await updateState(root, (state) => void (state.serial = 3))).serial).toBe(3)
+    expect((await readState(root)).serial).toBe(3)
+  })
+
+  it('still refuses a state file that is JSON of another shape, which a newer hub may have written', async () => {
+    await mkdir(root, { recursive: true })
+    await writeFile(join(root, 'state.json'), JSON.stringify({ serial: 'nine' }))
+
+    await expect(readState(root)).rejects.toThrow()
+  })
+
+  it('flushes the new state to the disk before it replaces the previous file', async () => {
+    await updateState(root, (state) => void (state.serial = 1))
+
+    expect(disk.events).toEqual(['sync', 'rename'])
   })
 })
