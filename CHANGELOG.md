@@ -1,5 +1,13 @@
 # Stylistic Hub changelog
 
+## [1.12.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.0...hub-v1.12.1) (2026-12-16)
+
+### Bug Fixes
+
+* **hub:** close the trigger document when the first close does not take ([3fb36db](https://github.com/Disble/stylistic-hub/commit/3fb36dba093366535a4439be2a051b9add4f5cd1))
+* **hub:** recover from an update state file emptied by a power cut ([11128bd](https://github.com/Disble/stylistic-hub/commit/11128bd09049a378f3d720dc0e6cf1faa77a8399))
+* **hub:** refuse to add the add-in to a Word older than version 2308 ([873083d](https://github.com/Disble/stylistic-hub/commit/873083d7faee69a88f1685855b5a72fb168f36f7))
+
 ## [1.12.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.11.0...hub-v1.12.0) (2026-12-15)
 
 ### Features
