@@ -46,3 +46,8 @@ opening a specific screen from the notification.
   every check (engine.helpers.ts:41-53); only the hub's self-update waits, as `ready` (bridge.types.ts:96-99).
   The tray is created in app.ts:358-362 and its menu already offers "Restart and update to <v>" when ready
   (app.ts:147-157). No `Notification` and no `setAppUserModelId` exist today.
+- L3 (2026-12-16, evidence) VM (Windows 10), a test build that calls itself 1.12.0 so the stable catalog offers
+  1.12.1: once the update was ready the Library item showed the dot, the tray showed the icon with the dot,
+  and Windows showed the toast "Stylistic Hub 1.12.1 is ready / Restart the hub to install it.", also listed
+  in the notification centre under "Stylistic Hub". The toast shows again on each start of the hub while the
+  update still waits (one per version per run, as specified). Not run: clicking the toast.
