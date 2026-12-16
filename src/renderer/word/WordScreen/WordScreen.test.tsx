@@ -136,6 +136,20 @@ describe('WordScreen', () => {
     await waitFor(() => expect(install).toHaveBeenCalledWith(WORD_MODULE_ID))
   })
 
+  it('installs the module the Word status names, not the normal one', async () => {
+    const install = vi.fn(async () => undefined)
+    const legacy = 'stylistic-word-addin-legacy'
+    renderWith(
+      { ...DOWNLOADING, moduleId: legacy },
+      {},
+      { ...libraryWith([wordModule({ id: legacy })]), install }
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Install Stylistic for Word' }))
+
+    await waitFor(() => expect(install).toHaveBeenCalledWith(legacy))
+  })
+
   it('says the download is requested and checks the catalog on demand', async () => {
     const check = vi.fn(async () => undefined)
     renderWith(DOWNLOADING, {}, { ...libraryWith([wordModule({ requested: true })]), check })

@@ -41,6 +41,11 @@ export interface WordStatus {
   addinRegistered: boolean
   /** The add-in's version, from its manifest, once it is bundled. */
   version?: string
+  /**
+   * The module this Word needs when it is not `WORD_MODULE_ID`: the one built for a Word older than the add-in
+   * supports. Absent means `WORD_MODULE_ID`.
+   */
+  moduleId?: string
 }
 
 /** The local server process as the Server screen shows it. */

@@ -7,6 +7,8 @@ import * as x509 from '@peculiar/x509'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WORD_MODULE_ID } from '../../shared/bridge'
 import { createWordIntegration, execute } from './word-integration'
+import { MIN_WORD, WORD_LEGACY_MODULE_ID } from './word-integration.constants'
+import { wordModuleIdFor } from './word-integration.helpers'
 import type { RunCommand } from './word-integration.types'
 
 /** The Word module id the signed catalog actually offers: the request id cannot hide behind a literal. */
@@ -135,7 +137,8 @@ describe('createWordIntegration', () => {
     await expect(word.connect()).rejects.toThrow(
       `not downloaded yet. Install "${WORD_MODULE_ID}" from the Library`
     )
-    expect(run).not.toHaveBeenCalled()
+    // Only the Word build was read, for the status: it tells which module to install.
+    expect(run.mock.calls.map(([command]) => command)).toEqual(['powershell'])
   })
 
   it('says the server has not started yet when a module is served but the CA is missing', async () => {
@@ -495,16 +498,6 @@ describe('createWordIntegration and the installed Word', () => {
     return { run, word }
   }
 
-  it('refuses a Word older than the add-in supports, names both versions and changes nothing', async () => {
-    const { run, word } = connectWith('16.0.4266.1001\r\n')
-
-    await expect(word.connect()).rejects.toThrow(
-      'This computer has Word build 16.0.4266.1001. Stylistic for Word needs Word version 2308 (build 16.0.16731.20234) or later, so it cannot be added to this Word.'
-    )
-    expect(run).not.toHaveBeenCalledWith('certutil', expect.anything())
-    expect(run).not.toHaveBeenCalledWith('reg', expect.arrayContaining(['add']))
-  })
-
   it('adds Stylistic to a Word at exactly the oldest supported build', async () => {
     const { run, word } = connectWith('16.0.16731.20234\r\n')
 
@@ -519,5 +512,126 @@ describe('createWordIntegration and the installed Word', () => {
     await word.connect()
 
     expect(run).toHaveBeenCalledWith('reg', expect.arrayContaining(['add', manifestFile]))
+  })
+})
+
+describe('the module Word gets by its build', () => {
+  /** A Word 2016 build and a current one. */
+  const OLD = '16.0.9126.2116'
+  const CURRENT = '16.0.17928.20114'
+  /** Both modules carry the same Office `<Id>`, so Word can list only one of them. */
+  const sharedId = '5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e'
+  let components: string
+
+  /** The stable manifest of `id`, written when `installed`. */
+  const manifestOf = (id: string) => join(components, id, 'manifest.xml')
+  const install = (id: string) => {
+    mkdirSync(join(components, id), { recursive: true })
+    writeFileSync(manifestOf(id), `<OfficeApp><Id>${sharedId}</Id><Version>1.0.0.0</Version></OfficeApp>`)
+  }
+
+  beforeEach(() => {
+    components = join(dir, 'components')
+  })
+
+  /** A Word whose registry keeps its values, and whose installed build is `build` (unreadable when undefined). */
+  const wordWith = (build: string | undefined, installed: string[], registry = new Map<string, string>()) => {
+    for (const id of installed) install(id)
+    const run = vi.fn<RunCommand>(async (command, args) => {
+      if (command === 'powershell')
+        return build ? { code: 0, stdout: `${build}\r\n` } : { code: 1, stdout: '' }
+      if (command !== 'reg') return { code: 0, stdout: '' }
+      if (args[0] === 'add') registry.set(String(args[3]), String(args[7]))
+      if (args[0] === 'delete') registry.delete(String(args[3]))
+      if (args[0] !== 'query') return { code: 0, stdout: '' }
+      const only = args[2] === '/v' ? String(args[3]) : undefined
+      const rows = [...registry].filter(([name]) => only === undefined || name === only)
+      if (only !== undefined && rows.length === 0) return { code: 1, stdout: '' }
+      return {
+        code: 0,
+        stdout: [developerKey, ...rows.map(([name, path]) => `    ${name}    REG_SZ    ${path}`), ''].join(
+          '\r\n'
+        )
+      }
+    })
+    const word = createWordIntegration({
+      run,
+      caFile,
+      manifestFile: join(dir, 'missing.xml'),
+      moduleManifests: () => installed.map(manifestOf),
+      manifestOf,
+      componentsRoot: components
+    })
+    return { run, word, registry }
+  }
+
+  it('chooses the legacy module for a Word older than the oldest supported build', async () => {
+    const { word } = wordWith(OLD, [WORD_MODULE_ID, WORD_LEGACY_MODULE_ID])
+
+    expect(wordModuleIdFor(OLD)).toBe(WORD_LEGACY_MODULE_ID)
+    expect((await word.status()).moduleId).toBe(WORD_LEGACY_MODULE_ID)
+    expect(word.moduleId()).toBe(WORD_LEGACY_MODULE_ID)
+  })
+
+  it('chooses the normal module for a current Word and for a build that cannot be read', async () => {
+    expect(wordModuleIdFor(MIN_WORD.build)).toBe(WORD_MODULE_ID)
+    expect(wordModuleIdFor(CURRENT)).toBe(WORD_MODULE_ID)
+    expect(wordModuleIdFor(undefined)).toBe(WORD_MODULE_ID)
+    for (const build of [CURRENT, undefined]) {
+      const { word } = wordWith(build, [WORD_MODULE_ID, WORD_LEGACY_MODULE_ID])
+      expect((await word.status()).moduleId).toBeUndefined()
+      expect(word.moduleId()).toBe(WORD_MODULE_ID)
+    }
+  })
+
+  it('reads the Word build once for the status, however often the status is read', async () => {
+    const { run, word } = wordWith(OLD, [WORD_LEGACY_MODULE_ID])
+
+    await word.status()
+    await word.status()
+
+    expect(run.mock.calls.filter(([command]) => command === 'powershell')).toHaveLength(1)
+  })
+
+  it('connects an old Word with the legacy manifest only and drops the other module’s registration', async () => {
+    const registry = new Map([[sharedId, manifestOf(WORD_MODULE_ID)]])
+    const { word } = wordWith(OLD, [WORD_MODULE_ID, WORD_LEGACY_MODULE_ID], registry)
+
+    await word.connect()
+
+    expect([...registry]).toEqual([[sharedId, manifestOf(WORD_LEGACY_MODULE_ID)]])
+  })
+
+  it('refuses an old Word until the legacy module is downloaded, even with the normal one installed', async () => {
+    const { run, word } = wordWith(OLD, [WORD_MODULE_ID])
+
+    await expect(word.connect()).rejects.toThrow(
+      `Stylistic for Word is not downloaded yet. Install "${WORD_LEGACY_MODULE_ID}" from the Library screen, then add it to Word here.`
+    )
+    expect(run).not.toHaveBeenCalledWith('reg', expect.arrayContaining(['add']))
+    expect(await word.status()).toEqual({
+      available: false,
+      caTrusted: false,
+      addinRegistered: false,
+      moduleId: WORD_LEGACY_MODULE_ID
+    })
+  })
+
+  it('keeps a current Word on the normal module, ignoring a legacy one that is also installed', async () => {
+    const registry = new Map([[sharedId, manifestOf(WORD_LEGACY_MODULE_ID)]])
+    const { word } = wordWith(CURRENT, [WORD_MODULE_ID, WORD_LEGACY_MODULE_ID], registry)
+
+    await word.connect()
+
+    expect([...registry]).toEqual([[sharedId, manifestOf(WORD_MODULE_ID)]])
+  })
+
+  it('keeps the other module out of Word when a module changes later', async () => {
+    const registry = new Map([[sharedId, manifestOf(WORD_MODULE_ID)]])
+    const { word } = wordWith(OLD, [WORD_MODULE_ID, WORD_LEGACY_MODULE_ID], registry)
+
+    await word.sync()
+
+    expect([...registry]).toEqual([[sharedId, manifestOf(WORD_LEGACY_MODULE_ID)]])
   })
 })

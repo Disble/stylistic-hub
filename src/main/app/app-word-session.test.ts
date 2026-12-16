@@ -1,4 +1,5 @@
 // Exercise the Electron startup boundary without launching Word, processes, or real registry commands.
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Isolated desktop ports with an explicitly delayed installed-module resolution. */
@@ -9,8 +10,12 @@ const hub = vi.hoisted(() => {
     status: vi.fn(async () => ({ available: modulesReady, addinRegistered: modulesReady })),
     sync: vi.fn<() => Promise<void>>(async () => undefined),
     connect: vi.fn(async () => undefined),
-    disconnect: vi.fn(async () => undefined)
+    disconnect: vi.fn(async () => undefined),
+    moduleId: vi.fn(() => 'stylistic-word-addin')
   }
+  /** The options the Word session was created with, and the trigger documents that exist on disk. */
+  const sessionOptions: { document?: () => string } = {}
+  const triggers = new Set<string>()
   const session = { start: vi.fn(), stop: vi.fn() }
   const backend = { stop: vi.fn() }
   const createBackend = vi.fn(() => backend)
@@ -21,6 +26,8 @@ const hub = vi.hoisted(() => {
   const login = vi.fn()
   return {
     word,
+    sessionOptions,
+    triggers,
     session,
     backend,
     createBackend,
@@ -32,6 +39,8 @@ const hub = vi.hoisted(() => {
     release: () => releaseModules(),
     reset() {
       modulesReady = false
+      triggers.clear()
+      word.moduleId.mockReturnValue('stylistic-word-addin')
       const ready = new Promise<void>((resolve) => {
         releaseModules = () => {
           modulesReady = true
@@ -51,6 +60,13 @@ const hub = vi.hoisted(() => {
   }
 })
 
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    existsSync: (path: string) => hub.triggers.has(String(path)) || actual.existsSync(path)
+  }
+})
 vi.mock('electron', () => ({
   app: {
     isPackaged: true,
@@ -83,9 +99,18 @@ vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token' })
 vi.mock('../backend-host', () => ({ BUILT_IN_ENTRY: 'entry.js', createBackend: hub.createBackend }))
 vi.mock('../server-status', () => ({ createServerStatus: () => ({ setReason: vi.fn() }) }))
 vi.mock('../server-switch', () => ({ createServerSwitch: hub.createServer, serverDirFlag: vi.fn() }))
-vi.mock('../module-switch', () => ({ createModuleSwitch: hub.createModules, moduleDirFlags: () => ({}) }))
+vi.mock('../module-switch', () => ({
+  createModuleSwitch: hub.createModules,
+  moduleDirFlags: () => ({}),
+  wordTriggerOf: (root: string, id: string) => join(root, id, 'Stylistic.docx')
+}))
 vi.mock('../word-integration', () => ({ createWordIntegration: () => hub.word }))
-vi.mock('../word-session', () => ({ createWordSession: () => hub.session }))
+vi.mock('../word-session', () => ({
+  createWordSession: (options: { document: () => string }) => {
+    hub.sessionOptions.document = options.document
+    return hub.session
+  }
+}))
 vi.mock('../pi-provider', () => ({ createPiProvider: async () => ({}) }))
 vi.mock('../local-model', () => ({ createLocalModel: () => ({}) }))
 vi.mock('../ipc-provider', () => ({ registerProviderIpc: vi.fn() }))
@@ -298,5 +323,28 @@ describe('LanguageTool server', () => {
     onMessage({ type: 'languagetool-wanted' })
 
     expect(hub.languageToolHost.want).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the Word trigger document', () => {
+  /** The trigger the module switch writes for module `id`, beside its stable manifest. */
+  const triggerOf = (id: string) => join('isolated-hub', 'components', id, 'Stylistic.docx')
+
+  it.each(['stylistic-word-addin', 'stylistic-word-addin-legacy'])(
+    'is the one of %s when this Word gets that module',
+    async (id) => {
+      hub.word.moduleId.mockReturnValue(id)
+      hub.triggers.add(triggerOf('stylistic-word-addin')).add(triggerOf('stylistic-word-addin-legacy'))
+      await boot()
+
+      expect(hub.sessionOptions.document?.()).toBe(triggerOf(id))
+    }
+  )
+
+  it('is written for the legacy module as well as the normal one', async () => {
+    await boot()
+
+    const options = hub.createModules.mock.calls[0]?.[0] as { wordTrigger: { id: string[] } }
+    expect(options.wordTrigger.id).toEqual(['stylistic-word-addin', 'stylistic-word-addin-legacy'])
   })
 })

@@ -2,8 +2,8 @@ import type { Library } from '../../../shared/bridge'
 import { wordModule } from '../../hub-state'
 
 /** Catalog download facts are separate from Word's connection/setup state. */
-export function downloadState(library: Library | undefined) {
-  const module = wordModule(library)
+export function downloadState(library: Library | undefined, moduleId: string) {
+  const module = wordModule(library, moduleId)
   return {
     downloaded: Boolean(module?.installed),
     requested: Boolean(module?.requested),

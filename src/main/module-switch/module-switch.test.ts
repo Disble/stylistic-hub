@@ -77,7 +77,7 @@ function makeSwitch({
   servesModules?: () => Promise<boolean>
   devModules?: Record<string, string>
   restartAllowed?: () => boolean
-  wordTrigger?: { id: string; template: string }
+  wordTrigger?: { id: string | readonly string[]; template: string }
 } = {}) {
   const backend = { setModules: vi.fn<(value: string | undefined) => void>(), restart: vi.fn() }
   const onChange = vi.fn()
@@ -143,6 +143,17 @@ describe('word trigger', () => {
       '<we:reference id="module-id" version="1.1.0.0" store="developer" storeType="Registry" />'
     )
     expect(new AdmZip(trigger()).readAsText('word/document.xml')).toBe('<w:document/>')
+  })
+
+  it('writes the trigger of whichever Word module is installed when the hub names several', async () => {
+    await install('1.1.0')
+    const { moduleSwitch } = makeSwitch({
+      wordTrigger: { id: ['another-word-module', ID], template: makeTriggerTemplate() }
+    })
+
+    await moduleSwitch.start()
+
+    expect(triggerReference()).toContain('version="1.1.0.0"')
   })
 
   it('follows the module to its next version, and survives the install that brings it', async () => {

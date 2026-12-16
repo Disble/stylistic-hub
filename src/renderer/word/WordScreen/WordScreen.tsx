@@ -1,4 +1,4 @@
-import { useServerStatus } from '../../hub-state'
+import { useServerStatus, wordModuleId } from '../../hub-state'
 import { Page } from '../../ui/layout'
 import { DownloadSection } from '../download-section'
 import { SetupProgress } from '../setup-progress'
@@ -14,9 +14,10 @@ import { downloadState } from './word-screen.helpers'
 export function WordScreen() {
   const styles = useStyles()
   const { status, busy, error, run } = useWordConnection()
-  const { library, download, downloadError, install, checkNow } = useWordDownload()
+  const moduleId = wordModuleId(status)
+  const { library, download, downloadError, install, checkNow } = useWordDownload(moduleId)
   const address = useServerStatus()?.address ?? 'https://localhost:41730'
-  const { downloaded, requested, offer } = downloadState(library)
+  const { downloaded, requested, offer } = downloadState(library, moduleId)
 
   const steps = status?.available ? wordSteps(status, address, styles.mono) : []
   const current = steps.findIndex((step) => !step.done)

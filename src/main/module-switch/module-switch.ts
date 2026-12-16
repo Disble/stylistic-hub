@@ -61,10 +61,11 @@ export function createModuleSwitch({
   /** False while the server switch rolls back: it starts the backend itself, with the modules set here. */
   restartAllowed: () => boolean
   /**
-   * The module Word loads through the trigger document, and the bundled trigger it is written from: each switch
-   * of that module rewrites `wordTriggerOf(componentsRoot, id)` to refer to the version now registered.
+   * The module(s) Word loads through the trigger document, and the bundled trigger it is written from: each
+   * switch of such a module rewrites `wordTriggerOf(componentsRoot, id)` to refer to the version now registered.
+   * Several ids are the Word modules the hub offers; Word loads the one its build gets.
    */
-  wordTrigger?: { id: string; template: string }
+  wordTrigger?: { id: string | readonly string[]; template: string }
   /** Waits for module `id`'s manifest and task pane at `/m/<id>/`: true when both answered 200 in time. */
   healthy: (id: string) => Promise<boolean>
   /** Waits for the server's own health check; a module gets no verdict while the server is down. */
@@ -177,7 +178,8 @@ export function createModuleSwitch({
         log(`module ${id} ${version}: cannot write its stable manifest: ${String(error)}`)
         return undefined
       })
-    if (wordTrigger?.id === id) writeTrigger(id, version, manifest, wordTrigger.template)
+    if (wordTrigger && [wordTrigger.id].flat().includes(id))
+      writeTrigger(id, version, manifest, wordTrigger.template)
     return {
       check: check(id, version, run).catch((error: unknown) =>
         log(`module ${id} ${version}: ${String(error)}`)
@@ -240,6 +242,8 @@ export function createModuleSwitch({
       if (started) await apply(true)
     },
     /** The stable manifests of the installed modules served now, for Word's registration (S4). */
-    manifests: (): string[] => [...versions.keys()].map((id) => stableManifest(componentsRoot, id))
+    manifests: (): string[] => [...versions.keys()].map((id) => stableManifest(componentsRoot, id)),
+    /** The stable manifest of module `id`. */
+    manifestOf: (id: string): string => stableManifest(componentsRoot, id)
   }
 }

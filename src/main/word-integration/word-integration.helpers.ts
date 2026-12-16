@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { WORD_MODULE_ID } from '../../shared/bridge'
+import { MIN_WORD, WORD_LEGACY_MODULE_ID } from './word-integration.constants'
 
 /** The sha256 of a manifest's content. */
 export function hashOf(file: string): string {
@@ -28,4 +30,12 @@ export function olderThan(version: string, minimum: string): boolean {
     if (have[index] !== wanted) return Number(have[index]) < wanted
   }
   return false
+}
+
+/**
+ * The module Word gets for its installed `build`: the legacy one below `MIN_WORD`, the normal one at or above it
+ * and when the build cannot be read.
+ */
+export function wordModuleIdFor(build: string | undefined): string {
+  return build && olderThan(build, MIN_WORD.build) ? WORD_LEGACY_MODULE_ID : WORD_MODULE_ID
 }
