@@ -43,3 +43,9 @@ beyond what S2 forces, choosing the module by hand.
   `src/renderer/hub-state/hub-state.constants.ts`, `hub-state.ts` (`wordModule()`),
   `src/renderer/word/use-word-download/use-word-download.ts`, `src/renderer/home/HomeScreen/HomeScreen.tsx`,
   `library-card.constants.ts`. `registerTargets` registers every installed office-addin today.
+- L3 (2026-12-16, evidence from the test VM: Word 16.0.9126, Click-to-Run Office 2016) The hub could not read
+  that Word's build: `App Paths\Winword.exe` exists with an empty default value in both registry views, so
+  `WORD_VERSION_SCRIPT` failed, the build counted as unreadable and the hub chose the normal module (and hub
+  1.12.1's refusal never fired on that machine). The script now also tries
+  `Office\16.0\Word\InstallRoot` and the program of Word's COM class; it printed `16.0.9126.2116` in the VM
+  and `16.0.20625.20206` on a current Word.
