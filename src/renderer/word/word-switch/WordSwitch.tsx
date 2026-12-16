@@ -1,4 +1,5 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { useStyles } from './word-switch.constants'
 import type { WordSwitchProps } from './word-switch.types'
 
 /**
@@ -6,11 +7,14 @@ import type { WordSwitchProps } from './word-switch.types'
  * does, shows the one button that switches to it.
  */
 export function WordSwitch({ offered, switching, error, onSwitch }: WordSwitchProps) {
+  const styles = useStyles()
   return (
     <>
-      <MessageBar intent="warning">
-        <MessageBarBody>The add-in installed here does not work with this Word.</MessageBarBody>
-      </MessageBar>
+      <div className={styles.notice}>
+        <MessageBar intent="warning">
+          <MessageBarBody>The add-in installed here does not work with this Word.</MessageBarBody>
+        </MessageBar>
+      </div>
       {offered && (
         <span>
           <Button appearance="primary" disabled={switching} onClick={onSwitch}>
@@ -19,9 +23,11 @@ export function WordSwitch({ offered, switching, error, onSwitch }: WordSwitchPr
         </span>
       )}
       {error && (
-        <MessageBar intent="error" role="alert">
-          <MessageBarBody>{error}</MessageBarBody>
-        </MessageBar>
+        <div className={styles.notice}>
+          <MessageBar intent="error" role="alert">
+            <MessageBarBody>{error}</MessageBarBody>
+          </MessageBar>
+        </div>
       )}
     </>
   )

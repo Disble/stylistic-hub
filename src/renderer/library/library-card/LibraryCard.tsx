@@ -24,6 +24,7 @@ export function LibraryCard({ component, catalog, run }: LibraryCardProps) {
       <Details
         items={[
           { term: 'Installed', value: installedText(component), mono: true },
+          ...(component.buildRange ? [{ term: 'Word build', value: component.buildRange, mono: true }] : []),
           ...CHANNELS.map(({ value, label }) => ({
             term: `${label} channel`,
             value: offerText(value),

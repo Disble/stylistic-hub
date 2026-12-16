@@ -1,6 +1,6 @@
 import { Badge, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { DocumentText24Regular } from '@fluentui/react-icons'
-import { wordReady } from '../../hub-state'
+import { DEFAULT_WORKS_WITH, wordReady } from '../../hub-state'
 import { WordSwitch } from '../../word/word-switch'
 import { ComponentCard } from '../component-card'
 import { WordDownloadAction } from '../word-download-action'
@@ -27,7 +27,7 @@ export function WordCard({
   return (
     <ComponentCard
       title="Word add-in"
-      caption={`${word?.worksWith ?? 'Word version 2308 or later'}, on Windows`}
+      caption={`${word?.worksWith ?? DEFAULT_WORKS_WITH}, on Windows`}
       icon={DocumentText24Regular}
       iconClass={styles.wordIcon}
       badge={

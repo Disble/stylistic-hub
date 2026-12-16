@@ -10,8 +10,8 @@ import {
   hashFileOf,
   hashOf,
   installedMisfit,
-  wordModuleFor,
-  worksWith
+  rangeWords,
+  wordModuleFor
 } from './word-integration.helpers'
 import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
@@ -53,8 +53,8 @@ export function createWordIntegration({
   }
   /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
   let chosen = WORD_MODULE_ID
-  /** Which Word the chosen module says it works with; undefined when it declares none. */
-  let chosenWorksWith: string | undefined
+  /** Which Word the chosen module works with, in words and in builds; undefined when it declares none. */
+  let chosenRange: ReturnType<typeof rangeWords>
   /** The installed Word module this Word cannot use, while the module it gets is not installed. */
   let misfit: string | undefined
   const moduleId = () => chosen
@@ -63,7 +63,7 @@ export function createWordIntegration({
     const modules = await wordModules().catch(() => [])
     chosen = wordModuleFor(word?.build, modules)
     const declared = modules.find(({ id }) => id === chosen)
-    chosenWorksWith = declared && worksWith(declared)
+    chosenRange = declared && rangeWords(declared)
     const installed = (id: string) => manifestOf !== undefined && served().includes(manifestOf(id))
     misfit = installed(chosen) ? undefined : installedMisfit(word?.build, modules, installed)
   }
@@ -168,7 +168,7 @@ export function createWordIntegration({
       await choose()
       const which = {
         ...(chosen !== WORD_MODULE_ID && { moduleId: chosen }),
-        ...(chosenWorksWith && { worksWith: chosenWorksWith }),
+        ...chosenRange,
         ...(misfit && { misfit })
       }
       if (!available()) return { available: false, caTrusted: false, addinRegistered: false, ...which }

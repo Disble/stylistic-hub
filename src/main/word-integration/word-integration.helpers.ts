@@ -70,21 +70,33 @@ function holds({ from, before }: WordRange, build: string | undefined): boolean 
   return supported && (before === undefined || olderThan(build, String(before)))
 }
 
-/** How the hub names `build`: the name of the oldest Word the first add-in supports, else the build itself. */
+/** How the hub names `build`: the year of the first Word the first add-in supports, else the build itself. */
 const nameOfBuild = (build: unknown) => (build === MIN_WORD.build ? MIN_WORD.name : `build ${String(build)}`)
 
 /**
- * Which Word the module `candidate` works with, in words for a screen ("Word before version 2308"); undefined
- * for a module that is not a Word module or declares no usable Word range, whose screens keep their own text.
+ * Which Word the module `candidate` works with, worded for the screens, and the build range behind it for a
+ * details row. One function words both so they never disagree: `worksWith` names Word by year ("Word before
+ * 2024", "Word 2024 or later, and Microsoft 365"), any other bound by build; `buildRange` writes the builds
+ * ("before 16.0.16731.20234", "16.0.16731.20234 or later", "<from> up to <before>"). Undefined for a module that
+ * is not a Word module or declares no usable range, whose screens keep their own text.
  */
-export function worksWith(candidate: WordCandidate): string | undefined {
-  const declared = candidate.requires?.['word']
-  if (!isWordModule(candidate) || typeof declared !== 'object' || declared === null) return undefined
-  const { from, before }: WordRange = declared
+export function rangeWords(candidate: WordCandidate): { worksWith: string; buildRange: string } | undefined {
+  if (!isWordModule(candidate)) return undefined
+  const { from, before } = declaredRange(candidate)
   if (![from, before].filter((bound) => bound !== undefined).every(isBuild)) return undefined
-  if (from === undefined) return before === undefined ? undefined : `Word before ${nameOfBuild(before)}`
+  if (from === undefined) {
+    return before === undefined
+      ? undefined
+      : { worksWith: `Word before ${nameOfBuild(before)}`, buildRange: `before ${before}` }
+  }
   const first = `Word ${nameOfBuild(from)}`
-  return before === undefined ? `${first} or later` : `${first} up to ${nameOfBuild(before)}`
+  if (before !== undefined) {
+    return { worksWith: `${first} up to ${nameOfBuild(before)}`, buildRange: `${from} up to ${before}` }
+  }
+  return {
+    worksWith: from === MIN_WORD.build ? `${first} or later, and Microsoft 365` : `${first} or later`,
+    buildRange: `${from} or later`
+  }
 }
 
 /** `candidates` without a later listing of an id already listed: a module listed twice counts as its first. */

@@ -1,7 +1,7 @@
 import type { Channel, LibraryComponent } from '../../shared/bridge'
 import { isNewer } from '../updates/channels'
 import { HUB_ID } from '../updates/install'
-import { misfits, worksWith } from '../word-integration/word-integration.helpers'
+import { misfits, rangeWords } from '../word-integration/word-integration.helpers'
 import type { WordCandidate } from '../word-integration/word-integration.types'
 
 /**
@@ -22,16 +22,15 @@ export function kindOf(id: string): LibraryComponent['kind'] {
 
 /**
  * What a card says about the Word a module works with, from the module's catalog entry: which Word it works with
- * (`worksWith`) and, when the Word build is known and it does not fit, `notForThisWord`.
+ * (`worksWith`), its builds (`buildRange`) and, when the Word build is known and it does not fit, `notForThisWord`.
  */
 export function wordFacts(
   declared: WordCandidate | undefined,
   wordBuild: string | undefined
-): Pick<LibraryComponent, 'worksWith' | 'notForThisWord'> {
+): Pick<LibraryComponent, 'worksWith' | 'buildRange' | 'notForThisWord'> {
   if (!declared) return {}
-  const works = worksWith(declared)
   return {
-    ...(works && { worksWith: works }),
+    ...rangeWords(declared),
     ...(wordBuild !== undefined && misfits(declared, wordBuild) && { notForThisWord: true as const })
   }
 }

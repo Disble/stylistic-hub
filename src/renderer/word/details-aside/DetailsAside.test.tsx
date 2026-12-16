@@ -28,22 +28,40 @@ describe('DetailsAside', () => {
     expect(screen.getByText('1.2.3.4')).toBeTruthy()
   })
 
-  it('says which Word the add-in works with: the status when it tells, else version 2308 or later', () => {
+  it('shows the Word build range the status tells, and no row when it does not', () => {
     const { rerender } = render(
       <DetailsAside status={REGISTERED} address="a" busy={undefined} onAction={vi.fn()} />
     )
-    expect(screen.getByText('Word version 2308 or later')).toBeTruthy()
+    expect(screen.queryByText('Word build')).toBeNull()
 
     rerender(
       <DetailsAside
-        status={{ ...REGISTERED, worksWith: 'Word before version 2308' }}
+        status={{ ...REGISTERED, buildRange: 'before 16.0.16731.20234' }}
         address="a"
         busy={undefined}
         onAction={vi.fn()}
       />
     )
-    expect(screen.getByText('Word before version 2308')).toBeTruthy()
-    expect(screen.queryByText('Word version 2308 or later')).toBeNull()
+    expect(screen.getByText('Word build')).toBeTruthy()
+    expect(screen.getByText('before 16.0.16731.20234')).toBeTruthy()
+  })
+
+  it('says which Word the add-in works with: the status when it tells, else 2024 or later', () => {
+    const { rerender } = render(
+      <DetailsAside status={REGISTERED} address="a" busy={undefined} onAction={vi.fn()} />
+    )
+    expect(screen.getByText('Word 2024 or later, and Microsoft 365')).toBeTruthy()
+
+    rerender(
+      <DetailsAside
+        status={{ ...REGISTERED, worksWith: 'Word before 2024' }}
+        address="a"
+        busy={undefined}
+        onAction={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Word before 2024')).toBeTruthy()
+    expect(screen.queryByText('Word 2024 or later, and Microsoft 365')).toBeNull()
   })
 
   it('repairs or removes once added', () => {

@@ -349,8 +349,14 @@ describe('createLibrary', () => {
 
     const { components } = await library.list()
 
-    expect(components.find((c) => c.id === 'word-old')?.worksWith).toBe('Word before version 2308')
-    expect(components.find((c) => c.id === 'plain')).not.toHaveProperty('worksWith')
+    expect(components.find((c) => c.id === 'word-old')?.worksWith).toBe('Word before 2024')
+    expect(components.find((c) => c.id === 'word-old')?.buildRange).toBe('before 16.0.16731.20234')
+    expect(components.find((c) => c.id === 'plain')).toMatchObject({
+      worksWith: 'Word 2024 or later, and Microsoft 365',
+      buildRange: '16.0.16731.20234 or later'
+    })
+    expect(components.find((c) => c.id === 'server')).not.toHaveProperty('buildRange')
+    expect(components.find((c) => c.id === 'server')).not.toHaveProperty('worksWith')
   })
 
   it('marks the Word modules that do not fit the Word build (the undeclared one needs 2308), and no other card', async () => {
