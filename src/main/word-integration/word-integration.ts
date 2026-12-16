@@ -5,7 +5,13 @@ import { sep } from 'node:path'
 import type { WordStatus } from '../../shared/bridge'
 import { WORD_MODULE_ID } from '../../shared/bridge'
 import { DEVELOPER_KEY, WORD_VERSION_SCRIPT } from './word-integration.constants'
-import { changedSinceRegistered, hashFileOf, hashOf, wordModuleFor } from './word-integration.helpers'
+import {
+  changedSinceRegistered,
+  hashFileOf,
+  hashOf,
+  wordModuleFor,
+  worksWith
+} from './word-integration.helpers'
 import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
 /** Runs a command with `execFile`, so no shell parses the paths. */
@@ -46,10 +52,15 @@ export function createWordIntegration({
   }
   /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
   let chosen = WORD_MODULE_ID
+  /** Which Word the chosen module says it works with; undefined when it declares none. */
+  let chosenWorksWith: string | undefined
   const moduleId = () => chosen
   /** Decides `chosen` for the build read, from the modules known now; a source that cannot be read adds none. */
   const choose = async () => {
-    chosen = wordModuleFor(word?.build, await wordModules().catch(() => []))
+    const modules = await wordModules().catch(() => [])
+    chosen = wordModuleFor(word?.build, modules)
+    const declared = modules.find(({ id }) => id === chosen)
+    chosenWorksWith = declared && worksWith(declared)
   }
   const served = () => moduleManifests().filter((file) => existsSync(file))
   /** What Word should load: the stable manifest of the module this Word gets, when it is served. */
@@ -144,7 +155,10 @@ export function createWordIntegration({
     async status(): Promise<WordStatus> {
       await knownBuild()
       await choose()
-      const which = chosen === WORD_MODULE_ID ? {} : { moduleId: chosen }
+      const which = {
+        ...(chosen !== WORD_MODULE_ID && { moduleId: chosen }),
+        ...(chosenWorksWith && { worksWith: chosenWorksWith })
+      }
       if (!available()) return { available: false, caTrusted: false, addinRegistered: false, ...which }
       const version = manifestValue(targets()[0] ?? manifestFile, 'Version')
       return {

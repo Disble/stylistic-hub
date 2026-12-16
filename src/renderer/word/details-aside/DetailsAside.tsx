@@ -13,7 +13,7 @@ export function DetailsAside({ status, address, busy, onAction }: DetailsAsidePr
       <Details
         items={[
           { term: 'Version', value: status.version ?? '—', mono: true },
-          { term: 'Works with', value: 'Word version 2308 or later' },
+          { term: 'Works with', value: status.worksWith ?? 'Word version 2308 or later' },
           { term: 'Talks to', value: `${address}/api`, mono: true },
           { term: 'Documents', value: 'Spanish' }
         ]}

@@ -192,6 +192,23 @@ describe('HomeScreen', () => {
     await waitFor(() => expect(install).toHaveBeenCalledWith(LEGACY_ID))
   })
 
+  it('says on the Word card which Word the add-in works with', async () => {
+    window.hub = fakeHub({
+      word: {
+        status: async () => ({ ...NO_WORD, moduleId: LEGACY_ID, worksWith: 'Word before version 2308' })
+      }
+    })
+    const { unmount } = render(<HomeScreen onOpen={() => undefined} />)
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    await waitFor(() => expect(card.textContent).toContain('Word before version 2308, on Windows'))
+    unmount()
+
+    window.hub = fakeHub({})
+    render(<HomeScreen onOpen={() => undefined} />)
+    const plain = await screen.findByRole('article', { name: 'Word add-in' })
+    expect(plain.textContent).toContain('Word version 2308 or later, on Windows')
+  })
+
   it('shows the pending download once the Word module is requested', async () => {
     const install = vi.fn(async () => undefined)
     window.hub = fakeHub({

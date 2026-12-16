@@ -70,6 +70,23 @@ function holds({ from, before }: WordRange, build: string | undefined): boolean 
   return supported && (before === undefined || olderThan(build, String(before)))
 }
 
+/** How the hub names `build`: the name of the oldest Word the first add-in supports, else the build itself. */
+const nameOfBuild = (build: unknown) => (build === MIN_WORD.build ? MIN_WORD.name : `build ${String(build)}`)
+
+/**
+ * Which Word the module `candidate` works with, in words for a screen ("Word before version 2308"); undefined
+ * for a module that is not a Word module or declares no usable Word range, whose screens keep their own text.
+ */
+export function worksWith(candidate: WordCandidate): string | undefined {
+  const declared = candidate.requires?.['word']
+  if (!isWordModule(candidate) || typeof declared !== 'object' || declared === null) return undefined
+  const { from, before }: WordRange = declared
+  if (![from, before].filter((bound) => bound !== undefined).every(isBuild)) return undefined
+  if (from === undefined) return before === undefined ? undefined : `Word before ${nameOfBuild(before)}`
+  const first = `Word ${nameOfBuild(from)}`
+  return before === undefined ? `${first} or later` : `${first} up to ${nameOfBuild(before)}`
+}
+
 /**
  * The module Word gets for its installed `build`: the Word module among `candidates` that supports it, the
  * hub's own default (`WORD_MODULE_ID`) first, else the first listed. A module listed twice counts as its first

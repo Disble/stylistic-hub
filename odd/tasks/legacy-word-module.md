@@ -35,6 +35,13 @@ for old Word (`stylistic-word-addin-legacy`) instead of refusing to connect. Bra
   is installed. An entry of a component without `provides.role` is byte-for-byte what it was.
 - S8 No id of a Word module other than `WORD_MODULE_ID` (the default of S1) is written in `src/`:
   `WORD_LEGACY_MODULE_ID` is gone.
+- S9 The hub's screens say which Word the module works with, from its declaration, instead of a fixed text. A
+  Word module that declares `requires.word` is worded "Word before version 2308" (only `before`), "Word
+  version 2308 or later" (only `from`) or "Word <from> up to <before>"; a build other than `MIN_WORD.build` is
+  written "build <n>". The Home card caption and the Word screen's "Works with" show the chosen module's
+  wording, and "Word version 2308 or later" when it declares none (unchanged). A Library card of a Word
+  module the hub has no name for is titled "Stylistic for <wording>" with the description "The Stylistic pane
+  in Word."; any other unknown module keeps its catalog id.
 
 Out of scope: the catalog entry (added when the module's first beta is published), any new screen or text
 beyond what S2 forces, choosing the module by hand.
@@ -43,6 +50,7 @@ beyond what S2 forces, choosing the module by hand.
 
 - [x] T1 S1-S5 delegated (context backstop). Writer ran typecheck, lint and the full suite (1786 tests) green; parent re-ran word-integration (39 tests). Not yet run against a real old Word.
 - [x] T2 S1, S2, S6-S8 delegated (context backstop): selection by declaration. Writer: 15 tests RED then green; typecheck, lint, 1796 tests green; parent re-ran 58 focused tests.
+- [x] T3 S9 inline: 5 tests RED then green.
 
 ## Log
 
@@ -92,3 +100,7 @@ beyond what S2 forces, choosing the module by hand.
   "Download: Not offered" and the Library's Install stays at "Install requested" until the card is switched
   to Beta. Not a defect of this change: it needs a stable release of the module (the user's decision).
   Not run: a computer with a current Word and this build (covered by tests only).
+- L7 (2026-12-16, user) "Puedes arreglar las dos cosas del hub antes?", about the two points I reported: the Home
+  card and Word screen saying "Word version 2308 or later" for the old-Word module, and the Library showing its
+  catalog id as its name. S9 added. Known limit: the Library reads declarations from the last verified
+  catalog only, so before the first successful check an installed old-Word module still shows its id.

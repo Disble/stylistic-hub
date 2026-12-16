@@ -145,6 +145,23 @@ describe('LibraryScreen', () => {
     expect(screen.getByRole('article', { name: 'glossary' })).toBeTruthy()
   })
 
+  it('names a Word module the hub has no name for by the Word it works with', async () => {
+    window.hub = fakeHub({
+      library: {
+        list: async () => ({
+          ...LIBRARY,
+          components: [card('word-old', 'module', { worksWith: 'Word before version 2308' })]
+        })
+      }
+    })
+    render(<LibraryScreen />)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Stylistic for Word before version 2308' })
+    ).toBeTruthy()
+    expect(screen.getByText('The Stylistic pane in Word.')).toBeTruthy()
+  })
+
   it('tells the history in plain words', async () => {
     const at = (day: string) => `2026-11-${day}T10:00:00.000Z`
     const history: LibraryComponent['history'] = [

@@ -6,6 +6,7 @@ import type { CheckReport, UpdateEngine } from '../updates/engine'
 import { HUB_ID } from '../updates/install'
 import type { SelfUpdate } from '../updates/self-update'
 import type { UpdateState } from '../updates/state'
+import { worksWith } from '../word-integration/word-integration.helpers'
 import type { WordCandidate } from '../word-integration/word-integration.types'
 import { HISTORY_LINES } from './library.constants'
 import { hubReplaces, kindOf } from './library.helpers'
@@ -41,6 +42,8 @@ export function buildLibrary(
       return replaced ? offer.version : current
     }
     const offers = { stable: offerOn('stable'), beta: offerOn('beta') }
+    const declared = entries.find((item) => item.id === id)
+    const word = declared && worksWith(declared)
     return {
       id,
       kind: kindOf(id),
@@ -49,6 +52,7 @@ export function buildLibrary(
       channel,
       available: offers[channel],
       offers,
+      ...(word && { worksWith: word }),
       ...(id === HUB_ID && hubUpdate && { update: hubUpdate }),
       history: state.history
         .filter((line) => line.component === id)

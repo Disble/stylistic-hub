@@ -45,6 +45,6 @@ export interface Listed {
 export interface WordCandidate {
   id: string
   kind: string
-  provides?: Record<string, unknown>
-  requires?: Record<string, unknown>
+  provides?: Record<string, unknown> | undefined
+  requires?: Record<string, unknown> | undefined
 }
