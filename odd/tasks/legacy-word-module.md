@@ -6,21 +6,35 @@ for old Word (`stylistic-word-addin-legacy`) instead of refusing to connect. Bra
 
 ## Specs
 
-- S1 Which module Word gets depends on the installed Word build. Build at or above `MIN_WORD`, or a build that
-  cannot be read (unchanged behaviour): `stylistic-word-addin`. Build below `MIN_WORD`:
-  `stylistic-word-addin-legacy`. The user's words: "no sería un add-on que se sirve por defecto como los
-  normales. Siempre usaríamos el add-on de toda la vida, pero pues el legacy es para cosas legacy, como un
-  Word de 2016".
-- S2 `connect()` no longer throws for an old Word. It registers only the chosen module's manifest in Word and
-  removes the registration of the other one: both manifests carry the same Office `<Id>`
-  (`5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e`), and the registry value is named after it, so two registered
-  modules overwrite each other. When the chosen module is not installed, the existing "not downloaded yet"
-  error applies to it.
+- S1 Which module Word gets is decided by what each module declares, not by ids written in the hub. A module
+  declares in its signed `component.json`: `provides.role` (`"word-corrector"`) and `requires.word`, an object
+  with `from` (first Word build it supports) and/or `before` (first build it no longer supports), builds
+  written like `16.0.16731.20234`. An `office-addin` module that declares neither counts as
+  `role: word-corrector`, `word: { from: MIN_WORD.build }`: every version published so far. The hub picks,
+  among the word-corrector modules it knows (the last verified catalog and the installed components), the one
+  whose range holds the installed build; a build that cannot be read counts as a current Word (it fits a
+  range with no `before`). When none fits, or none is known, the answer is `WORD_MODULE_ID` as before.
+  A module with another role is never registered in Word by this rule and never chosen. The user: "también
+  necesitamos un patrón tipo strategy para solo cambiar el plugin de addon", "hasta ahora solo debería haber
+  un addon del tipo corrector de estilo para Word, luego podría hacer un addon tipo corrector para Google
+  Docs, por ejemplo". No behaviour is built for any other role.
+- S2 `connect()` no longer throws for an old Word. It registers only the chosen module's manifest and removes
+  the registration of every other word-corrector module. Each Word module carries its own Office `<Id>`
+  (docs/addin-contract.md states the rule), so two registered modules would show two Stylistic buttons.
+  When the chosen module is not installed, the existing "not downloaded yet" error names it.
 - S3 The trigger document (`Stylistic.docx`) and the document the Word session opens belong to the chosen
   module.
 - S4 The hub's download action for Word (Home and Word screens) installs the chosen module; the renderer
   learns which one from the main process, not from a constant.
 - S5 Nothing changes for a computer with a current Word: same module, same registration, same messages.
+- S6 The trigger document written for a module refers to that module's own Office `<Id>` as well as its
+  `<Version>`: both are read from its manifest. Today only the version is rewritten and the template carries
+  `5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e`, so Word would not load a module with another id from it.
+- S7 `scripts/catalog/catalog-entry.ts` copies `provides` and `requires` from the component into the catalog
+  entry when the component declares `provides.role`, so the hub knows which module to offer before anything
+  is installed. An entry of a component without `provides.role` is byte-for-byte what it was.
+- S8 No id of a Word module other than `WORD_MODULE_ID` (the default of S1) is written in `src/`:
+  `WORD_LEGACY_MODULE_ID` is gone.
 
 Out of scope: the catalog entry (added when the module's first beta is published), any new screen or text
 beyond what S2 forces, choosing the module by hand.
@@ -28,6 +42,7 @@ beyond what S2 forces, choosing the module by hand.
 ## Tasks
 
 - [x] T1 S1-S5 delegated (context backstop). Writer ran typecheck, lint and the full suite (1786 tests) green; parent re-ran word-integration (39 tests). Not yet run against a real old Word.
+- [ ] T2 S1, S2, S6-S8 delegated (context backstop): selection by declaration.
 
 ## Log
 
@@ -59,3 +74,10 @@ beyond what S2 forces, choosing the module by hand.
   real provider (the VM has none), `connect()` from a clean registry (the value already existed from 1.12.0).
   Seen and not changed: the Home card still reads "Word version 2308 or later, on Windows" for the legacy
   module, and the Library has no name for it.
+- L5 (2026-12-16, user) "Este identificador propio debería ser un patrón de diseño para todos los componentes, no?"
+  then "Si, pero también necesitamos un patrón tipo strategy para solo cambiar el plugin de addon" / "Porque
+  hasta ahora solo debería haber un addon del tipo corrector de estilo para Word, luego podría hacer un addon
+  tipo corrector para Google Docs, por ejemplo", and "Ok" to: each add-in declares its type and the Word it
+  supports, the hub reads it. S1 and S2 rewritten, S6-S8 added, T2 opened. Checked first: `component.json`
+  `requires`/`provides` and catalog entries are loose objects (documents.schema.ts), so hubs already
+  installed ignore the new fields. The legacy module gets its own Office id in its repository.
