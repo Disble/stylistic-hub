@@ -48,6 +48,9 @@ async function assertInside(vault: string, dir: string): Promise<void> {
 /** Creates the plugin folder of `id` in `vault`, checked to lie inside `.obsidian`, so a link planted there cannot send a write elsewhere. */
 export async function ensurePluginDir(vault: string, id: string): Promise<string> {
   const dir = pluginDirIn(vault, id)
+  // The parent first: a link planted as `plugins` must be refused before anything is created behind it.
+  await mkdir(dirname(dir), { recursive: true })
+  await assertInside(vault, dirname(dir))
   await mkdir(dir, { recursive: true })
   await assertInside(vault, dir)
   return dir

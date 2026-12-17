@@ -522,4 +522,12 @@ describe('createHttpApp with an obsidian-plugin module', () => {
     })
     rmSync(root, { recursive: true, force: true })
   })
+
+  it('refuses a plugin that declared no scope on every route, while the hub token still passes', async () => {
+    const quiet = moduleToken('quiet-plugin')
+
+    for (const path of ['/api/v1/status', '/api/v1/modules', '/api/v1/documents'])
+      expect((await get(path, quiet)).status).toBe(401)
+    expect((await get('/api/v1/status', token)).status).toBe(200)
+  })
 })

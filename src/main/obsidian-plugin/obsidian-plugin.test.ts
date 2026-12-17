@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -179,6 +180,32 @@ describe('what install refuses to touch', () => {
     expect(readFileSync(join(outside, 'main.js'), 'utf8')).toBe('not ours')
     expect(existsSync(join(outside, 'data.json'))).toBe(false)
   })
+
+  it('creates nothing behind a plugins folder that is a link leading outside .obsidian', async () => {
+    const dir = vault('novel')
+    const outside = join(root, 'outside')
+    mkdirSync(outside)
+    symlinkSync(outside, join(dir, '.obsidian', 'plugins'), 'junction')
+
+    await expect(make().plugin.install(ID, dir)).rejects.toThrow('leads outside')
+    expect(readdirSync(outside)).toEqual([])
+  })
+
+  it.each([
+    ['not JSON', '{not json'],
+    ['numbers', '[1,2]'],
+    ['empty', '']
+  ])(
+    'leaves a community-plugins.json that is %s byte for byte, and writes nothing',
+    async (_case, content) => {
+      const dir = vault('novel')
+      writeFileSync(communityFile(dir), content)
+
+      await expect(make().plugin.install(ID, dir)).rejects.toThrow()
+      expect(readFileSync(communityFile(dir), 'utf8')).toBe(content)
+      expect(existsSync(pluginDir(dir))).toBe(false)
+    }
+  )
 
   it('keeps the other settings the plugin saved in data.json, and replaces a data.json that is not an object', async () => {
     const dir = vault('novel')
