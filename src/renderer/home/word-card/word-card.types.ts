@@ -1,5 +1,6 @@
 import type { LibraryComponent, ServerStatus, WordStatus } from '../../../shared/bridge'
 import type { Screen } from '../../hub-state'
+import type { useWordSwitch } from '../../word/use-word-switch'
 
 /** What the Word card shows and can do. */
 export interface WordCardProps {
@@ -12,5 +13,7 @@ export interface WordCardProps {
   installing: boolean
   installError: string | undefined
   onInstall: () => void
+  /** Moving to the add-in for this Word, when the one installed here does not work with it. */
+  wordSwitch: ReturnType<typeof useWordSwitch>
   onOpen: (screen: Screen) => void
 }

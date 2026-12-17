@@ -4,9 +4,10 @@ export const DEVELOPER_KEY = 'HKCU\\SOFTWARE\\Microsoft\\Office\\16.0\\Wef\\Deve
 /**
  * The oldest Word the add-in loads in: the first build with the WordApi 1.6 requirement set, which the add-in's
  * manifest requires (Microsoft's "Word JavaScript API requirement sets"). An older Word refuses the add-in with
- * "This add-in is no longer available", an error that says nothing about the version.
+ * "This add-in is no longer available", an error that says nothing about the version. Screens name it by the
+ * year `name`: Office 2024 is the first yearly edition above this build (2016, 2019 and 2021 are below it).
  */
-export const MIN_WORD = { name: 'version 2308', build: '16.0.16731.20234' }
+export const MIN_WORD = { name: '2024', build: '16.0.16731.20234' }
 
 /** The kind of component a Word module is. */
 export const WORD_MODULE_KIND = 'office-addin'

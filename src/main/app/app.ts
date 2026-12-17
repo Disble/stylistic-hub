@@ -159,7 +159,8 @@ if (!app.requestSingleInstanceLock()) {
       engine: updates.engine,
       check: updates.check,
       hubVersion: app.getVersion(),
-      hubUpdate: selfUpdate
+      hubUpdate: selfUpdate,
+      wordBuild: () => word.build()
     })
     const serverSwitch = createServerSwitch({
       engine: updates.engine,

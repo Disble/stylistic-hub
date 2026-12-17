@@ -4,8 +4,10 @@ import { DownloadSection } from '../download-section'
 import { SetupProgress } from '../setup-progress'
 import { useWordConnection } from '../use-word-connection'
 import { useWordDownload } from '../use-word-download'
+import { useWordSwitch } from '../use-word-switch'
 import { WordAlerts } from '../word-alerts'
 import { WordSetup } from '../word-setup'
+import { WordSwitch } from '../word-switch'
 import { wordSteps } from '../word-steps'
 import { useStyles } from './word-screen.constants'
 import { downloadState } from './word-screen.helpers'
@@ -16,6 +18,7 @@ export function WordScreen() {
   const { status, busy, error, run } = useWordConnection()
   const moduleId = wordModuleId(status)
   const { library, download, downloadError, install, checkNow } = useWordDownload(moduleId)
+  const wordSwitch = useWordSwitch(status, library)
   const address = useServerStatus()?.address ?? 'https://localhost:41730'
   const { downloaded, requested, offer } = downloadState(library, moduleId)
 
@@ -28,7 +31,8 @@ export function WordScreen() {
       description="Editorial suggestions as Track Changes in the documents you already have."
       actions={status?.available && <SetupProgress current={current} total={steps.length} />}
     >
-      {status && !status.available && (
+      {status && !status.available && wordSwitch.shown && <WordSwitch {...wordSwitch} />}
+      {status && !status.available && !wordSwitch.shown && (
         <DownloadSection
           downloaded={downloaded}
           requested={requested}

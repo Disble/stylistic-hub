@@ -9,8 +9,9 @@ import {
   changedSinceRegistered,
   hashFileOf,
   hashOf,
-  wordModuleFor,
-  worksWith
+  installedMisfit,
+  rangeWords,
+  wordModuleFor
 } from './word-integration.helpers'
 import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
@@ -52,15 +53,19 @@ export function createWordIntegration({
   }
   /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
   let chosen = WORD_MODULE_ID
-  /** Which Word the chosen module says it works with; undefined when it declares none. */
-  let chosenWorksWith: string | undefined
+  /** Which Word the chosen module works with, in words and in builds; undefined when it declares none. */
+  let chosenRange: ReturnType<typeof rangeWords>
+  /** The installed Word module this Word cannot use, while the module it gets is not installed. */
+  let misfit: string | undefined
   const moduleId = () => chosen
   /** Decides `chosen` for the build read, from the modules known now; a source that cannot be read adds none. */
   const choose = async () => {
     const modules = await wordModules().catch(() => [])
     chosen = wordModuleFor(word?.build, modules)
     const declared = modules.find(({ id }) => id === chosen)
-    chosenWorksWith = declared && worksWith(declared)
+    chosenRange = declared && rangeWords(declared)
+    const installed = (id: string) => manifestOf !== undefined && served().includes(manifestOf(id))
+    misfit = installed(chosen) ? undefined : installedMisfit(word?.build, modules, installed)
   }
   const served = () => moduleManifests().filter((file) => existsSync(file))
   /** What Word should load: the stable manifest of the module this Word gets, when it is served. */
@@ -152,12 +157,19 @@ export function createWordIntegration({
   return {
     moduleId,
 
+    /** The build of this Word, as the status read it; undefined when it cannot be read. */
+    async build(): Promise<string | undefined> {
+      await knownBuild()
+      return word?.build
+    },
+
     async status(): Promise<WordStatus> {
       await knownBuild()
       await choose()
       const which = {
         ...(chosen !== WORD_MODULE_ID && { moduleId: chosen }),
-        ...(chosenWorksWith && { worksWith: chosenWorksWith })
+        ...chosenRange,
+        ...(misfit && { misfit })
       }
       if (!available()) return { available: false, caTrusted: false, addinRegistered: false, ...which }
       const version = manifestValue(targets()[0] ?? manifestFile, 'Version')

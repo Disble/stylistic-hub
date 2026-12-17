@@ -349,8 +349,43 @@ describe('createLibrary', () => {
 
     const { components } = await library.list()
 
-    expect(components.find((c) => c.id === 'word-old')?.worksWith).toBe('Word before version 2308')
-    expect(components.find((c) => c.id === 'plain')).not.toHaveProperty('worksWith')
+    expect(components.find((c) => c.id === 'word-old')?.worksWith).toBe('Word before 2024')
+    expect(components.find((c) => c.id === 'word-old')?.buildRange).toBe('before 16.0.16731.20234')
+    expect(components.find((c) => c.id === 'plain')).toMatchObject({
+      worksWith: 'Word 2024 or later, and Microsoft 365',
+      buildRange: '16.0.16731.20234 or later'
+    })
+    expect(components.find((c) => c.id === 'server')).not.toHaveProperty('buildRange')
+    expect(components.find((c) => c.id === 'server')).not.toHaveProperty('worksWith')
+  })
+
+  it('marks the Word modules that do not fit the Word build (the undeclared one needs 2308), and no other card', async () => {
+    const declared = (id: string, word: Record<string, string>) =>
+      entry(id, '1.0.0', { kind: 'office-addin', provides: { role: 'word-corrector' }, requires: { word } })
+    const seen = async (wordBuild: string | undefined) => {
+      const library = createLibrary({
+        engine: fakeEngine(state()),
+        check: vi.fn(),
+        hubVersion: '1.0.0',
+        wordBuild: async () => wordBuild
+      })
+      library.observe({
+        catalog: 'ok',
+        installs: [],
+        verified: verified([
+          declared('word-old', { before: '16.0.16731.20234' }),
+          declared('word-new', { from: '16.0.16731.20234' }),
+          entry('plain', '1.0.0', { kind: 'office-addin' }),
+          entry('addin', '1.0.0')
+        ])
+      } as unknown as CheckReport)
+      const { components } = await library.list()
+      return components.filter((c) => 'notForThisWord' in c).map((c) => c.id)
+    }
+
+    expect(await seen('16.0.9126.2116')).toEqual(['plain', 'word-new'])
+    expect(await seen('16.0.17928.20114')).toEqual(['word-old'])
+    expect(await seen(undefined)).toEqual([])
   })
 
   it('requests a module and then runs a catalog check, which installs it', async () => {
