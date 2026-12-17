@@ -3,7 +3,7 @@
 // checks the build against its contract and points the manifest at https://localhost:41730, whatever origin the build
 // wrote. A build that breaks the contract fails with what is missing and leaves resources/addin as it was.
 // Contract: docs/addin-contract.md.
-// Usage: bun run addin:bundle [path to the add-in checkout, default ../stylistic-addon]
+// Usage: bun run addin:bundle [path to the add-in checkout, default ../stylistic-modules/plugins/word]
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
