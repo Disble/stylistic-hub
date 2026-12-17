@@ -277,6 +277,30 @@ describe('vaults', () => {
       { path: without, installed: false }
     ])
   })
+
+  it('also lists a recorded vault whose folder is gone, marked as missing', async () => {
+    const gone = vault('gone')
+    const kept = vault('kept')
+    const { plugin } = make()
+    await plugin.install(ID, gone)
+    rmSync(gone, { recursive: true, force: true })
+    listed = [kept]
+
+    expect(await plugin.vaults(ID)).toEqual([
+      { path: kept, installed: false },
+      { path: gone, installed: true, missing: true }
+    ])
+  })
+
+  it('does not list a vault of another module whose folder is gone', async () => {
+    const gone = vault('gone')
+    const { plugin } = make()
+    await plugin.install(ID, gone)
+    rmSync(gone, { recursive: true, force: true })
+    listed = []
+
+    expect(await plugin.vaults('another-module')).toEqual([])
+  })
 })
 
 describe('sync', () => {
@@ -388,5 +412,25 @@ describe('remove', () => {
     const dir = vault('stranger', false)
 
     await expect(make().plugin.remove(ID, dir)).rejects.toThrow("is not in Obsidian's vault list")
+  })
+
+  it('forgets a recorded vault whose folder is gone, writing nothing at that path', async () => {
+    const gone = vault('gone')
+    const { plugin } = make()
+    await plugin.install(ID, gone)
+    rmSync(gone, { recursive: true, force: true })
+    listed = []
+
+    await plugin.remove(ID, gone)
+
+    expect(existsSync(gone)).toBe(false)
+    expect(await plugin.vaults(ID)).toEqual([])
+    expect(await plugin.sync(ID)).toEqual({ updated: [], skipped: [] })
+  })
+
+  it('still refuses a vault that is neither listed nor recorded, even when its folder does not exist', async () => {
+    const stranger = join(root, 'stranger')
+
+    await expect(make().plugin.remove(ID, stranger)).rejects.toThrow("is not in Obsidian's vault list")
   })
 })

@@ -35,6 +35,8 @@ export interface ObsidianVault {
   /** The vault's absolute path, as Obsidian lists it. */
   path: string
   installed: boolean
+  /** The hub installed the module here, but the vault's folder no longer exists: it can only be removed (forgotten). */
+  missing?: true
 }
 
 /** Where Word stands with this hub. */

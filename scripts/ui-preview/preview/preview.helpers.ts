@@ -152,6 +152,56 @@ export function mountPreview(): void {
     }
   })
 
+  const obsidian = params.get('obsidian')
+  if (obsidian) {
+    const listBase = window.hub.library.list
+    window.hub.library.list = async () => {
+      const library = await listBase()
+      return {
+        ...library,
+        components: [
+          ...library.components,
+          {
+            id: 'stylistic-obsidian',
+            kind: 'module',
+            installed: obsidian === 'off' ? null : '0.1.0',
+            requested: false,
+            channel: 'stable',
+            available: '0.1.0',
+            offers: { stable: '0.1.0', beta: '0.1.0' },
+            history: []
+          }
+        ]
+      }
+    }
+    const novel = 'C:\\Users\\Ana\\Documents\\Novel'
+    const stories = 'C:\\Users\\Ana\\Documents\\Short stories'
+    const seeds: Record<string, { path: string; installed: boolean; missing?: true }[]> = {
+      off: [],
+      vaults: [
+        { path: novel, installed: false },
+        { path: stories, installed: true }
+      ],
+      none: [],
+      gone: [
+        { path: novel, installed: true },
+        { path: 'D:\\Writing\\Old drafts', installed: true, missing: true }
+      ]
+    }
+    let vaults = seeds[obsidian] ?? []
+    window.hub.obsidian = {
+      vaults: async () => structuredClone(vaults),
+      install: async (_id, path) => {
+        vaults = vaults.map((v) => (v.path === path ? { ...v, installed: true } : v))
+      },
+      remove: async (_id, path) => {
+        vaults = vaults.flatMap((v) =>
+          v.path !== path ? [v] : v.missing ? [] : [{ ...v, installed: false }]
+        )
+      }
+    }
+  }
+
   createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))
 
   void (async () => {

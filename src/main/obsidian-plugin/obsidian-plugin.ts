@@ -112,13 +112,22 @@ export function createObsidianPlugin({ recordFile, token, vaultList, current, lo
   }
 
   return {
-    /** The vaults of Obsidian's own list, each with whether module `id` is installed in it. */
+    /**
+     * The vaults of Obsidian's own list, each with whether module `id` is installed in it, then the vaults the hub
+     * installed it in whose folder is gone (marked `missing`), so the user can forget them.
+     */
     async vaults(id: string): Promise<ObsidianVault[]> {
       const recorded = (await readRecord(recordFile))[id] ?? []
-      return (await vaultList()).map((path) => ({
+      const listedVaults = (await vaultList()).map((path) => ({
         path,
         installed: recorded.some((vault) => samePath(vault, path))
       }))
+      const gone: ObsidianVault[] = []
+      for (const path of recorded) {
+        if (listedVaults.some((vault) => samePath(vault.path, path)) || (await isFolder(path))) continue
+        gone.push({ path, installed: true, missing: true })
+      }
+      return [...listedVaults, ...gone]
     },
     /** Installs module `id` into `path`, which must be a vault of Obsidian's own list. */
     async install(id: string, path: string): Promise<void> {
@@ -130,15 +139,22 @@ export function createObsidianPlugin({ recordFile, token, vaultList, current, lo
         if (!vaults.some((recorded) => samePath(recorded, vault))) record[id] = [...vaults, vault]
       })
     },
-    /** Removes module `id` from `path`, which must be a vault of Obsidian's own list. */
+    /**
+     * Removes module `id` from `path`, which must be a vault of Obsidian's own list. A vault the hub recorded whose
+     * folder is gone is only forgotten: nothing is written or deleted at its path.
+     */
     async remove(id: string, path: string): Promise<void> {
       if (!componentSchema.shape.id.safeParse(id).success) throw new Error(`${id} is not a component id`)
+      const forget = (vault: string) =>
+        editRecord(recordFile, (record) => {
+          record[id] = (record[id] ?? []).filter((recorded) => !samePath(recorded, vault))
+          if (record[id].length === 0) delete record[id]
+        })
+      const recorded = (await readRecord(recordFile))[id] ?? []
+      if (recorded.some((vault) => samePath(vault, path)) && !(await isFolder(path))) return forget(path)
       const vault = await listedVault(path)
       await removeFromVault(vault, id)
-      await editRecord(recordFile, (record) => {
-        record[id] = (record[id] ?? []).filter((recorded) => !samePath(recorded, vault))
-        if (record[id].length === 0) delete record[id]
-      })
+      await forget(vault)
     },
     /** After a new version, or at hub start: gives every vault module `id` is installed in its current files and token. */
     async sync(id: string): Promise<VaultsResult> {
