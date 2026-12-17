@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readInstalled } from '../updates/install'
+import type { WordCandidate } from '../word-integration/word-integration.types'
 import { MANIFEST_VERSION, MODULE_KIND, MODULE_SCOPES } from './module-switch.constants'
 
 /** Whether the backend would serve `dir`: it skips a module with no manifest or version. */
@@ -28,4 +29,19 @@ export async function servedVersion(
   if (record?.component.kind !== MODULE_KIND || !servable(dir)) return undefined
   const declared = [record.component.requires['scopes']].flat()
   return { dir, scopes: MODULE_SCOPES.filter((scope) => declared.includes(scope)) }
+}
+
+/**
+ * What installed version `version` of component `id` declares in its verified component.json, for choosing the
+ * module Word gets; undefined when the record cannot be read.
+ */
+export async function declaredVersion(
+  componentsRoot: string,
+  id: string,
+  version: string
+): Promise<WordCandidate | undefined> {
+  const record = await readInstalled(componentsRoot, id, version).catch(() => undefined)
+  if (!record) return undefined
+  const { kind, provides, requires } = record.component
+  return { id, kind, provides, requires }
 }

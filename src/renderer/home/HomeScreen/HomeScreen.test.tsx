@@ -32,6 +32,11 @@ function wordModule(extra: Partial<LibraryComponent> = {}): LibraryComponent {
   }
 }
 
+/** The module for a Word older than the add-in supports. */
+const LEGACY_ID = 'stylistic-word-addin-legacy'
+/** Word with nothing downloaded. */
+const NO_WORD = { available: false, caTrusted: false, addinRegistered: false }
+
 /** A library whose catalog check succeeded and lists the Word module. */
 function libraryWith(module: LibraryComponent) {
   return { firstRun: false, catalog: true, components: [module] }
@@ -171,6 +176,85 @@ describe('HomeScreen', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Install Stylistic for Word' }))
 
     await waitFor(() => expect(install).toHaveBeenCalledWith(WORD_MODULE_ID))
+  })
+
+  it('installs the module the Word status names, not the normal one', async () => {
+    const install = vi.fn(async () => undefined)
+    window.hub = fakeHub({
+      word: { status: async () => ({ ...NO_WORD, moduleId: LEGACY_ID }) },
+      library: { list: async () => libraryWith(wordModule({ id: LEGACY_ID })), install }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Install Stylistic for Word' }))
+
+    await waitFor(() => expect(install).toHaveBeenCalledWith(LEGACY_ID))
+  })
+
+  /** An old Word with only the first add-in installed: the hub says the one installed here does not fit. */
+  const MISFIT = { ...NO_WORD, moduleId: LEGACY_ID, misfit: WORD_MODULE_ID }
+  const SWITCH_SENTENCE = 'The add-in installed here does not work with this Word.'
+
+  it('offers one button to switch to the add-in for this Word, and switches through the Library', async () => {
+    const calls: string[] = []
+    window.hub = fakeHub({
+      word: { status: async () => MISFIT },
+      library: {
+        list: async () => libraryWith(wordModule({ id: LEGACY_ID })),
+        install: async (id) => void calls.push(`install ${id}`),
+        uninstall: async (id) => void calls.push(`uninstall ${id}`)
+      }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    expect(await within(card).findByText(SWITCH_SENTENCE)).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'Install Stylistic for Word' })).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: 'Switch to the add-in for this Word' }))
+
+    await waitFor(() => expect(calls).toEqual([`install ${LEGACY_ID}`, `uninstall ${WORD_MODULE_ID}`]))
+  })
+
+  it('says the add-in does not fit, without a button, when the catalog does not offer the other one', async () => {
+    window.hub = fakeHub({
+      word: { status: async () => MISFIT },
+      library: { list: async () => libraryWith(wordModule({ id: LEGACY_ID, available: null })) }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    expect(await within(card).findByText(SWITCH_SENTENCE)).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'Switch to the add-in for this Word' })).toBeNull()
+  })
+
+  it('shows no switch when no add-in that does not fit is installed', async () => {
+    window.hub = fakeHub({
+      word: { status: async () => ({ ...NO_WORD, moduleId: LEGACY_ID }) },
+      library: { list: async () => libraryWith(wordModule({ id: LEGACY_ID })) }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    expect(await within(card).findByRole('button', { name: 'Install Stylistic for Word' })).toBeTruthy()
+    expect(within(card).queryByText(SWITCH_SENTENCE)).toBeNull()
+  })
+
+  it('says on the Word card which Word the add-in works with', async () => {
+    window.hub = fakeHub({
+      word: {
+        status: async () => ({ ...NO_WORD, moduleId: LEGACY_ID, worksWith: 'Word before 2024' })
+      }
+    })
+    const { unmount } = render(<HomeScreen onOpen={() => undefined} />)
+    const card = await screen.findByRole('article', { name: 'Word add-in' })
+    await waitFor(() => expect(card.textContent).toContain('Word before 2024, on Windows'))
+    unmount()
+
+    window.hub = fakeHub({})
+    render(<HomeScreen onOpen={() => undefined} />)
+    const plain = await screen.findByRole('article', { name: 'Word add-in' })
+    expect(plain.textContent).toContain('Word 2024 or later, and Microsoft 365, on Windows')
   })
 
   it('shows the pending download once the Word module is requested', async () => {

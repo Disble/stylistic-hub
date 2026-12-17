@@ -91,11 +91,17 @@ export function libraryScene(scene: string | null): NonNullable<Parameters<typeo
 /** Mounts the app over a fake hub whose workflow side runs the real pipeline service on in-memory settings. */
 export function mountPreview(): void {
   const params = new URLSearchParams(location.search)
+  const scene = params.get('scene')
+  const signedOut = scene === 'signed-out'
   const real = params.get('real') === '1'
-  const providers = real ? REAL_PROVIDERS : PROVIDERS
-  const models = real ? REAL_MODEL_LIST : MODELS
-  const global = real ? REAL_GLOBAL_MODEL : GLOBAL_MODEL
-  const settings: Record<string, Record<string, unknown>> = real || params.get('mix') === 'none'
+  const providers = signedOut
+    ? PROVIDERS.map((provider) => ({ ...provider, configured: false }))
+    : real
+      ? REAL_PROVIDERS
+      : PROVIDERS
+  const models = signedOut ? [] : real ? REAL_MODEL_LIST : MODELS
+  const global = signedOut ? null : real ? REAL_GLOBAL_MODEL : GLOBAL_MODEL
+  const settings: Record<string, Record<string, unknown>> = signedOut || real || params.get('mix') === 'none'
     ? {}
     : structuredClone(MIXED_SETTINGS)
   let fast = false
@@ -121,7 +127,6 @@ export function mountPreview(): void {
     },
     effectiveModel: (chosen) => Promise.resolve(chosen ?? global)
   })
-  const scene = params.get('scene')
 
   window.hub = fakeHub({
     provider: {

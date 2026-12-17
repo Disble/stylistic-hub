@@ -50,12 +50,24 @@ export const useStyles = makeStyles({
   tab: { width: '64px', padding: '8px 0', justifyContent: 'center' },
   // Inside the tab's content, as the canvas stacks the icon over the label; Fluent's own icon slot sits beside it.
   tabContent: {
+    position: 'relative',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
     gap: '2px',
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200
+  },
+  // The small dot on the Library item while the hub's update waits, at the icon's top right corner.
+  dot: {
+    position: 'absolute',
+    top: 0,
+    left: '50%',
+    marginLeft: '6px',
+    width: '8px',
+    height: '8px',
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorBrandBackground
   },
   surface: {
     // Relative so a screen's waiting state can center itself in the visible surface.

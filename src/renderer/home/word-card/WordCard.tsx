@@ -1,6 +1,7 @@
 import { Badge, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { DocumentText24Regular } from '@fluentui/react-icons'
-import { wordReady } from '../../hub-state'
+import { DEFAULT_WORKS_WITH, wordReady } from '../../hub-state'
+import { WordSwitch } from '../../word/word-switch'
 import { ComponentCard } from '../component-card'
 import { WordDownloadAction } from '../word-download-action'
 import { WordManageButton } from '../word-manage-button'
@@ -17,6 +18,7 @@ export function WordCard({
   installing,
   installError,
   onInstall,
+  wordSwitch,
   onOpen
 }: WordCardProps) {
   const styles = useStyles()
@@ -25,7 +27,7 @@ export function WordCard({
   return (
     <ComponentCard
       title="Word add-in"
-      caption="Word version 2308 or later, on Windows"
+      caption={`${word?.worksWith ?? DEFAULT_WORKS_WITH}, on Windows`}
       icon={DocumentText24Regular}
       iconClass={styles.wordIcon}
       badge={
@@ -40,12 +42,16 @@ export function WordCard({
       ]}
       action={
         <>
-          <WordDownloadAction
-            module={module}
-            catalogKnown={catalogKnown}
-            installing={installing}
-            onInstall={onInstall}
-          />
+          {wordSwitch.shown ? (
+            <WordSwitch {...wordSwitch} />
+          ) : (
+            <WordDownloadAction
+              module={module}
+              catalogKnown={catalogKnown}
+              installing={installing}
+              onInstall={onInstall}
+            />
+          )}
           <WordManageButton
             downloaded={downloaded}
             catalogKnown={catalogKnown}

@@ -1,5 +1,6 @@
 import { Button, Divider } from '@fluentui/react-components'
 import { Delete20Regular, Wrench20Regular } from '@fluentui/react-icons'
+import { DEFAULT_WORKS_WITH } from '../../hub-state'
 import { Details, Surface } from '../../ui/layout'
 import { useStyles } from './details-aside.constants'
 import type { DetailsAsideProps } from './details-aside.types'
@@ -13,7 +14,8 @@ export function DetailsAside({ status, address, busy, onAction }: DetailsAsidePr
       <Details
         items={[
           { term: 'Version', value: status.version ?? '—', mono: true },
-          { term: 'Works with', value: 'Word version 2308 or later' },
+          { term: 'Works with', value: status.worksWith ?? DEFAULT_WORKS_WITH },
+          ...(status.buildRange ? [{ term: 'Word build', value: status.buildRange, mono: true }] : []),
           { term: 'Talks to', value: `${address}/api`, mono: true },
           { term: 'Documents', value: 'Spanish' }
         ]}

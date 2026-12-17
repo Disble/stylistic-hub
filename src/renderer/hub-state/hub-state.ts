@@ -128,9 +128,17 @@ export function useLibrary(): { library: Library | undefined; refresh: () => voi
   return { library, refresh }
 }
 
-/** The Word module in the Library, if the last catalog check listed it. */
-export function wordModule(library: Library | undefined): LibraryComponent | undefined {
-  return library?.components.find((component) => component.id === WORD_MODULE_ID)
+/** The catalog module this Word needs, as the main process reports it; the normal one until it says otherwise. */
+export function wordModuleId(status: WordStatus | undefined): string {
+  return status?.moduleId ?? WORD_MODULE_ID
+}
+
+/** The Word module `id` in the Library, if the last catalog check listed it. */
+export function wordModule(
+  library: Library | undefined,
+  id: string = WORD_MODULE_ID
+): LibraryComponent | undefined {
+  return library?.components.find((component) => component.id === id)
 }
 
 /** The message to show for a rejected action. */

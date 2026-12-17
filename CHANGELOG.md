@@ -1,5 +1,31 @@
 # Stylistic Hub changelog
 
+## [1.13.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.0-beta.1...hub-v1.13.0-beta.2) (2026-12-17)
+
+### Features
+
+* **hub:** name a Word by year, show its build as a detail ([c6ebc64](https://github.com/Disble/stylistic-hub/commit/c6ebc646a9b2d4b0ac70b5f27881c4b1fb082247))
+* **hub:** show a waiting hub update in the menu, the tray and a notification ([441bc08](https://github.com/Disble/stylistic-hub/commit/441bc083e8d5538dfa8c3b30090ea8b1912e6736))
+* **hub:** switch to the add-in that fits this Word, and disable the one that does not ([56a91e8](https://github.com/Disble/stylistic-hub/commit/56a91e89480c0c9b67aa2d0956a87ffd8a460abb))
+
+## [1.13.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.2-beta.1...hub-v1.13.0-beta.1) (2026-12-16)
+
+### Features
+
+* **hub:** choose the Word module by what each module declares ([50f6744](https://github.com/Disble/stylistic-hub/commit/50f6744401b1ef785c5469ec8a9fc398e8faab3d))
+* **hub:** offer the add-in for old Word instead of refusing it ([7609099](https://github.com/Disble/stylistic-hub/commit/7609099a27442b6e80727cd1fda33e24bc49b408))
+* **hub:** say which Word a module works with, from its declaration ([e9a97aa](https://github.com/Disble/stylistic-hub/commit/e9a97aa57b8a8c63c03c1403a8e33cb7e9c5227f))
+
+### Bug Fixes
+
+* **hub:** read the Word build where Office 2016 leaves App Paths empty ([cdcd304](https://github.com/Disble/stylistic-hub/commit/cdcd304b2547903270804b7f513ed27e0b58bebb))
+
+## [1.12.2-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.1...hub-v1.12.2-beta.1) (2026-12-16)
+
+### Bug Fixes
+
+* **hub:** keep the sign-in notice of a workflow step inside its box ([9912fdb](https://github.com/Disble/stylistic-hub/commit/9912fdbcfee29f4313ce907d90315330458149bc))
+
 ## [1.12.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.0...hub-v1.12.1) (2026-12-16)
 
 ### Bug Fixes

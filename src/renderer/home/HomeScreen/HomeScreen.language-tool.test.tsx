@@ -28,7 +28,7 @@ describe('HomeScreen, the spelling and grammar step', () => {
 
     const item = await step('to do')
     expect(item.textContent).toBe('Spelling and grammar checks ready')
-    expect(screen.getByText('1 of 4 done')).toBeTruthy()
+    expect(await screen.findByText('1 of 4 done')).toBeTruthy()
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
@@ -63,7 +63,7 @@ describe('HomeScreen, the spelling and grammar step', () => {
     push({ state: 'ready' })
 
     expect((await step('done')).textContent).toBe('Spelling and grammar checks ready')
-    expect(screen.getByText('2 of 4 done')).toBeTruthy()
+    expect(await screen.findByText('2 of 4 done')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 

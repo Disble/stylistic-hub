@@ -15,7 +15,7 @@ export function StepPanel({ step, models, providers, sharedModel, running, onSav
         <p className={styles.text}>{step.description}</p>
       </div>
       {!step.available && step.unavailableReason && (
-        <MessageBar intent="warning">
+        <MessageBar intent="warning" className={styles.unavailable}>
           <MessageBarBody>{step.unavailableReason}</MessageBarBody>
         </MessageBar>
       )}

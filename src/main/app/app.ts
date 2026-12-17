@@ -2,9 +2,8 @@ import { arch, release, type } from 'node:os'
 import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, utilityProcess } from 'electron'
 import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
-import { WORD_MODULE_ID } from '../../shared/bridge'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
@@ -33,6 +32,7 @@ import { createPiProvider } from '../pi-provider'
 import { createModuleSwitch, moduleDirFlags, wordTriggerOf } from '../module-switch'
 import { createServerStatus } from '../server-status'
 import { createServerSwitch, serverDirFlag } from '../server-switch'
+import { createUpdateNotifier, trayLook } from '../update-notice'
 import { channelControls } from '../updates/channels'
 import { startUpdateChecks } from '../updates/schedule'
 import { startSelfUpdate } from '../updates/self-update-electron'
@@ -70,6 +70,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow)
 
   void app.whenReady().then(async () => {
+    // Windows shows a toast only for an app with a user model id: the installed app's `appId` in electron-builder.yml.
+    app.setAppUserModelId('com.disble.stylistic-hub')
     const userData = app.getPath('userData')
     const paths = hubPaths(userData)
     const token = loadOrCreateHubToken(paths.token)
@@ -119,6 +121,19 @@ if (!app.requestSingleInstanceLock()) {
 `
       ).catch(() => undefined)
     }
+    // One notification per version once the hub's update is ready; a click shows the window.
+    // Kept referenced: a notification that is garbage collected loses its click handler.
+    const shownNotifications: Notification[] = []
+    const notifyUpdate = createUpdateNotifier({
+      supported: () => Notification.isSupported(),
+      notify: ({ title, body, onClick }) => {
+        const notification = new Notification({ title, body })
+        notification.on('click', onClick)
+        shownNotifications.push(notification)
+        notification.show()
+      },
+      showWindow
+    })
     const selfUpdate = startSelfUpdate({
       userData,
       currentVersion: app.getVersion(),
@@ -128,6 +143,7 @@ if (!app.requestSingleInstanceLock()) {
         log(`self-update status: ${JSON.stringify(status)}`)
         mainWindow?.webContents.send('hub:library-checked')
         updateTrayMenu()
+        notifyUpdate(status)
       }
     })
     const updates = startUpdateChecks({
@@ -143,8 +159,13 @@ if (!app.requestSingleInstanceLock()) {
       },
       onReport: selfUpdate.onReport
     })
+    const trayIcon = (file: string) =>
+      nativeImage.createFromPath(join(app.getAppPath(), 'resources', file)).resize({ width: 16, height: 16 })
     updateTrayMenu = () => {
       const update = selfUpdate.status()
+      const look = trayLook(update)
+      tray?.setImage(trayIcon(look.updateIcon ? 'icon-update.png' : 'icon.png'))
+      tray?.setToolTip(look.tooltip)
       tray?.setContextMenu(
         Menu.buildFromTemplate([
           { label: 'Open Stylistic Hub', click: showWindow },
@@ -160,7 +181,8 @@ if (!app.requestSingleInstanceLock()) {
       engine: updates.engine,
       check: updates.check,
       hubVersion: app.getVersion(),
-      hubUpdate: selfUpdate
+      hubUpdate: selfUpdate,
+      wordBuild: () => word.build()
     })
     const serverSwitch = createServerSwitch({
       engine: updates.engine,
@@ -188,13 +210,16 @@ if (!app.requestSingleInstanceLock()) {
       caFile: paths.caCert,
       manifestFile: LEGACY_ADDIN_MANIFEST,
       moduleManifests: () => moduleSwitch.manifests(),
+      manifestOf: (id) => moduleSwitch.manifestOf(id),
+      // The installed components first: a module in both sources counts as its installed version.
+      wordModules: async () => [...(await moduleSwitch.declarations()), ...library.wordModules()],
       componentsRoot: join(userData, 'components')
     })
     const wordSession = createWordSession({
       script: join(WORD_DIR, 'word-session.ps1'),
-      // The trigger written for the registered module version; the bundled one until a module is switched in.
+      // The trigger written for the registered version of the module this Word gets; the bundled one until it is switched in.
       document: () => {
-        const trigger = wordTriggerOf(join(userData, 'components'), WORD_MODULE_ID)
+        const trigger = wordTriggerOf(join(userData, 'components'), word.moduleId())
         return existsSync(trigger) ? trigger : join(WORD_DIR, 'Stylistic.docx')
       },
       parentPid: process.pid,
@@ -224,7 +249,7 @@ if (!app.requestSingleInstanceLock()) {
     const moduleSwitch = createModuleSwitch({
       engine: updates.engine,
       componentsRoot: join(userData, 'components'),
-      wordTrigger: { id: WORD_MODULE_ID, template: join(WORD_DIR, 'Stylistic.docx') },
+      wordTrigger: { template: join(WORD_DIR, 'Stylistic.docx') },
       // `--module <id>=<dir>` serves a development build of a module (unpackaged hub only).
       devModules: moduleDirFlags(process.argv, app.isPackaged),
       // A restart for a new module set waits for the server's running health check, which it would cut short.
@@ -353,9 +378,7 @@ if (!app.requestSingleInstanceLock()) {
       serverSwitch.restartAllowed
     )
 
-    const icon = nativeImage.createFromPath(join(app.getAppPath(), 'resources', 'icon.png'))
-    tray = new Tray(icon.resize({ width: 16, height: 16 }))
-    tray.setToolTip('Stylistic Hub')
+    tray = new Tray(trayIcon('icon.png'))
     updateTrayMenu()
     tray.on('click', showWindow)
 
