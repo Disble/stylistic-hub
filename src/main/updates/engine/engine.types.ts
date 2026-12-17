@@ -24,6 +24,11 @@ export interface UpdateEngine {
   setCurrent(id: string, version: string, reason?: string | null): Promise<void>
   /** Sets the channel component `id` follows (`HUB_ID`: the hub's own); the next check applies it. */
   setChannel(id: string, channel: Channel): Promise<void>
+  /**
+   * Adds a history line when the running hub's `version` is not the last one recorded. The hub's installer runs
+   * while the hub is closed, so only the next start knows the update was installed.
+   */
+  recordHubVersion(version: string): Promise<void>
   /** Records that the user wants module `id`; the next check installs it as it updates installed ones (S2). */
   requestInstall(id: string): Promise<void>
   /** Removes module `id`: its state entry, with a history line, then `<root>/<id>/` (S2). */
