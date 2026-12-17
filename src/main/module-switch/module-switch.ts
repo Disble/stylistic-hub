@@ -10,10 +10,16 @@ import { componentSchema } from '../../shared/signing/documents'
 import type { UpdateEngine } from '../updates/engine'
 import type { WordCandidate } from '../word-integration/word-integration.types'
 import { writeWordTrigger } from '../word-trigger'
-import { MODULE_SCOPES } from './module-switch.constants'
+import { MODULE_SCOPES, PLUGIN_KIND } from './module-switch.constants'
 import { isWordModule } from '../word-integration/word-integration.helpers'
-import { declaredVersion, servable, servedVersion, stableManifest } from './module-switch.helpers'
-import type { ModuleBackend, ModuleSet } from './module-switch.types'
+import {
+  declaredVersion,
+  pluginVersion,
+  servable,
+  servedVersion,
+  stableManifest
+} from './module-switch.helpers'
+import type { ModuleBackend, ModulePlugins, ModuleSet } from './module-switch.types'
 
 /**
  * Every `--module <id>=<dir>` an unpackaged hub was started with, as absolute directories (development only,
@@ -53,6 +59,7 @@ export function createModuleSwitch({
   onChange,
   report,
   wordTrigger,
+  plugins,
   log = console.warn
 }: {
   engine: Pick<UpdateEngine, 'readState' | 'markBad' | 'setCurrent'>
@@ -68,6 +75,12 @@ export function createModuleSwitch({
    * `<Id>` and version now registered. Word loads the one of the module its build gets (app.ts).
    */
   wordTrigger?: { template: string }
+  /**
+   * The Obsidian vault installer: an `obsidian-plugin` module is granted its scopes like a served one but is never
+   * served nor registered in Word; its vaults get its files when its version changes (and at start) and lose it
+   * when it is uninstalled.
+   */
+  plugins?: ModulePlugins
   /** Waits for module `id`'s manifest and task pane at `/m/<id>/`: true when both answered 200 in time. */
   healthy: (id: string) => Promise<boolean>
   /** Waits for the server's own health check; a module gets no verdict while the server is down. */
@@ -85,10 +98,28 @@ export function createModuleSwitch({
   let started = false
   /** The installed version served per module id, excluding `--module` overrides. */
   let versions = new Map<string, string>()
+  /** The installed `obsidian-plugin` modules served now: their directory and version. */
+  let pluginVersions = new Map<string, { dir: string; version: string }>()
+  /** Every Obsidian plugin module this session saw installed, until it is uninstalled (a failed version keeps it). */
+  const pluginIds = new Set<string>()
   /** Bumped per module on every switch, so a late health result of an older version is ignored. */
   const generations = new Map<string, number>()
   /** The tail of the chain of `apply` calls: a refresh and a rollback never compute the set at the same time. */
   let queue: Promise<unknown> = Promise.resolve()
+
+  /** The current, not bad version of each installed component that no `--module` override replaces. */
+  const currentVersions = (components: Record<string, { current: string | null; bad: string[] }>) =>
+    Object.entries(components).flatMap(([id, { current, bad }]) =>
+      current && !bad.includes(current) && !devModules[id] ? [[id, current] as const] : []
+    )
+
+  /** Adds the servable `--module` overrides to `modules`, with every scope and no health check. */
+  const addDevModules = (modules: ModuleSet): void => {
+    for (const [id, dir] of Object.entries(devModules)) {
+      if (servable(dir)) modules[id] = { dir, scopes: [...MODULE_SCOPES] }
+      else log(`--module ${id}: ${dir} has no manifest.xml with a <Version>, so it is not served`)
+    }
+  }
 
   /** The served set for the current state: current, not bad, servable versions, then the `--module` overrides. */
   const resolveModules = async () => {
@@ -96,28 +127,29 @@ export function createModuleSwitch({
       log(`cannot read the update state: ${String(error)}`)
       return undefined
     })
-    const candidates = Object.entries(state?.components ?? {}).flatMap(([id, { current, bad }]) =>
-      current && !bad.includes(current) && !devModules[id] ? [[id, current] as const] : []
-    )
+    const known = new Set(Object.keys(state?.components ?? {}))
     const resolved = await Promise.all(
-      candidates.map(async ([id, version]) => ({
+      currentVersions(state?.components ?? {}).map(async ([id, version]) => ({
         id,
         version,
-        served: await servedVersion(componentsRoot, id, version)
+        served: await servedVersion(componentsRoot, id, version),
+        plugin: await pluginVersion(componentsRoot, id, version)
       }))
     )
     const modules: ModuleSet = {}
     const installed = new Map<string, string>()
-    for (const { id, version, served } of resolved) {
+    const installedPlugins = new Map<string, { dir: string; version: string }>()
+    for (const { id, version, served, plugin } of resolved) {
+      if (plugin) {
+        modules[id] = { ...plugin, kind: PLUGIN_KIND }
+        installedPlugins.set(id, { dir: plugin.dir, version })
+      }
       if (!served) continue
       modules[id] = served
       installed.set(id, version)
     }
-    for (const [id, dir] of Object.entries(devModules)) {
-      if (servable(dir)) modules[id] = { dir, scopes: [...MODULE_SCOPES] }
-      else log(`--module ${id}: ${dir} has no manifest.xml with a <Version>, so it is not served`)
-    }
-    return { modules, installed }
+    addDevModules(modules)
+    return { modules, installed, plugins: installedPlugins, known }
   }
 
   /** Waits for the health check of `id` at `version`, whose stable manifest is written; `run` is its generation. */
@@ -192,13 +224,38 @@ export function createModuleSwitch({
   }
 
   /**
+   * Tells the vault installer which Obsidian plugin modules have a new current version (all of them at start), and
+   * which were uninstalled: one that only stopped being served (a failed version) is still installed in its vaults.
+   */
+  const syncPlugins = async (
+    now: Map<string, { dir: string; version: string }>,
+    known: Set<string>
+  ): Promise<void> => {
+    const before = pluginVersions
+    pluginVersions = now
+    if (!plugins) return
+    const run = async (id: string, act: (id: string) => Promise<unknown>) =>
+      act(id).catch((error: unknown) => log(`obsidian module ${id}: ${String(error)}`))
+    for (const [id, { version }] of now) {
+      if (before.get(id)?.version !== version) await run(id, (id) => plugins.sync(id))
+    }
+    for (const id of now.keys()) pluginIds.add(id)
+    for (const id of pluginIds) {
+      if (known.has(id)) continue
+      pluginIds.delete(id)
+      await run(id, (id) => plugins.remove(id))
+    }
+  }
+
+  /**
    * Gives the backend the resolved set, then writes the stable manifests of the modules whose version changed;
    * resolves to their health checks.
    */
   const apply = (restart: boolean): Promise<Promise<void>[]> => {
     const next = queue.then(async () => {
-      const { modules, installed } = await resolveModules()
+      const { modules, installed, plugins: installedPlugins, known } = await resolveModules()
       setBackend(modules, restart)
+      await syncPlugins(installedPlugins, known)
       const before = versions
       versions = installed
       const left = [...before.keys()].filter((id) => !installed.has(id))
@@ -252,6 +309,8 @@ export function createModuleSwitch({
       (
         await Promise.all([...versions].map(([id, version]) => declaredVersion(componentsRoot, id, version)))
       ).filter((declared) => declared !== undefined),
+    /** The directory and version of the installed Obsidian plugin module `id` served now; undefined when it is none. */
+    plugin: (id: string): { dir: string; version: string } | undefined => pluginVersions.get(id),
     /** The stable manifest of module `id`. */
     manifestOf: (id: string): string => stableManifest(componentsRoot, id)
   }

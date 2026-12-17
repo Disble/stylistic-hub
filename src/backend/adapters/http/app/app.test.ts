@@ -58,7 +58,8 @@ function services() {
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
-    modules: []
+    modules: [],
+    moduleToken
   }
 }
 
@@ -463,5 +464,62 @@ describe('createHttpApp', () => {
         expect((await call(path, token)).status).toBe(200)
       }
     })
+  })
+})
+
+describe('createHttpApp with an obsidian-plugin module', () => {
+  /** An Office module and an Obsidian plugin side by side; the plugin declared only the status scope. */
+  const root = mkdtempSync(join(tmpdir(), 'hub-plugin-app-'))
+  const addinDir = join(root, 'addin')
+  const pluginDir = join(root, 'plugin')
+  mkdirSync(addinDir)
+  mkdirSync(pluginDir)
+  writeFileSync(join(addinDir, 'taskpane.html'), '<html><head></head></html>')
+  writeFileSync(join(pluginDir, 'manifest.json'), '{"version":"0.1.0"}')
+  writeFileSync(join(pluginDir, 'main.js'), 'module.exports = {}')
+  writeFileSync(join(pluginDir, 'taskpane.html'), '<html><head></head></html>')
+  const plugin = createHttpApp({
+    token,
+    port,
+    ...services(),
+    modules: [
+      { id: 'word-module', dir: addinDir, version: '1.0.0.0', scopes: ['modules'] },
+      {
+        id: 'stylistic-obsidian',
+        kind: 'obsidian-plugin',
+        dir: pluginDir,
+        version: '0.1.0',
+        scopes: ['status']
+      }
+    ]
+  })
+  const get = (path: string, bearer?: string) =>
+    plugin.request(
+      path,
+      {
+        headers: {
+          host: `localhost:${port}`,
+          origin: `https://localhost:${port}`,
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {})
+        }
+      },
+      fromPeer('127.0.0.1')
+    )
+
+  it("grants the plugin's own token the scopes it declared and nothing else, and serves it nowhere", async () => {
+    const own = moduleToken('stylistic-obsidian')
+
+    expect((await get('/api/v1/status', own)).status).toBe(200)
+    expect((await get('/api/v1/modules', own)).status).toBe(401)
+    expect((await get('/api/v1/status', token)).status).toBe(200)
+    // Not served under /m/, even though its directory holds a task pane page, and not listed as served.
+    const page = await get('/m/stylistic-obsidian/taskpane.html')
+    expect(page.status).toBe(404)
+    expect(await page.json()).toMatchObject({ code: 'not_found' })
+    expect((await get('/m/word-module/taskpane.html')).status).toBe(200)
+    expect(await (await get('/api/v1/modules', token)).json()).toEqual({
+      modules: [{ id: 'word-module', version: '1.0.0.0' }]
+    })
+    rmSync(root, { recursive: true, force: true })
   })
 })

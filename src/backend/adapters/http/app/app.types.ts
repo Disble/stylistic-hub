@@ -9,6 +9,15 @@ export interface HttpAppOptions extends ApiV1Options {
   port: number
   /** stylistic-addon's build, served at the root when given. */
   addinDir?: string | undefined
+  /** A module's own token, derived from the hub token (src/shared/signing/module-token); passed in because adapters cannot import shared. */
+  moduleToken: (id: string) => string
   /** Modules, each served at `/m/<id>/` like the add-in at the root, with the API scopes it declared. */
-  modules: readonly { id: string; dir: string; version: string; scopes: readonly ApiScope[] }[]
+  modules: readonly {
+    id: string
+    dir: string
+    version: string
+    scopes: readonly ApiScope[]
+    /** Present for a module that is granted its scopes but never served (an Obsidian plugin). */
+    kind?: 'obsidian-plugin'
+  }[]
 }

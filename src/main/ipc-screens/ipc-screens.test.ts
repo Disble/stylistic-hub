@@ -36,7 +36,7 @@ function invoke(channel: string, ...args: unknown[]): unknown {
 }
 
 /** Registers the screens over recording fakes; `restartAllowed` is passed only when given. */
-function register(restartAllowed?: () => boolean) {
+function register(restartAllowed?: () => boolean, withObsidian = true) {
   const calls: unknown[][] = []
   const record =
     (name: string, answer?: unknown) =>
@@ -64,7 +64,14 @@ function register(restartAllowed?: () => boolean) {
       restart: record('library.restart')
     } as never,
     profiles,
-    ...(restartAllowed ? [restartAllowed] : [])
+    restartAllowed,
+    withObsidian
+      ? ({
+          vaults: record('obsidian.vaults', ['v']),
+          install: record('obsidian.install'),
+          remove: record('obsidian.remove')
+        } as never)
+      : undefined
   )
   return calls
 }
@@ -110,6 +117,23 @@ describe('registerScreenIpc', () => {
       'word.status',
       'word.connect',
       'word.disconnect'
+    ])
+  })
+
+  it('answers the Obsidian vault calls with the vault installer, and only for text arguments', async () => {
+    const calls = register()
+
+    expect(invoke('hub:obsidian:vaults', 'stylistic-obsidian')).toEqual(['v'])
+    invoke('hub:obsidian:install', 'stylistic-obsidian', 'C:/vaults/novel')
+    invoke('hub:obsidian:remove', 'stylistic-obsidian', 'C:/vaults/novel')
+    expect(() => invoke('hub:obsidian:install', 'stylistic-obsidian', { path: 'C:/vaults/novel' })).toThrow(
+      'must be text'
+    )
+
+    expect(calls.map((call) => call.join(' '))).toEqual([
+      'obsidian.vaults stylistic-obsidian',
+      'obsidian.install stylistic-obsidian C:/vaults/novel',
+      'obsidian.remove stylistic-obsidian C:/vaults/novel'
     ])
   })
 

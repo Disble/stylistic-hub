@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MANIFEST_VERSION } from './modules.constants'
-import { describeModulesError, knownScope } from './modules.helpers'
+import { describeModulesError, knownScopes, loadPlugin } from './modules.helpers'
 import { modulesSchema } from './modules.schema'
 import type { ServedModule } from './modules.types'
 
@@ -29,7 +29,8 @@ export function loadModules(
       `STYLISTIC_MODULES must be { "<id>": { "dir": "<absolute dir>", "scopes": [...] } }: ${describeModulesError(parsed.error)}`
     )
   }
-  return Object.entries(parsed.data).flatMap(([id, { dir, scopes }]) => {
+  return Object.entries(parsed.data).flatMap(([id, { dir, scopes, kind }]) => {
+    if (kind !== undefined) return loadPlugin(id, dir, scopes, kind, log)
     const manifest = join(dir, 'manifest.xml')
     let xml = ''
     try {
@@ -42,9 +43,6 @@ export function loadModules(
       log(`STYLISTIC_MODULES: module ${id} has no <Version> in ${manifest}, so it is not served`)
       return []
     }
-    for (const scope of scopes.filter((scope) => !knownScope(scope))) {
-      log(`STYLISTIC_MODULES: module ${id} declares an unknown scope ${scope}, so its token does not get it`)
-    }
-    return [{ id, dir, version, scopes: scopes.filter(knownScope) }]
+    return [{ id, dir, version, scopes: knownScopes(id, scopes, log) }]
   })
 }

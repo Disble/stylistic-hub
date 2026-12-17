@@ -2,7 +2,8 @@ import { mkdir } from 'node:fs/promises'
 import { ipcMain, shell } from 'electron'
 import type { HubBridge } from '../../shared/bridge'
 import { registerProfilesIpc } from '../hub-api'
-import { askDiagnosticsPath } from './ipc-screens.helpers'
+import type { ObsidianIpcApi } from './ipc-screens.types'
+import { askDiagnosticsPath, registerObsidianIpc } from './ipc-screens.helpers'
 import { exportDiagnostics, type DiagnosticsSources } from '../diagnostics'
 import type { createServerStatus } from '../server-status'
 import type { createLibrary } from '../library'
@@ -13,7 +14,7 @@ import type { createWordIntegration } from '../word-integration'
 /**
  * Serves the Server screen (status, restart, logs, channels, diagnostics), the Word screen (status, connect,
  * disconnect), the Library screen (list, install, uninstall, check; its channels use the Server screen's call)
- * and the Profiles screen (`profiles` answers its calls).
+ * and the Profiles screen (`profiles` answers its calls). `obsidian` serves the Obsidian vault calls.
  */
 export function registerScreenIpc(
   server: ReturnType<typeof createServerStatus>,
@@ -24,7 +25,8 @@ export function registerScreenIpc(
   diagnostics: DiagnosticsSources,
   library: ReturnType<typeof createLibrary>,
   profiles: HubBridge['profiles'],
-  restartAllowed: () => boolean = () => true
+  restartAllowed: () => boolean = () => true,
+  obsidian?: ObsidianIpcApi
 ): void {
   registerProfilesIpc(profiles)
   ipcMain.handle('hub:server:status', () => server.get())
@@ -53,4 +55,5 @@ export function registerScreenIpc(
   ipcMain.handle('hub:word:status', () => word.status())
   ipcMain.handle('hub:word:connect', () => word.connect())
   ipcMain.handle('hub:word:disconnect', () => word.disconnect())
+  if (obsidian) registerObsidianIpc(obsidian)
 }

@@ -22,6 +22,8 @@ import {
   type LanguageToolHost
 } from '../languagetool-host'
 import { createLibrary } from '../library'
+import { createObsidianPlugin } from '../obsidian-plugin'
+import { obsidianConfigFile, readVaultList } from '../obsidian-vault-list'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
@@ -251,9 +253,26 @@ if (!app.requestSingleInstanceLock()) {
     }
     const hubRequest = (path: string) =>
       hubStatusRequest({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert, path })
+    // Obsidian plugin modules are copied into the vaults the user picks from Obsidian's own list; the hub keeps
+    // its record of them beside its component state. `moduleSwitch` is read only once the hub runs.
+    const obsidian = createObsidianPlugin({
+      recordFile: join(userData, 'components', 'obsidian-vaults.json'),
+      token,
+      vaultList: () => readVaultList(obsidianConfigFile(app.getPath('appData'))),
+      current: (id) => moduleSwitch.plugin(id),
+      log
+    })
+    const reportVaults = (what: string, id: string, { skipped }: { skipped: string[] }) => {
+      if (skipped.length > 0)
+        log(`${what} ${id}: left alone, not found or not writable: ${skipped.join(', ')}`)
+    }
     const moduleSwitch = createModuleSwitch({
       engine: updates.engine,
       componentsRoot: join(userData, 'components'),
+      plugins: {
+        sync: async (id) => reportVaults('obsidian plugin update', id, await obsidian.sync(id)),
+        remove: async (id) => reportVaults('obsidian plugin removal', id, await obsidian.removeAll(id))
+      },
       wordTrigger: { template: join(WORD_DIR, 'Stylistic.docx') },
       // `--module <id>=<dir>` serves a development build of a module (unpackaged hub only).
       devModules: moduleDirFlags(process.argv, app.isPackaged),
@@ -380,7 +399,8 @@ if (!app.requestSingleInstanceLock()) {
       },
       library,
       createProfilesApi({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert }),
-      serverSwitch.restartAllowed
+      serverSwitch.restartAllowed,
+      obsidian
     )
 
     tray = new Tray(trayIcon('icon.png'))

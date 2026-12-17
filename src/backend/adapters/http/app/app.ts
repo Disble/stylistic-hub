@@ -8,7 +8,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { addinRoutes } from '../addin-routes'
 import { apiV1 } from '../api-v1'
 import { hostAllowlist } from '../host-allowlist'
-import { moduleToken, tokenVerifier } from '../module-tokens'
+import { tokenVerifier } from '../module-tokens'
 import { problem } from '../problem'
 import { LOOPBACK } from './app.constants'
 import type { HttpAppOptions } from './app.types'
@@ -19,7 +19,7 @@ import type { HttpAppOptions } from './app.types'
  * error it can as `application/problem+json`. The hub token reaches every route; a module's own
  * token, which its task pane receives instead, reaches only the scopes the module declared.
  */
-export function createHttpApp({ token, port, addinDir, modules, ...api }: HttpAppOptions): Hono {
+export function createHttpApp({ token, port, addinDir, modules, moduleToken, ...api }: HttpAppOptions): Hono {
   const app = new Hono()
 
   app.use(hostAllowlist([`localhost:${port}`, `127.0.0.1:${port}`]))
@@ -27,10 +27,12 @@ export function createHttpApp({ token, port, addinDir, modules, ...api }: HttpAp
   // No HSTS: it is per host, not per port, so it would force HTTPS on the user's other localhost servers.
   app.use(secureHeaders({ strictTransportSecurity: false }))
   app.use('/api/*', cors({ origin: `https://localhost:${port}` }))
-  const verify = tokenVerifier(token, modules)
+  const verify = tokenVerifier(token, modules, moduleToken)
   app.use('/api/*', bearerAuth({ verifyToken: (sent, c) => verify(sent, c.req.path) }))
 
-  app.route('/api/v1', apiV1({ ...api, modules }))
+  // A module with a kind (an Obsidian plugin) only has a token; it has no pages and is not a served module.
+  const served = modules.filter(({ kind }) => kind === undefined)
+  app.route('/api/v1', apiV1({ ...api, modules: served }))
   app.notFound((c) =>
     c.req.path.startsWith('/api/') || c.req.path.startsWith('/m/')
       ? problem(c, 404, 'not_found', `No route ${c.req.method} ${c.req.path}.`)
@@ -53,8 +55,8 @@ export function createHttpApp({ token, port, addinDir, modules, ...api }: HttpAp
     return problem(c, 500, 'internal_error', error.message)
   })
   // Registered last: the API paths above never fall through to the add-in's files.
-  for (const { id, dir } of modules)
-    app.route(`/m/${id}`, addinRoutes({ dir, token: moduleToken(token, id), mount: `/m/${id}` }))
+  for (const { id, dir } of served)
+    app.route(`/m/${id}`, addinRoutes({ dir, token: moduleToken(id), mount: `/m/${id}` }))
   if (addinDir) app.route('/', addinRoutes({ dir: addinDir, token }))
 
   return app

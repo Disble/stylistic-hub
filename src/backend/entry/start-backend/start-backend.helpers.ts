@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util'
 import { serve } from '@hono/node-server'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ApplyFailureMessage, LanguageToolWantedMessage } from '../../../shared/backend-messages'
+import { moduleToken } from '../../../shared/signing/module-token'
 import { SERVER_VERSION } from '../../../shared/versions'
 import { createAnalysisService } from '../../analysis/analysis-service'
 import type { StaticChecks } from '../../analysis/static-findings'
@@ -253,7 +254,8 @@ export function createHub(
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),
     addinDir: options.addin,
-    modules: options.modules
+    modules: options.modules,
+    moduleToken: (id) => moduleToken(options.token, id)
   })
 }
 
