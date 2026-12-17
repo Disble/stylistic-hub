@@ -48,6 +48,15 @@ export function createUpdateEngine(context: EngineContext, rootKeys: readonly Bu
         else componentState(state, id).channel = channel
       })
     },
+    async recordHubVersion(version) {
+      const { history } = await readState(context.root)
+      const from = history.findLast((line) => line.component === HUB_ID)?.to ?? null
+      if (from === version) return
+      await updateState(context.root, (state) => {
+        const time = context.now().toISOString()
+        addHistory(state, { time, component: HUB_ID, from, to: version, outcome: 'installed', reason: null })
+      })
+    },
     async requestInstall(id) {
       const module = moduleId(id)
       await updateState(context.root, (state) => {
