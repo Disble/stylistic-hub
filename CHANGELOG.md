@@ -1,5 +1,13 @@
 # Stylistic Hub changelog
 
+## [1.13.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.0-beta.1...hub-v1.13.0-beta.2) (2026-12-17)
+
+### Features
+
+* **hub:** name a Word by year, show its build as a detail ([c6ebc64](https://github.com/Disble/stylistic-hub/commit/c6ebc646a9b2d4b0ac70b5f27881c4b1fb082247))
+* **hub:** show a waiting hub update in the menu, the tray and a notification ([441bc08](https://github.com/Disble/stylistic-hub/commit/441bc083e8d5538dfa8c3b30090ea8b1912e6736))
+* **hub:** switch to the add-in that fits this Word, and disable the one that does not ([56a91e8](https://github.com/Disble/stylistic-hub/commit/56a91e89480c0c9b67aa2d0956a87ffd8a460abb))
+
 ## [1.13.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.12.2-beta.1...hub-v1.13.0-beta.1) (2026-12-16)
 
 ### Features
