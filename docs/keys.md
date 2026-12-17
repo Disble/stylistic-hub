@@ -29,7 +29,7 @@ It refuses to run again when `keys/keys.json` or the root key already exists. `-
 
 ## Current keys
 
-Created on 2026-10-18 (UTC): root `a49bd78323e2340c`, next root `d31edbcad900d12a`, catalog `77d3ce267f29ad27`, component `827aac48598c9373` (`stylistic-hub`), component `a1baaad201312a0f` (`stylistic-addon`). `keys/keys.json` is version 1 and expires on 2027-11-18; re-sign it by October 2027. On 2026-12-16 version 2 added component `15a3b5ea4a1bd14f` (`stylistic-addon-legacy`), the first key of that publisher; no existing key changed, and the list now expires on 2028-01-16.
+Created on 2026-10-18 (UTC): root `a49bd78323e2340c`, next root `d31edbcad900d12a`, catalog `77d3ce267f29ad27`, component `827aac48598c9373` (`stylistic-hub`), component `a1baaad201312a0f` (`stylistic-addon`). `keys/keys.json` is version 1 and expires on 2027-11-18; re-sign it by October 2027. On 2026-12-16 version 2 added component `15a3b5ea4a1bd14f` (`stylistic-addon-legacy`), the first key of that publisher; no existing key changed, and the list then expired on 2028-01-16. On 2026-12-17 version 3 added component `1db0640c0d6af23e` (`stylistic-modules`), the first key of the modules monorepo; no existing key changed, and the list now expires on 2028-01-17.
 
 ## Later
 
