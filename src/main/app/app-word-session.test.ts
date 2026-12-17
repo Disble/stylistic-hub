@@ -84,6 +84,7 @@ vi.mock('electron', () => ({
     getVersion: () => '1.1.0',
     getAppPath: () => 'isolated-app',
     on: vi.fn(),
+    setAppUserModelId: vi.fn(),
     setLoginItemSettings: hub.login
   },
   BrowserWindow: class {
@@ -95,7 +96,9 @@ vi.mock('electron', () => ({
   },
   Menu: { buildFromTemplate: vi.fn() },
   nativeImage: { createFromPath: () => ({ resize: vi.fn() }) },
+  Notification: { isSupported: () => false },
   Tray: class {
+    setImage = vi.fn()
     setToolTip = vi.fn()
     setContextMenu = vi.fn()
     on = vi.fn()

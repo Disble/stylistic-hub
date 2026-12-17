@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import type { HubUpdateStatus, Library } from '../../shared/bridge'
 import { fakeHub } from '../fake-hub'
 
 describe('App', () => {
@@ -30,6 +31,44 @@ describe('App', () => {
     ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
+  })
+
+  /** A Library whose hub card carries the given update status. */
+  const libraryWith = (update: HubUpdateStatus): Library => ({
+    firstRun: false,
+    catalog: true,
+    components: [
+      {
+        id: 'stylistic-hub',
+        kind: 'hub',
+        installed: '1.0.0',
+        requested: false,
+        channel: 'stable',
+        available: null,
+        offers: { stable: null, beta: null },
+        history: [],
+        update
+      }
+    ]
+  })
+
+  it('shows no dot on the Library item while the hub update is still downloading', async () => {
+    window.hub = fakeHub({
+      library: { list: async () => libraryWith({ state: 'downloading', version: '2.0.0' }) }
+    })
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: 'Welcome to Stylistic' })
+
+    expect(screen.getByRole('tab', { name: 'Library' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'Library, update ready' })).toBeNull()
+  })
+
+  it('shows a dot on the Library item, named for it, while the hub update waits for a restart', async () => {
+    window.hub = fakeHub({ library: { list: async () => libraryWith({ state: 'ready', version: '2.0.0' }) } })
+    render(<App />)
+
+    expect(await screen.findByRole('tab', { name: 'Library, update ready' })).toBeTruthy()
   })
 
   it.each([

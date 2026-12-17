@@ -2,7 +2,7 @@ import { arch, release, type } from 'node:os'
 import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, utilityProcess } from 'electron'
 import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
@@ -32,6 +32,7 @@ import { createPiProvider } from '../pi-provider'
 import { createModuleSwitch, moduleDirFlags, wordTriggerOf } from '../module-switch'
 import { createServerStatus } from '../server-status'
 import { createServerSwitch, serverDirFlag } from '../server-switch'
+import { createUpdateNotifier, trayLook } from '../update-notice'
 import { channelControls } from '../updates/channels'
 import { startUpdateChecks } from '../updates/schedule'
 import { startSelfUpdate } from '../updates/self-update-electron'
@@ -69,6 +70,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', showWindow)
 
   void app.whenReady().then(async () => {
+    // Windows shows a toast only for an app with a user model id: the installed app's `appId` in electron-builder.yml.
+    app.setAppUserModelId('com.disble.stylistic-hub')
     const userData = app.getPath('userData')
     const paths = hubPaths(userData)
     const token = loadOrCreateHubToken(paths.token)
@@ -118,6 +121,19 @@ if (!app.requestSingleInstanceLock()) {
 `
       ).catch(() => undefined)
     }
+    // One notification per version once the hub's update is ready; a click shows the window.
+    // Kept referenced: a notification that is garbage collected loses its click handler.
+    const shownNotifications: Notification[] = []
+    const notifyUpdate = createUpdateNotifier({
+      supported: () => Notification.isSupported(),
+      notify: ({ title, body, onClick }) => {
+        const notification = new Notification({ title, body })
+        notification.on('click', onClick)
+        shownNotifications.push(notification)
+        notification.show()
+      },
+      showWindow
+    })
     const selfUpdate = startSelfUpdate({
       userData,
       currentVersion: app.getVersion(),
@@ -127,6 +143,7 @@ if (!app.requestSingleInstanceLock()) {
         log(`self-update status: ${JSON.stringify(status)}`)
         mainWindow?.webContents.send('hub:library-checked')
         updateTrayMenu()
+        notifyUpdate(status)
       }
     })
     const updates = startUpdateChecks({
@@ -142,8 +159,13 @@ if (!app.requestSingleInstanceLock()) {
       },
       onReport: selfUpdate.onReport
     })
+    const trayIcon = (file: string) =>
+      nativeImage.createFromPath(join(app.getAppPath(), 'resources', file)).resize({ width: 16, height: 16 })
     updateTrayMenu = () => {
       const update = selfUpdate.status()
+      const look = trayLook(update)
+      tray?.setImage(trayIcon(look.updateIcon ? 'icon-update.png' : 'icon.png'))
+      tray?.setToolTip(look.tooltip)
       tray?.setContextMenu(
         Menu.buildFromTemplate([
           { label: 'Open Stylistic Hub', click: showWindow },
@@ -356,9 +378,7 @@ if (!app.requestSingleInstanceLock()) {
       serverSwitch.restartAllowed
     )
 
-    const icon = nativeImage.createFromPath(join(app.getAppPath(), 'resources', 'icon.png'))
-    tray = new Tray(icon.resize({ width: 16, height: 16 }))
-    tray.setToolTip('Stylistic Hub')
+    tray = new Tray(trayIcon('icon.png'))
     updateTrayMenu()
     tray.on('click', showWindow)
 
