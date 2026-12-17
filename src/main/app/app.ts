@@ -159,6 +159,11 @@ if (!app.requestSingleInstanceLock()) {
       },
       onReport: selfUpdate.onReport
     })
+    // A development hub shares this state file, and its version was never installed.
+    if (app.isPackaged)
+      updates.engine
+        .recordHubVersion(app.getVersion())
+        .catch((error: unknown) => log(`could not record the hub version: ${String(error)}`))
     const trayIcon = (file: string) =>
       nativeImage.createFromPath(join(app.getAppPath(), 'resources', file)).resize({ width: 16, height: 16 })
     updateTrayMenu = () => {

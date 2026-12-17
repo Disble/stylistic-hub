@@ -225,6 +225,27 @@ async function requestAndCheck(releases: Release[], serial = 101) {
   return (await world.engine.runCheck()).installs
 }
 
+describe('recordHubVersion', () => {
+  it('adds a history line only when the hub starts with another version than the last recorded', async () => {
+    const hubLines = async () =>
+      (await world.engine.readState()).history
+        .filter((line) => line.component === HUB_ID)
+        .map(({ from, to, outcome, reason }) => ({ from, to, outcome, reason }))
+
+    await world.engine.recordHubVersion('1.13.0')
+    await world.engine.recordHubVersion('1.13.0')
+    const installed = { from: null, to: '1.13.0', outcome: 'installed', reason: null }
+    expect(await hubLines()).toEqual([installed])
+
+    await world.engine.recordHubVersion('1.14.0')
+    expect(await hubLines()).toEqual([
+      installed,
+      { from: '1.13.0', to: '1.14.0', outcome: 'installed', reason: null }
+    ])
+    expect(Object.keys((await world.engine.readState()).components)).toEqual(['server'])
+  })
+})
+
 describe('modules on request', () => {
   it('installs an office-addin module from stylistic-addon the first time it is requested', async () => {
     const module = await addin('1.0.0', { requires: { api: ['v1'] } })

@@ -26,6 +26,7 @@ const hub = vi.hoisted(() => {
   const createModules = vi.fn()
   const createServer = vi.fn()
   const login = vi.fn()
+  const recordHubVersion = vi.fn(async () => undefined)
   return {
     word,
     sessionOptions,
@@ -39,6 +40,7 @@ const hub = vi.hoisted(() => {
     createModules,
     createServer,
     login,
+    recordHubVersion,
     release: () => releaseModules(),
     reset() {
       modulesReady = false
@@ -163,7 +165,9 @@ vi.mock('../languagetool-host', () => ({
   LANGUAGETOOL_URL: 'http://127.0.0.1:41731'
 }))
 vi.mock('../updates/channels', () => ({ channelControls: () => ({}) }))
-vi.mock('../updates/schedule', () => ({ startUpdateChecks: () => ({ engine: {}, check: vi.fn() }) }))
+vi.mock('../updates/schedule', () => ({
+  startUpdateChecks: () => ({ engine: { recordHubVersion: hub.recordHubVersion }, check: vi.fn() })
+}))
 vi.mock('../updates/self-update-electron', () => ({ startSelfUpdate: () => ({ status: () => undefined }) }))
 
 /** Drain the bounded startup promise chain, without timing sleeps or touching live application state. */
@@ -315,6 +319,14 @@ describe('Word loader lifecycle', () => {
     expect(hub.word.disconnect).toHaveBeenCalledOnce()
     expect(hub.session.stop).toHaveBeenCalledTimes(2)
     expect(hub.login).toHaveBeenLastCalledWith({ openAtLogin: false, args: ['--background'] })
+  })
+})
+
+describe('Hub history', () => {
+  it('records the version an installed hub starts with', async () => {
+    await boot()
+
+    expect(hub.recordHubVersion).toHaveBeenCalledExactlyOnceWith('1.1.0')
   })
 })
 
