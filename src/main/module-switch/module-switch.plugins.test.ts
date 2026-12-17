@@ -152,6 +152,24 @@ describe('an obsidian-plugin module', () => {
     expect(plugins.remove).toHaveBeenCalledExactlyOnceWith(PLUGIN_ID)
   })
 
+  it('stays in its vaults when the update state cannot be read', async () => {
+    await installPlugin('0.1.0')
+    const plugins = fakePlugins()
+    const { moduleSwitch, log } = makeSwitch(plugins)
+    await moduleSwitch.start()
+
+    const readState = vi.spyOn(world.engine, 'readState').mockRejectedValueOnce(new Error('locked'))
+    await moduleSwitch.refresh()
+    readState.mockRestore()
+
+    expect(log).toHaveBeenCalledWith('cannot read the update state: Error: locked')
+    expect(plugins.remove).not.toHaveBeenCalled()
+
+    await world.engine.uninstall(PLUGIN_ID)
+    await moduleSwitch.refresh()
+    expect(plugins.remove).toHaveBeenCalledExactlyOnceWith(PLUGIN_ID)
+  })
+
   it('says why a failing vault sync does not stop the switch', async () => {
     await installPlugin('0.1.0')
     const plugins = { ...fakePlugins(), sync: vi.fn(async () => Promise.reject(new Error('disk full'))) }

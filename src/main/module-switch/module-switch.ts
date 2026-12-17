@@ -127,7 +127,8 @@ export function createModuleSwitch({
       log(`cannot read the update state: ${String(error)}`)
       return undefined
     })
-    const known = new Set(Object.keys(state?.components ?? {}))
+    // Unknown when the state cannot be read: a failed read says nothing about what was uninstalled.
+    const known = state && new Set(Object.keys(state.components))
     const resolved = await Promise.all(
       currentVersions(state?.components ?? {}).map(async ([id, version]) => ({
         id,
@@ -225,11 +226,12 @@ export function createModuleSwitch({
 
   /**
    * Tells the vault installer which Obsidian plugin modules have a new current version (all of them at start), and
-   * which were uninstalled: one that only stopped being served (a failed version) is still installed in its vaults.
+   * which were uninstalled: one that only stopped being served (a failed version) is still installed in its vaults,
+   * and nothing is removed while the state cannot be read (`known` is undefined).
    */
   const syncPlugins = async (
     now: Map<string, { dir: string; version: string }>,
-    known: Set<string>
+    known: Set<string> | undefined
   ): Promise<void> => {
     const before = pluginVersions
     pluginVersions = now
@@ -240,6 +242,7 @@ export function createModuleSwitch({
       if (before.get(id)?.version !== version) await run(id, (id) => plugins.sync(id))
     }
     for (const id of now.keys()) pluginIds.add(id)
+    if (!known) return
     for (const id of pluginIds) {
       if (known.has(id)) continue
       pluginIds.delete(id)
