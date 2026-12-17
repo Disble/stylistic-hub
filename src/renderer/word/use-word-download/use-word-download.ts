@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { errorMessage, useLibrary, WORD_MODULE_ID } from '../../hub-state'
 
-/** The catalog download of the Word module: install it or check now, with the action in flight and its error. */
-export function useWordDownload() {
+/** The catalog download of Word module `moduleId`: install it or check now, with the action in flight and its error. */
+export function useWordDownload(moduleId: string = WORD_MODULE_ID) {
   const { library, refresh } = useLibrary()
   const [download, setDownload] = useState<'install' | 'check' | undefined>()
   const [downloadError, setDownloadError] = useState<string | undefined>()
@@ -17,7 +17,7 @@ export function useWordDownload() {
   }
 
   /** Requests the same catalog installation as the Library screen; nothing is installed automatically. */
-  const install = () => start('install', () => window.hub.library.install(WORD_MODULE_ID))
+  const install = () => start('install', () => window.hub.library.install(moduleId))
 
   /** Runs a catalog check now, which downloads a requested module. */
   const checkNow = () => start('check', () => window.hub.library.check())

@@ -6,21 +6,24 @@ import type { CheckReport, UpdateEngine } from '../updates/engine'
 import { HUB_ID } from '../updates/install'
 import type { SelfUpdate } from '../updates/self-update'
 import type { UpdateState } from '../updates/state'
+import type { WordCandidate } from '../word-integration/word-integration.types'
 import { HISTORY_LINES } from './library.constants'
-import { hubReplaces, kindOf } from './library.helpers'
+import { hubReplaces, kindOf, wordFacts } from './library.helpers'
 import type { Verified } from './library.types'
 
 /**
  * The cards: the server and the hub always, then every module in the state or in the catalog. `offers` is the version
  * each channel would leave installed, by the engine's own rules: its newest offer, or the installed version when that
  * channel would not replace it (a beta never goes back); `available` is the offer of the channel the component follows;
- * `hubUpdate`, where the hub's own update stands.
+ * `hubUpdate`, where the hub's own update stands; a Word module that does not fit `wordBuild` (when it is known) is
+ * marked `notForThisWord`.
  */
 export function buildLibrary(
   state: UpdateState,
   verified: Verified | undefined,
   hubVersion: string,
-  hubUpdate?: HubUpdateStatus
+  hubUpdate?: HubUpdateStatus,
+  wordBuild?: string
 ): Library {
   const entries = verified?.catalog.components ?? []
   const modules = [...new Set([...Object.keys(state.components), ...entries.map((entry) => entry.id)])]
@@ -40,6 +43,7 @@ export function buildLibrary(
       return replaced ? offer.version : current
     }
     const offers = { stable: offerOn('stable'), beta: offerOn('beta') }
+    const declared = entries.find((item) => item.id === id)
     return {
       id,
       kind: kindOf(id),
@@ -48,6 +52,7 @@ export function buildLibrary(
       channel,
       available: offers[channel],
       offers,
+      ...wordFacts(declared, wordBuild),
       ...(id === HUB_ID && hubUpdate && { update: hubUpdate }),
       history: state.history
         .filter((line) => line.component === id)
@@ -69,12 +74,15 @@ export function createLibrary({
   check,
   hubVersion,
   hubUpdate = { status: () => undefined, restart: () => undefined },
+  wordBuild = async () => undefined,
   now = () => new Date()
 }: {
   engine: Pick<UpdateEngine, 'readState' | 'requestInstall' | 'uninstall'>
   check: () => void
   hubVersion: string
   hubUpdate?: Pick<SelfUpdate, 'status' | 'restart'>
+  /** The build of the installed Word, which the cards of Word modules are judged by; undefined when unknown. */
+  wordBuild?: () => Promise<string | undefined>
   now?: () => Date
 }) {
   let verified: Verified | undefined
@@ -91,7 +99,13 @@ export function createLibrary({
       lastCheck = { time: now().toISOString(), result: report.catalog }
     },
     async list(): Promise<Library> {
-      const library = buildLibrary(await engine.readState(), verified, hubVersion, hubUpdate.status())
+      const library = buildLibrary(
+        await engine.readState(),
+        verified,
+        hubVersion,
+        hubUpdate.status(),
+        await wordBuild()
+      )
       return { ...library, checking, ...(lastCheck && { lastCheck }) }
     },
     async restart(): Promise<void> {
@@ -107,6 +121,14 @@ export function createLibrary({
       await engine.uninstall(id)
       checkNow()
     },
+    /** What the modules of the last verified catalog declare, for choosing the module Word gets. */
+    wordModules: (): WordCandidate[] =>
+      (verified?.catalog.components ?? []).map(({ id, kind, provides, requires }) => ({
+        id,
+        kind,
+        ...(provides && { provides }),
+        ...(requires && { requires })
+      })),
     check: checkNow
   }
 }

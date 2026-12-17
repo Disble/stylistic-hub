@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "expires": "2027-11-18T04:53:46.474Z",
+  "version": 2,
+  "expires": "2028-01-16T19:53:15.026Z",
   "keys": [
     {
       "id": "77d3ce267f29ad27",
@@ -18,6 +18,12 @@
       "role": "component",
       "scope": "stylistic-addon",
       "publicKey": "u474Q/BHDrHzuOkb+7LrOlc9vHX91ZpBzWQuJRkgE8k="
+    },
+    {
+      "id": "15a3b5ea4a1bd14f",
+      "role": "component",
+      "scope": "stylistic-addon-legacy",
+      "publicKey": "bn4NAZx4p7rn12pJ5MBZEgGJwtaSfoTyEcjQSk/x5Bc="
     }
   ]
 }

@@ -7,13 +7,14 @@ import {
   useProviderState,
   useServerStatus,
   useWordStatus,
-  WORD_MODULE_ID,
   wordModule,
+  wordModuleId,
   wordReady,
   type Screen
 } from '../../hub-state'
 import { Page, Section } from '../../ui/layout'
 import { StepList } from '../../StepList'
+import { useWordSwitch } from '../../word/use-word-switch'
 import { languageToolStep } from '../language-tool-step'
 import { NextStepCard, nextStep } from '../next-step-card'
 import { ServerCard } from '../server-card'
@@ -29,6 +30,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
   const { status: word } = useWordStatus()
   const languageTool = useLanguageToolStatus()
   const { library, refresh } = useLibrary()
+  const wordSwitch = useWordSwitch(word, library)
   const [installing, setInstalling] = useState(false)
   const [installError, setInstallError] = useState<string | undefined>()
   const inWord = wordReady(word)
@@ -39,7 +41,7 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
     setInstalling(true)
     setInstallError(undefined)
     window.hub.library
-      .install(WORD_MODULE_ID)
+      .install(wordModuleId(word))
       .then(refresh, (reason: unknown) => setInstallError(errorMessage(reason)))
       .finally(() => setInstalling(false))
   }
@@ -72,11 +74,12 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
           <WordCard
             word={word}
             server={server}
-            module={wordModule(library)}
+            module={wordModule(library, wordModuleId(word))}
             catalogKnown={Boolean(library?.catalog)}
             installing={installing}
             installError={installError}
             onInstall={installWord}
+            wordSwitch={wordSwitch}
             onOpen={onOpen}
           />
           <ServerCard server={server} onOpen={onOpen} />

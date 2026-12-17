@@ -66,7 +66,10 @@ const catalogSourceSchema = z.looseObject({
       artifactUrl: z.url(),
       componentUrl: z.url(),
       rolloutPercent: z.number().int().min(0).max(100),
-      blocked: z.array(version)
+      blocked: z.array(version),
+      /** What the component provides and requires, copied from its component.json when it declares a role. */
+      provides: z.record(z.string(), z.unknown()).optional(),
+      requires: z.record(z.string(), z.unknown()).optional()
     })
   )
 })

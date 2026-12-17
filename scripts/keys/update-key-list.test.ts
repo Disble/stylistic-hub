@@ -56,6 +56,28 @@ describe('updateKeyList', () => {
     expect(verifyCatalog(byOldKey.catalog, byOldKey.envelope, revoked.list, 0, LATER)).toBe('unknown_key')
   })
 
+  it('gives a target with no key yet its first key: only its repository gets a secret and every listed key stays', () => {
+    const { root, list } = firstList()
+    const secrets: { secret: string; repo: string }[] = []
+
+    const added = updateKeyList(
+      list,
+      { rotate: 'stylistic-addon-legacy' },
+      root.privateKey,
+      LATER,
+      (target) => secrets.push({ secret: target.secret, repo: target.repo })
+    )
+
+    expect(secrets).toEqual([{ secret: 'STYLISTIC_COMPONENT_KEY', repo: 'Disble/stylistic-addon-legacy' }])
+    expect(added.list.keys.slice(0, list.keys.length)).toEqual(list.keys)
+    expect(added.list.keys.slice(list.keys.length)).toEqual([
+      expect.objectContaining({ role: 'component', scope: 'stylistic-addon-legacy' })
+    ])
+    expect(
+      verifyKeyList(added.list, added.signature, [rawPublicKey(root.publicKey)], list.version, LATER)
+    ).toBe('ok')
+  })
+
   it('revokes a key: a catalog it signed is then rejected as unknown_key', () => {
     const { root, catalog, list } = firstList()
     const revokedId = keyId(rawPublicKey(catalog.publicKey))

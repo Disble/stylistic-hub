@@ -41,6 +41,23 @@ export interface WordStatus {
   addinRegistered: boolean
   /** The add-in's version, from its manifest, once it is bundled. */
   version?: string
+  /**
+   * The module this Word needs when it is not `WORD_MODULE_ID`: the one built for a Word older than the add-in
+   * supports. Absent means `WORD_MODULE_ID`.
+   */
+  moduleId?: string
+  /**
+   * Which Word the module this Word gets works with, by year ("Word before 2024"), for any Word module the hub
+   * knows. Absent when none is known: the screens say the first add-in's own requirement.
+   */
+  worksWith?: string
+  /** The Word builds that module works with ("before 16.0.16731.20234"), for the details; absent with `worksWith`. */
+  buildRange?: string
+  /**
+   * The id of a Word module installed here that does not work with this Word, while the module this Word gets
+   * (`moduleId`) is not installed. Absent otherwise.
+   */
+  misfit?: string
 }
 
 /** The local server process as the Server screen shows it. */
@@ -110,6 +127,12 @@ export interface LibraryComponent {
    * install); null when that channel offers nothing or no catalog check has verified yet.
    */
   offers: Record<Channel, string | null>
+  /** A Word module: which Word it works with, in words, for its card's name; absent for any other card. */
+  worksWith?: string
+  /** A Word module: the Word builds it works with, for a details row; absent with `worksWith`. */
+  buildRange?: string
+  /** A Word module that does not work with the Word installed on this computer; absent when it does or the build is unknown. */
+  notForThisWord?: true
   /** Hub card only: where the hub's own update stands, once a catalog check verified. */
   update?: HubUpdateStatus
   /** The newest history lines first. */

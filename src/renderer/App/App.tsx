@@ -2,7 +2,7 @@ import { FluentProvider, mergeClasses, Tab, TabList } from '@fluentui/react-comp
 import { useState } from 'react'
 import logo from '../assets/logo.png'
 import { HomeScreen } from '../home/HomeScreen'
-import type { Screen } from '../hub-state'
+import { useLibrary, type Screen } from '../hub-state'
 import { LibraryScreen } from '../library/LibraryScreen'
 import { ProviderScreen } from '../provider/ProviderScreen'
 import { ServerScreen } from '../server/ServerScreen'
@@ -17,6 +17,9 @@ export function App() {
   const styles = useStyles()
   const [screen, setScreen] = useState<Screen>('home')
   const flush = screen === 'profiles' || screen === 'workflow'
+  // The hub's own downloaded update waits for a restart; the server and modules update by themselves.
+  const { library } = useLibrary()
+  const updateReady = library?.components.some((component) => component.update?.state === 'ready') ?? false
 
   return (
     <FluentProvider theme={stylisticTheme}>
@@ -32,9 +35,15 @@ export function App() {
             onTabSelect={(_event, data) => setScreen(data.value as Screen)}
           >
             {SCREENS.map(({ value, label, icon: Icon }) => (
-              <Tab key={value} value={value} className={styles.tab}>
+              <Tab
+                key={value}
+                value={value}
+                className={styles.tab}
+                {...(value === 'library' && updateReady && { 'aria-label': `${label}, update ready` })}
+              >
                 <span className={styles.tabContent}>
                   <Icon aria-hidden fontSize={24} />
+                  {value === 'library' && updateReady && <span aria-hidden className={styles.dot} />}
                   {label}
                 </span>
               </Tab>

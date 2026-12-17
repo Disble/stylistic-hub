@@ -65,6 +65,30 @@ describe('catalogEntry', () => {
     })
   })
 
+  it('copies provides and requires of a component that declares provides.role, so the hub knows its role before install', () => {
+    const provides = { role: 'word-corrector' }
+    const requires = { word: { before: '16.0.16731.20234' }, api: ['v1'] }
+    const entry = catalogEntry({
+      component: { ...COMPONENT, kind: 'office-addin', provides, requires },
+      publisher: 'stylistic-addon',
+      release: RELEASE,
+      assets: ASSETS
+    })
+
+    expect(entry).toMatchObject({ provides, requires })
+  })
+
+  it('adds nothing to the entry of a component without provides.role', () => {
+    const entry = catalogEntry({
+      component: { ...COMPONENT, requires: { api: ['v1'] }, provides: { api: ['v1'] } },
+      publisher: 'stylistic-hub',
+      release: RELEASE,
+      assets: ASSETS
+    })
+
+    expect(JSON.stringify(entry)).toBe(JSON.stringify(BETA))
+  })
+
   it('refuses a release without exactly one artifact beside component.json and its signature', () => {
     const build = (assets: string[]) => () =>
       catalogEntry({ component: COMPONENT, publisher: 'stylistic-hub', release: RELEASE, assets })
