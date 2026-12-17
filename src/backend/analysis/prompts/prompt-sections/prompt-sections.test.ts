@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { normalizeWorkflowOutput } from '../../normalize'
 import type { StylisticWorkflowInput } from '../../schemas'
 import { buildPrompt } from '../correct-text.prompt'
 import { buildPreferenceGuidedCorrectionPrompt } from '../preference-guided-correction.prompt'
 import { PROFILE_AGENT_SKILL } from '../profile-agent.skill'
 import { STYLISTIC_AGENT_INSTRUCTIONS } from '../stylistic-agent.prompt'
-import { GENRE_RULES, SUGGESTION_TYPES_SECTION } from './prompt-sections.constants'
+import {
+  GENRE_RULES,
+  NORM_REFERENCE,
+  NORM_SECTIONS,
+  SUGGESTION_TYPES_SECTION
+} from './prompt-sections.constants'
 
 /** A fiction part; each test gives it the text it needs. */
 const fiction: StylisticWorkflowInput = { text: '', documentUuid: 'doc-1', genero: 'narrativa-literaria' }
@@ -12,13 +18,35 @@ const fiction: StylisticWorkflowInput = { text: '', documentUuid: 'doc-1', gener
 /** The examples the model imitates; each is one JSON line of the section. */
 const examples = SUGGESTION_TYPES_SECTION.split('\n')
   .filter((line) => line.startsWith('{ "type"'))
-  .map((line) => JSON.parse(line) as { justification: string; severity: string; context: string })
+  .map(
+    (line) =>
+      JSON.parse(line) as {
+        justification: string
+        severity: string
+        context: string
+        category: string
+        kind: string
+      }
+  )
 
 describe('prompt sections', () => {
   it('never teaches a norm the RAE does not state', () => {
     // An immediate or logically linked posterior gerund is admissible (DPD «gerundio» 5): not high.
     expect(examples.find((e) => e.context.includes('jugando'))?.severity).not.toBe('high')
     expect(SUGGESTION_TYPES_SECTION).not.toMatch(/Sigla editorial que debe destacarse/)
+  })
+
+  it('has every example declare its case, with the labels that case allows', () => {
+    for (const example of examples) {
+      expect(['error', 'mejora', 'variante']).toContain(example.kind)
+      const [stored] = normalizeWorkflowOutput({
+        suggestions: [example],
+        cleanPatterns: [],
+        conventions: []
+      }).suggestions
+      expect([stored?.category, stored?.severity]).toEqual([example.category, example.severity])
+    }
+    expect(STYLISTIC_AGENT_INSTRUCTIONS).toContain('Declara ese caso en `kind`')
   })
 
   it('carries examples free of uncorrected spelling errors', () => {
@@ -103,6 +131,31 @@ describe('prompt sections', () => {
         'Usa comillas angulares.'
       )
     ).toContain('<puntuacion-dialogo>')
+  })
+
+  it('opens every norm with the same line telling the model the norm is its reference', () => {
+    expect(NORM_REFERENCE).toBe('Es tu referencia: no corrijas nada que la cumpla.')
+    for (const norm of NORM_SECTIONS)
+      expect(norm.text.split('\n')[1]).toMatch(new RegExp(`. ${NORM_REFERENCE}$`))
+  })
+
+  it('quotes only the GTG on the noun complement for prepositions', () => {
+    const prompt = buildPrompt({
+      ...fiction,
+      genero: 'general',
+      text: '¿Puedo hacerle una pregunta de don Nandru?'
+    })
+
+    expect(prompt).toContain('GTG, «complemento del nombre»:\n> Los complementos del nombre pueden ser')
+    expect(prompt).toContain(
+      'como en *una hoja de papel*, *la casa del maestro*, *el libro de poemas*, etc.\n</preposiciones>'
+    )
+  })
+
+  it('leaves the preposition norm out of a part without a preposition', () => {
+    expect(buildPrompt({ ...fiction, genero: 'general', text: '¿Quién llama?' })).not.toContain(
+      '<preposiciones>'
+    )
   })
 
   it('keeps the dialogue rules out of the other genres', () => {
