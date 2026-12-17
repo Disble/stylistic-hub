@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.13.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.0...hub-v1.13.1) (2026-12-17)
+
+### Bug Fixes
+
+* **library:** show the hub's own updates in its history ([a63bdbe](https://github.com/Disble/stylistic-hub/commit/a63bdbe54868b703e0f01e42bc0deb3f28b81e5b))
+
 ## [1.13.1-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.0...hub-v1.13.1-beta.1) (2026-12-17)
 
 ### Bug Fixes
