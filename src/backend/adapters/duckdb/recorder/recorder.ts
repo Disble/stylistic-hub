@@ -1,4 +1,3 @@
-import { DuckDBInstance } from '@duckdb/node-api'
 import type { Span } from '../../../ports/recorder'
 import { CREATE_SPAN_TABLE, INSERT_SPAN } from './recorder.constants'
 import { spanParameters } from './recorder.helpers'
@@ -20,6 +19,8 @@ export function createDuckDbRecorder({ path, log }: DuckDbRecorderDeps): DuckDbR
   }
 
   async function open(): Promise<OpenFile> {
+    // Loaded here, not with the backend: a native addon that cannot load must only stop the recording.
+    const { DuckDBInstance } = await import('@duckdb/node-api')
     const instance = await DuckDBInstance.create(path)
     try {
       const connection = await instance.connect()
