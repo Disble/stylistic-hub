@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.14.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.1...hub-v1.14.0-beta.1) (2026-12-18)
+
+### Features
+
+* **analysis:** label suggestions by the case the corrector declares ([e5c37e6](https://github.com/Disble/stylistic-hub/commit/e5c37e66793c4080ebb215f79773298a8c984c86))
+
 ## [1.13.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.0...hub-v1.13.1) (2026-12-17)
 
 ### Bug Fixes

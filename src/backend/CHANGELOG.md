@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.7.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.6.1...server-v1.7.0-beta.1) (2026-12-18)
+
+### Features
+
+* **analysis:** label suggestions by the case the corrector declares ([e5c37e6](https://github.com/Disble/stylistic-hub/commit/e5c37e66793c4080ebb215f79773298a8c984c86))
+
 ## [server-v1.6.1](https://github.com/Disble/stylistic-hub/compare/server-v1.6.0...server-v1.6.1) (2026-12-15)
 
 ### Bug Fixes

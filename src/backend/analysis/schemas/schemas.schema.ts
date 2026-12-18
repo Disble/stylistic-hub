@@ -47,7 +47,12 @@ export const portableStylisticSuggestionSchema = stylisticSuggestionBaseSchema
       .optional()
       .describe(
         'Ids de los hallazgos estáticos que esta sugerencia ya resuelve. Omítelo si no hay hallazgos.'
-      )
+      ),
+    // Optional so a model that leaves it out does not fail the step; its suggestion then keeps its labels.
+    kind: z
+      .enum(['error', 'mejora', 'variante'])
+      .optional()
+      .describe('El caso que decidiste en <metodo>: error, mejora o variante.')
   })
   .strict()
 
