@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path'
+import { createDuckDbRecorder } from '../../adapters/duckdb/recorder'
 import { createPiLlm } from '../../adapters/pi/pi-llm'
 import { createChosenModel } from '../../adapters/pi/pi-runtime'
 import { openDatabase } from '../../adapters/sqlite/database'
@@ -21,12 +23,18 @@ export async function startBackend(): Promise<void> {
   const pi = await createChosenModel(options.pi)
   const repositories = createRepositories(db)
   const pipeline = createPipeline(repositories, pi)
+  /** What the backend did, kept beside the hub database; the file is opened when there is something to keep. */
+  const recorder = createDuckDbRecorder({
+    path: join(dirname(options.db), 'observability.duckdb'),
+    log: (message) => console.error(`backend: ${message}`)
+  })
   /** Structured calls to the model of their pipeline step, or the one chosen on the Provider screen, at its faster tier while the user's switch is on. */
   const llm = createPiLlm({
     stream: (m, c, o) => pi.runtime.stream(m, c, o),
     getModel: pi.getModel,
     modelFor: (step) => pi.modelFor(pipeline.chosenModel(step)),
-    fastMode: () => repositories.preferences.getFastMode()
+    fastMode: () => repositories.preferences.getFastMode(),
+    recorder
   })
   const tls = await ensureCertificates(options.certs)
   const engine = await createWorkflowRuntime(

@@ -214,11 +214,22 @@ Add a port only when a swap is plausible or tests need it. Do not wrap everythin
 | `AnalysisRepository` | `node:sqlite` | The read model of analyses, chunks and suggestions the API serves, apart from the engine's own tables |
 | `FeedbackRepository` | `node:sqlite` | Feedback and what became of it |
 | `StaticChecker` (`check(text): StaticFinding[]`) | LanguageTool over HTTP, and `stylistic-lint` (echoes) | The `static-check` step must run without Java or the network in tests, and a checker can fail or be absent (S9): the port's contract is that it never rejects. Two adapters already sit behind it, with one finding shape (UTF-16 `start`/`end`, rule, category, replacements) |
+| `Recorder` (`recordSpan(span): Promise<void>`) | DuckDB (`@duckdb/node-api`), and an adapter that keeps nothing | The file that holds what the backend did may change store, and tests need a fake that writes nothing (S8): the port's contract is that it never rejects, so a broken file never changes an analysis |
 | `PiProvider` (`src/main/pi-provider/pi-provider.ts`) | Pi `ModelRuntime` + `SettingsManager` | Pi breaks its API between releases; the IPC layer and the Provider screen only see this interface |
 
 The pipeline adds no port. `PipelineService` (`src/backend/pipeline/pipeline-service/`) is a plain domain service over the step catalog and the `step_settings` table, used by the HTTP routes and the composition root; its tests run on an in-memory database, so no fake is needed. The model by step rides the existing `LlmPort`: `structuredCall` takes an optional `step`, and the Pi adapter resolves it.
 
 Hono (HTTP) and Electron are the outer driving side and get no port: they are entry points, not something we expect to replace.
+
+### Observability file
+
+The backend leaves a record of its work in `observability.duckdb`, next to `stylistic.db`, for later analysis (odd/tasks/observability-capture.md). Only the backend opens it; nothing in the hub reads it yet.
+
+- **Port:** `Recorder` (`src/backend/ports/recorder/`) has one method, `recordSpan(span)`, which never rejects. A `Span` is one request to the model or one workflow step that calls none; its fields are the columns of the `span` table (ids of the analysis, chunk, part and document, the step, `kind`, the three times, provider and model, the token counts and cost, and the exact `system`, `input` and `output` text).
+- **DuckDB adapter:** `createDuckDbRecorder({ path, log })` (`src/backend/adapters/duckdb/recorder/`). It touches nothing at construction: the file is opened, and the `span` table created when missing, when the first span arrives. Each span is written when it is given, with no queue, timer or batching. If opening or a write fails it logs one line through `log` and drops every later span. `close()` closes the file for tests and for shutdown.
+- **Without a recorder:** the recorder is an optional dependency of whoever records; tests leave it out and nothing is kept.
+- **Packaging:** `@duckdb/node-api` is pinned to an exact version, left external by the server bundle (`scripts/build-config/vite-server/`, installed beside it by `build:server`) and unpacked from the asar with its native bindings (`electron-builder.yml`).
+- **Schema changes:** the file has no migrations; it holds a copy of the record and can be deleted.
 
 ### Rules
 
@@ -238,6 +249,7 @@ Per the "do not reinvent the wheel" principle, every piece we wrote ourselves is
 
 | Code | Why no existing tool |
 |---|---|
+| `src/backend/adapters/duckdb/recorder/` | DuckDB is adopted for the observability file because it answers analytical questions over many rows without loading the SQLite file the analyses use; ours is the glue (~60 lines): open the file and create the table on the first span, write one row per call, and stop after the first failure with one log line. The `@duckdb/node-api` appender and its batching are not used: a span is one row written when its request or step ends. |
 | `src/backend/adapters/http/host-allowlist.ts` | Hono ships CORS, IP restriction and bearer auth (all used) but no Host-header guard, which DNS rebinding requires. |
 | `src/main/supervisor/supervisor.ts` | No maintained package restarts Electron's `utilityProcess` with backoff; ~50 lines, plus the crash-loop hand-over and `halt` (~25 lines). |
 | `src/main/server-switch/server-switch.ts`, `src/main/health-check/health-check.ts`, `src/main/health-request.ts` | Choosing the server entry, the health check and the rollback with its data rule (S3): electron-updater and the update engine know nothing of a running server or of our database backups; `node:https` uses the exact managed leaf as a health-only trust anchor, leaving Word's constrained CA unchanged ([health-check TLS](health-check-tls.md)). |

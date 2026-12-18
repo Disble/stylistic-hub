@@ -11,11 +11,13 @@ import type {
   Tool,
   UserMessage
 } from '@earendil-works/pi-ai'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { z, type ZodType } from 'zod'
 import type { LlmImage, LlmProgress, StructuredCallInput } from '../../../ports/llm'
+import type { Span } from '../../../ports/recorder'
 import type { FastTier } from '../fast-tier'
 import { FORCED_TOOL_CHOICE, SUBMIT } from './pi-llm.constants'
+import type { RequestTimes } from './pi-llm.types'
 
 /** The answer schema as tool parameters, without the `$schema` marker providers do not need. */
 function parametersOf(schema: ZodType): Tool['parameters'] {
@@ -159,16 +161,70 @@ export function oneLine(text: string | undefined): string {
   return flat.length > 200 ? `${flat.slice(0, 200)}...` : flat
 }
 
-/** Passes each event of Pi's response on as progress, as it arrives, and returns the final message. */
+/**
+ * Passes each event of Pi's response on as progress, as it arrives, and returns the final message.
+ * `onContent` is called for each event that carries part of the response, not for its start or its end.
+ */
 export async function follow(
   response: AssistantMessageEventStream,
-  onProgress: ((progress: LlmProgress) => void) | undefined
+  onProgress: ((progress: LlmProgress) => void) | undefined,
+  onContent?: () => void
 ): Promise<AssistantMessage> {
   let writing = false
   for await (const event of response) {
+    if (event.type !== 'start' && event.type !== 'done' && event.type !== 'error') onContent?.()
     const progress = progressOf(event, writing)
     if (progress?.type === 'writing') writing = true
     if (progress) onProgress?.(progress)
   }
   return response.result()
+}
+
+/**
+ * The version of a request's fixed text: the system text, the tool with the answer schema, and the part of the
+ * prompt that does not depend on the text. Requests share a version exactly when that text is equal.
+ */
+function promptVersion(context: Context, fixedPrompt: string | undefined): string {
+  const fixed = JSON.stringify([context.systemPrompt, context.tools, fixedPrompt ?? ''])
+  return createHash('sha256').update(fixed).digest('hex').slice(0, 12)
+}
+
+/** The record of one request to the provider: what was sent, what Pi's final message reports, and when. */
+export function spanOf<T>(
+  input: StructuredCallInput<T>,
+  model: Model<Api>,
+  context: Context,
+  fast: FastTier | undefined,
+  message: AssistantMessage,
+  { startedAt, firstTokenAt }: RequestTimes
+): Span {
+  const call = message.content.find((block) => block.type === 'toolCall' && block.name === SUBMIT)
+  return {
+    id: randomUUID(),
+    analysisId: input.trace?.analysisId ?? null,
+    chunkId: input.trace?.chunkId ?? null,
+    part: input.trace?.part ?? null,
+    documentKey: input.trace?.documentKey ?? null,
+    step: input.step ?? null,
+    kind: 'model',
+    startedAt: startedAt.toISOString(),
+    endedAt: new Date().toISOString(),
+    firstTokenAt: firstTokenAt?.toISOString() ?? null,
+    provider: model.provider,
+    model: model.id,
+    fastTier: fast !== undefined,
+    promptVersion: promptVersion(context, input.fixedPrompt),
+    responseId: message.responseId ?? null,
+    stopReason: message.stopReason,
+    error: message.errorMessage ?? null,
+    inputTokens: message.usage.input,
+    outputTokens: message.usage.output,
+    cacheReadTokens: message.usage.cacheRead,
+    cacheWriteTokens: message.usage.cacheWrite,
+    reasoningTokens: message.usage.reasoning ?? null,
+    cost: message.usage.cost.total,
+    system: context.systemPrompt ?? null,
+    input: input.prompt,
+    output: call?.type === 'toolCall' ? JSON.stringify(call.arguments) : null
+  }
 }

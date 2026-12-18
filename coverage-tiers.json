@@ -21,6 +21,11 @@
           "reason": "Glue to Pi, OpenWorkflow, node:sqlite and Hono, including the HTTP security guards"
         },
         {
+          "path": "src/backend/adapters/duckdb/",
+          "tier": "important",
+          "reason": "The observability file: the author never sees it, but a recorder that throws or blocks would change an analysis, so its never-reject contract is tested against a real file"
+        },
+        {
           "path": "src/backend/profile/",
           "tier": "core",
           "reason": "Per-document style profile read and written by both workflows"

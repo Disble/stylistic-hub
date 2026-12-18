@@ -5,6 +5,7 @@ import type {
   Model,
   ProviderStreamOptions
 } from '@earendil-works/pi-ai'
+import type { Recorder } from '../../../ports/recorder'
 
 /** Pi's `stream`: `ModelRuntime.stream` in the hub, `pi-ai`'s own in tests. */
 export type StreamFn = (
@@ -32,4 +33,12 @@ export interface PiLlmDeps {
   fastMode?(): boolean | Promise<boolean>
   /** Where the one warning goes when a fast call fails and is retried; the backend's stderr by default. */
   log?(message: string): void
+  /** Where each request to the provider is kept, with its tokens, cost and content; without it nothing is kept. */
+  recorder?: Recorder
+}
+
+/** When one request to the provider started, and when its response began to arrive, if it sent any part of it. */
+export interface RequestTimes {
+  startedAt: Date
+  firstTokenAt: Date | undefined
 }

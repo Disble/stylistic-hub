@@ -19,6 +19,9 @@ files:
 asarUnpack:
   - node_modules/sherpa-onnx-node/**
   - node_modules/sherpa-onnx-win-x64/**
+  # DuckDB's addon (duckdb.node and duckdb.dll) is loaded by path too; the backend writes the observability file with it.
+  - node_modules/@duckdb/node-bindings/**
+  - node_modules/@duckdb/node-bindings-win32-x64/**
 extraResources:
   # The staged Word directory from scripts/stage-word.ts: the loader plus its trigger document.
   - from: out/word
