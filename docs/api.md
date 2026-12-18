@@ -11,14 +11,14 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
 
 ## Local access
 
-A plugin module that is not a Word add-in (an Obsidian plugin) cannot trust the hub's certificate, so the hub serves the same API on a second access, plain HTTP on loopback only: `http://127.0.0.1:41732/api/v1` (the hub also listens on `::1`; a plugin uses only the literal `127.0.0.1`, never `localhost`). It is the same router as the HTTPS access, in a shell with a stricter policy:
+A plugin module that is not a Word add-in (an Obsidian plugin) cannot trust the hub's certificate, so the hub serves the same API on a second access, plain HTTP on loopback only: `http://127.0.0.1:41732/api/v1` (the hub listens on `127.0.0.1` only, not on `::1`: with the IPv4 address held by another process, an IPv6 listener would let it relay the proof request; a plugin uses only the literal `127.0.0.1`, never `localhost`). It is the same router as the HTTPS access, in a shell with a stricter policy:
 
 - It serves no add-in page and no `/m/<id>/` module, and sends no CORS header.
 - Its Host names are `localhost:41732` and `127.0.0.1:41732`, from loopback peers only.
 - It accepts only the token of a plugin module (a module with a `kind`), with the [scopes](#scopes) it declared, as `Authorization: Bearer <module token>`. The hub token and a Word module's token get `401 unauthorized` there, and a plugin's token gets `401` on the HTTPS access.
 - `GET /hub-proof?module=<module id>&nonce=<32 to 128 lowercase hex characters>` needs no token and answers `200 {"proof": "<lowercase hex>"}`, the HMAC-SHA256 keyed by the module token (as UTF-8 text) of `"hub-proof:" + nonce`. A plugin sends a fresh nonce and checks the proof with its own token before it sends the token to that address, so a process that took the port first cannot collect it. An unknown module, a module that is not a plugin and a missing or malformed nonce all answer the same `401`. The route does not exist on the HTTPS access.
 - The hub writes no address into a vault: the plugin holds this one as a constant.
-- If an address cannot be bound (the port is taken), the hub logs it and tells the main process, which writes it to `update.log`; the HTTPS access and the hub go on, and the hub does not try another port. A screen for it is not built.
+- If `127.0.0.1:41732` cannot be bound (the port is taken), the hub logs it and tells the main process, which writes it to `update.log`; the HTTPS access and the hub go on, and the hub does not try another port. A screen for it is not built.
 
 ## Analyzing a document
 

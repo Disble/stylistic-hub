@@ -47,7 +47,7 @@ import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
-import { LOOPBACK_ADDRESSES } from './start-backend.constants'
+import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
   HubApp,
@@ -315,25 +315,25 @@ export function listenOnLoopback(
 }
 
 /**
- * Serves the local access over plain HTTP on both loopback addresses, each on its own: one that cannot
- * listen (the port is taken) is logged and handed to `report`, and neither the other address, the HTTPS
- * access nor the process is affected. There is no retry on another port: the plugin knows one address.
+ * Serves the local access over plain HTTP on `127.0.0.1` only, the one address the plugin uses. There is no
+ * `::1` listener on purpose: `/hub-proof` needs no token, so with `127.0.0.1` held by another process a hub
+ * answering on `::1` would let that process relay the plugin's proof request and collect its token. A bind
+ * that fails is logged and handed to `report`; the HTTPS access and the process are unaffected, and there is
+ * no retry on another port.
  */
 export function listenOnLocal(
   app: HubApp,
   port: number,
   report: (failure: Omit<LocalAccessUnavailableMessage, 'type'>) => void
 ) {
-  return LOOPBACK_ADDRESSES.map((hostname) => {
-    const server = serve({ fetch: app.fetch, port, hostname })
-    server.on('error', (error: NodeJS.ErrnoException) => {
-      if (hostname === '::1' && error.code === 'EADDRNOTAVAIL') return
-      const message = `cannot listen on http://${hostname}:${port}: ${error.message}`
-      console.error(`backend: ${message}`)
-      report({ address: hostname, port, code: error.code, message })
-    })
-    return server
+  const hostname = LOCAL_ADDRESS
+  const server = serve({ fetch: app.fetch, port, hostname })
+  server.on('error', (error: NodeJS.ErrnoException) => {
+    const message = `cannot listen on http://${hostname}:${port}: ${error.message}`
+    console.error(`backend: ${message}`)
+    report({ address: hostname, port, code: error.code, message })
   })
+  return server
 }
 
 /** Tells the main process the local access lost an address; it is told, not asked, and may ignore it. */

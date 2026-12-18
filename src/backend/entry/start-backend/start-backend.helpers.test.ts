@@ -168,7 +168,7 @@ describe('the listeners', () => {
 
   it('serves the local access over plain HTTP on 127.0.0.1', async () => {
     const port = await freePort()
-    open.push(...listenOnLocal(app, port, vi.fn()))
+    open.push(listenOnLocal(app, port, vi.fn()))
     await until(() => open[0]?.listening === true)
     expect(await plainGet('127.0.0.1', port)).toBe(200)
   })
@@ -185,8 +185,8 @@ describe('the listeners', () => {
     open.push(squatter)
     const report = vi.fn()
 
-    const servers = listenOnLocal(app, localPort, report)
-    open.push(...listenOnLoopback(app, httpsPort, tls), ...servers)
+    const server = listenOnLocal(app, localPort, report)
+    open.push(...listenOnLoopback(app, httpsPort, tls), server)
     await until(() => report.mock.calls.length > 0)
 
     expect(report).toHaveBeenCalledWith(
@@ -204,23 +204,34 @@ describe('the listeners', () => {
     })
     expect(status).toBe(200)
     // The squatter still holds the port, and the refused address did not move to another one.
-    expect(servers[0]?.listening).toBe(false)
-    expect(servers[0]?.address()).toBeNull()
+    expect(server.listening).toBe(false)
+    expect(server.address()).toBeNull()
   })
 
-  it('keeps serving on 127.0.0.1 when ::1 is taken, and reports ::1 on its own', async () => {
+  it('answers nothing on ::1 when 127.0.0.1 is taken, so no process can relay the proof through the hub', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const port = await freePort()
-    const squatter = await occupy('::1', port)
-    if (!squatter) return // a machine without IPv6 loopback has nothing to take
-    open.push(squatter)
+    open.push((await occupy('127.0.0.1', port))!)
     const report = vi.fn()
 
-    open.push(...listenOnLocal(app, port, report))
+    open.push(listenOnLocal(app, port, report))
     await until(() => report.mock.calls.length > 0)
 
     expect(report).toHaveBeenCalledOnce()
-    expect(report).toHaveBeenCalledWith(expect.objectContaining({ address: '::1', port }))
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ address: '127.0.0.1', port }))
+    expect(await plainGet('::1', port)).toBe('ECONNREFUSED')
+  })
+
+  it('listens on 127.0.0.1 only: a taken ::1 does not matter and is not reported', async () => {
+    const port = await freePort()
+    const squatter = await occupy('::1', port)
+    if (squatter) open.push(squatter) // a machine without IPv6 loopback has nothing to take
+    const report = vi.fn()
+
+    open.push(listenOnLocal(app, port, report))
+    await until(() => open.at(-1)?.listening === true)
+
+    expect(report).not.toHaveBeenCalled()
     expect(await plainGet('127.0.0.1', port)).toBe(200)
   })
 
