@@ -18,3 +18,6 @@ export const MODULE_KIND = 'office-addin'
 
 /** The `<Version>` the backend requires in a module's manifest.xml (src/backend/modules.ts). */
 export const MANIFEST_VERSION = /<Version>\s*([^<\s]+)\s*<\/Version>/
+
+/** The kind of an Obsidian plugin module: copied into vaults, never served under `/m/` nor registered in Word. */
+export { OBSIDIAN_PLUGIN_KIND as PLUGIN_KIND } from '../../shared/module-kinds'

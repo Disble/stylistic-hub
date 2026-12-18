@@ -92,6 +92,12 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       connect: async () => undefined,
       disconnect: async () => undefined,
       ...overrides.word
+    },
+    obsidian: {
+      vaults: async () => [],
+      install: async () => undefined,
+      remove: async () => undefined,
+      ...overrides.obsidian
     }
   }
 }

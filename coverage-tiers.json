@@ -99,6 +99,11 @@
           "reason": "Signed and zip test fixtures and the fake fetch, imported only by the update engine's tests"
         },
         {
+          "path": "src/main/obsidian-plugin/",
+          "tier": "core",
+          "reason": "Writes the plugin and its token into the user's Obsidian vaults: a miss writes outside `.obsidian`, leaks the hub token, or clobbers the vault's own plugin list"
+        },
+        {
           "path": "src/main/voice/permissions/",
           "tier": "core",
           "reason": "The microphone permission boundary: a miss lets another page, window or media kind record the writer"

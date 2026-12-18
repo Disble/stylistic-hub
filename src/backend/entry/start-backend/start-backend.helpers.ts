@@ -3,7 +3,14 @@ import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { serve } from '@hono/node-server'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ApplyFailureMessage, LanguageToolWantedMessage } from '../../../shared/backend-messages'
+import type {
+  ApplyFailureMessage,
+  LanguageToolWantedMessage,
+  LocalAccessUnavailableMessage
+} from '../../../shared/backend-messages'
+import { HUB_ACCESS, LOCAL_ACCESS } from '../../../shared/hub-origin'
+import { hubProof } from '../../../shared/signing/hub-proof'
+import { moduleToken } from '../../../shared/signing/module-token'
 import { SERVER_VERSION } from '../../../shared/versions'
 import { createAnalysisService } from '../../analysis/analysis-service'
 import type { StaticChecks } from '../../analysis/static-findings'
@@ -17,7 +24,8 @@ import {
 } from '../../analysis/analysis-workflow'
 import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
-import { createHttpApp } from '../../adapters/http/app'
+import { apiV1 } from '../../adapters/http/api-v1'
+import { createHttpApp, servedModules, type AccessPolicy } from '../../adapters/http/app'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
@@ -39,6 +47,7 @@ import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
+import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
   HubApp,
@@ -110,7 +119,11 @@ export function readLaunchOptions(): LaunchOptions {
 function parentPortOf() {
   return (
     process as {
-      parentPort?: { postMessage(message: ApplyFailureMessage | LanguageToolWantedMessage): void }
+      parentPort?: {
+        postMessage(
+          message: ApplyFailureMessage | LanguageToolWantedMessage | LocalAccessUnavailableMessage
+        ): void
+      }
     }
   ).parentPort
 }
@@ -209,7 +222,10 @@ export function createWorkflowRuntime(
   })
 }
 
-/** The HTTP surface both listeners serve, over the repositories, the engine and the chosen model. */
+/**
+ * The hub's two shells over one API: the `/api/v1` router and its services are built once and mounted in the
+ * trusted HTTPS shell and in the local plain-HTTP one, whose policies come from `HUB_ACCESS` and `LOCAL_ACCESS`.
+ */
 export function createHub(
   options: LaunchOptions,
   {
@@ -225,7 +241,7 @@ export function createHub(
     pipeline: PipelineService
     engine: WorkflowRuntime
   }
-): HubApp {
+): { https: HubApp; local: HubApp } {
   const { documents, analyses, feedback, profile, preferences } = repositories
   const parentPort = parentPortOf()
   const analysisService = createAnalysisService({
@@ -237,9 +253,7 @@ export function createHub(
       return model && { provider: model.provider, id: model.id, name: model.name }
     }
   })
-  return createHttpApp({
-    token: options.token,
-    port: options.port,
+  const router = apiV1({
     serverVersion: SERVER_VERSION,
     analyses: analysisService,
     feedback: createFeedbackService({ analyses, feedback, engine }),
@@ -252,9 +266,20 @@ export function createHub(
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),
-    addinDir: options.addin,
-    modules: options.modules
+    modules: servedModules(options.modules)
   })
+  const shell = (access: AccessPolicy) =>
+    createHttpApp({
+      access,
+      token: options.token,
+      addinDir: options.addin,
+      modules: options.modules,
+      moduleToken: (id) => moduleToken(options.token, id),
+      hubProof,
+      router
+    })
+  // The launch decides the HTTPS port; the local access has a port of its own.
+  return { https: shell({ ...HUB_ACCESS, port: options.port }), local: shell(LOCAL_ACCESS) }
 }
 
 /** Serves `app` over HTTPS on one loopback address; an address the machine lacks is skipped for `::1`. */
@@ -263,7 +288,7 @@ function listenOn(
   app: HubApp,
   port: number,
   tls: Awaited<ReturnType<typeof ensureCertificates>>
-): void {
+) {
   const server = serve({
     fetch: app.fetch,
     port,
@@ -277,6 +302,7 @@ function listenOn(
     console.error(`backend: cannot listen on ${hostname}:${port}: ${error.message}`)
     process.exit(1)
   })
+  return server
 }
 
 /** Listens on both loopback addresses and nothing else: `localhost` may resolve to either. */
@@ -284,6 +310,33 @@ export function listenOnLoopback(
   app: HubApp,
   port: number,
   tls: Awaited<ReturnType<typeof ensureCertificates>>
-): void {
-  for (const hostname of ['127.0.0.1', '::1']) listenOn(hostname, app, port, tls)
+) {
+  return LOOPBACK_ADDRESSES.map((hostname) => listenOn(hostname, app, port, tls))
+}
+
+/**
+ * Serves the local access over plain HTTP on `127.0.0.1` only, the one address the plugin uses. There is no
+ * `::1` listener on purpose: `/hub-proof` needs no token, so with `127.0.0.1` held by another process a hub
+ * answering on `::1` would let that process relay the plugin's proof request and collect its token. A bind
+ * that fails is logged and handed to `report`; the HTTPS access and the process are unaffected, and there is
+ * no retry on another port.
+ */
+export function listenOnLocal(
+  app: HubApp,
+  port: number,
+  report: (failure: Omit<LocalAccessUnavailableMessage, 'type'>) => void
+) {
+  const hostname = LOCAL_ADDRESS
+  const server = serve({ fetch: app.fetch, port, hostname })
+  server.on('error', (error: NodeJS.ErrnoException) => {
+    const message = `cannot listen on http://${hostname}:${port}: ${error.message}`
+    console.error(`backend: ${message}`)
+    report({ address: hostname, port, code: error.code, message })
+  })
+  return server
+}
+
+/** Tells the main process the local access lost an address; it is told, not asked, and may ignore it. */
+export function reportLocalAccess(failure: Omit<LocalAccessUnavailableMessage, 'type'>): void {
+  parentPortOf()?.postMessage({ type: 'local-access-unavailable', ...failure })
 }

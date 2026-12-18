@@ -90,6 +90,21 @@ describe('preload bridge', () => {
     expect(electron.invoked).toEqual([['hub:provider:get-fast-mode'], ['hub:provider:set-fast-mode', false]])
   })
 
+  it('exposes the Obsidian vault calls on their own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.obsidian.vaults('stylistic-obsidian')
+    await hub.obsidian.install('stylistic-obsidian', 'C:\\vaults\\novel')
+    await hub.obsidian.remove('stylistic-obsidian', 'C:\\vaults\\novel')
+
+    expect(electron.invoked).toEqual([
+      ['hub:obsidian:vaults', 'stylistic-obsidian'],
+      ['hub:obsidian:install', 'stylistic-obsidian', 'C:\\vaults\\novel'],
+      ['hub:obsidian:remove', 'stylistic-obsidian', 'C:\\vaults\\novel']
+    ])
+  })
+
   it('exposes the pipeline on its own channels', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -186,6 +201,7 @@ describe('preload bridge', () => {
       'analyses',
       'languageTool',
       'library',
+      'obsidian',
       'pipeline',
       'profiles',
       'provider',

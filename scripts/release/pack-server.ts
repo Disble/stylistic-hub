@@ -2,6 +2,7 @@
 // (docs/signed-releases.md), run by semantic-release's prepare step in `release:server`. Usage:
 //   bun scripts/release/pack-server.ts --version <version> --channel <stable|beta> [--out <dir>]
 import { parseArgs } from 'node:util'
+import { SERVER_API } from '../../src/shared/hub-origin'
 import type { Component } from '../../src/shared/signing/documents'
 import { keyFromEnv } from '../keys/key-list'
 import { packComponent } from './pack-component'
@@ -31,7 +32,7 @@ export async function packServer(): Promise<void> {
       channel: values.channel as Component['channel'],
       requires: {},
       // minReaderSchema equals schemaVersion until expand/contract migrations record their own (roadmap M4).
-      provides: { api: ['v1'], schemaVersion, minReaderSchema: schemaVersion },
+      provides: { api: SERVER_API, schemaVersion, minReaderSchema: schemaVersion },
       releaseNotes: `https://github.com/Disble/stylistic-hub/releases/tag/server-v${version}`
     },
     keyFromEnv('STYLISTIC_COMPONENT_KEY')

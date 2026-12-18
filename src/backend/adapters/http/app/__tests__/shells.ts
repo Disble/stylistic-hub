@@ -1,0 +1,102 @@
+import { createHmac } from 'node:crypto'
+import { createAnalysisService } from '../../../../analysis/analysis-service'
+import { createFeedbackService } from '../../../../feedback/feedback-service'
+import type { WorkflowEngine } from '../../../../ports/workflow-engine'
+import { createPipelineService } from '../../../../pipeline/pipeline-service'
+import { createProfileUpdater } from '../../../../profile/profile-updater'
+import { SqliteAnalysisRepository } from '../../../sqlite/analysis-repository'
+import { openDatabase } from '../../../sqlite/database'
+import { SqliteDocumentRepository } from '../../../sqlite/document-repository'
+import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
+import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
+import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
+import { apiV1 } from '../../api-v1'
+import { createHttpApp } from '../app'
+import { servedModules } from '../app.helpers'
+import type { AccessPolicy, HttpAppOptions } from '../app.types'
+
+/** Token the app under test expects. */
+export const token = 'a'.repeat(64)
+/** A module's token as the hub derives it: HMAC-SHA256 of "module:<id>" keyed by the hub token. */
+export const moduleToken = (id: string) => createHmac('sha256', token).update(`module:${id}`).digest('hex')
+/** The proof of a module token for a nonce, written out apart from the hub's own function (src/shared/signing/hub-proof). */
+export const proofOf = (key: string, nonce: string) =>
+  createHmac('sha256', key).update(`hub-proof:${nonce}`).digest('hex')
+/** The trusted HTTPS access of the tests, on a port nothing listens on. */
+export const trusted: AccessPolicy = { scheme: 'https', port: 3000, trusted: true }
+/** The untrusted local access of the tests. */
+export const local: AccessPolicy = { scheme: 'http', port: 3001, trusted: false }
+
+/** The API's dependencies over an in-memory database and an engine that runs nothing. */
+function services() {
+  const db = openDatabase(':memory:')
+  const documents = new SqliteDocumentRepository(db)
+  const analyses = new SqliteAnalysisRepository(db)
+  const engine: WorkflowEngine = {
+    start: async () => 'run',
+    get: async () => undefined,
+    cancel: async () => {}
+  }
+  const preferences = new SqlitePreferencesRepository(db)
+  return {
+    serverVersion: '0.0.1',
+    analyses: createAnalysisService({
+      documents,
+      analyses,
+      engine,
+      model: async () => ({ provider: 'opencode-go', id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' })
+    }),
+    feedback: createFeedbackService({ analyses, feedback: new SqliteFeedbackRepository(db), engine }),
+    documents,
+    profile: createProfileUpdater(documents),
+    proposals: {
+      propose: async () => ({ markdown: '', summary: '' }),
+      prepare: async () => async () => ({ markdown: '', summary: '' }),
+      imageSupport: async () => ({ supported: false, model: undefined })
+    },
+    preferences,
+    pipeline: createPipelineService({
+      settings: new SqliteStepSettingsRepository(db),
+      preferences,
+      effectiveModel: async () => null
+    }),
+    fastSupport: async () => ({ supported: false, model: null }),
+    suggestions: analyses,
+    reportApplyFailure: () => {}
+  }
+}
+
+/** Simulates the TCP peer @hono/node-server exposes to getConnInfo. */
+export function fromPeer(remoteAddress: string) {
+  return {
+    incoming: {
+      socket: {
+        remoteAddress,
+        remotePort: 51000,
+        remoteFamily: remoteAddress.includes(':') ? 'IPv6' : 'IPv4'
+      }
+    }
+  }
+}
+
+/** The `/api/v1` router, built once over the modules a shell serves. */
+export function routerOf(modules: HttpAppOptions['modules'] = []) {
+  return apiV1({ ...services(), modules: servedModules(modules) })
+}
+
+/** One shell of the hub: `access` fixes its policy; the router is the one given, or a new one. */
+export function shell(
+  access: AccessPolicy,
+  extra: Partial<Pick<HttpAppOptions, 'addinDir' | 'modules' | 'router'>> = {}
+) {
+  const modules = extra.modules ?? []
+  return createHttpApp({
+    access,
+    token,
+    moduleToken,
+    hubProof: proofOf,
+    router: extra.router ?? routerOf(modules),
+    modules,
+    ...(extra.addinDir !== undefined && { addinDir: extra.addinDir })
+  })
+}
