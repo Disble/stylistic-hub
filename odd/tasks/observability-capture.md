@@ -147,3 +147,11 @@ the user asks to publish.
   passed. Assessments with base 32315a7: medium, `under_budget`, no review due. Not verified: the packaged
   app loading DuckDB from outside the asar (needs an installer build), Windows arm64, the preference pass
   and a static finding in a real run (covered by tests only).
+- L12 2026-12-18. The user, asked whether to build the local installer to check that the installed app loads
+  DuckDB: "yes". Observed at 388a994, `bun run check` passing: `bun run dist:dir` puts `duckdb.node` and
+  `duckdb.dll` in `resources/app.asar.unpacked/node_modules/@duckdb/node-bindings-win32-x64/`; the packaged
+  app's runtime resolves `@duckdb/node-api` inside `app.asar` and opens, writes and reads a file; the
+  built-in backend run from inside the asar (port 41792, temporary database) recorded one analysis: 5 spans
+  and 1 suggestion. This closes the first item of L4. Not done: the NSIS installer itself and a run inside
+  the hub's utility process; the unpacked folder is what the installer copies. Still not verified: Windows
+  arm64.
