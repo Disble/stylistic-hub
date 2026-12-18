@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Span } from '../../../ports/recorder'
+import type { Span, SuggestionRecord } from '../../../ports/recorder'
 import { createDuckDbRecorder } from './recorder'
 import type { DuckDbRecorder } from './recorder.types'
 
@@ -57,6 +57,20 @@ const full: Span = {
   system: 'system text',
   input: 'prompt text',
   output: '{"suggestions":[]}'
+}
+
+/** A suggestion a part saved. */
+const saved: SuggestionRecord = {
+  id: 'g1',
+  analysisId: 'a1',
+  chunkId: '0',
+  part: 2,
+  position: 0,
+  category: 'gramatica',
+  severity: 'high',
+  case: 'error',
+  origin: 'model',
+  body: '{}'
 }
 
 /** The rows a query returns as JSON-friendly objects, read through a second connection after the writer closed. */
@@ -244,6 +258,65 @@ describe('createDuckDbRecorder', () => {
         created_at: '2026-12-18T10:00:00.000'
       }
     ])
+  })
+
+  it('loads what the hub database already held when it creates the tables, once, and never twice by id', async () => {
+    const path = join(dir, 'observability.duckdb')
+    const old = { ...saved, id: 'g0', origin: null }
+    const decided = {
+      id: 'd0',
+      suggestionId: 'g0',
+      action: 'accept',
+      hasComment: false,
+      createdAt: full.startedAt
+    }
+    const history = () => ({ suggestions: [old, saved], decisions: [decided] })
+    const first = createDuckDbRecorder({ path, log: () => {}, history })
+
+    // The part being saved is already in the hub database when the file opens, so it comes twice.
+    await first.recordSuggestions([saved])
+    await first.recordDecision(decided)
+    await first.close()
+    // Another start of the backend: the tables are there, so nothing is loaded again.
+    const second = createDuckDbRecorder({
+      path,
+      log: () => {},
+      history: () => ({ suggestions: [{ ...saved, id: 'g9' }], decisions: [] })
+    })
+    await second.recordSpan(full)
+    await second.close()
+
+    expect(await read(path, 'SELECT id, origin FROM suggestion ORDER BY id')).toEqual([
+      { id: 'g0', origin: null },
+      { id: 'g1', origin: 'model' }
+    ])
+    expect(await read(path, 'SELECT id FROM decision')).toEqual([{ id: 'd0' }])
+  })
+
+  it('records nothing, with one log line, when the history cannot be read', async () => {
+    const path = join(dir, 'observability.duckdb')
+    const lines: string[] = []
+    const recorder = createDuckDbRecorder({
+      path,
+      log: (line) => lines.push(line),
+      history: () => {
+        throw new Error('database is locked')
+      }
+    })
+
+    await expect(recorder.recordSpan(full)).resolves.toBeUndefined()
+    await recorder.close()
+
+    expect(lines).toHaveLength(1)
+    // The tables were not left half made: the next start loads the history again.
+    const next = createDuckDbRecorder({
+      path,
+      log: () => {},
+      history: () => ({ suggestions: [saved], decisions: [] })
+    })
+    await next.recordSpan(full)
+    await next.close()
+    expect(await read(path, 'SELECT id FROM suggestion')).toEqual([{ id: 'g1' }])
   })
 
   it('resolves and logs one line, once, when the file cannot be opened', async () => {

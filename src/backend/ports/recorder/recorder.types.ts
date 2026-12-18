@@ -57,8 +57,8 @@ export interface SuggestionRecord {
   severity: string
   /** The case the model declared for it; null when it declared none, or when no model wrote it. */
   case: 'error' | 'mejora' | 'variante' | null
-  /** Written by the model, or a static finding the model passed on. */
-  origin: 'model' | 'static'
+  /** Written by the model, or a static finding the model passed on; null for one saved before the record existed. */
+  origin: 'model' | 'static' | null
   /** The suggestion as JSON text, exactly as the hub database stores it. */
   body: string
 }
@@ -71,4 +71,10 @@ export interface DecisionRecord {
   hasComment: boolean
   /** An ISO 8601 instant. */
   createdAt: string
+}
+
+/** What the hub database held before the record existed, to load into it once. */
+export interface RecorderHistory {
+  suggestions: SuggestionRecord[]
+  decisions: DecisionRecord[]
 }

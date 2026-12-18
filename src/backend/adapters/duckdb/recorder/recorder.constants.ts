@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS span (
 /** Creates the `suggestion` table when the file has none: what a part saved, under the hub database's ids. */
 export const CREATE_SUGGESTION_TABLE = `
 CREATE TABLE IF NOT EXISTS suggestion (
-  id VARCHAR,
+  id VARCHAR PRIMARY KEY,
   analysis_id VARCHAR,
   chunk_id VARCHAR,
   part INTEGER,
@@ -47,18 +47,23 @@ CREATE TABLE IF NOT EXISTS suggestion (
 /** Creates the `decision` table when the file has none: what the author did with a suggestion. */
 export const CREATE_DECISION_TABLE = `
 CREATE TABLE IF NOT EXISTS decision (
-  id VARCHAR,
+  id VARCHAR PRIMARY KEY,
   suggestion_id VARCHAR,
   action VARCHAR,
   has_comment BOOLEAN,
   created_at TIMESTAMPTZ
 )`
 
-/** Writes one suggestion. */
-export const INSERT_SUGGESTION = 'INSERT INTO suggestion VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)'
+/** Whether the file already has its tables; `suggestion` stands for the three, made together. */
+export const HAS_TABLES = "SELECT 1 FROM information_schema.tables WHERE table_name = 'suggestion'"
 
-/** Writes one decision; its time is text in the parameters and an instant in the table. */
-export const INSERT_DECISION = 'INSERT INTO decision VALUES ($1, $2, $3, $4, CAST($5 AS TIMESTAMPTZ))'
+/** Writes one suggestion, unless its id is already there. */
+export const INSERT_SUGGESTION =
+  'INSERT OR IGNORE INTO suggestion VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)'
+
+/** Writes one decision, unless its id is already there; its time is text in the parameters and an instant in the table. */
+export const INSERT_DECISION =
+  'INSERT OR IGNORE INTO decision VALUES ($1, $2, $3, $4, CAST($5 AS TIMESTAMPTZ))'
 
 /** Writes one span; the three times are text in the parameters and instants in the table. */
 export const INSERT_SPAN = `

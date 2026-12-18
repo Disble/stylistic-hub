@@ -1,5 +1,5 @@
 import type { DuckDBConnection, DuckDBInstance } from '@duckdb/node-api'
-import type { Recorder } from '../../../ports/recorder'
+import type { Recorder, RecorderHistory } from '../../../ports/recorder'
 
 /** What the DuckDB recorder needs from its surroundings. */
 export interface DuckDbRecorderDeps {
@@ -7,6 +7,8 @@ export interface DuckDbRecorderDeps {
   path: string
   /** Receives the one line logged when the file cannot be opened or written. */
   log(message: string): void
+  /** What the hub database already holds, read once, when the file's tables are first created. */
+  history?(): RecorderHistory
 }
 
 /** The recorder over the DuckDB file, with the way to close the file. */
