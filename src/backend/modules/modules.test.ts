@@ -87,3 +87,46 @@ describe('loadModules', () => {
     )
   })
 })
+
+describe('loadModules with an obsidian-plugin module', () => {
+  /** A plugin directory whose manifest.json names `version`. */
+  function pluginDir(version: string | undefined): string {
+    const dir = join(root, 'plugin')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(version === undefined ? {} : { version }))
+    return dir
+  }
+
+  it('reads its version from manifest.json, keeps its known scopes and marks its kind', () => {
+    const dir = pluginDir('0.3.1')
+    const log = vi.fn<(message: string) => void>()
+
+    expect(
+      loadModules(
+        JSON.stringify({
+          'stylistic-obsidian': { kind: 'obsidian-plugin', dir, scopes: ['status', 'admin'] }
+        }),
+        log
+      )
+    ).toEqual([
+      { id: 'stylistic-obsidian', kind: 'obsidian-plugin', dir, version: '0.3.1', scopes: ['status'] }
+    ])
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'STYLISTIC_MODULES: module stylistic-obsidian declares an unknown scope admin, so its token does not get it'
+    )
+  })
+
+  it('drops a plugin whose manifest.json names no version and says why', () => {
+    const dir = pluginDir(undefined)
+    const log = vi.fn<(message: string) => void>()
+
+    expect(
+      loadModules(JSON.stringify({ 'stylistic-obsidian': { kind: 'obsidian-plugin', dir, scopes: [] } }), log)
+    ).toEqual([])
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        /^STYLISTIC_MODULES: module stylistic-obsidian has no version in .*manifest\.json, so it is not granted a token$/
+      )
+    )
+  })
+})

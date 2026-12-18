@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readInstalled } from '../updates/install'
 import type { WordCandidate } from '../word-integration/word-integration.types'
-import { MANIFEST_VERSION, MODULE_KIND, MODULE_SCOPES } from './module-switch.constants'
+import { PLUGIN_FILES } from '../obsidian-plugin/obsidian-plugin.constants'
+import { MANIFEST_VERSION, MODULE_KIND, MODULE_SCOPES, PLUGIN_KIND } from './module-switch.constants'
 
 /** Whether the backend would serve `dir`: it skips a module with no manifest or version. */
 export function servable(dir: string): boolean {
@@ -27,8 +28,29 @@ export async function servedVersion(
   const dir = join(componentsRoot, id, version)
   const record = await readInstalled(componentsRoot, id, version).catch(() => undefined)
   if (record?.component.kind !== MODULE_KIND || !servable(dir)) return undefined
-  const declared = [record.component.requires['scopes']].flat()
-  return { dir, scopes: MODULE_SCOPES.filter((scope) => declared.includes(scope)) }
+  return { dir, scopes: declaredScopes(record.component.requires) }
+}
+
+/** The known scopes a verified component.json declares in `requires.scopes`; an unknown one is left out. */
+function declaredScopes(requires: Record<string, unknown>): string[] {
+  const declared = [requires['scopes']].flat()
+  return MODULE_SCOPES.filter((scope) => declared.includes(scope))
+}
+
+/**
+ * The directory of version `version` of installed component `id` and the known scopes its verified component.json
+ * declares, when it is an Obsidian plugin module holding all its files; undefined otherwise. It is never served.
+ */
+export async function pluginVersion(
+  componentsRoot: string,
+  id: string,
+  version: string
+): Promise<{ dir: string; scopes: string[] } | undefined> {
+  const dir = join(componentsRoot, id, version)
+  const record = await readInstalled(componentsRoot, id, version).catch(() => undefined)
+  if (record?.component.kind !== PLUGIN_KIND || !PLUGIN_FILES.every((name) => existsSync(join(dir, name))))
+    return undefined
+  return { dir, scopes: declaredScopes(record.component.requires) }
 }
 
 /**

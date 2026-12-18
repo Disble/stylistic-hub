@@ -2,6 +2,7 @@ import { createPiLlm } from '../../adapters/pi/pi-llm'
 import { createChosenModel } from '../../adapters/pi/pi-runtime'
 import { openDatabase } from '../../adapters/sqlite/database'
 import { ensureCertificates } from '../../adapters/tls/certificates'
+import { LOCAL_ACCESS } from '../../../shared/hub-origin'
 import { SERVER_VERSION } from '../../../shared/versions'
 import {
   createHub,
@@ -9,7 +10,9 @@ import {
   createRepositories,
   createWorkflowRuntime,
   languageToolAccess,
+  listenOnLocal,
   listenOnLoopback,
+  reportLocalAccess,
   readLaunchOptions
 } from './start-backend.helpers'
 
@@ -36,7 +39,10 @@ export async function startBackend(): Promise<void> {
     languageToolAccess(options),
     pipeline
   )
-  const app = createHub(options, { pi, llm, repositories, pipeline, engine })
-  listenOnLoopback(app, options.port, tls)
-  console.log(`backend ${SERVER_VERSION} listening on https://localhost:${options.port}`)
+  const { https, local } = createHub(options, { pi, llm, repositories, pipeline, engine })
+  listenOnLoopback(https, options.port, tls)
+  listenOnLocal(local, LOCAL_ACCESS.port, reportLocalAccess)
+  console.log(
+    `backend ${SERVER_VERSION} listening on https://localhost:${options.port} and http://127.0.0.1:${LOCAL_ACCESS.port}`
+  )
 }

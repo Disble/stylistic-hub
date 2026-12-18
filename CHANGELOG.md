@@ -1,5 +1,32 @@
 # Stylistic Hub changelog
 
+## [1.14.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0-beta.2...hub-v1.14.0-beta.3) (2026-12-18)
+
+### Bug Fixes
+
+* **updates:** say a module needs a newer server instead of naming an API ([019a7ff](https://github.com/Disble/stylistic-hub/commit/019a7ff1087e5a95f53fcde5aaba93fc22855348))
+
+## [1.14.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0-beta.1...hub-v1.14.0-beta.2) (2026-12-18)
+
+### Features
+
+* **backend:** serve plugin modules over a local plain-HTTP access ([35f639d](https://github.com/Disble/stylistic-hub/commit/35f639d57ae01a87f5ee2f0fa907d2546942b91e))
+* **library:** add an Obsidian plugin to the vaults Obsidian lists ([e839a6d](https://github.com/Disble/stylistic-hub/commit/e839a6d017dd3a12190b7063067028edd0766371))
+* **modules:** install an Obsidian plugin module into a vault ([9ea9d2f](https://github.com/Disble/stylistic-hub/commit/9ea9d2fe495a9ce19fa525171d9056457a0767e1))
+* **updates:** announce the local access among the APIs a server provides ([09a4975](https://github.com/Disble/stylistic-hub/commit/09a4975e7a8a420f3f293554dde85bef6cf6e8d9))
+
+### Bug Fixes
+
+* **backend:** serve the local access on 127.0.0.1 only, so its identity proof cannot be relayed ([141f612](https://github.com/Disble/stylistic-hub/commit/141f612bb79bc354d7060050f1897a1d67838c9d))
+* **modules:** create nothing outside a vault when its plugins folder is a link ([6a91286](https://github.com/Disble/stylistic-hub/commit/6a91286931f86b31f8783329ac6739b9198cabf3))
+* **modules:** keep Obsidian plugins in their vaults when the update state cannot be read ([c88ff05](https://github.com/Disble/stylistic-hub/commit/c88ff0524cf8eec9c62fd098b0efda0e046ecc9f))
+
+## [1.14.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.1...hub-v1.14.0-beta.1) (2026-12-18)
+
+### Features
+
+* **analysis:** label suggestions by the case the corrector declares ([e5c37e6](https://github.com/Disble/stylistic-hub/commit/e5c37e66793c4080ebb215f79773298a8c984c86))
+
 ## [1.13.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.0...hub-v1.13.1) (2026-12-17)
 
 ### Bug Fixes

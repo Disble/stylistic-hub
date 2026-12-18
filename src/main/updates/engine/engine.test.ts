@@ -314,7 +314,11 @@ describe('modules on request', () => {
     const module = await addin('1.0.0', { requires: { api: ['v1', 'v2', 'v3'] } })
 
     expect(await requestAndCheck([first, module])).toEqual([
-      { id: 'word-addin', version: '1.0.0', outcome: { status: 'failed', reason: 'requires api v2, v3' } }
+      {
+        id: 'word-addin',
+        version: '1.0.0',
+        outcome: { status: 'failed', reason: 'needs a newer Server: this one does not provide v2, v3' }
+      }
     ])
     expect(world.seen.map((request) => request.url)).not.toContain(module.entry.artifactUrl)
     expect((await world.engine.readState()).components['word-addin']?.current).toBeNull()
@@ -337,7 +341,11 @@ describe('modules on request', () => {
     const v2 = await addin('1.1.0', { requires: { api: ['v2'] } })
 
     expect(await requestAndCheck([v2])).toEqual([
-      { id: 'word-addin', version: '1.1.0', outcome: { status: 'failed', reason: 'requires api v2' } }
+      {
+        id: 'word-addin',
+        version: '1.1.0',
+        outcome: { status: 'failed', reason: 'needs a newer Server: this one does not provide v2' }
+      }
     ])
     expect(await requestAndCheck([v1], 102)).toEqual([
       { id: 'word-addin', version: '1.0.0', outcome: { status: 'installed' } }

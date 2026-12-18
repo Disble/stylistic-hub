@@ -47,3 +47,43 @@ describe('normalizeWorkflowOutput with findings', () => {
     ).toThrow()
   })
 })
+
+describe('normalizeWorkflowOutput with the case the model declares', () => {
+  const normalized = (extra: Record<string, unknown>) =>
+    normalizeWorkflowOutput({
+      suggestions: [{ ...suggestion, ...extra }],
+      cleanPatterns: [],
+      conventions: []
+    }).suggestions[0]
+
+  it('never publishes an improvement to correct text as a grammar or spelling error', () => {
+    // The false positive that started this: «una pregunta de don Nandru», justified by the reader, shown as grammar.
+    expect(normalized({ kind: 'mejora', category: 'gramatica', severity: 'medium' })).toEqual({
+      ...suggestion,
+      category: 'estilo',
+      severity: 'medium'
+    })
+    expect(normalized({ kind: 'mejora', category: 'ortografia', severity: 'low' })).toMatchObject({
+      category: 'estilo',
+      severity: 'low'
+    })
+  })
+
+  it('caps an improvement at medium, the level the prompt gives to recommended improvements', () => {
+    expect(normalized({ kind: 'mejora', category: 'puntuacion', severity: 'high' })).toMatchObject({
+      category: 'puntuacion',
+      severity: 'medium'
+    })
+  })
+
+  it('makes a valid variant low, as only its inconsistency in the document is worth a note', () => {
+    expect(normalized({ kind: 'variante', category: 'tipografia', severity: 'medium' })).toMatchObject({
+      category: 'tipografia',
+      severity: 'low'
+    })
+  })
+
+  it('keeps an error as the model gave it, and never stores the case', () => {
+    expect(normalized({ kind: 'error' })).toEqual(suggestion)
+  })
+})

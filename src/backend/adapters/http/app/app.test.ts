@@ -1,82 +1,13 @@
-import { createHmac } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createAnalysisService } from '../../../analysis/analysis-service'
-import { createFeedbackService } from '../../../feedback/feedback-service'
-import type { WorkflowEngine } from '../../../ports/workflow-engine'
-import { SqliteAnalysisRepository } from '../../sqlite/analysis-repository'
-import { openDatabase } from '../../sqlite/database'
-import { SqliteDocumentRepository } from '../../sqlite/document-repository'
-import { SqliteFeedbackRepository } from '../../sqlite/feedback-repository'
-import { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
-import { SqliteStepSettingsRepository } from '../../sqlite/step-settings-repository'
-import { createPipelineService } from '../../../pipeline/pipeline-service'
-import { createProfileUpdater } from '../../../profile/profile-updater'
-import { createHttpApp } from './app'
+import { fromPeer, moduleToken, shell, token, trusted } from './__tests__/shells'
 
-/** Token the app under test expects. */
-const token = 'a'.repeat(64)
-/** A module's token as the hub derives it: HMAC-SHA256 of "module:<id>" keyed by the hub token. */
-const moduleToken = (id: string) => createHmac('sha256', token).update(`module:${id}`).digest('hex')
 /** Port the app under test serves on. */
-const port = 3000
-/** The API's dependencies over an in-memory database and an engine that runs nothing. */
-function services() {
-  const db = openDatabase(':memory:')
-  const documents = new SqliteDocumentRepository(db)
-  const analyses = new SqliteAnalysisRepository(db)
-  const engine: WorkflowEngine = {
-    start: async () => 'run',
-    get: async () => undefined,
-    cancel: async () => {}
-  }
-  const preferences = new SqlitePreferencesRepository(db)
-  return {
-    serverVersion: '0.0.1',
-    analyses: createAnalysisService({
-      documents,
-      analyses,
-      engine,
-      model: async () => ({ provider: 'opencode-go', id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' })
-    }),
-    feedback: createFeedbackService({ analyses, feedback: new SqliteFeedbackRepository(db), engine }),
-    documents,
-    profile: createProfileUpdater(documents),
-    proposals: {
-      propose: async () => ({ markdown: '', summary: '' }),
-      prepare: async () => async () => ({ markdown: '', summary: '' }),
-      imageSupport: async () => ({ supported: false, model: undefined })
-    },
-    preferences,
-    pipeline: createPipelineService({
-      settings: new SqliteStepSettingsRepository(db),
-      preferences,
-      effectiveModel: async () => null
-    }),
-    fastSupport: async () => ({ supported: false, model: null }),
-    suggestions: analyses,
-    reportApplyFailure: () => {},
-    modules: []
-  }
-}
-
+const port = trusted.port
 /** The app under test. */
-const app = createHttpApp({ token, port, ...services() })
-
-/** Simulates the TCP peer @hono/node-server exposes to getConnInfo. */
-function fromPeer(remoteAddress: string) {
-  return {
-    incoming: {
-      socket: {
-        remoteAddress,
-        remotePort: 51000,
-        remoteFamily: remoteAddress.includes(':') ? 'IPv6' : 'IPv4'
-      }
-    }
-  }
-}
+const app = shell(trusted)
 
 /** A request from the task pane: right host, origin and token, from loopback. */
 function health(headers: Record<string, string> = {}, peer = '127.0.0.1') {
@@ -279,7 +210,7 @@ describe('createHttpApp', () => {
   it('serves the task pane without a token but only to our Host', async () => {
     const addinDir = mkdtempSync(join(tmpdir(), 'hub-app-addin-'))
     writeFileSync(join(addinDir, 'taskpane.html'), '<html><head></head></html>')
-    const withAddin = createHttpApp({ token, port, ...services(), addinDir })
+    const withAddin = shell(trusted, { addinDir })
 
     const page = await withAddin.request(
       '/taskpane.html',
@@ -312,10 +243,7 @@ describe('createHttpApp', () => {
     mkdirSync(moduleDir)
     writeFileSync(join(addinDir, 'taskpane.html'), '<html><head><title>root</title></head></html>')
     writeFileSync(join(moduleDir, 'taskpane.html'), '<html><head><title>module</title></head></html>')
-    const withModules = createHttpApp({
-      token,
-      port,
-      ...services(),
+    const withModules = shell(trusted, {
       addinDir,
       modules: [{ id: 'stylistic-addon', dir: moduleDir, version: '1.2.3.0', scopes: ['modules'] }]
     })
@@ -350,10 +278,7 @@ describe('createHttpApp', () => {
 
   describe('module tokens', () => {
     /** Two modules: one may read the status and run analyses, the other may list modules and report diagnostics. */
-    const scoped = createHttpApp({
-      token,
-      port,
-      ...services(),
+    const scoped = shell(trusted, {
       modules: [
         { id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status', 'analyses'] },
         { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules', 'diagnostics'] }
@@ -463,5 +388,67 @@ describe('createHttpApp', () => {
         expect((await call(path, token)).status).toBe(200)
       }
     })
+  })
+})
+
+describe('createHttpApp with an obsidian-plugin module', () => {
+  /** An Office module and an Obsidian plugin side by side; the plugin declared only the status scope. */
+  const root = mkdtempSync(join(tmpdir(), 'hub-plugin-app-'))
+  const addinDir = join(root, 'addin')
+  const pluginDir = join(root, 'plugin')
+  mkdirSync(addinDir)
+  mkdirSync(pluginDir)
+  writeFileSync(join(addinDir, 'taskpane.html'), '<html><head></head></html>')
+  writeFileSync(join(pluginDir, 'manifest.json'), '{"version":"0.1.0"}')
+  writeFileSync(join(pluginDir, 'main.js'), 'module.exports = {}')
+  writeFileSync(join(pluginDir, 'taskpane.html'), '<html><head></head></html>')
+  const plugin = shell(trusted, {
+    modules: [
+      { id: 'word-module', dir: addinDir, version: '1.0.0.0', scopes: ['modules'] },
+      {
+        id: 'stylistic-obsidian',
+        kind: 'obsidian-plugin',
+        dir: pluginDir,
+        version: '0.1.0',
+        scopes: ['status']
+      }
+    ]
+  })
+  const get = (path: string, bearer?: string) =>
+    plugin.request(
+      path,
+      {
+        headers: {
+          host: `localhost:${port}`,
+          origin: `https://localhost:${port}`,
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {})
+        }
+      },
+      fromPeer('127.0.0.1')
+    )
+
+  it('serves a plugin module nowhere and lists it nowhere, and refuses its token on this HTTPS access', async () => {
+    const own = moduleToken('stylistic-obsidian')
+
+    // The plugin's token reaches the local access only; here the scope it declared does not help.
+    expect((await get('/api/v1/status', own)).status).toBe(401)
+    expect((await get('/api/v1/status', token)).status).toBe(200)
+    // Not served under /m/, even though its directory holds a task pane page, and not listed as served.
+    const page = await get('/m/stylistic-obsidian/taskpane.html')
+    expect(page.status).toBe(404)
+    expect(await page.json()).toMatchObject({ code: 'not_found' })
+    expect((await get('/m/word-module/taskpane.html')).status).toBe(200)
+    expect(await (await get('/api/v1/modules', token)).json()).toEqual({
+      modules: [{ id: 'word-module', version: '1.0.0.0' }]
+    })
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('refuses a plugin that declared no scope on every route, while the hub token still passes', async () => {
+    const quiet = moduleToken('quiet-plugin')
+
+    for (const path of ['/api/v1/status', '/api/v1/modules', '/api/v1/documents'])
+      expect((await get(path, quiet)).status).toBe(401)
+    expect((await get('/api/v1/status', token)).status).toBe(200)
   })
 })

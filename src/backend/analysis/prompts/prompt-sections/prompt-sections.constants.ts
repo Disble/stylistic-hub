@@ -26,6 +26,9 @@ export const GENRE_RULES: Partial<Record<PromptGenre, string>> = {
 </criterios-genero>`
 }
 
+/** The line after every norm's opening tag: the quoted norm, not what the model remembers, decides. */
+export const NORM_REFERENCE = 'Es tu referencia: no corrijas nada que la cumpla.'
+
 /** A norm the prompt carries only for its genre and only when the part's text can need it. */
 interface NormSection {
   /** The genre that needs the norm; without one, every genre gets it. */
@@ -42,7 +45,7 @@ export const NORM_SECTIONS: readonly NormSection[] = [
     // The em dash authors type in Word and the horizontal bar the DPD prints.
     appliesTo: /[—―]/,
     text: `<puntuacion-dialogo>
-Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). Es tu referencia: no corrijas nada que la cumpla.
+Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3). ${NORM_REFERENCE}
 - Inciso con verbo de habla (decir, añadir, preguntar…): empieza en minúscula. Si el personaje sigue hablando, el signo que corresponde a sus palabras (punto, coma, punto y coma o dos puntos) va DESPUÉS de la raya de cierre: «*—Está bien —dijo Carlos—; lo haré, pero que sea la última vez que me lo pides*».
 - Inciso sin verbo de habla (una acción) tras un enunciado completo: las palabras del personaje se cierran con punto y el inciso empieza con mayúscula. Si el personaje sigue hablando, la raya de cierre va seguida de punto: «*—Me voy ya. —Se puso en pie con gesto decidido—. No hace falta que me acompañe. Conozco el camino*».
 - Inciso intercalado en mitad de un enunciado que continúa tras la raya de cierre: empieza en minúscula aunque sea una acción y no lleve verbo de habla (DPD, «raya», 2.3e): «*—Solo nos queda esto —le enseñó unos pocos billetes— para el resto del viaje*».
@@ -54,7 +57,7 @@ Norma de la RAE para los incisos del narrador en el diálogo (DPD, «raya», 2.3
     // Any part with a comma, period, semicolon or colon: these signs can stand in for each other.
     appliesTo: /[.,;:]/,
     text: `<puntuacion-punto-y-coma-dos-puntos>
-Norma de la RAE para la coma entre oraciones yuxtapuestas, el punto y coma y los dos puntos, citada del DPD (2.ª ed.). Es tu referencia: no corrijas nada que la cumpla.
+Norma de la RAE para la coma entre oraciones yuxtapuestas, el punto y coma y los dos puntos, citada del DPD (2.ª ed.). ${NORM_REFERENCE}
 
 DPD, términos lingüísticos, «oración», 32 (oración yuxtapuesta):
 > La que, dentro de un enunciado, se une a otra u otras del mismo nivel sintáctico sin nexo o palabra de enlace entre ellas; en la escritura se separan con comas (o, a veces, con punto y coma): *En vacaciones mis hijos hacen deporte, yo leo, mi marido toma el sol; en fin, cada uno hace lo que le gusta*.
@@ -92,6 +95,17 @@ DPD, «dos puntos», 2.6:
 DPD, «dos puntos», 2.12:
 > Debe evitarse el uso repetido de los dos puntos en un mismo enunciado: *⊗ Se requieren dos tratamientos: uno físico y otro psicológico: el primero con un fisioterapeuta y el segundo con un equipo de psicólogos*. Debió escribirse *Se requieren dos tratamientos, uno físico y otro psicológico: el primero con un fisioterapeuta y el segundo con un equipo de psicólogos*.
 </puntuacion-punto-y-coma-dos-puntos>`
+  },
+  {
+    // Any part with a preposition, which is nearly every part.
+    appliesTo:
+      /\b(?:a|ante|bajo|con|contra|de|desde|durante|en|entre|hacia|hasta|mediante|para|por|según|sin|sobre|tras)\b/i,
+    text: `<preposiciones>
+Norma de la RAE para el complemento del nombre, citada del GTG. ${NORM_REFERENCE}
+
+GTG, «complemento del nombre»:
+> Los complementos del nombre pueden ser → argumentos suyos, es decir, elementos exigidos semánticamente por el sustantivo, como en *la lucha por la vida*, *el deseo de que venga* o *la visita del presidente,* pero también → adjuntos, es decir, elementos que no están seleccionados por el nombre, como en *una hoja de papel*, *la casa del maestro*, *el libro de poemas*, etc.
+</preposiciones>`
   }
 ]
 
@@ -106,7 +120,7 @@ Cada elemento de \`suggestions\` DEBE incluir \`type\` y \`category\`. Usa para 
 - Usa \`type: "comment-only"\` cuando quieras hacer una observación editorial sin cambiar el texto.
 
 ### type: "track-change"
-Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`suggestedText\`, \`justification\`, \`category\`, \`severity\`.
+Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`suggestedText\`, \`justification\`, \`category\`, \`severity\`, \`kind\`.
 
 \`suggestedText\` puede tomar solo una de estas formas válidas:
 - Texto plano no vacío: reemplazo normal del \`anchor\`.
@@ -116,30 +130,30 @@ Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`suggestedText\`, \`justi
 
 Ejemplo válido de reemplazo normal:
 \`\`\`json
-{ "type": "track-change", "context": "Recogió al niño del colegio, jugando un rato en el parque.", "anchor": ", jugando", "suggestedText": " y jugaron", "justification": "Este gerundio cuenta algo que pasa después, y no se ve qué lo une a lo anterior: primero lo recoge y, más tarde, juegan. Con «y jugaron» el lector sigue el orden sin tropezar.", "category": "gramatica", "severity": "medium" }
+{ "type": "track-change", "context": "Recogió al niño del colegio, jugando un rato en el parque.", "anchor": ", jugando", "suggestedText": " y jugaron", "justification": "Este gerundio cuenta algo que pasa después, y no se ve qué lo une a lo anterior: primero lo recoge y, más tarde, juegan. Con «y jugaron» el lector sigue el orden sin tropezar.", "category": "gramatica", "severity": "medium", "kind": "error" }
 \`\`\`
 
 Ejemplo válido de borrado puro:
 \`\`\`json
-{ "type": "track-change", "context": "El resultado final, evidentemente, no fue el esperado.", "anchor": ", evidentemente,", "suggestedText": "", "justification": "«Evidentemente» no añade nada aquí y corta la frase. Prueba a leerla sin él: se entiende igual y se lee de un tirón.", "category": "estilo", "severity": "medium" }
+{ "type": "track-change", "context": "El resultado final, evidentemente, no fue el esperado.", "anchor": ", evidentemente,", "suggestedText": "", "justification": "«Evidentemente» no añade nada aquí y corta la frase. Prueba a leerla sin él: se entiende igual y se lee de un tirón.", "category": "estilo", "severity": "medium", "kind": "mejora" }
 \`\`\`
 
 Ejemplo válido de cursiva:
 \`\`\`json
-{ "type": "track-change", "context": "Ese era el inicio del post mortem reportado por PRIME.", "anchor": "post mortem", "suggestedText": "*post mortem*", "justification": "Las expresiones latinas como «post mortem» se escriben preferentemente en cursiva, igual que las palabras de otros idiomas: así el lector ve que no son español.", "category": "tipografia", "severity": "medium" }
+{ "type": "track-change", "context": "Ese era el inicio del post mortem reportado por PRIME.", "anchor": "post mortem", "suggestedText": "*post mortem*", "justification": "Las expresiones latinas como «post mortem» se escriben preferentemente en cursiva, igual que las palabras de otros idiomas: así el lector ve que no son español.", "category": "tipografia", "severity": "medium", "kind": "mejora" }
 \`\`\`
 
 Ejemplo válido de negrita:
 \`\`\`json
-{ "type": "track-change", "context": "El informe fue marcado por PRIME.", "anchor": "PRIME", "suggestedText": "**PRIME**", "justification": "En el resto del texto escribes PRIME en negrita; aquí falta. Mantener el mismo criterio evita que el lector se pregunte si es otra cosa.", "category": "tipografia", "severity": "low" }
+{ "type": "track-change", "context": "El informe fue marcado por PRIME.", "anchor": "PRIME", "suggestedText": "**PRIME**", "justification": "En el resto del texto escribes PRIME en negrita; aquí falta. Mantener el mismo criterio evita que el lector se pregunte si es otra cosa.", "category": "tipografia", "severity": "low", "kind": "variante" }
 \`\`\`
 
 ### type: "comment-only"
-Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`justification\`, \`category\`, \`severity\`.
+Campos requeridos: \`type\`, \`context\`, \`anchor\`, \`justification\`, \`category\`, \`severity\`, \`kind\`.
 
 Ejemplo:
 \`\`\`json
-{ "type": "comment-only", "context": "La oscuridad lo envolvió como un manto negro.", "anchor": "como un manto negro", "justification": "Una oscuridad «como un manto negro» ya la ha leído el lector muchas veces y no le sorprende. ¿Hay una imagen más tuya?", "category": "estilo", "severity": "low" }
+{ "type": "comment-only", "context": "La oscuridad lo envolvió como un manto negro.", "anchor": "como un manto negro", "justification": "Una oscuridad «como un manto negro» ya la ha leído el lector muchas veces y no le sorprende. ¿Hay una imagen más tuya?", "category": "estilo", "severity": "low", "kind": "mejora" }
 \`\`\`
 
 ### Errores prohibidos
