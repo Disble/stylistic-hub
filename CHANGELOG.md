@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.14.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0-beta.3...hub-v1.14.0-beta.4) (2026-12-18)
+
+### Bug Fixes
+
+* **modules:** refuse a plugin folder name that climbs out of plugins ([88c4894](https://github.com/Disble/stylistic-hub/commit/88c4894eb5f9426284ed49d2986865c1cbd9342e))
+
 ## [1.14.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0-beta.2...hub-v1.14.0-beta.3) (2026-12-18)
 
 ### Bug Fixes
