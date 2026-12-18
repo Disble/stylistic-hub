@@ -39,6 +39,7 @@ import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
+import type { Recorder } from '../../ports/recorder'
 import type {
   ChosenPi,
   HubApp,
@@ -185,7 +186,8 @@ export function createWorkflowRuntime(
   llm: PiLlm,
   repositories: Repositories,
   languageTool: LanguageToolAccess,
-  pipeline: PipelineService
+  pipeline: PipelineService,
+  recorder: Recorder
 ) {
   const { documents, analyses, feedback, profile, preferences } = repositories
   const analysisDeps = {
@@ -194,7 +196,8 @@ export function createWorkflowRuntime(
     analyses,
     profile,
     correctionInstructions: () => Promise.resolve(preferences.getCorrectionInstructions() ?? undefined),
-    staticChecks: createStaticChecks(languageTool, pipeline)
+    staticChecks: createStaticChecks(languageTool, pipeline),
+    recorder
   }
   const feedbackDeps = { llm, analyses, feedback, profile }
   return createOpenWorkflowEngine({

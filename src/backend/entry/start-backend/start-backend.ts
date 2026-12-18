@@ -42,7 +42,8 @@ export async function startBackend(): Promise<void> {
     llm,
     repositories,
     languageToolAccess(options),
-    pipeline
+    pipeline,
+    recorder
   )
   const app = createHub(options, { pi, llm, repositories, pipeline, engine })
   listenOnLoopback(app, options.port, tls)
