@@ -115,6 +115,24 @@
         "scopes": ["status", "analyses", "feedback", "preferences", "diagnostics"],
         "word": { "before": "16.0.16731.20234" }
       }
+    },
+    {
+      "id": "stylistic-obsidian",
+      "kind": "obsidian-plugin",
+      "publisher": "stylistic-modules",
+      "channel": "beta",
+      "version": "0.1.0-beta.1",
+      "sha256": "e5f8cdcfe65e4505f791305d5ae5d35c5e828e734b0d2b64a327ab125bf883a5",
+      "size": 20872,
+      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/obsidian-v0.1.0-beta.1/stylistic-obsidian-0.1.0-beta.1.zip",
+      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/obsidian-v0.1.0-beta.1/component.json",
+      "rolloutPercent": 100,
+      "blocked": [],
+      "provides": { "role": "obsidian-corrector" },
+      "requires": {
+        "api": ["v1", "local-v1"],
+        "scopes": ["status", "analyses", "diagnostics", "feedback", "preferences"]
+      }
     }
   ]
 }
