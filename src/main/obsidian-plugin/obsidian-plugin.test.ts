@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { moduleToken } from '../../shared/signing/module-token'
 import { createObsidianPlugin } from './obsidian-plugin'
+import { ensurePluginDir } from './obsidian-plugin.helpers'
 
 /** The module the tests install. */
 const ID = 'stylistic-obsidian'
@@ -189,6 +190,13 @@ describe('what install refuses to touch', () => {
 
     await expect(make().plugin.install(ID, dir)).rejects.toThrow('leads outside')
     expect(readdirSync(outside)).toEqual([])
+  })
+
+  it('refuses a plugin folder name that climbs out of the plugins folder, creating nothing', async () => {
+    const dir = vault('novel')
+
+    await expect(ensurePluginDir(dir, '../escaped')).rejects.toThrow('leads outside')
+    expect(existsSync(join(dir, '.obsidian', 'escaped'))).toBe(false)
   })
 
   it.each([

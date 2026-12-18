@@ -18,9 +18,12 @@ export function obsidianDir(vault: string): string {
   return join(vault, '.obsidian')
 }
 
-/** The plugin folder of module `id` in `vault`. */
+/** The plugin folder of module `id` in `vault`; throws, before anything touches the disk, when `id` climbs out of `plugins`. */
 function pluginDirIn(vault: string, id: string): string {
-  return join(obsidianDir(vault), 'plugins', id)
+  const plugins = resolve(obsidianDir(vault), 'plugins')
+  const dir = resolve(plugins, id)
+  if (!dir.startsWith(`${plugins}${sep}`)) throw new Error(`${dir} leads outside ${plugins}`)
+  return dir
 }
 
 /** Reads `file` as text; undefined when it does not exist. */
