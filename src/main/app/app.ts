@@ -9,7 +9,13 @@ import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
 import { waitUntilHealthy } from '../health-check'
 import { hubStatusRequest } from '../health-request'
-import { createAnalysesApi, createFastModeApi, createPipelineApi, createProfilesApi } from '../hub-api'
+import {
+  createAnalysesApi,
+  createFastModeApi,
+  createObservabilityApi,
+  createPipelineApi,
+  createProfilesApi
+} from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
 import { loadOrCreateHubToken } from '../hub-token'
@@ -25,6 +31,7 @@ import { createLibrary } from '../library'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
+import { registerObservabilityIpc } from '../ipc-observability'
 import { registerPipelineIpc } from '../ipc-pipeline'
 import { registerProviderIpc } from '../ipc-provider'
 import { registerScreenIpc } from '../ipc-screens'
@@ -318,6 +325,7 @@ if (!app.requestSingleInstanceLock()) {
     )
     registerPipelineIpc(createPipelineApi(hubConnection), piProvider)
     registerAnalysesIpc(createAnalysesApi(hubConnection))
+    registerObservabilityIpc(createObservabilityApi(hubConnection))
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.
     const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: PARAKEET_MANIFEST, fetch })

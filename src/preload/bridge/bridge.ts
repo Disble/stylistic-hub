@@ -45,6 +45,15 @@ export function createHubBridge(): HubBridge {
     analyses: {
       running: () => ipcRenderer.invoke('hub:analyses:running')
     },
+    observability: {
+      totals: (filter) => ipcRenderer.invoke('hub:observability:totals', filter),
+      breakdown: (query) => ipcRenderer.invoke('hub:observability:breakdown', query),
+      series: (filter) => ipcRenderer.invoke('hub:observability:series', filter),
+      analyses: (query) => ipcRenderer.invoke('hub:observability:analyses', query),
+      requests: (query) => ipcRenderer.invoke('hub:observability:requests', query),
+      suggestions: (query) => ipcRenderer.invoke('hub:observability:suggestions', query),
+      analysis: (analysisId) => ipcRenderer.invoke('hub:observability:analysis', analysisId)
+    },
     server: {
       status: () => ipcRenderer.invoke('hub:server:status'),
       restart: () => ipcRenderer.invoke('hub:server:restart'),

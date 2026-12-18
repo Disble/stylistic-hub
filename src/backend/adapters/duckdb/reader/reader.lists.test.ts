@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fill } from './__tests__/fill'
-import { modelSpan, useReaderFile } from './__tests__/fixture'
+import { modelSpan, saved, useReaderFile } from './__tests__/fixture'
 
 /** Gives each test its file, recorder and reader. */
 const setup = useReaderFile()
@@ -114,6 +114,25 @@ describe('createDuckDbReader requests', () => {
       suggestions: 2,
       rejected: 1
     })
+  })
+
+  it('counts under a case only the request that owns the suggestion, not an earlier try of the same part', async () => {
+    const { reader, recorder } = setup()
+    const part = { analysisId: 'a1', chunkId: '0', part: 0 }
+    await recorder.recordSpan(modelSpan('first-try', part))
+    await recorder.recordSpan(
+      modelSpan('second-try', {
+        ...part,
+        startedAt: '2026-12-10T10:01:00.000Z',
+        endedAt: '2026-12-10T10:01:04.000Z'
+      })
+    )
+    await recorder.recordSuggestions([saved('g1', { case: 'mejora' })])
+
+    const { items } = await reader.requests({ case: 'mejora' }, {}, { limit: 50, offset: 0 })
+
+    expect(items.map((item) => item.id)).toEqual(['second-try'])
+    expect((await reader.totals({ case: 'mejora' })).requests).toBe(1)
   })
 
   it('sorts by duration, the slowest first, when asked', async () => {

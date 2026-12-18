@@ -41,7 +41,7 @@ sug AS (
   LEFT JOIN latest l ON l.suggestion_id = s.id
 )`
 
-/** The filters of the common query parameters on a span `sp`. With a case, only the requests that wrote one. */
+/** The filters of the common query parameters on a span `sp`. With a case, only the requests that wrote one: the latest correction request of a part owns its suggestions. */
 const SPAN_FILTER = `
   AND (CAST($from AS TIMESTAMPTZ) IS NULL OR sp.started_at >= CAST($from AS TIMESTAMPTZ))
   AND (CAST($to AS TIMESTAMPTZ) IS NULL OR sp.started_at < CAST($to AS TIMESTAMPTZ))
@@ -51,7 +51,10 @@ const SPAN_FILTER = `
   AND (CAST($promptVersion AS VARCHAR) IS NULL OR sp.prompt_version = $promptVersion)
   AND (CAST($caseName AS VARCHAR) IS NULL OR (sp.step = $correctionStep AND EXISTS (
     SELECT 1 FROM suggestion s WHERE s.analysis_id = sp.analysis_id AND s.chunk_id = sp.chunk_id
-      AND s.part = sp.part AND s."case" = $caseName)))`
+      AND s.part = sp.part AND s."case" = $caseName) AND NOT EXISTS (
+    SELECT 1 FROM span later WHERE later.kind = 'model' AND later.step = $correctionStep
+      AND later.analysis_id = sp.analysis_id AND later.chunk_id = sp.chunk_id AND later.part = sp.part
+      AND later.ended_at > sp.ended_at)))`
 
 /** The filters of the common query parameters on a suggestion `g` of `sug`. */
 const SUGGESTION_FILTER = `

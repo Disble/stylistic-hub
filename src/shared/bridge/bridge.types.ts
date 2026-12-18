@@ -1,4 +1,19 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
+import type {
+  ObservabilityAnalysesQuery,
+  ObservabilityAnalysisDetail,
+  ObservabilityAnalysisItem,
+  ObservabilityBreakdownQuery,
+  ObservabilityBreakdownRow,
+  ObservabilityFilter,
+  ObservabilityPage,
+  ObservabilityRequestItem,
+  ObservabilityRequestsQuery,
+  ObservabilitySeriesRow,
+  ObservabilitySuggestionItem,
+  ObservabilitySuggestionsQuery,
+  ObservabilityTotals
+} from './bridge.observability.types'
 
 /** A Pi provider as the Provider screen shows it. */
 export interface ProviderSummary {
@@ -373,6 +388,22 @@ export interface HubBridge {
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>
+  }
+  observability: {
+    /** What the model requests of a period used, and the suggestions they produced. */
+    totals(filter: ObservabilityFilter): Promise<ObservabilityTotals>
+    /** One row per value of one dimension, with the period just before. */
+    breakdown(query: ObservabilityBreakdownQuery): Promise<ObservabilityBreakdownRow[]>
+    /** Tokens and cost per day, oldest first. */
+    series(filter: ObservabilityFilter): Promise<ObservabilitySeriesRow[]>
+    /** The analyses, newest first. */
+    analyses(query: ObservabilityAnalysesQuery): Promise<ObservabilityPage<ObservabilityAnalysisItem>>
+    /** The requests to the model, newest first unless sorted by duration. */
+    requests(query: ObservabilityRequestsQuery): Promise<ObservabilityPage<ObservabilityRequestItem>>
+    /** The suggestions, newest first, with the author's latest decision. */
+    suggestions(query: ObservabilitySuggestionsQuery): Promise<ObservabilityPage<ObservabilitySuggestionItem>>
+    /** One analysis with its steps and suggestions; rejects when neither the record nor the hub knows it. */
+    analysis(analysisId: string): Promise<ObservabilityAnalysisDetail>
   }
   server: {
     status(): Promise<ServerStatus>
