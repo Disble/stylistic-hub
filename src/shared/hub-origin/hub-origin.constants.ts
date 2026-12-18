@@ -25,3 +25,9 @@ const FORMER_HUB_ORIGIN = 'https://localhost:3000'
 
 /** The former origin as a whole origin: not a longer port (`:30001`) or a host that starts with it. */
 export const FORMER_ORIGIN_URL = new RegExp(`${FORMER_HUB_ORIGIN.replaceAll('.', '\\.')}(?![\\w.:-])`, 'g')
+
+/**
+ * The APIs this server provides, which a module names in `requires.api`: `v1` is `/api/v1` over HTTPS, and
+ * `local-v1` the same API over the local access, which a server before it does not serve.
+ */
+export const SERVER_API = ['v1', 'local-v1']

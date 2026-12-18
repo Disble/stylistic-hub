@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pointAtHub } from './hub-origin'
-import { HUB_ACCESS, HUB_ORIGIN, HUB_PORT, LOCAL_ACCESS } from './hub-origin.constants'
+import { HUB_ACCESS, HUB_ORIGIN, HUB_PORT, LOCAL_ACCESS, SERVER_API } from './hub-origin.constants'
 
 describe('hub origin', () => {
   it('stays off the ports development servers use by default', () => {
@@ -41,5 +41,11 @@ describe('pointAtHub', () => {
     const current = '<SourceLocation DefaultValue="https://localhost:41730/m/x/taskpane.html"/>'
 
     expect(pointAtHub(current)).toBe(current)
+  })
+})
+
+describe('the APIs a server provides', () => {
+  it('names the local access beside v1, so a module that needs it is refused by a server without it', () => {
+    expect(SERVER_API).toEqual(['v1', 'local-v1'])
   })
 })
