@@ -119,7 +119,7 @@ export async function fetchComponent(
   const broken = await brokenRequirements(context.root, component.data)
   if (broken.length > 0) return `incompatible: ${broken.join('; ')}`
   const missing = await missingApis(context.root, component.data)
-  if (missing.length > 0) return `requires api ${missing.join(', ')}`
+  if (missing.length > 0) return `needs a newer Server: this one does not provide ${missing.join(', ')}`
   const hold = await schemaHold(context, component.data)
   if (hold) return hold
   return { component: component.data, envelope: envelope.data }
