@@ -12,7 +12,7 @@ const TOKENS = `(coalesce(sp.input_tokens, 0) + coalesce(sp.output_tokens, 0)
   + coalesce(sp.cache_read_tokens, 0) + coalesce(sp.cache_write_tokens, 0))`
 
 /** How long a request or step took, in milliseconds. */
-const DURATION = 'CAST(epoch_ms(sp.ended_at) - epoch_ms(sp.started_at) AS INTEGER)'
+const DURATION = 'CAST(epoch_ms(sp.ended_at) - epoch_ms(sp.started_at) AS DOUBLE)'
 
 /**
  * The tables seen as the queries need them (CTEs, without `WITH`): `latest` is the author's last decision on
@@ -146,7 +146,7 @@ SELECT coalesce(a.analysis_id, b.analysis_id) AS analysisId, strftime(a.started_
   CAST(coalesce(a.parts, 0) AS INTEGER) AS parts, CAST(coalesce(a.requests, 0) AS INTEGER) AS requests,
   CAST(coalesce(a.tokens, 0) AS DOUBLE) AS tokens, CAST(coalesce(a.cost, 0) AS DOUBLE) AS cost,
   CAST(coalesce(b.suggestions, 0) AS INTEGER) AS suggestions,
-  CAST(coalesce(epoch_ms(a.ended_at) - epoch_ms(a.started_at), 0) AS INTEGER) AS durationMs
+  CAST(coalesce(epoch_ms(a.ended_at) - epoch_ms(a.started_at), 0) AS DOUBLE) AS durationMs
 FROM steps a FULL JOIN saved b ON a.analysis_id = b.analysis_id`
 
 /** How the analyses list is ordered: the newest first, the ones with no steps last. */

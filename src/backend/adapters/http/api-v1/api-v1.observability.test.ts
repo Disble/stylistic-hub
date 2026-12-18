@@ -232,6 +232,8 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     ['a dimension that does not exist', '/observability/breakdown?by=color'],
     ['no dimension for the breakdown', '/observability/breakdown'],
     ['a limit over 200', '/observability/requests?limit=201'],
+    ['a duration past what the record can hold', '/observability/requests?minDurationMs=2147483648'],
+    ['a count past what the record can hold', '/observability/requests?minRejected=2147483648'],
     ['a limit under 1', '/observability/analyses?limit=0'],
     ['a negative offset', '/observability/suggestions?offset=-1'],
     ['a sort that does not exist', '/observability/requests?sort=cost'],

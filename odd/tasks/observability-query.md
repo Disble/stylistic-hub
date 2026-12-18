@@ -122,10 +122,10 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
 
 ## Tasks
 
-- [ ] T1 (S1-S4) Read port and its DuckDB adapter over the recorder's open file, tested against a real file.
-  Route: inline.
-- [ ] T2 (S5-S7) The routes, the scope and `docs/api.md`. Route: inline. Risk to assess: item 2 (a new scope
-  in the token check).
+- [x] T1 (S1-S4) Read port and its DuckDB adapter over the recorder's open file, tested against a real file.
+  Route: delegated with T2 (long session). Commit 43bcd50; fix after review in the next commit (L6).
+- [x] T2 (S5-S7) The routes, the scope and `docs/api.md`. Route: delegated with T1. Risk: item 2 (a new
+  scope in the token check). Commit 43bcd50; independent verifier and native review on it (L6).
 - [ ] T3 (S9) The bridge: preload, IPC and main-process calls for the seven routes. Route: inline.
 - [ ] T4 (S8, S10, S11) Metrics screen and its navigation entry.
 - [ ] T5 (S8, S11) Explore screen.
@@ -170,3 +170,21 @@ of 400; the delivery strategy applies when the user asks to publish.
   lectura del archivo y las rutas?": "ok". S13 and S14 confirmed; branch created; T1 and T2 start as one
   unit (the dead-code gate refuses a reader nobody calls, as in the capture step), delegated because the
   parent session is long. The route contracts were read off the canvas's column heads and sample filters.
+- L6 2026-12-18. T1 and T2, commit 43bcd50 (2,542 lines, most of them tests and schemas; far over the
+  guess). Written by a delegated writer. RED observed for the routes only (20 tests failing with 404); the
+  reader's and the service's tests were written after the code and checked by breaking the code. Settled by
+  the writer where the contracts were silent: `breakdown` and `series` answer `{ rows }`; a period takes
+  `from` and leaves out `to`; days are UTC; with `case` set a request counts only if it wrote a suggestion of
+  that case; the detail answers 404 only when neither the file nor the hub database knows the analysis; a
+  suggestion with several correction requests in one part belongs to the latest. The parent added the scope
+  to the main process's mirror (`src/main/module-switch/module-switch.constants.ts`) and the new domain
+  folder to the zones in `.dharness/fallow.jsonc`, and had two clones removed for the duplication gate.
+  Independent verifier: S1 to S7 pass, no blockers; token matrix over every route, path spellings, no
+  parameter interpolated into SQL, injection strings matched nothing, a read creates no file, a failed read
+  does not stop the recorder. Native review (risk, reliability, readability) granted by the user, approved
+  and acknowledged. Fixed from it, each with a RED first: an analysis whose steps are more than 24.8 days
+  apart made the analyses list fail (32-bit duration), and `minDurationMs` or `minRejected` over 2^31 - 1
+  answered 500 instead of the 400 S5 promises. Left as they are, reported to the user: a failed first open
+  is cached, so reads answer 500 until the backend restarts; one stored body that is not JSON fails its whole
+  page; the file's `close()` leaves it unusable for the reader; `KEY` and `ROWS` placeholders replaced by
+  name in the breakdown SQL; the status list restated in the route schema.

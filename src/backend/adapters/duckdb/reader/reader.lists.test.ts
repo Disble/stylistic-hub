@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fill } from './__tests__/fill'
-import { useReaderFile } from './__tests__/fixture'
+import { modelSpan, useReaderFile } from './__tests__/fixture'
 
 /** Gives each test its file, recorder and reader. */
 const setup = useReaderFile()
@@ -51,6 +51,23 @@ describe('createDuckDbReader analyses', () => {
         durationMs: 0
       }
     ])
+  })
+
+  it('lists an analysis whose steps are weeks apart, as one resumed after the hub stayed closed', async () => {
+    const { reader, recorder } = setup()
+    const analysisId = 'a-long'
+    await recorder.recordSpan(modelSpan('s1', { analysisId }))
+    await recorder.recordSpan(
+      modelSpan('s2', {
+        analysisId,
+        startedAt: '2027-01-20T10:00:00.000Z',
+        endedAt: '2027-01-20T10:00:04.000Z'
+      })
+    )
+
+    const { items } = await reader.analyses({}, { limit: 50, offset: 0 })
+
+    expect(items[0]?.durationMs).toBe(41 * 24 * 3600 * 1000 + 4000)
   })
 
   it('pages the list and still counts all of it', async () => {

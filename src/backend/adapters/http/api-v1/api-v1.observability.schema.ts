@@ -34,8 +34,9 @@ const BreakdownQuerySchema = FilterQuerySchema.extend({
 
 /** The model requests list's extra parameters. */
 const RequestsQuerySchema = FilterQuerySchema.extend(PagingQuerySchema.shape).extend({
-  minDurationMs: z.coerce.number().int().min(0).optional(),
-  minRejected: z.coerce.number().int().min(0).optional(),
+  // Capped at what the record's 32-bit comparison takes, so a larger number is refused, not an error.
+  minDurationMs: z.coerce.number().int().min(0).max(2_147_483_647).optional(),
+  minRejected: z.coerce.number().int().min(0).max(2_147_483_647).optional(),
   search: z
     .string()
     .min(1)
@@ -143,7 +144,7 @@ const RequestItemSchema = z.object({
   ...spend
 })
 
-/** What the model declared about a suggestion's origin. */
+/** Who wrote a suggestion: the model, or a static finding the model passed on; null for one kept from before the record. */
 const OriginSchema = z.enum(['model', 'static']).nullable()
 
 /** One suggestion of the record. */
