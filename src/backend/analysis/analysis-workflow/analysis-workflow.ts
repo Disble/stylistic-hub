@@ -23,6 +23,7 @@ import {
   PROFILE_WORKFLOW,
   STATIC_CHECK_PROGRESS
 } from './analysis-workflow.constants'
+import { suggestionRecords } from './analysis-workflow.helpers'
 import type {
   AnalysisInput,
   AnalysisWorkflowDeps,
@@ -161,7 +162,7 @@ export function analyzePartWorkflow({
 
     const given = { suggestions: output.suggestions, passThrough: output.passThrough, findings }
     return step.run('save', () =>
-      local(input, 'save', given, () => {
+      local(input, 'save', given, async () => {
         // The passed findings come after the model's suggestions, so `placeable` keeps the model's
         // where they overlap; an output stored before findings existed names none.
         const { suggestions, dropped } = placeable(input.text, [
@@ -169,7 +170,8 @@ export function analyzePartWorkflow({
           ...passThroughSuggestions(input.text, findings, output.passThrough)
         ])
         analyses.clearProgress(input.analysisId, input.chunkId, input.part)
-        analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
+        const ids = analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
+        await recorder?.recordSuggestions(suggestionRecords(input, output, suggestions, ids))
         // A correction stored before the corrector reported conventions replays without them.
         const conventions = (output as Partial<StylisticWorkflowOutput>).conventions ?? []
         return { suggestions, cleanPatterns: output.cleanPatterns, conventions }

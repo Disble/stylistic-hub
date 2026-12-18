@@ -220,13 +220,15 @@ export function createHub(
     llm,
     repositories,
     pipeline,
-    engine
+    engine,
+    recorder
   }: {
     pi: ChosenPi
     llm: PiLlm
     repositories: Repositories
     pipeline: PipelineService
     engine: WorkflowRuntime
+    recorder: Recorder
   }
 ): HubApp {
   const { documents, analyses, feedback, profile, preferences } = repositories
@@ -245,7 +247,7 @@ export function createHub(
     port: options.port,
     serverVersion: SERVER_VERSION,
     analyses: analysisService,
-    feedback: createFeedbackService({ analyses, feedback, engine }),
+    feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
     profile,
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),

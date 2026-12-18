@@ -1,16 +1,61 @@
 import { describe, expect, it } from 'vitest'
-import { DOC, setup } from '../../adapters/openworkflow/__tests__/analysis-workflow-harness'
-import type { Span } from '../../ports/recorder'
+import { database, DOC, setup } from '../../adapters/openworkflow/__tests__/analysis-workflow-harness'
+import type { Span, SuggestionRecord } from '../../ports/recorder'
+import type { StaticFinding } from '../../ports/static-checker'
 import { buildPrompt } from '../prompts/correct-text.prompt'
 import { buildPreferenceGuidedCorrectionPrompt } from '../prompts/preference-guided-correction.prompt'
 
 /** The part every test here analyzes. */
 const TEXT = 'Ayer fuistes al mercado.'
 
-/** A recorder that keeps the spans it is given. */
+/** A recorder that keeps what it is given. */
 function keeping() {
   const spans: Span[] = []
-  return { spans, recorder: { recordSpan: async (span: Span) => void spans.push(span) } }
+  const suggestions: SuggestionRecord[] = []
+  const recorder = {
+    recordSpan: async (span: Span) => void spans.push(span),
+    recordSuggestions: async (rows: SuggestionRecord[]) => void suggestions.push(...rows),
+    recordDecision: async () => {}
+  }
+  return { spans, suggestions, recorder }
+}
+
+/** What the correction model answers in the suggestion tests: an error it declares, and a finding it passes on. */
+const declared = {
+  suggestions: [
+    {
+      type: 'track-change',
+      context: TEXT,
+      anchor: 'fuistes',
+      suggestedText: 'fuiste',
+      justification: 'Segunda persona sin -s.',
+      category: 'gramatica',
+      severity: 'high',
+      kind: 'error'
+    }
+  ],
+  cleanPatterns: [],
+  conventions: [],
+  passThrough: ['s1']
+}
+
+/** A spelling finding on the last word of the part. */
+const found: StaticFinding = {
+  rule: 'LT',
+  source: 'languagetool',
+  category: 'ortografia',
+  start: TEXT.indexOf('mercado'),
+  end: TEXT.indexOf('mercado') + 'mercado'.length,
+  text: 'mercado',
+  replacements: ['Mercado'],
+  message: 'm'
+}
+
+/** Static checks that report that finding. */
+const staticChecks = {
+  languageTool: { check: async () => [found] },
+  echoes: { check: async () => [] },
+  groups: async () => ({ spelling: true, styleHabits: false, overusedPhrases: false })
 }
 
 describe('analysis workflows, recording', () => {
@@ -70,6 +115,69 @@ describe('analysis workflows, recording', () => {
       buildPrompt(empty, null, null, 'Evita los gerundios.')
     ])
     expect(calls.at(-1)?.trace).toEqual({ analysisId: 'a1', documentKey: DOC })
+  })
+
+  it('leaves each saved suggestion with the id and body SQLite has, its case and where it came from', async () => {
+    const { suggestions, recorder } = keeping()
+    const { run } = setup({ recorder, staticChecks, answer: () => declared })
+
+    const analysis = await run([{ id: 'c1', parts: [TEXT] }])
+
+    const stored = database()
+      .prepare('SELECT id, position, body FROM suggestion ORDER BY position')
+      .all() as { id: string; position: number; body: string }[]
+    expect(stored).toHaveLength(2)
+    expect(suggestions).toEqual([
+      {
+        id: stored[0]?.id,
+        analysisId: 'a1',
+        chunkId: 'c1',
+        part: 0,
+        position: 0,
+        category: 'gramatica',
+        severity: 'high',
+        case: 'error',
+        origin: 'model',
+        body: stored[0]?.body
+      },
+      expect.objectContaining({
+        id: stored[1]?.id,
+        position: 1,
+        case: null,
+        origin: 'static',
+        body: stored[1]?.body
+      })
+    ])
+    // The case reaches the record only: what SQLite keeps and the API answers has none.
+    expect(stored.map((row) => Object.keys(JSON.parse(row.body) as object))).not.toContainEqual(
+      expect.arrayContaining(['kind'])
+    )
+    expect(JSON.stringify(analysis)).not.toMatch(/"kind"|"case"|"cases"/)
+  })
+
+  it('leaves a null case when the model declared none', async () => {
+    const { suggestions, recorder } = keeping()
+    await setup({ recorder }).run([{ id: 'c1', parts: [TEXT] }])
+
+    expect(suggestions.map((row) => [row.case, row.origin])).toEqual([
+      [null, 'model'],
+      [null, 'model']
+    ])
+  })
+
+  it('leaves no second row when a part already saved is saved again', async () => {
+    const { suggestions, recorder } = keeping()
+    const { bodies, step, analyses } = setup({ recorder })
+    analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: 'c1', parts: 2 }] })
+    const part = { analysisId: 'a1', documentId: DOC, genre: 'general', chunkId: 'c1', part: 0, text: TEXT }
+
+    await bodies['analyze-part']?.(part, step, { id: 'first' })
+    const first = suggestions.length
+    await bodies['analyze-part']?.(part, step, { id: 'again' })
+
+    expect(first).toBeGreaterThan(0)
+    expect(suggestions).toHaveLength(first)
+    expect(database().prepare('SELECT count(*) AS n FROM suggestion').get()).toEqual({ n: first })
   })
 
   it('analyzes the same without a recorder', async () => {

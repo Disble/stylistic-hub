@@ -1,5 +1,6 @@
 import type { AnalysisRepository } from '../../ports/analysis-repository'
 import type { FeedbackRepository } from '../../ports/feedback-repository'
+import type { Recorder } from '../../ports/recorder'
 import type { WorkflowEngine } from '../../ports/workflow-engine'
 import type { Feedback } from '../feedback'
 import type { createFeedbackService } from './feedback-service'
@@ -9,6 +10,8 @@ export interface FeedbackServiceDeps {
   analyses: AnalysisRepository
   feedback: FeedbackRepository
   engine: WorkflowEngine
+  /** Where each decision is kept for later analysis; without it nothing is kept. */
+  recorder?: Recorder | undefined
 }
 
 /** The author's verdict on a suggestion, as the add-in sends it. */

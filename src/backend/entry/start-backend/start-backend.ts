@@ -45,7 +45,7 @@ export async function startBackend(): Promise<void> {
     pipeline,
     recorder
   )
-  const app = createHub(options, { pi, llm, repositories, pipeline, engine })
+  const app = createHub(options, { pi, llm, repositories, pipeline, engine, recorder })
   listenOnLoopback(app, options.port, tls)
   console.log(`backend ${SERVER_VERSION} listening on https://localhost:${options.port}`)
 }

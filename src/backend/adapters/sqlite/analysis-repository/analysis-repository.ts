@@ -100,18 +100,19 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
     part: number,
     suggestions: WorkflowSuggestion[],
     dropped: number
-  ): void {
-    this.transaction(() => {
-      if (!this.running(id)) return
+  ): string[] {
+    return this.transaction(() => {
+      if (!this.running(id)) return []
       const { changes } = this.db
         .prepare('INSERT OR IGNORE INTO analysis_part (analysis_id, chunk_id, part) VALUES (?, ?, ?)')
         .run(id, chunkId, part)
-      if (changes === 0) return
+      if (changes === 0) return []
+      const ids = suggestions.map(() => suggestionId())
       const insert = this.db.prepare(
         'INSERT INTO suggestion (id, analysis_id, chunk_id, part, position, body) VALUES (?, ?, ?, ?, ?, ?)'
       )
       suggestions.forEach((s, position) =>
-        insert.run(suggestionId(), id, chunkId, part, position, JSON.stringify(s))
+        insert.run(ids[position] as string, id, chunkId, part, position, JSON.stringify(s))
       )
       this.db
         .prepare(
@@ -124,6 +125,7 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
            WHERE analysis_id = ? AND chunk_id = ?`
         )
         .run(dropped, id, chunkId)
+      return ids
     })
   }
 
@@ -214,12 +216,13 @@ export class SqliteAnalysisRepository implements AnalysisRepository {
     return row?.status === 'running'
   }
 
-  /** Runs `write` in one transaction, so a reader never sees half of it. */
-  private transaction(write: () => void): void {
+  /** Runs `write` in one transaction, so a reader never sees half of it, and returns what it returns. */
+  private transaction<T>(write: () => T): T {
     this.db.exec('BEGIN IMMEDIATE')
     try {
-      write()
+      const result = write()
       this.db.exec('COMMIT')
+      return result
     } catch (error) {
       this.db.exec('ROLLBACK')
       throw error

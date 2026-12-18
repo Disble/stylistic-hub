@@ -109,6 +109,8 @@ export const portableStylisticWorkflowOutputSchema = z.object({
 /** Describes the normalized workflow output returned to correction callers. */
 export const stylisticWorkflowOutputSchema = z.object({
   ...findingDecisionsShape,
+  // The case each suggestion declared, by position; kept beside them because a stored suggestion has none.
+  cases: z.array(z.enum(['error', 'mejora', 'variante']).nullable()).optional(),
   suggestions: z
     .array(stylisticSuggestionSchema)
     .describe('Corrections to apply. Each item must describe one localized change only.'),

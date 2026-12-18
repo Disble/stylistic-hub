@@ -59,13 +59,25 @@ const full: Span = {
   output: '{"suggestions":[]}'
 }
 
-/** Every row of `span` as JSON-friendly objects, read through a second connection after the writer closed. */
-async function readSpans(path: string): Promise<Record<string, unknown>[]> {
+/** The rows a query returns as JSON-friendly objects, read through a second connection after the writer closed. */
+async function read(path: string, sql: string): Promise<Record<string, unknown>[]> {
   const instance = await DuckDBInstance.create(path)
   try {
     const connection = await instance.connect()
-    const reader = await connection.runAndReadAll(
-      `SELECT id, analysis_id, chunk_id, part, document_key, step, kind,
+    const reader = await connection.runAndReadAll(sql)
+    // Closed with the instance, or the file stays taken for the next read.
+    connection.closeSync()
+    return reader.getRowObjectsJson() as Record<string, unknown>[]
+  } finally {
+    instance.closeSync()
+  }
+}
+
+/** Every row of `span`, with its times as text. */
+function readSpans(path: string): Promise<Record<string, unknown>[]> {
+  return read(
+    path,
+    `SELECT id, analysis_id, chunk_id, part, document_key, step, kind,
               strftime(started_at AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%g') AS started_at,
               strftime(ended_at AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%g') AS ended_at,
               strftime(first_token_at AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%g') AS first_token_at,
@@ -73,11 +85,7 @@ async function readSpans(path: string): Promise<Record<string, unknown>[]> {
               input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
               cost, system, input, output
        FROM span ORDER BY id`
-    )
-    return reader.getRowObjectsJson() as Record<string, unknown>[]
-  } finally {
-    instance.closeSync()
-  }
+  )
 }
 
 describe('createDuckDbRecorder', () => {
@@ -152,6 +160,90 @@ describe('createDuckDbRecorder', () => {
     await after.close()
 
     expect((await readSpans(path)).map((row) => row.id)).toEqual(['s1', 's3'])
+  })
+
+  it('reads back the suggestions and the decision it was given', async () => {
+    const path = join(dir, 'observability.duckdb')
+    const recorder = recorderAt(path)
+    const body = '{"type":"comment-only","anchor":"ma\u00f1ana"}'
+
+    await recorder.recordSuggestions([
+      {
+        id: 'g1',
+        analysisId: 'a1',
+        chunkId: '0',
+        part: 2,
+        position: 0,
+        category: 'gramatica',
+        severity: 'high',
+        case: 'error',
+        origin: 'model',
+        body
+      },
+      {
+        id: 'g2',
+        analysisId: 'a1',
+        chunkId: '0',
+        part: 2,
+        position: 1,
+        category: 'ortografia',
+        severity: 'low',
+        case: null,
+        origin: 'static',
+        body: '{}'
+      }
+    ])
+    await recorder.recordSuggestions([])
+    await recorder.recordDecision({
+      id: 'd1',
+      suggestionId: 'g1',
+      action: 'reject',
+      hasComment: true,
+      createdAt: '2026-12-18T10:00:00.000Z'
+    })
+    await recorder.close()
+
+    expect(await read(path, 'SELECT * FROM suggestion ORDER BY id')).toEqual([
+      {
+        id: 'g1',
+        analysis_id: 'a1',
+        chunk_id: '0',
+        part: 2,
+        position: 0,
+        category: 'gramatica',
+        severity: 'high',
+        case: 'error',
+        origin: 'model',
+        body
+      },
+      {
+        id: 'g2',
+        analysis_id: 'a1',
+        chunk_id: '0',
+        part: 2,
+        position: 1,
+        category: 'ortografia',
+        severity: 'low',
+        case: null,
+        origin: 'static',
+        body: '{}'
+      }
+    ])
+    expect(
+      await read(
+        path,
+        `SELECT id, suggestion_id, action, has_comment,
+                strftime(created_at AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%g') AS created_at FROM decision`
+      )
+    ).toEqual([
+      {
+        id: 'd1',
+        suggestion_id: 'g1',
+        action: 'reject',
+        has_comment: true,
+        created_at: '2026-12-18T10:00:00.000'
+      }
+    ])
   })
 
   it('resolves and logs one line, once, when the file cannot be opened', async () => {

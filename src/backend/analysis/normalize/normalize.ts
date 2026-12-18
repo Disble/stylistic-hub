@@ -14,6 +14,7 @@ export function normalizeWorkflowOutput(output: unknown): StylisticWorkflowOutpu
     cleanPatterns: parsed.cleanPatterns,
     conventions: parsed.conventions,
     // Left out when the model gave none, so an output without findings keeps the shape it always had.
+    ...(parsed.suggestions.some((s) => s.kind) && { cases: parsed.suggestions.map((s) => s.kind ?? null) }),
     ...(parsed.passThrough && { passThrough: parsed.passThrough }),
     ...(parsed.discarded && { discarded: parsed.discarded })
   })

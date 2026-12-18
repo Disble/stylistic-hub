@@ -23,6 +23,16 @@ describe('normalizeWorkflowOutput with findings', () => {
     })
   })
 
+  it('keeps the case each suggestion declared beside the suggestions, by position', () => {
+    const output = normalizeWorkflowOutput({
+      suggestions: [{ ...suggestion, kind: 'error' }, suggestion],
+      cleanPatterns: [],
+      conventions: []
+    })
+    expect(output.suggestions).toEqual([suggestion, suggestion])
+    expect(output.cases).toEqual(['error', null])
+  })
+
   it('keeps passThrough and discarded, and drops covers from the suggestion', () => {
     const output = normalizeWorkflowOutput({
       suggestions: [{ ...suggestion, covers: ['s1', 's2'] }],

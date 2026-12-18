@@ -34,7 +34,7 @@ export interface PiLlmDeps {
   /** Where the one warning goes when a fast call fails and is retried; the backend's stderr by default. */
   log?(message: string): void
   /** Where each request to the provider is kept, with its tokens, cost and content; without it nothing is kept. */
-  recorder?: Recorder
+  recorder?: Pick<Recorder, 'recordSpan'>
 }
 
 /** When one request to the provider started, and when its response began to arrive, if it sent any part of it. */
