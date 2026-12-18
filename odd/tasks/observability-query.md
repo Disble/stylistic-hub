@@ -68,13 +68,12 @@ agreed on 2026-12-18. A "period" is a start and an end instant.
 - S12 The user: "la otra opción es el MCP. Ahí puedes poner token de autenticación. dejarlo protegido por
   gitignore." An MCP server exposes the operations of S2 to S4 as tools, read-only, over the same routes.
   The agent keeps the address and the token in its own configuration file, which stays out of git.
-- S13 The agent's token reaches only the `observability` scope (S6). Today a scoped token exists only for
-  modules (`moduleToken`, an HMAC of the module id keyed by the hub token); how the agent's token is derived
-  and how the user gets it to paste into the configuration is an open decision (see Open decisions).
-- S14 Before building the MCP, one probe settles a named uncertainty: whether an MCP client accepts the
-  API's certificate, which the hub's own CA signs and Electron itself could not validate
-  (`docs/health-check-tls.md`). The result decides the transport; it is reported to the user before the MCP
-  is written.
+- S13 Proposed, pending the user's word: the agent's token reaches only the `observability` scope (S6) and is
+  derived like a module's (`moduleToken`: an HMAC keyed by the hub token), so nothing new is stored or
+  rotated. The hub writes it to a file `agent-token` beside `hub-token`, with the same restricted mode. The
+  agent's configuration names that file and holds no secret.
+- S14 Proposed, pending the user's word: the backend serves the MCP itself over HTTPS (streamable HTTP) at
+  the API's address; the token travels in the `Authorization` header. Evidence in L4.
 
 Out of this step (see "Fuera del plan" in the report): latency percentiles, failure chart, brush on the
 histogram, click on the bars, configurable columns, saved views, custom dashboards, alerts, comments with
@@ -82,8 +81,8 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
 
 ## Open decisions
 
-- How the user gets the agent's token (S13). Not drawn in the canvas and not discussed.
-- The MCP's transport (S14), after the probe.
+- The user's confirmation of S13 and S14.
+- Clients other than Claude Code: not tested (L4).
 
 ## Tasks
 
@@ -95,8 +94,10 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
 - [ ] T4 (S8, S10, S11) Metrics screen and its navigation entry.
 - [ ] T5 (S8, S11) Explore screen.
 - [ ] T6 (S8, S11) Analysis detail.
-- [ ] T7 (S14) The certificate probe; report to the user.
-- [ ] T8 (S12, S13) The MCP server and the agent's token, after the two open decisions.
+- [x] T7 (S14) The certificate probe, done before the rest because the user asked for evidence instead of
+  assumptions (L4).
+- [ ] T8 (S12-S14) The MCP server in the backend, the agent's token file and the configuration example in
+  the docs, after the user confirms S13 and S14.
 
 T4 to T6 are independent screens with disjoint folders once T3 exists; they may run as parallel writers.
 
@@ -115,3 +116,17 @@ of 400; the delivery strategy applies when the user asks to publish.
 - L3 2026-12-18. Cut before writing, for lack of a request: a button in the hub to copy the agent's
   configuration (it would answer S13, but nobody asked for it: left as an open decision), a refresh timer on
   the screens, export, and caching of query results (aggregates took 3 to 11 ms in the probe of 2026-12-18).
+- L4 2026-12-18. The user, to a recommendation that rested on an untested transport: "para eso tienes que
+  probar, no ganas nada declarando supocisiones". Probed against the user's running hub (TLS only, no token)
+  and a local echo server:
+  - Claude Code 2.1.353 (native install, Windows) pointed at `https://localhost:41730` as an HTTP MCP server
+    completed TLS with no extra setting and got the hub's HTTP answers: it trusts the Windows store, where
+    the hub's CA already is. Its docs say the same (`CLAUDE_CODE_CERT_STORE` defaults to `bundled,system`).
+  - It sent `Authorization: Bearer ...` both from `"headers"` with `${VAR}` and from `"headersHelper"`, a
+    command whose JSON output it uses as headers; the helper read the token from a file.
+  - Node 24 `fetch` fails by default (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`) and works with `--use-system-ca`,
+    with `NODE_EXTRA_CA_CERTS`, with `ca`, or with the leaf pinned.
+  - Bun 1.4.5 fails by default and also with `NODE_EXTRA_CA_CERTS` (`UNSUPPORTED_CONSTRAINT_TYPE`: the CA's
+    name constraints, as Electron).
+  - Windows `curl.exe` fails on the revocation check (`CRYPT_E_NO_REVOCATION_CHECK`).
+  Not tested: Codex, OpenCode, Pi or any other MCP client; Claude Code installed through npm.
