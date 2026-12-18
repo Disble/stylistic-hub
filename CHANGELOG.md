@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.14.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0-beta.2...hub-v1.14.0-beta.3) (2026-12-18)
+
+### Bug Fixes
+
+* **updates:** say a module needs a newer server instead of naming an API ([019a7ff](https://github.com/Disble/stylistic-hub/commit/019a7ff1087e5a95f53fcde5aaba93fc22855348))
+
 ## [1.14.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0-beta.1...hub-v1.14.0-beta.2) (2026-12-18)
 
 ### Features
