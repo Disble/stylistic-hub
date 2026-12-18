@@ -1,0 +1,206 @@
+import type { Span } from '../recorder'
+
+/** The case a suggestion declares, as the recorder keeps it. */
+type SuggestionCase = 'error' | 'mejora' | 'variante'
+
+/** What the author did with a suggestion; `null` where an answer says there is no decision yet. */
+type DecisionAction = 'accept' | 'reject'
+
+/** The one dimension a breakdown groups by. */
+export type BreakdownDimension = 'step' | 'model' | 'document' | 'promptVersion' | 'case'
+
+/**
+ * The filters every operation takes. Each one left out is no bound. A period is half-open: a request or a
+ * suggestion counts when its time is at or after `from` and before `to`. Instants are ISO 8601.
+ */
+export interface ObservabilityFilter {
+  from?: string | undefined
+  to?: string | undefined
+  step?: string | undefined
+  model?: string | undefined
+  documentKey?: string | undefined
+  promptVersion?: string | undefined
+  case?: SuggestionCase | undefined
+}
+
+/** Which slice of a list to read: at most `limit` rows after `offset` rows. */
+export interface ObservabilityPaging {
+  limit: number
+  offset: number
+}
+
+/** A page of a list, with how many rows the filters match in all. */
+export interface ObservabilityPage<T> {
+  items: T[]
+  total: number
+}
+
+/** What the model requests of a period used, and the suggestions they produced. */
+export interface ObservabilityTotals {
+  requests: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  reasoningTokens: number
+  cost: number
+  suggestions: number
+  accepted: number
+  rejected: number
+}
+
+/** The figures a breakdown row holds for the period and, again, for the period before it. */
+export interface BreakdownFigures {
+  requests: number
+  /** Input plus output plus cache-read plus cache-write tokens. */
+  tokens: number
+  cost: number
+  suggestions: number
+  accepted: number
+}
+
+/** One value of the dimension a breakdown groups by, with its figures. */
+interface BreakdownRow extends BreakdownFigures {
+  /** The value; null for requests or suggestions that have none (a suggestion kept from before the record). */
+  key: string | null
+  /** The period of equal length just before `from`; null when `from` or `to` is left out. */
+  previous: BreakdownFigures | null
+}
+
+/** The tokens and cost of one day (UTC) with a model request. */
+export interface SeriesRow {
+  /** `YYYY-MM-DD`. */
+  day: string
+  inputTokens: number
+  cacheReadTokens: number
+  outputTokens: number
+  cost: number
+}
+
+/** One analysis as the record knows it, before the hub database adds its status and document title. */
+export interface RecordedAnalysis {
+  analysisId: string
+  /** When its first step started; null for one that has suggestions and no spans. */
+  startedAt: string | null
+  documentKey: string | null
+  /** The parts that ran a step. */
+  parts: number
+  requests: number
+  tokens: number
+  cost: number
+  suggestions: number
+  durationMs: number
+}
+
+/** The extra filters of the model requests list. */
+export interface RequestQuery {
+  minDurationMs?: number | undefined
+  minRejected?: number | undefined
+  /** Text found, ignoring case, in what the model received or answered. */
+  search?: string | undefined
+  /** Newest first by default; `duration` puts the slowest first. */
+  sort?: 'started' | 'duration' | undefined
+}
+
+/** One request to the model as the record knows it. */
+export interface RecordedRequest {
+  id: string
+  analysisId: string | null
+  startedAt: string
+  documentKey: string | null
+  step: string | null
+  model: string | null
+  promptVersion: string | null
+  /** The first 200 characters of what the model received. */
+  preview: string | null
+  durationMs: number
+  tokens: number
+  cost: number
+  suggestions: number
+  rejected: number
+}
+
+/** The extra filters of the suggestions list. */
+export interface SuggestionQuery {
+  /** `none`: no decision yet. */
+  decision?: DecisionAction | 'none' | undefined
+  /** Text found, ignoring case, in the suggestion as stored. */
+  search?: string | undefined
+}
+
+/** One suggestion as the record knows it. */
+export interface RecordedSuggestion {
+  id: string
+  analysisId: string
+  /** When the request that produced it ended; null for one kept from before the record. */
+  suggestedAt: string | null
+  case: SuggestionCase | null
+  origin: 'model' | 'static' | null
+  category: string
+  severity: string
+  /** The suggestion as stored. */
+  body: Record<string, unknown>
+  /** The author's latest decision. */
+  decision: DecisionAction | null
+  documentKey: string | null
+}
+
+/** One step of an analysis, with every column the record keeps: the recorder's `Span`, each field present. */
+export type RecordedSpan = Required<Span>
+
+/** A suggestion of one analysis, with the step that produced it and the author's decision. */
+export interface RecordedAnalysisSuggestion {
+  id: string
+  /** The step that produced it; null for one kept from before the record. */
+  spanId: string | null
+  chunkId: string
+  part: number
+  position: number
+  category: string
+  severity: string
+  case: SuggestionCase | null
+  origin: 'model' | 'static' | null
+  body: Record<string, unknown>
+  decision: DecisionAction | null
+}
+
+/** The detail of one analysis as the record knows it. */
+export interface RecordedAnalysisDetail {
+  analysisId: string
+  documentKey: string | null
+  /** In time order. */
+  spans: RecordedSpan[]
+  suggestions: RecordedAnalysisSuggestion[]
+}
+
+/**
+ * Where the backend reads what it recorded (docs/architecture.md, "Observability file"). A file that does
+ * not exist yet answers empty results; a read that fails any other way rejects.
+ */
+export interface ObservabilityReader {
+  /** What the model requests that match the filters used, and the suggestions they produced. */
+  totals(filter: ObservabilityFilter): Promise<ObservabilityTotals>
+  /** The same figures per value of one dimension, and for the period before. */
+  breakdown(filter: ObservabilityFilter, by: BreakdownDimension): Promise<BreakdownRow[]>
+  /** Tokens and cost per day, oldest first. */
+  series(filter: ObservabilityFilter): Promise<SeriesRow[]>
+  /** Analyses, newest first; those with no spans last. */
+  analyses(
+    filter: ObservabilityFilter,
+    paging: ObservabilityPaging
+  ): Promise<ObservabilityPage<RecordedAnalysis>>
+  /** Model requests, newest first unless `sort` says otherwise. */
+  requests(
+    filter: ObservabilityFilter,
+    query: RequestQuery,
+    paging: ObservabilityPaging
+  ): Promise<ObservabilityPage<RecordedRequest>>
+  /** Suggestions, newest first. */
+  suggestions(
+    filter: ObservabilityFilter,
+    query: SuggestionQuery,
+    paging: ObservabilityPaging
+  ): Promise<ObservabilityPage<RecordedSuggestion>>
+  /** One analysis with its steps and suggestions; nothing when the record has neither. */
+  analysis(analysisId: string): Promise<RecordedAnalysisDetail | undefined>
+}

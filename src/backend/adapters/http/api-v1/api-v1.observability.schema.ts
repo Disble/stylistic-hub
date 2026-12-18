@@ -1,0 +1,280 @@
+import { z } from '@hono/zod-openapi'
+import { nullableOf, pageOf, readRoute, resourceRoute } from './api-v1.helpers'
+
+/** An instant, as the API takes it everywhere: ISO 8601 with its offset. */
+const InstantSchema = z.iso.datetime({ offset: true })
+
+/** The cases a suggestion declares. */
+const CaseSchema = z.enum(['error', 'mejora', 'variante'])
+
+/** What the author did with a suggestion. */
+const DecisionSchema = z.enum(['accept', 'reject'])
+
+/** The period and the filters every read of the record takes; each one left out is no bound. */
+const FilterQuerySchema = z.object({
+  from: InstantSchema.optional().openapi({ description: 'Start of the period, included.' }),
+  to: InstantSchema.optional().openapi({ description: 'End of the period, not included.' }),
+  step: z.string().min(1).optional(),
+  model: z.string().min(1).optional(),
+  documentKey: z.string().min(1).optional(),
+  promptVersion: z.string().min(1).optional(),
+  case: CaseSchema.optional()
+})
+
+/** The page of a list. */
+const PagingQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0)
+})
+
+/** The breakdown's one extra parameter: what to group by. */
+const BreakdownQuerySchema = FilterQuerySchema.extend({
+  by: z.enum(['step', 'model', 'document', 'promptVersion', 'case'])
+})
+
+/** The model requests list's extra parameters. */
+const RequestsQuerySchema = FilterQuerySchema.extend(PagingQuerySchema.shape).extend({
+  minDurationMs: z.coerce.number().int().min(0).optional(),
+  minRejected: z.coerce.number().int().min(0).optional(),
+  search: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({ description: 'Text in what the model received or answered.' }),
+  sort: z.enum(['started', 'duration']).optional().openapi({ description: 'Both put the largest first.' })
+})
+
+/** The suggestions list's extra parameters. */
+const SuggestionsQuerySchema = FilterQuerySchema.extend(PagingQuerySchema.shape).extend({
+  decision: z.enum(['accept', 'reject', 'none']).optional(),
+  search: z.string().min(1).optional().openapi({ description: 'Text in the suggestion as stored.' })
+})
+
+/** What the model requests of a period used, and the suggestions they produced. */
+const TotalsSchema = z
+  .object({
+    requests: z.number().int(),
+    inputTokens: z.number(),
+    outputTokens: z.number(),
+    cacheReadTokens: z.number(),
+    cacheWriteTokens: z.number(),
+    reasoningTokens: z.number(),
+    cost: z.number(),
+    suggestions: z.number().int(),
+    accepted: z.number().int(),
+    rejected: z.number().int()
+  })
+  .openapi('ObservabilityTotals')
+
+/** The tokens, cost and suggestions that analyses, requests and breakdown rows all report. */
+const spend = { tokens: z.number(), cost: z.number(), suggestions: z.number().int() }
+
+/** The figures of one value of a breakdown, for one period. */
+const FiguresSchema = z.object({ requests: z.number().int(), accepted: z.number().int(), ...spend })
+
+/** One value of the dimension a breakdown groups by. */
+const BreakdownSchema = z
+  .object({
+    rows: z.array(
+      FiguresSchema.extend({
+        key: z.string().nullable(),
+        previous: FiguresSchema.nullable().openapi({
+          description:
+            'The same figures for the period of equal length just before `from`; null when `from` or `to` is left out.'
+        })
+      })
+    )
+  })
+  .openapi('ObservabilityBreakdown')
+
+/** Tokens and cost per day (UTC) with a model request. */
+const SeriesSchema = z
+  .object({
+    rows: z.array(
+      z.object({
+        day: z.string(),
+        inputTokens: z.number(),
+        cacheReadTokens: z.number(),
+        outputTokens: z.number(),
+        cost: z.number()
+      })
+    )
+  })
+  .openapi('ObservabilitySeries')
+
+/** The status of an analysis, as `GET /analyses/{analysisId}` gives it. */
+const AnalysisStatusSchema = z.enum(['running', 'completed', 'partial', 'failed', 'canceled'])
+
+/** A document's title as the hub shows it; null when the hub no longer has the document or it has none. */
+const documentTitle = z.string().nullable()
+
+/** One analysis of the record. */
+const AnalysisItemSchema = z.object({
+  analysisId: z.string(),
+  startedAt: z
+    .string()
+    .nullable()
+    .openapi({ description: 'Null for an analysis kept from before the record.' }),
+  status: AnalysisStatusSchema.nullable(),
+  documentKey: z.string().nullable(),
+  documentTitle,
+  parts: z.number().int(),
+  requests: z.number().int(),
+  durationMs: z.number().int(),
+  ...spend
+})
+
+/** One request to the model. */
+const RequestItemSchema = z.object({
+  id: z.string(),
+  analysisId: z.string().nullable(),
+  startedAt: z.string(),
+  documentKey: z.string().nullable(),
+  documentTitle,
+  step: z.string().nullable(),
+  model: z.string().nullable(),
+  promptVersion: z.string().nullable(),
+  preview: z
+    .string()
+    .nullable()
+    .openapi({ description: 'The first 200 characters of what the model received.' }),
+  durationMs: z.number().int(),
+  rejected: z.number().int(),
+  ...spend
+})
+
+/** What the model declared about a suggestion's origin. */
+const OriginSchema = z.enum(['model', 'static']).nullable()
+
+/** One suggestion of the record. */
+const SuggestionItemSchema = z.object({
+  id: z.string(),
+  analysisId: z.string(),
+  suggestedAt: z.string().nullable(),
+  case: CaseSchema.nullable(),
+  origin: OriginSchema,
+  category: z.string(),
+  severity: z.string(),
+  body: z.record(z.string(), z.unknown()).openapi({ description: 'The suggestion as the hub stores it.' }),
+  decision: DecisionSchema.nullable().openapi({ description: 'The latest decision, if there is one.' }),
+  documentKey: z.string().nullable(),
+  documentTitle
+})
+
+/** One step of an analysis, with every column the record keeps. */
+const SpanSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['model', 'local']),
+  startedAt: z.string(),
+  endedAt: z.string(),
+  fastTier: z.boolean().nullable(),
+  ...nullableOf(z.string(), [
+    'analysisId',
+    'chunkId',
+    'documentKey',
+    'step',
+    'firstTokenAt',
+    'provider',
+    'model',
+    'promptVersion',
+    'responseId',
+    'stopReason',
+    'error',
+    'system',
+    'input',
+    'output'
+  ]),
+  ...nullableOf(z.number(), [
+    'part',
+    'inputTokens',
+    'outputTokens',
+    'cacheReadTokens',
+    'cacheWriteTokens',
+    'reasoningTokens',
+    'cost'
+  ])
+})
+
+/** One analysis with its steps in time order and the suggestions it produced. */
+const AnalysisDetailSchema = z
+  .object({
+    analysisId: z.string(),
+    status: AnalysisStatusSchema.nullable(),
+    documentKey: z.string().nullable(),
+    documentTitle,
+    spans: z.array(SpanSchema),
+    suggestions: z.array(
+      z.object({
+        id: z.string(),
+        spanId: z
+          .string()
+          .nullable()
+          .openapi({ description: 'The step that produced it, if the record has it.' }),
+        chunkId: z.string(),
+        part: z.number().int(),
+        position: z.number().int(),
+        category: z.string(),
+        severity: z.string(),
+        case: CaseSchema.nullable(),
+        origin: OriginSchema,
+        body: z.record(z.string(), z.unknown()),
+        decision: DecisionSchema.nullable()
+      })
+    )
+  })
+  .openapi('ObservabilityAnalysis')
+
+/** The routes that read what the backend recorded of its work (docs/api.md, "Observability"). */
+export const observabilityRoutes = {
+  totals: readRoute({
+    path: '/observability/totals',
+    summary: 'What the model requests of a period used, and the suggestions they produced',
+    query: FilterQuerySchema,
+    schema: TotalsSchema,
+    description: 'The totals'
+  }),
+  breakdown: readRoute({
+    path: '/observability/breakdown',
+    summary: 'The same totals per value of one dimension, with the period before',
+    query: BreakdownQuerySchema,
+    schema: BreakdownSchema,
+    description: 'One row per value'
+  }),
+  series: readRoute({
+    path: '/observability/series',
+    summary: 'Tokens and cost per day, oldest first',
+    query: FilterQuerySchema,
+    schema: SeriesSchema,
+    description: 'One row per day with a model request'
+  }),
+  analyses: readRoute({
+    path: '/observability/analyses',
+    summary: 'The analyses, newest first',
+    query: FilterQuerySchema.extend(PagingQuerySchema.shape),
+    schema: pageOf(AnalysisItemSchema, 'ObservabilityAnalyses'),
+    description: 'A page of analyses'
+  }),
+  requests: readRoute({
+    path: '/observability/requests',
+    summary: 'The requests to the model, newest first unless sorted by duration',
+    query: RequestsQuerySchema,
+    schema: pageOf(RequestItemSchema, 'ObservabilityRequests'),
+    description: 'A page of requests'
+  }),
+  suggestions: readRoute({
+    path: '/observability/suggestions',
+    summary: 'The suggestions, newest first, with the author’s latest decision',
+    query: SuggestionsQuerySchema,
+    schema: pageOf(SuggestionItemSchema, 'ObservabilitySuggestions'),
+    description: 'A page of suggestions'
+  }),
+  analysis: resourceRoute({
+    method: 'get',
+    path: '/observability/analyses/{analysisId}',
+    param: 'analysisId',
+    summary: 'One analysis with its steps in time order and the suggestions it produced',
+    schema: AnalysisDetailSchema,
+    description: 'The analysis',
+    missing: 'Neither the record nor the hub knows this analysis'
+  })
+}

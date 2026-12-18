@@ -1,0 +1,55 @@
+import type { ObservabilityService, ObservabilityServiceDeps } from './observability-service.types'
+
+/** Joins what the record holds with the hub database's analysis status and document titles. */
+export function createObservabilityService({
+  reader,
+  analyses,
+  documents
+}: ObservabilityServiceDeps): ObservabilityService {
+  const titleOf = (documentKey: string | null) =>
+    documentKey === null ? null : (documents.get(documentKey)?.title ?? null)
+
+  return {
+    totals: (filter) => reader.totals(filter),
+    breakdown: (filter, by) => reader.breakdown(filter, by),
+    series: (filter) => reader.series(filter),
+
+    async analyses(filter, paging) {
+      const { items, total } = await reader.analyses(filter, paging)
+      return {
+        total,
+        items: items.map((item) => {
+          const known = analyses.get(item.analysisId)
+          // An analysis kept from before the record has no step that names its document.
+          const documentKey = item.documentKey ?? known?.documentId ?? null
+          return { ...item, documentKey, status: known?.status ?? null, documentTitle: titleOf(documentKey) }
+        })
+      }
+    },
+
+    async requests(filter, query, paging) {
+      const { items, total } = await reader.requests(filter, query, paging)
+      return { total, items: items.map((item) => ({ ...item, documentTitle: titleOf(item.documentKey) })) }
+    },
+
+    async suggestions(filter, query, paging) {
+      const { items, total } = await reader.suggestions(filter, query, paging)
+      return { total, items: items.map((item) => ({ ...item, documentTitle: titleOf(item.documentKey) })) }
+    },
+
+    async analysis(analysisId) {
+      const recorded = await reader.analysis(analysisId)
+      const known = analyses.get(analysisId)
+      if (!recorded && !known) return undefined
+      const documentKey = recorded?.documentKey ?? known?.documentId ?? null
+      return {
+        analysisId,
+        documentKey,
+        spans: recorded?.spans ?? [],
+        suggestions: recorded?.suggestions ?? [],
+        status: known?.status ?? null,
+        documentTitle: titleOf(documentKey)
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+import type { ObservabilityFilter } from '../../../ports/observability-reader'
+import {
+  BREAKDOWN_REQUEST,
+  BREAKDOWN_SUGGESTION,
+  BREAKDOWN_SUM,
+  CORRECTION_STEP,
+  DIMENSION_COLUMNS
+} from './reader.constants'
+import type { QueryValues } from './reader.types'
+
+/** The values of the common query parameters, null for each one left out. */
+export function filterValues(filter: ObservabilityFilter): QueryValues {
+  return {
+    from: filter.from ?? null,
+    to: filter.to ?? null,
+    step: filter.step ?? null,
+    model: filter.model ?? null,
+    documentKey: filter.documentKey ?? null,
+    promptVersion: filter.promptVersion ?? null,
+    caseName: filter.case ?? null,
+    correctionStep: CORRECTION_STEP
+  }
+}
+
+/** Keeps the values the query names: DuckDB refuses a value for a parameter the query does not have. */
+export function valuesFor(sql: string, values: QueryValues): QueryValues {
+  return Object.fromEntries(Object.entries(values).filter(([name]) => new RegExp(`\\$${name}\\b`).test(sql)))
+}
+
+/** The query of a breakdown by `dimension`: the requests and the suggestions, added up per value. */
+export function breakdownQuery(dimension: keyof typeof DIMENSION_COLUMNS): string {
+  const { span, suggestion } = DIMENSION_COLUMNS[dimension]
+  const rows = [
+    ...(span === null ? [] : [BREAKDOWN_REQUEST.replace('KEY', () => span)]),
+    BREAKDOWN_SUGGESTION.replace('KEY', () => suggestion)
+  ]
+  return BREAKDOWN_SUM.replace('ROWS', () => rows.join('\nUNION ALL'))
+}
+
+/**
+ * The period of the same length just before the filter's, or nothing when the filter leaves out `from` or
+ * `to`. The other filters stay.
+ */
+export function previousPeriod(filter: ObservabilityFilter): ObservabilityFilter | undefined {
+  if (filter.from === undefined || filter.to === undefined) return undefined
+  const from = Date.parse(filter.from)
+  const length = Date.parse(filter.to) - from
+  return { ...filter, from: new Date(from - length).toISOString(), to: new Date(from).toISOString() }
+}
+
+/** A suggestion's stored JSON text as the object it holds. */
+export function parseBody(body: string): Record<string, unknown> {
+  return JSON.parse(body) as Record<string, unknown>
+}

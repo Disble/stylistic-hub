@@ -39,6 +39,7 @@ import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
+import type { ObservabilityService } from '../../observability/observability-service'
 import type { Recorder } from '../../ports/recorder'
 import type {
   ChosenPi,
@@ -221,7 +222,8 @@ export function createHub(
     repositories,
     pipeline,
     engine,
-    recorder
+    recorder,
+    observability
   }: {
     pi: ChosenPi
     llm: PiLlm
@@ -229,6 +231,7 @@ export function createHub(
     pipeline: PipelineService
     engine: WorkflowRuntime
     recorder: Recorder
+    observability: ObservabilityService
   }
 ): HubApp {
   const { documents, analyses, feedback, profile, preferences } = repositories
@@ -253,6 +256,7 @@ export function createHub(
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,
+    observability,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.

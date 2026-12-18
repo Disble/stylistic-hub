@@ -14,6 +14,7 @@ import {
 } from '../../../../analysis/analysis-workflow'
 import { updateDocumentStyleProfileResultSchema } from '../../../../analysis/schemas'
 import { createFeedbackService } from '../../../../feedback/feedback-service'
+import { createObservabilityService } from '../../../../observability/observability-service'
 import {
   FEEDBACK_WORKFLOW,
   feedbackWorkflow,
@@ -25,6 +26,9 @@ import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../port
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
 import { createProfileProposer } from '../../../../profile/profile-proposal'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
+import { createDuckDbFile } from '../../../duckdb/file'
+import { createDuckDbReader } from '../../../duckdb/reader'
+import { createDuckDbRecorder } from '../../../duckdb/recorder'
 import { createOpenWorkflowEngine } from '../../../openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../../sqlite/analysis-repository'
 import { openDatabase } from '../../../sqlite/database'
@@ -69,6 +73,8 @@ export function useApiV1() {
   let db: DatabaseSync
   /** Stops this test's engine. */
   let stop: () => Promise<void> = async () => {}
+  /** Closes the observability file of this test, if the test opened it. */
+  let closeFile: () => Promise<void> = async () => {}
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'hub-api-v1-'))
@@ -77,6 +83,7 @@ export function useApiV1() {
 
   afterEach(async () => {
     await stop()
+    await closeFile()
     db.close()
     rmSync(dir, { recursive: true, force: true })
   })
@@ -196,6 +203,11 @@ export function useApiV1() {
         chosen && offered.includes(chosen) ? chosen : model ? `${model.provider}/${model.id}` : null,
       fastSupported: async () => fast.supported
     })
+    /** This test's observability file, which does not exist until the recorder writes to it. */
+    const observabilityPath = join(dir, 'observability.duckdb')
+    const observabilityFile = createDuckDbFile({ path: observabilityPath })
+    closeFile = () => observabilityFile.close()
+    const recorder = createDuckDbRecorder({ path: observabilityPath, log: () => {}, file: observabilityFile })
     const api = apiV1({
       serverVersion: '0.0.1',
       analyses: analysisService,
@@ -208,7 +220,12 @@ export function useApiV1() {
       fastSupport: async () => fast,
       suggestions: analyses,
       reportApplyFailure: (line) => reported.push(line),
-      modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }]
+      modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }],
+      observability: createObservabilityService({
+        reader: createDuckDbReader({ path: observabilityPath, file: observabilityFile }),
+        analyses,
+        documents
+      })
     })
     /** Sends a request with a JSON body. */
     const send = (method: string, path: string, body?: unknown) =>
@@ -254,7 +271,10 @@ export function useApiV1() {
       calls,
       aborted,
       profile,
-      documentRows
+      documentRows,
+      analyses,
+      recorder,
+      observabilityPath
     }
   }
 

@@ -1,0 +1,156 @@
+import { existsSync } from 'node:fs'
+import type {
+  BreakdownDimension,
+  ObservabilityFilter,
+  ObservabilityPage,
+  ObservabilityPaging,
+  ObservabilityReader,
+  ObservabilityTotals,
+  RecordedAnalysis,
+  RecordedAnalysisDetail,
+  RecordedAnalysisSuggestion,
+  RecordedRequest,
+  RecordedSpan,
+  RecordedSuggestion,
+  RequestQuery,
+  SeriesRow,
+  SuggestionQuery
+} from '../../../ports/observability-reader'
+import {
+  ANALYSES,
+  ANALYSES_ORDER,
+  ANALYSIS_SPANS,
+  ANALYSIS_SUGGESTIONS,
+  NO_FIGURES,
+  NO_TOTALS,
+  REQUESTS,
+  REQUESTS_ORDER,
+  SERIES,
+  SUGGESTIONS,
+  SUGGESTIONS_ORDER,
+  TOTALS_REQUESTS,
+  TOTALS_SUGGESTIONS
+} from './reader.constants'
+import { breakdownQuery, filterValues, parseBody, previousPeriod, valuesFor } from './reader.helpers'
+import type { BreakdownRecord, DuckDbReaderDeps, QueryValues } from './reader.types'
+
+/**
+ * Reads what the recorder kept, over the same open file. A read when the file does not exist answers empty
+ * results and does not create it; a read that fails any other way rejects, so the caller can say so.
+ */
+export function createDuckDbReader({ path, file }: DuckDbReaderDeps): ObservabilityReader {
+  /** The rows of a query, as objects named by the query's aliases. */
+  async function rows<T>(sql: string, values: QueryValues): Promise<T[]> {
+    const { connection } = await file.open()
+    const result = await connection.runAndReadAll(sql, valuesFor(sql, values))
+    return result.getRowObjectsJson() as unknown as T[]
+  }
+
+  /** One page of a list and how many rows the filters leave in all. */
+  async function page<T>(
+    query: string,
+    order: string,
+    values: QueryValues,
+    { limit, offset }: ObservabilityPaging
+  ): Promise<ObservabilityPage<T>> {
+    const paged = { ...values, limit, offset }
+    const items = await rows<T>(
+      `SELECT * FROM (${query}) ORDER BY ${order} LIMIT CAST($limit AS BIGINT) OFFSET CAST($offset AS BIGINT)`,
+      paged
+    )
+    const [count] = await rows<{ total: number }>(
+      `SELECT CAST(count(*) AS INTEGER) AS total FROM (${query})`,
+      values
+    )
+    return { items, total: count?.total ?? 0 }
+  }
+
+  /** One value of the dimension, with the figures of one period. */
+  async function breakdownOf(filter: ObservabilityFilter, by: BreakdownDimension) {
+    return rows<BreakdownRecord>(breakdownQuery(by), filterValues(filter))
+  }
+
+  return {
+    async totals(filter) {
+      if (!existsSync(path)) return NO_TOTALS
+      const values = filterValues(filter)
+      const [requests] = await rows<Partial<ObservabilityTotals>>(TOTALS_REQUESTS, values)
+      const [suggestions] = await rows<Partial<ObservabilityTotals>>(TOTALS_SUGGESTIONS, values)
+      return { ...NO_TOTALS, ...requests, ...suggestions }
+    },
+
+    async breakdown(filter, by) {
+      if (!existsSync(path)) return []
+      const before = previousPeriod(filter)
+      const current = await breakdownOf(filter, by)
+      const earlier = before && (await breakdownOf(before, by))
+      const figures = new Map(earlier?.map(({ dimension, ...rest }) => [dimension, rest]))
+      return current.map(({ dimension, requests, tokens, cost, suggestions, accepted }) => ({
+        key: dimension,
+        requests,
+        tokens,
+        cost,
+        suggestions,
+        accepted,
+        previous: before ? (figures.get(dimension) ?? NO_FIGURES) : null
+      }))
+    },
+
+    async series(filter) {
+      if (!existsSync(path)) return []
+      return rows<SeriesRow>(SERIES, filterValues(filter))
+    },
+
+    async analyses(filter, paging) {
+      if (!existsSync(path)) return { items: [], total: 0 }
+      return page<RecordedAnalysis>(ANALYSES, ANALYSES_ORDER, filterValues(filter), paging)
+    },
+
+    async requests(filter, query: RequestQuery, paging) {
+      if (!existsSync(path)) return { items: [], total: 0 }
+      const values = {
+        ...filterValues(filter),
+        minDurationMs: query.minDurationMs ?? null,
+        minRejected: query.minRejected ?? null,
+        search: query.search ?? null
+      }
+      return page<RecordedRequest>(REQUESTS, REQUESTS_ORDER[query.sort ?? 'started'], values, paging)
+    },
+
+    async suggestions(filter, query: SuggestionQuery, paging) {
+      if (!existsSync(path)) return { items: [], total: 0 }
+      const values = {
+        ...filterValues(filter),
+        decision: query.decision ?? null,
+        search: query.search ?? null
+      }
+      const result = await page<Omit<RecordedSuggestion, 'body'> & { body: string }>(
+        SUGGESTIONS,
+        SUGGESTIONS_ORDER,
+        values,
+        paging
+      )
+      return {
+        total: result.total,
+        items: result.items.map((row) => ({ ...row, body: parseBody(row.body) }))
+      }
+    },
+
+    async analysis(analysisId): Promise<RecordedAnalysisDetail | undefined> {
+      if (!existsSync(path)) return undefined
+      const values = { ...filterValues({}), analysisId }
+      const spans = await rows<RecordedSpan>(ANALYSIS_SPANS, values)
+      const suggestions = await rows<Omit<RecordedAnalysisSuggestion, 'body'> & { body: string }>(
+        ANALYSIS_SUGGESTIONS,
+        values
+      )
+      if (spans.length === 0 && suggestions.length === 0) return undefined
+      return {
+        analysisId,
+        documentKey: spans.find((span) => span.documentKey !== null)?.documentKey ?? null,
+        spans,
+        suggestions: suggestions.map((row) => ({ ...row, body: parseBody(row.body) }))
+      }
+    }
+  }
+}

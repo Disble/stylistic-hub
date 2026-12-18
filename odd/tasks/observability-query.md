@@ -3,7 +3,7 @@
 Objective: what the capture step records in `observability.duckdb` can be read: by the author in three hub
 screens, and by an agent through an MCP. Step 2 of three in
 `reports/Arquitectura de observabilidad del hub (propuesta).md`; it builds on `odd/tasks/observability-capture.md`.
-Branch: to be created from `feature/observability-capture` when implementation is authorized.
+Branch `feature/observability-query`, from `feature/observability-capture`, in the same worktree.
 Delivery: ask-on-risk. Runner: `bun run test`, `bun run typecheck`, `bun run lint`; screens also pass the
 `ui-review` skill against the approved canvas.
 
@@ -43,6 +43,43 @@ agreed on 2026-12-18. A "period" is a start and an end instant.
   token limited to it can read the record and cannot start analyses or change anything.
 - S7 `docs/api.md` describes the routes and the scope.
 
+### Route contracts (the detail of S2 to S5, read off the canvas)
+
+Common query parameters: `from` and `to` (ISO 8601 instants; both optional, no bound when left out) and the
+filters `step`, `model`, `documentKey`, `promptVersion`, `case`. Lists also take `limit` (1 to 200, default
+50) and `offset`, and answer `{ items, total }`.
+
+- `totals` answers `{ requests, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+  reasoningTokens, cost, suggestions, accepted, rejected }`.
+- `breakdown` takes `by` (`step`, `model`, `document`, `promptVersion`, `case`) and answers one row per
+  value: `{ key, requests, tokens, cost, suggestions, accepted, previous }`, where `previous` holds the same
+  five figures for the period of equal length just before `from`, or null when `from` or `to` is left out.
+  `tokens` is input plus output plus cache-read plus cache-write. The canvas's columns are Model calls,
+  Tokens, Cost, Suggestions, Accepted; sorting is the screen's work.
+- `series` answers one row per day with a request: `{ day, inputTokens, cacheReadTokens, outputTokens,
+  cost }` (the canvas's three stacked series and the cost).
+- `analyses` (canvas columns Started, Status, Document, Parts, Model calls, Tokens, Cost, Suggested,
+  Duration): `{ analysisId, startedAt, status, documentKey, documentTitle, parts, requests, tokens, cost,
+  suggestions, durationMs }`, newest first. `status` and `documentTitle` come from the hub database, which
+  is where they live; null when it no longer has them. An analysis loaded from the history has suggestions
+  and no spans: its figures are zero and `startedAt` null, and it sorts last.
+- `requests` (canvas columns Started, Document, Text received, Duration, Tokens, Cost, Suggested, Rejected):
+  the model spans, `{ id, analysisId, startedAt, documentKey, documentTitle, step, model, promptVersion,
+  preview, durationMs, tokens, cost, suggestions, rejected }`. `preview` is the first 200 characters of
+  `input`. Extra parameters: `minDurationMs`, `minRejected`, `search`, and `sort` (`started`, the default,
+  or `duration`), both descending.
+- `suggestions` (canvas columns Suggested, Case, Change, Decision, Step, Document): `{ id, analysisId,
+  suggestedAt, case, origin, category, severity, body, decision, documentKey, documentTitle }`, newest
+  first; `body` is the stored JSON as an object, from which the screen draws the change. Extra parameters:
+  `decision` (`accept`, `reject`, `none`) and `search`.
+- `analyses/{analysisId}` answers `{ analysisId, status, documentKey, documentTitle, spans, suggestions }`
+  with every column of each span and each suggestion with its decision.
+
+Rules the queries share: a suggestion belongs to the model span of its analysis, chunk and part whose step
+is the correction step, which is how it gets a step, a model and a prompt version; a suggestion's time is
+that span's `ended_at`; when a suggestion has several decisions the latest one counts; `accepted` and
+`rejected` count suggestions, not decisions.
+
 ### Screens
 
 - S8 The user: "para usuarios, definitivamente necesitamos un mini dashboard en el hub, así como se tiene el
@@ -68,11 +105,11 @@ agreed on 2026-12-18. A "period" is a start and an end instant.
 - S12 The user: "la otra opción es el MCP. Ahí puedes poner token de autenticación. dejarlo protegido por
   gitignore." An MCP server exposes the operations of S2 to S4 as tools, read-only, over the same routes.
   The agent keeps the address and the token in its own configuration file, which stays out of git.
-- S13 Proposed, pending the user's word: the agent's token reaches only the `observability` scope (S6) and is
+- S13 Confirmed by the user (L5): the agent's token reaches only the `observability` scope (S6) and is
   derived like a module's (`moduleToken`: an HMAC keyed by the hub token), so nothing new is stored or
   rotated. The hub writes it to a file `agent-token` beside `hub-token`, with the same restricted mode. The
   agent's configuration names that file and holds no secret.
-- S14 Proposed, pending the user's word: the backend serves the MCP itself over HTTPS (streamable HTTP) at
+- S14 Confirmed by the user (L5): the backend serves the MCP itself over HTTPS (streamable HTTP) at
   the API's address; the token travels in the `Authorization` header. Evidence in L4.
 
 Out of this step (see "Fuera del plan" in the report): latency percentiles, failure chart, brush on the
@@ -81,7 +118,6 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
 
 ## Open decisions
 
-- The user's confirmation of S13 and S14.
 - Clients other than Claude Code: not tested (L4).
 
 ## Tasks
@@ -130,3 +166,7 @@ of 400; the delivery strategy applies when the user asks to publish.
     name constraints, as Electron).
   - Windows `curl.exe` fails on the revocation check (`CRYPT_E_NO_REVOCATION_CHECK`).
   Not tested: Codex, OpenCode, Pi or any other MCP client; Claude Code installed through npm.
+- L5 2026-12-18. The user, asked "¿Confirmas ese transporte y ese token, y empiezo a implementar por la
+  lectura del archivo y las rutas?": "ok". S13 and S14 confirmed; branch created; T1 and T2 start as one
+  unit (the dead-code gate refuses a reader nobody calls, as in the capture step), delegated because the
+  parent session is long. The route contracts were read off the canvas's column heads and sample filters.

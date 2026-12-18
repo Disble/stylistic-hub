@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest'
+import { fill } from './__tests__/fill'
+import { useReaderFile } from './__tests__/fixture'
+
+/** Gives each test its file, recorder and reader. */
+const setup = useReaderFile()
+
+/** The first page of a list. */
+const first = { limit: 50, offset: 0 }
+
+describe('createDuckDbReader analyses', () => {
+  it('lists the newest first and the ones with no steps last, each with its figures', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.analyses({}, first)
+
+    expect(total).toBe(3)
+    expect(items).toEqual([
+      {
+        analysisId: 'a2',
+        startedAt: '2026-12-11T09:00:00.000Z',
+        documentKey: 'doc-2',
+        parts: 1,
+        requests: 2,
+        tokens: 130,
+        cost: expect.closeTo(0.3, 9),
+        suggestions: 1,
+        durationMs: 63000
+      },
+      {
+        analysisId: 'a1',
+        startedAt: '2026-12-10T10:00:00.000Z',
+        documentKey: 'doc-1',
+        parts: 2,
+        requests: 2,
+        tokens: 465,
+        cost: 1.5,
+        suggestions: 3,
+        durationMs: 70000
+      },
+      {
+        analysisId: 'a3',
+        startedAt: null,
+        documentKey: null,
+        parts: 0,
+        requests: 0,
+        tokens: 0,
+        cost: 0,
+        suggestions: 1,
+        durationMs: 0
+      }
+    ])
+  })
+
+  it('pages the list and still counts all of it', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.analyses({}, { limit: 1, offset: 1 })
+
+    expect([items.map((item) => item.analysisId), total]).toEqual([['a1'], 3])
+  })
+
+  it('keeps to the filters, counting only the steps and suggestions that match', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.analyses({ model: 'm-small' }, first)
+
+    expect(total).toBe(1)
+    expect(items[0]).toMatchObject({ analysisId: 'a1', requests: 1, tokens: 300, suggestions: 1 })
+  })
+})
+
+describe('createDuckDbReader requests', () => {
+  it('lists the model requests newest first, with a preview and what each one suggested', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.requests({}, {}, first)
+
+    expect(total).toBe(4)
+    expect(items.map((item) => item.id)).toEqual(['s5', 's4', 's2', 's1'])
+    expect(items.find((item) => item.id === 's1')).toEqual({
+      id: 's1',
+      analysisId: 'a1',
+      startedAt: '2026-12-10T10:00:00.000Z',
+      documentKey: 'doc-1',
+      step: 'correction',
+      model: 'm-big',
+      promptVersion: 'p1',
+      preview: 'Ñandú come BAYAS. '.repeat(20).slice(0, 200),
+      durationMs: 4000,
+      tokens: 165,
+      cost: 0.5,
+      suggestions: 2,
+      rejected: 1
+    })
+  })
+
+  it('sorts by duration, the slowest first, when asked', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items } = await reader.requests({}, { sort: 'duration' }, first)
+
+    expect(items.map((item) => item.id)).toEqual(['s2', 's4', 's1', 's5'])
+  })
+
+  it.each([
+    ['minDurationMs', { minDurationMs: 5000 }, ['s4', 's2']],
+    ['minRejected', { minRejected: 1 }, ['s5', 's1']],
+    ['search in what the model received, ignoring case', { search: 'bayas' }, ['s1']],
+    ['search in what the model answered, ignoring case', { search: 'tilde' }, ['s2']],
+    ['search for a character that is no wildcard', { search: '%' }, []]
+  ])('filters by %s', async (_name, query, ids) => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.requests({}, query, first)
+
+    expect([items.map((item) => item.id), total]).toEqual([ids, ids.length])
+  })
+
+  it('pages and keeps to the common filters', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.requests({ documentKey: 'doc-1' }, {}, { limit: 1, offset: 1 })
+
+    expect([items.map((item) => item.id), total]).toEqual([['s1'], 2])
+  })
+})
+
+describe('createDuckDbReader suggestions', () => {
+  it('lists the newest first, the ones with no time last, each with its latest decision', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.suggestions({}, {}, first)
+
+    expect(total).toBe(5)
+    expect(items.map((item) => [item.id, item.decision])).toEqual([
+      ['g4', 'reject'],
+      ['g3', 'accept'],
+      ['g1', 'reject'],
+      ['g2', null],
+      ['h1', null]
+    ])
+    expect(items[0]).toEqual({
+      id: 'g4',
+      analysisId: 'a2',
+      suggestedAt: '2026-12-11T09:01:03.000Z',
+      case: 'variante',
+      origin: 'static',
+      category: 'gramatica',
+      severity: 'high',
+      body: { anchor: 'voseo' },
+      decision: 'reject',
+      documentKey: 'doc-2'
+    })
+    expect(items[4]).toMatchObject({ suggestedAt: null, case: null, origin: null, documentKey: null })
+  })
+
+  it.each([
+    ['decision accept', { decision: 'accept' as const }, ['g3']],
+    ['decision reject', { decision: 'reject' as const }, ['g4', 'g1']],
+    ['decision none', { decision: 'none' as const }, ['g2', 'h1']],
+    ['search in the body, ignoring case', { search: 'VOSEO' }, ['g4', 'g1']]
+  ])('filters by %s', async (_name, query, ids) => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items } = await reader.suggestions({}, query, first)
+
+    expect(items.map((item) => item.id)).toEqual(ids)
+  })
+
+  it('keeps to the common filters and pages', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const byCase = await reader.suggestions({ case: 'error' }, {}, first)
+    const paged = await reader.suggestions({}, {}, { limit: 2, offset: 4 })
+
+    expect(byCase.items.map((item) => item.id)).toEqual(['g3', 'g1'])
+    expect([paged.items.map((item) => item.id), paged.total]).toEqual([['h1'], 5])
+  })
+})
+
+describe('createDuckDbReader analysis', () => {
+  it('gives the steps in time order with every column, and the suggestions with their step and decision', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const detail = await reader.analysis('a1')
+
+    expect(detail?.documentKey).toBe('doc-1')
+    expect(detail?.spans.map((span) => span.id)).toEqual(['s1', 's3', 's2'])
+    expect(detail?.spans[0]).toEqual({
+      id: 's1',
+      analysisId: 'a1',
+      chunkId: '0',
+      part: 0,
+      documentKey: 'doc-1',
+      step: 'correction',
+      kind: 'model',
+      startedAt: '2026-12-10T10:00:00.000Z',
+      endedAt: '2026-12-10T10:00:04.000Z',
+      firstTokenAt: null,
+      provider: null,
+      model: 'm-big',
+      fastTier: null,
+      promptVersion: 'p1',
+      responseId: null,
+      stopReason: null,
+      error: null,
+      inputTokens: 100,
+      outputTokens: 50,
+      cacheReadTokens: 10,
+      cacheWriteTokens: 5,
+      reasoningTokens: 7,
+      cost: 0.5,
+      system: 'system one',
+      input: 'Ñandú come BAYAS. '.repeat(20),
+      output: '{"suggestions":[]}'
+    })
+    expect(detail?.suggestions).toEqual([
+      {
+        id: 'g1',
+        spanId: 's1',
+        chunkId: '0',
+        part: 0,
+        position: 0,
+        category: 'gramatica',
+        severity: 'high',
+        case: 'error',
+        origin: 'model',
+        body: { anchor: 'voseo' },
+        decision: 'reject'
+      },
+      expect.objectContaining({ id: 'g2', spanId: 's1', decision: null }),
+      expect.objectContaining({ id: 'g3', spanId: 's2', part: 1, decision: 'accept' })
+    ])
+  })
+
+  it('gives an analysis kept from before the record with its suggestions and no steps', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const detail = await reader.analysis('a3')
+
+    expect(detail).toMatchObject({ analysisId: 'a3', documentKey: null, spans: [] })
+    expect(detail?.suggestions).toEqual([expect.objectContaining({ id: 'h1', spanId: null, case: null })])
+  })
+
+  it('gives nothing for an analysis the record has never seen', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    expect(await reader.analysis('nope')).toBeUndefined()
+  })
+})

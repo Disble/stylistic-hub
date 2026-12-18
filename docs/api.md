@@ -80,6 +80,21 @@ Each option has `id`, `kind`, `label` and its current `value`. The kinds are a c
 
 `DELETE /pipeline/models` forgets the model chosen for every step, so all of them follow the model chosen on the Provider screen, and answers the pipeline as `GET /pipeline` does.
 
+## Observability
+
+What the backend recorded of its work (`observability.duckdb`, [architecture](architecture.md#observability-file)) can be read here: the hub's metrics screens and an agent read it. Every route is a `GET` under `/observability/`, belongs to the `observability` [scope](#scopes), and changes nothing. A server from before them answers `404`.
+
+Every route takes the same optional filters in its query: `from` and `to` (ISO 8601 instants with their offset; a period is half-open, so a request counts when it started at or after `from` and before `to`; leave one out for no bound), `step`, `model`, `documentKey`, `promptVersion` and `case` (`error`, `mejora` or `variante`). A request has no case, so with `case` the figures count only the requests that wrote a suggestion of that case. A suggestion belongs to the model request of its analysis, chunk and part whose step is `correction`: that is where its step, model, prompt version and time (the request's end) come from. When a suggestion has several decisions, the latest one counts; `accepted` and `rejected` count suggestions, not decisions. A query that does not fit (an instant that is no date, an unknown `case`, a `limit` over 200) answers `400` `validation_failed`. A file that does not exist yet answers empty results and is not created; a file DuckDB cannot read answers `500` `internal_error`.
+
+- `GET /observability/totals` answers `{ requests, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, reasoningTokens, cost, suggestions, accepted, rejected }`.
+- `GET /observability/breakdown?by=` with `by` one of `step`, `model`, `document`, `promptVersion` or `case` (required) answers `{ rows }`, one row per value: `{ key, requests, tokens, cost, suggestions, accepted, previous }`. `key` is `null` for what has no value (a suggestion kept from before the record has no model). `tokens` is input plus output plus cache-read plus cache-write. `previous` holds the same five figures for the period of equal length just before `from`, with zeros for a value that period never had, or is `null` when `from` or `to` is left out. Grouping by `case` counts suggestions only, since a request has no case. Rows come largest `tokens` first; sorting is the screen's work.
+- `GET /observability/series` answers `{ rows }`, one per UTC day with a model request, oldest first: `{ day, inputTokens, cacheReadTokens, outputTokens, cost }`.
+- `GET /observability/analyses`, `/requests` and `/suggestions` answer `{ items, total }`, newest first; `total` is how many rows the filters leave. `limit` (1 to 200, default 50) and `offset` (default 0) page them.
+  - An analysis is `{ analysisId, startedAt, status, documentKey, documentTitle, parts, requests, tokens, cost, suggestions, durationMs }`. `status` and `documentTitle` come from the hub database and are `null` when it no longer has the analysis or document. An analysis kept from before the record has suggestions and no steps: its figures are zero, `startedAt` is `null`, and it comes last.
+  - A request (a step that called the model) is `{ id, analysisId, startedAt, documentKey, documentTitle, step, model, promptVersion, preview, durationMs, tokens, cost, suggestions, rejected }`, where `preview` is the first 200 characters of what the model received. Extra parameters: `minDurationMs`, `minRejected`, `search` (text in what the model received or answered, ignoring case) and `sort` (`started`, the default, or `duration`; both put the largest first).
+  - A suggestion is `{ id, analysisId, suggestedAt, case, origin, category, severity, body, decision, documentKey, documentTitle }`, with `body` the suggestion as the hub stores it, an object, `origin` `model`, `static` or `null`, and `decision` `accept`, `reject` or `null`. Extra parameters: `decision` (`accept`, `reject` or `none`) and `search` (text in the stored suggestion, ignoring case).
+- `GET /observability/analyses/{analysisId}` answers `{ analysisId, status, documentKey, documentTitle, spans, suggestions }`: every step of the analysis in time order with every column the record keeps (`system`, `input` and `output` included), and its suggestions, each with `spanId` (the step that produced it, `null` for one kept from before the record), `case`, `origin` and the author's decision. An analysis neither the record nor the hub database knows answers `404` (`not_found`); one only the hub database knows answers with no steps.
+
 ## Modules
 
 `GET /modules` answers `{ modules: [{ id, version }] }`: each module the hub serves at `/m/<id>/` and the `<Version>` of its `manifest.xml`, read when the server started. A task pane can compare it with its own version and offer a reload when a newer one is served.
@@ -103,6 +118,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |
+| `observability` | `GET /observability/totals`, `/breakdown`, `/series`, `/analyses`, `/requests`, `/suggestions` and `/analyses/{analysisId}` |
 | none (hub token only) | `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
 
 `GET /openapi.json` is in no scope: only the hub token reads it.

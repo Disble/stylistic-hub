@@ -6,5 +6,6 @@ export const API_SCOPES = [
   'feedback',
   'preferences',
   'modules',
-  'diagnostics'
+  'diagnostics',
+  'observability'
 ] as const

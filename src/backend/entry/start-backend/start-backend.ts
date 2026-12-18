@@ -1,10 +1,13 @@
 import { dirname, join } from 'node:path'
+import { createDuckDbFile } from '../../adapters/duckdb/file'
+import { createDuckDbReader } from '../../adapters/duckdb/reader'
 import { createDuckDbRecorder } from '../../adapters/duckdb/recorder'
 import { createPiLlm } from '../../adapters/pi/pi-llm'
 import { readHistory } from '../../adapters/sqlite/observability-history'
 import { createChosenModel } from '../../adapters/pi/pi-runtime'
 import { openDatabase } from '../../adapters/sqlite/database'
 import { ensureCertificates } from '../../adapters/tls/certificates'
+import { createObservabilityService } from '../../observability/observability-service'
 import { SERVER_VERSION } from '../../../shared/versions'
 import {
   createHub,
@@ -24,11 +27,19 @@ export async function startBackend(): Promise<void> {
   const pi = await createChosenModel(options.pi)
   const repositories = createRepositories(db)
   const pipeline = createPipeline(repositories, pi)
-  /** What the backend did, kept beside the hub database; the file is opened when there is something to keep. */
+  /** What the backend did, kept beside the hub database; the file is opened when there is something to keep or to read. */
+  const observabilityPath = join(dirname(options.db), 'observability.duckdb')
+  const observabilityFile = createDuckDbFile({ path: observabilityPath, history: () => readHistory(db) })
   const recorder = createDuckDbRecorder({
-    path: join(dirname(options.db), 'observability.duckdb'),
+    path: observabilityPath,
     log: (message) => console.error(`backend: ${message}`),
-    history: () => readHistory(db)
+    file: observabilityFile
+  })
+  /** The record read back, over the one open file, with the hub database's statuses and titles. */
+  const observability = createObservabilityService({
+    reader: createDuckDbReader({ path: observabilityPath, file: observabilityFile }),
+    analyses: repositories.analyses,
+    documents: repositories.documents
   })
   /** Structured calls to the model of their pipeline step, or the one chosen on the Provider screen, at its faster tier while the user's switch is on. */
   const llm = createPiLlm({
@@ -47,7 +58,7 @@ export async function startBackend(): Promise<void> {
     pipeline,
     recorder
   )
-  const app = createHub(options, { pi, llm, repositories, pipeline, engine, recorder })
+  const app = createHub(options, { pi, llm, repositories, pipeline, engine, recorder, observability })
   listenOnLoopback(app, options.port, tls)
   console.log(`backend ${SERVER_VERSION} listening on https://localhost:${options.port}`)
 }

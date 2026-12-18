@@ -41,6 +41,11 @@
           "reason": "The feedback workflows and service that turn the author's comments into profile changes"
         },
         {
+          "path": "src/backend/observability/",
+          "tier": "important",
+          "reason": "Joins the record of the backend's work with the hub database's statuses and titles for the observability routes; a wrong join shows the author a wrong status or title"
+        },
+        {
           "path": "src/backend/pipeline/",
           "tier": "core",
           "reason": "The pipeline catalog: which steps exist, what each can adjust and how a write is validated; the Workflow screen and the model chosen per step are drawn from it"

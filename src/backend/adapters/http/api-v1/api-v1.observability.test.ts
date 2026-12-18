@@ -1,0 +1,279 @@
+import { existsSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { DOC, useApiV1 } from './__tests__/harness'
+
+/** An analysis the hub database knows, over a titled document. */
+const A1 = '9b34d854-0136-4120-bfe3-300a8ecbcc0e'
+/** An analysis the hub database knows, over a document it holds no title for. */
+const A2 = '0f5c1c2e-7a1d-4a55-8d0f-6f1b2f8e9a10'
+/** An analysis only the record knows. */
+const A3 = '5d0b5e1a-2f0e-4c34-9d8a-3b7a6c1e4f22'
+
+describe('API v1 observability', { timeout: 30_000 }, () => {
+  const setup = useApiV1()
+
+  /** The API over a hub that knows two analyses, and a record with their requests and suggestions. */
+  async function filled() {
+    const hub = await setup()
+    hub.documents.resolve({ documentKey: DOC, title: 'La casa del río' })
+    hub.documents.resolve({ documentKey: 'other-doc' })
+    hub.analyses.create({ id: A1, documentId: DOC, chunks: [{ id: '0', parts: 1 }] })
+    hub.analyses.create({ id: A2, documentId: 'other-doc', chunks: [{ id: '0', parts: 1 }] })
+    const { recorder } = hub
+    await recorder.recordSpan({
+      id: 's1',
+      kind: 'model',
+      step: 'correction',
+      analysisId: A1,
+      chunkId: '0',
+      part: 0,
+      documentKey: DOC,
+      model: 'm-big',
+      promptVersion: 'p1',
+      startedAt: '2026-12-10T10:00:00.000Z',
+      endedAt: '2026-12-10T10:00:04.000Z',
+      inputTokens: 100,
+      outputTokens: 50,
+      cost: 0.5,
+      input: 'Ñandú come bayas',
+      output: 'listo'
+    })
+    await recorder.recordSpan({
+      id: 's2',
+      kind: 'model',
+      step: 'correction',
+      analysisId: A2,
+      chunkId: '0',
+      part: 0,
+      documentKey: 'other-doc',
+      model: 'm-small',
+      promptVersion: 'p2',
+      startedAt: '2026-12-11T09:00:00.000Z',
+      endedAt: '2026-12-11T09:00:09.000Z',
+      inputTokens: 40,
+      outputTokens: 10,
+      cost: 0.1,
+      input: 'otra cosa',
+      output: 'x'
+    })
+    const base = {
+      chunkId: '0',
+      part: 0,
+      position: 0,
+      category: 'gramatica',
+      severity: 'high',
+      origin: 'model' as const
+    }
+    await recorder.recordSuggestions([
+      { ...base, id: 'g1', analysisId: A1, case: 'error', body: '{"anchor":"bayas"}' },
+      { ...base, id: 'g2', analysisId: A2, case: 'mejora', body: '{"anchor":"cosa"}' },
+      { ...base, id: 'g3', analysisId: A3, case: null, origin: null, body: '{"anchor":"vieja"}' }
+    ])
+    await recorder.recordDecision({
+      id: 'd1',
+      suggestionId: 'g1',
+      action: 'reject',
+      hasComment: false,
+      createdAt: '2026-12-10T11:00:00.000Z'
+    })
+    return hub
+  }
+
+  it('answers the totals of a period', async () => {
+    const { send } = await filled()
+
+    const response = await send(
+      'GET',
+      '/observability/totals?from=2026-12-10T00:00:00Z&to=2026-12-11T00:00:00Z'
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      requests: 1,
+      inputTokens: 100,
+      outputTokens: 50,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      reasoningTokens: 0,
+      cost: 0.5,
+      suggestions: 1,
+      accepted: 0,
+      rejected: 1
+    })
+  })
+
+  it('answers the breakdown by one dimension, with the period before', async () => {
+    const { send } = await filled()
+
+    const response = await send(
+      'GET',
+      '/observability/breakdown?by=model&from=2026-12-11T00:00:00Z&to=2026-12-12T00:00:00Z'
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      rows: [
+        {
+          key: 'm-small',
+          requests: 1,
+          tokens: 50,
+          cost: 0.1,
+          suggestions: 1,
+          accepted: 0,
+          previous: { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0 }
+        }
+      ]
+    })
+  })
+
+  it('answers the series per day', async () => {
+    const { send } = await filled()
+
+    const response = await send('GET', '/observability/series?model=m-big')
+
+    expect(await response.json()).toEqual({
+      rows: [{ day: '2026-12-10', inputTokens: 100, cacheReadTokens: 0, outputTokens: 50, cost: 0.5 }]
+    })
+  })
+
+  it('lists the analyses with the status and document title the hub database holds', async () => {
+    const { send } = await filled()
+
+    const response = await send('GET', '/observability/analyses')
+
+    expect(response.status).toBe(200)
+    const { items, total } = (await response.json()) as { items: Record<string, unknown>[]; total: number }
+    expect(total).toBe(3)
+    expect(items.map((item) => [item['analysisId'], item['status'], item['documentTitle']])).toEqual([
+      [A2, 'running', null],
+      [A1, 'running', 'La casa del río'],
+      [A3, null, null]
+    ])
+    expect(items[2]).toMatchObject({ startedAt: null, requests: 0, suggestions: 1 })
+  })
+
+  it('lists the model requests, filtered, searched, sorted and paged, with the document title', async () => {
+    const { send } = await filled()
+
+    const all = (await (await send('GET', '/observability/requests')).json()) as {
+      items: { id: string; documentTitle: string | null; preview: string }[]
+      total: number
+    }
+    const searched = await (await send('GET', '/observability/requests?search=BAYAS')).json()
+    const slowest = await (await send('GET', '/observability/requests?sort=duration&limit=1')).json()
+    const rejected = await (await send('GET', '/observability/requests?minRejected=1')).json()
+    const slow = await (await send('GET', '/observability/requests?minDurationMs=5000')).json()
+
+    expect(all.items.map((item) => [item.id, item.documentTitle])).toEqual([
+      ['s2', null],
+      ['s1', 'La casa del río']
+    ])
+    expect(all.items[1]?.preview).toBe('Ñandú come bayas')
+    expect((searched as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['s1'])
+    expect(slowest).toMatchObject({ items: [{ id: 's2' }], total: 2 })
+    expect((rejected as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['s1'])
+    expect((slow as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['s2'])
+  })
+
+  it('lists the suggestions, filtered by decision and case, with the body as an object', async () => {
+    const { send } = await filled()
+
+    const none = await (await send('GET', '/observability/suggestions?decision=none')).json()
+    const rejected = await (await send('GET', '/observability/suggestions?decision=reject&case=error')).json()
+    const found = await (await send('GET', '/observability/suggestions?search=COSA')).json()
+
+    expect((none as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['g2', 'g3'])
+    expect(rejected).toMatchObject({
+      total: 1,
+      items: [
+        {
+          id: 'g1',
+          case: 'error',
+          decision: 'reject',
+          body: { anchor: 'bayas' },
+          documentTitle: 'La casa del río'
+        }
+      ]
+    })
+    expect((found as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['g2'])
+  })
+
+  it('answers one analysis with its steps and suggestions', async () => {
+    const { send } = await filled()
+
+    const response = await send('GET', `/observability/analyses/${A1}`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      analysisId: A1,
+      status: 'running',
+      documentKey: DOC,
+      documentTitle: 'La casa del río',
+      spans: [{ id: 's1', kind: 'model', input: 'Ñandú come bayas', output: 'listo', inputTokens: 100 }],
+      suggestions: [{ id: 'g1', spanId: 's1', case: 'error', decision: 'reject' }]
+    })
+  })
+
+  it('answers 404 for an analysis neither the record nor the hub database knows', async () => {
+    const { send } = await filled()
+
+    const response = await send(
+      'GET',
+      `/observability/analyses/${'1'.repeat(8)}-1111-4111-8111-${'1'.repeat(12)}`
+    )
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ code: 'not_found' })
+  })
+
+  it.each([
+    ['an instant that is no date', '/observability/totals?from=yesterday'],
+    ['a case that does not exist', '/observability/totals?case=duda'],
+    ['a dimension that does not exist', '/observability/breakdown?by=color'],
+    ['no dimension for the breakdown', '/observability/breakdown'],
+    ['a limit over 200', '/observability/requests?limit=201'],
+    ['a limit under 1', '/observability/analyses?limit=0'],
+    ['a negative offset', '/observability/suggestions?offset=-1'],
+    ['a sort that does not exist', '/observability/requests?sort=cost'],
+    ['a decision that does not exist', '/observability/suggestions?decision=maybe'],
+    ['an analysis id that is no UUID', '/observability/analyses/not-a-uuid']
+  ])('answers 400 validation_failed for %s', async (_name, path) => {
+    const { send } = await filled()
+
+    const response = await send('GET', path)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'validation_failed' })
+  })
+
+  it('answers empty results and creates no file when nothing has been recorded', async () => {
+    const { send, observabilityPath } = await setup()
+
+    const totals = await (await send('GET', '/observability/totals')).json()
+    const analyses = await (await send('GET', '/observability/analyses')).json()
+
+    expect(totals).toMatchObject({ requests: 0, cost: 0, suggestions: 0 })
+    expect(analyses).toEqual({ items: [], total: 0 })
+    expect(existsSync(observabilityPath)).toBe(false)
+  })
+
+  it('publishes the routes and their schemas in the OpenAPI document', async () => {
+    const { send } = await setup()
+
+    const document = (await (await send('GET', '/openapi.json')).json()) as { paths: Record<string, unknown> }
+
+    expect(
+      Object.keys(document.paths)
+        .filter((path) => path.startsWith('/observability'))
+        .sort()
+    ).toEqual([
+      '/observability/analyses',
+      '/observability/analyses/{analysisId}',
+      '/observability/breakdown',
+      '/observability/requests',
+      '/observability/series',
+      '/observability/suggestions',
+      '/observability/totals'
+    ])
+  })
+})
