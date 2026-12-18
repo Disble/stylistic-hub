@@ -3,7 +3,11 @@ import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, utilityProcess } from 'electron'
-import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
+import {
+  isApplyFailureMessage,
+  isLanguageToolWantedMessage,
+  isLocalAccessUnavailableMessage
+} from '../../shared/backend-messages'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
@@ -104,6 +108,8 @@ if (!app.requestSingleInstanceLock()) {
           languageToolHost.current
             ?.want()
             .catch((error: unknown) => log(`languagetool could not start: ${String(error)}`))
+        // The local access lost an address: the hub keeps working, and only the log says so for now.
+        if (isLocalAccessUnavailableMessage(message)) log(`local access unavailable: ${message.message}`)
         if (isApplyFailureMessage(message))
           applyFailureLog
             .write(message.line)

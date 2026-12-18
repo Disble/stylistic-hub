@@ -225,6 +225,20 @@ describe('what install refuses to touch', () => {
     expect(JSON.parse(read(dir, 'data.json'))).toEqual({ token: moduleToken(HUB_TOKEN, ID) })
   })
 
+  it('writes no address into the vault: data.json holds the token and the keys the plugin already had', async () => {
+    const dir = vault('novel')
+    const { plugin } = make()
+    await plugin.install(ID, dir)
+    writeFileSync(join(pluginDir(dir), 'data.json'), JSON.stringify({ language: 'es', reviews: [1] }))
+    await plugin.sync(ID)
+
+    const saved = read(dir, 'data.json')
+
+    expect(Object.keys(JSON.parse(saved)).sort()).toEqual(['language', 'reviews', 'token'])
+    // The plugin holds the address as a constant: no scheme, host or hub port reaches a vault.
+    expect(saved).not.toMatch(/https?:|localhost|127\.0\.0\.1|4173\d/)
+  })
+
   it('reports a vault it cannot write instead of stopping, and leaves an unreadable community list as it is on removal', async () => {
     const bad = vault('bad')
     const good = vault('good')

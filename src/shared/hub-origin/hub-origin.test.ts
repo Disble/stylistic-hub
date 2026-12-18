@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { pointAtHub } from './hub-origin'
-import { HUB_ORIGIN, HUB_PORT } from './hub-origin.constants'
+import { HUB_ACCESS, HUB_ORIGIN, HUB_PORT, LOCAL_ACCESS } from './hub-origin.constants'
 
 describe('hub origin', () => {
   it('stays off the ports development servers use by default', () => {
     expect(HUB_PORT).toBe(41730)
     expect(HUB_ORIGIN).toBe('https://localhost:41730')
+  })
+})
+
+describe('the two accesses', () => {
+  it('are the trusted HTTPS one on the hub port and the untrusted plain-HTTP one on a port of its own', () => {
+    expect(HUB_ACCESS).toEqual({ scheme: 'https', port: HUB_PORT, trusted: true })
+    expect(LOCAL_ACCESS.scheme).toBe('http')
+    expect(LOCAL_ACCESS.trusted).toBe(false)
+    expect(LOCAL_ACCESS.port).toBe(41732)
+    expect(LOCAL_ACCESS.port).not.toBe(HUB_PORT)
+    // LanguageTool's server listens on 41731.
+    expect(LOCAL_ACCESS.port).not.toBe(41731)
   })
 })
 

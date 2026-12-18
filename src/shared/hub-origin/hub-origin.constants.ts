@@ -5,6 +5,18 @@
 /** Port the task pane and the API share; fixed by the add-in manifest. */
 export const HUB_PORT = 41730
 
+/**
+ * Port of the hub's local plain-HTTP access, for modules that are not Word (an Obsidian plugin). Not 41731,
+ * which LanguageTool's server holds (src/main/languagetool-host).
+ */
+const LOCAL_PORT = 41732
+
+/** The trusted access: HTTPS with the hub's own certificate, where Word's add-ins and the hub itself call. */
+export const HUB_ACCESS = { scheme: 'https', port: HUB_PORT, trusted: true } as const
+
+/** The local access: plain HTTP on loopback, for plugin modules only; nothing on it is trusted. */
+export const LOCAL_ACCESS = { scheme: 'http', port: LOCAL_PORT, trusted: false } as const
+
 /** The origin Word loads every add-in from. */
 export const HUB_ORIGIN = `https://localhost:${HUB_PORT}`
 

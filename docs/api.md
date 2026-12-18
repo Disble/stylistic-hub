@@ -4,10 +4,21 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
 
 ## Access
 
-- Base URL: `https://localhost:<port>/api/v1`, served by the hub on the port the add-in manifest names.
+- Base URL: `https://localhost:<port>/api/v1`, served by the hub on the port the add-in manifest names. Plugin modules that are not Word add-ins use the [local access](#local-access) instead.
 - Every route requires `Authorization: Bearer <token>`. The task pane reads the token from `<meta name="stylistic-hub-token">` in `taskpane.html`, which the hub fills in when it serves the add-in. There are no accounts and no `/auth` routes: one hub serves one Windows user.
 - The add-in served at the root gets the hub token, which reaches every route. A module served at `/m/<id>/` gets its own token, which reaches only the [scopes](#scopes) the module declared.
 - Requests must come from loopback with the host `localhost:<port>` or `127.0.0.1:<port>`; CORS is granted only to `https://localhost:<port>`.
+
+## Local access
+
+A plugin module that is not a Word add-in (an Obsidian plugin) cannot trust the hub's certificate, so the hub serves the same API on a second access, plain HTTP on loopback only: `http://127.0.0.1:41732/api/v1` (the hub also listens on `::1`; a plugin uses only the literal `127.0.0.1`, never `localhost`). It is the same router as the HTTPS access, in a shell with a stricter policy:
+
+- It serves no add-in page and no `/m/<id>/` module, and sends no CORS header.
+- Its Host names are `localhost:41732` and `127.0.0.1:41732`, from loopback peers only.
+- It accepts only the token of a plugin module (a module with a `kind`), with the [scopes](#scopes) it declared, as `Authorization: Bearer <module token>`. The hub token and a Word module's token get `401 unauthorized` there, and a plugin's token gets `401` on the HTTPS access.
+- `GET /hub-proof?module=<module id>&nonce=<32 to 128 lowercase hex characters>` needs no token and answers `200 {"proof": "<lowercase hex>"}`, the HMAC-SHA256 keyed by the module token (as UTF-8 text) of `"hub-proof:" + nonce`. A plugin sends a fresh nonce and checks the proof with its own token before it sends the token to that address, so a process that took the port first cannot collect it. An unknown module, a module that is not a plugin and a missing or malformed nonce all answer the same `401`. The route does not exist on the HTTPS access.
+- The hub writes no address into a vault: the plugin holds this one as a constant.
+- If an address cannot be bound (the port is taken), the hub logs it and tells the main process, which writes it to `update.log`; the HTTPS access and the hub go on, and the hub does not try another port. A screen for it is not built.
 
 ## Analyzing a document
 
@@ -92,7 +103,7 @@ The add-in decides whether it sends reports, with a setting of its own; the hub 
 
 ## Scopes
 
-Each route belongs to one scope, the group a module declares in its `component.json` `requires.scopes` ([add-in contract](addin-contract.md#modules)). A module's token on a route outside its scopes gets `401 unauthorized`, the same problem as a wrong token. Scopes limit a module's mistakes, not a hostile module: every module and the root add-in share one origin, and any `taskpane.html`, with the token it carries, is fetchable without authentication, so a module can read another module's token.
+Each route belongs to one scope, the group a module declares in its `component.json` `requires.scopes` ([add-in contract](addin-contract.md#modules)). A module's token on a route outside its scopes gets `401 unauthorized`, the same problem as a wrong token. Scopes limit a module's mistakes, not a hostile module: every module and the root add-in share one origin (on the HTTPS access), and any `taskpane.html`, with the token it carries, is fetchable without authentication, so a module can read another module's token.
 
 | Scope | Routes |
 |---|---|

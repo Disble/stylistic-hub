@@ -1,16 +1,35 @@
-import type { ApiV1Options } from '../api-v1'
+import type { apiV1 } from '../api-v1'
 import type { ApiScope } from '../module-tokens'
 
-/** What the HTTP adapter needs from the composition root. */
-export interface HttpAppOptions extends ApiV1Options {
-  /** Per-install secret: the bearer token of the add-in at the root, valid on every API route. */
-  token: string
-  /** Port the task pane and the API share, fixed by the add-in manifest. */
+/**
+ * How one access to the hub behaves, fixed when its shell is built (the constants are in
+ * src/shared/hub-origin, which adapters cannot import, so the composition root passes them in).
+ */
+export interface AccessPolicy {
+  /** The scheme callers use; names the origin CORS grants on a trusted access. */
+  scheme: 'http' | 'https'
+  /** The port the access listens on; its Host names are `localhost` and `127.0.0.1` on it. */
   port: number
-  /** stylistic-addon's build, served at the root when given. */
+  /**
+   * Whether the add-in pages, the Word modules and the hub token belong to this access. An access that is not
+   * trusted serves none of them, has no CORS and accepts only the tokens of plugin modules.
+   */
+  trusted: boolean
+}
+
+/** What one shell of the hub needs from the composition root. */
+export interface HttpAppOptions {
+  access: AccessPolicy
+  /** Per-install secret: the bearer token of the add-in at the root, valid on every API route of a trusted access. */
+  token: string
+  /** stylistic-addon's build, served at the root of a trusted access when given. */
   addinDir?: string | undefined
   /** A module's own token, derived from the hub token (src/shared/signing/module-token); passed in because adapters cannot import shared. */
   moduleToken: (id: string) => string
+  /** The proof of a module token for a nonce (src/shared/signing/hub-proof), answered on an access that is not trusted. */
+  hubProof: (moduleToken: string, nonce: string) => string
+  /** The `/api/v1` router, built once and mounted in every shell. */
+  router: ReturnType<typeof apiV1>
   /** Modules, each served at `/m/<id>/` like the add-in at the root, with the API scopes it declared. */
   modules: readonly {
     id: string

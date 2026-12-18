@@ -1,6 +1,20 @@
+import { get as httpGet } from 'node:http'
+import { get as httpsGet } from 'node:https'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer, type Server } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ensureCertificates } from '../../adapters/tls/certificates'
 import { createPipelineService } from '../../pipeline/pipeline-service'
-import { createStaticChecks, languageToolAccess, readLaunchOptions } from './start-backend.helpers'
+import {
+  createStaticChecks,
+  languageToolAccess,
+  listenOnLocal,
+  listenOnLoopback,
+  readLaunchOptions
+} from './start-backend.helpers'
 
 /** The real pipeline service over in-memory step settings, as the backend wires it over SQLite. */
 function pipelineOver(stored: Record<string, Record<string, unknown>> = {}) {
@@ -108,5 +122,120 @@ describe('createStaticChecks', () => {
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('languagetool: no address'))
     expect(await checks.echoes.check('Hola.')).toEqual([])
     warn.mockRestore()
+  })
+})
+
+/** Binds `port` on `host` the way a squatting process would; resolves to null where the machine cannot. */
+function occupy(host: string, port: number): Promise<Server | null> {
+  return new Promise((resolve) => {
+    const server = createServer()
+    server.once('error', () => resolve(null))
+    server.listen(port, host, () => resolve(server))
+  })
+}
+
+/** A port nothing listens on for now. */
+async function freePort(): Promise<number> {
+  const probe = (await occupy('127.0.0.1', 0))!
+  const { port } = probe.address() as { port: number }
+  await new Promise((resolve) => probe.close(resolve))
+  return port
+}
+
+/** One plain-HTTP GET to a loopback address; the status, or the error code when nothing answers. */
+function plainGet(host: string, port: number): Promise<number | string> {
+  return new Promise((resolve) => {
+    httpGet({ host, port, path: '/ping' }, (response) => {
+      response.resume()
+      resolve(response.statusCode ?? 0)
+    }).on('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message))
+  })
+}
+
+/** Waits until `check` holds, which listening and failing both take a tick to show. */
+async function until(check: () => boolean) {
+  for (let i = 0; i < 100 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 20))
+}
+
+describe('the listeners', () => {
+  const app = new Hono().get('/ping', (c) => c.text('pong'))
+  const open: Server[] = []
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const server of open.splice(0)) server.close()
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('serves the local access over plain HTTP on 127.0.0.1', async () => {
+    const port = await freePort()
+    open.push(...listenOnLocal(app, port, vi.fn()))
+    await until(() => open[0]?.listening === true)
+    expect(await plainGet('127.0.0.1', port)).toBe(200)
+  })
+
+  it('reports a taken local port, leaves the HTTPS access answering and the process alive, and does not retry elsewhere', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const tlsDir = mkdtempSync(join(tmpdir(), 'hub-listen-'))
+    dirs.push(tlsDir)
+    const tls = await ensureCertificates(tlsDir)
+    const httpsPort = await freePort()
+    const localPort = await freePort()
+    const squatter = (await occupy('127.0.0.1', localPort))!
+    open.push(squatter)
+    const report = vi.fn()
+
+    const servers = listenOnLocal(app, localPort, report)
+    open.push(...listenOnLoopback(app, httpsPort, tls), ...servers)
+    await until(() => report.mock.calls.length > 0)
+
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ address: '127.0.0.1', port: localPort, code: 'EADDRINUSE' })
+    )
+    expect(exit).not.toHaveBeenCalled()
+    const status = await new Promise((resolve) => {
+      httpsGet(
+        { host: '127.0.0.1', port: httpsPort, path: '/ping', rejectUnauthorized: false },
+        (response) => {
+          response.resume()
+          resolve(response.statusCode)
+        }
+      )
+    })
+    expect(status).toBe(200)
+    // The squatter still holds the port, and the refused address did not move to another one.
+    expect(servers[0]?.listening).toBe(false)
+    expect(servers[0]?.address()).toBeNull()
+  })
+
+  it('keeps serving on 127.0.0.1 when ::1 is taken, and reports ::1 on its own', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const port = await freePort()
+    const squatter = await occupy('::1', port)
+    if (!squatter) return // a machine without IPv6 loopback has nothing to take
+    open.push(squatter)
+    const report = vi.fn()
+
+    open.push(...listenOnLocal(app, port, report))
+    await until(() => report.mock.calls.length > 0)
+
+    expect(report).toHaveBeenCalledOnce()
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ address: '::1', port }))
+    expect(await plainGet('127.0.0.1', port)).toBe(200)
+  })
+
+  it('still exits when the HTTPS access cannot listen, as before', async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const tlsDir = mkdtempSync(join(tmpdir(), 'hub-listen-'))
+    dirs.push(tlsDir)
+    const tls = await ensureCertificates(tlsDir)
+    const port = await freePort()
+    open.push((await occupy('127.0.0.1', port))!)
+
+    open.push(...listenOnLoopback(app, port, tls))
+    await until(() => exit.mock.calls.length > 0)
+
+    expect(exit).toHaveBeenCalledWith(1)
   })
 })
