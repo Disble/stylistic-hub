@@ -42,9 +42,8 @@ step" is a workflow step that calls no model. A "row" is one record of the table
   them, `pi-llm.ts:43`). The user accepted storing it with "puede ser": tentative.
 - S6 `prompt_version` is a short hash of the fixed text of the request: the system text, the answer schema
   and the prompt as built for an empty part with the same settings (the pieces `scripts/prompt-tokens.ts`
-  already lists). Two requests share a version exactly when that fixed text is equal. How the caller hands
-  the fixed prompt text to the adapter is to be settled while implementing (assumption, mine: one more
-  optional field of the call).
+  already lists). Two requests share a version exactly when that fixed text is equal. The caller hands the fixed prompt text to the adapter in one more optional field of
+  the call, `fixedPrompt` (L10).
 - S7 The user: DuckDB "para que no sobrecargamos la que ya tenemos". Rows go to one DuckDB file,
   `observability.duckdb`, next to `stylistic.db`. Only the backend opens it. The file is opened, and the
   table created when missing, the first time there is a row to write, not at startup. Each row is written
@@ -78,18 +77,22 @@ genre and server version (nobody asked for them).
 
 ## Tasks
 
-- [ ] T1 (S3, S7, S8, S9) Recorder port, do-nothing adapter and DuckDB adapter with its tests against a real
-  file in a temporary folder; dependency, bundle external and asar unpack. Route: delegated (long session:
-  the parent context is past the backstop). Risk: item 5
-  (dependencies and delivery), so its own commit and an independent verifier.
-- [ ] T2 (S1, S4, S5, S6) The Pi adapter records each model request. Route: inline.
-- [ ] T3 (S2, S4) The part workflow records its local steps and passes the context to its calls; the profile
-  workflow passes its context. Route: inline.
-- [ ] T4 (S11, S12, S13) Suggestions and decisions go to DuckDB as they are saved, with the case. Route:
-  inline. Risk: item 3 if the stored body or an API answer changes; S12's test pins that they do not.
-- [ ] T5 (S14) One-time load of the history. Route: inline.
-- [ ] T6 (S9, S10) Docs, coverage tiers, and one real analysis on a hub run with `--server out/server`,
-  counting the rows it left. Route: inline.
+- [x] T1 (S3, S7, S8, S9) Recorder port and DuckDB adapter with its tests against a real file in a temporary
+  folder; dependency, bundle external and asar unpack. Route: delegated (long session: the parent context
+  was past the backstop). Risk: item 5 (dependencies and delivery). Commit 32315a7, shared with T2 (L8);
+  independent verifier and native review on it (L9).
+- [x] T2 (S1, S4, S5, S6) The Pi adapter records each model request. Route: inline. Commit 32315a7; RED 5 of
+  5 failing before the change. Fix d5b52d9 (L9).
+- [x] T3 (S2, S4, S6) The part workflow records its local steps and passes the context and the fixed prompt
+  to its calls; the profile workflow passes its context. Route: inline. Commit b87cd46; RED 3 failing.
+  Risk: none.
+- [x] T4 (S11, S12, S13) Suggestions and decisions go to DuckDB as they are saved, with the case. Route:
+  inline. Commit 24f3e89; RED 8 failing. Risk: none (the stored body and the API answers are pinned
+  unchanged by the test of S12 and the whole suite).
+- [x] T5 (S14) One-time load of the history. Route: inline. Commit e387203; RED 2 failing plus a missing
+  module. Risk: none.
+- [x] T6 (S9, S10) Docs, coverage tiers, and one real analysis on the built server, counting the rows it
+  left (L11). Route: inline.
 
 Forecast: about 900 authored changed lines, over the 400 of one slice; the delivery strategy applies when
 the user asks to publish.
@@ -118,3 +121,29 @@ the user asks to publish.
   clean, `build:server` leaves `@duckdb/*` external and installed beside the bundle, whole suite 1842 passed.
   RED was an import failure (the adapter file moved aside), not an assertion failure. Not verified: loading
   the addon from the packaged app; that is T6's real run.
+- L8 2026-12-18. T1 could not be committed alone: the dead-code gate refuses an adapter nobody uses. It went
+  in one commit with T2, which wires it. The do-nothing adapter was dropped for the same reason: the recorder
+  is an optional dependency instead, and S8 was reworded.
+- L9 2026-12-18. Commit 32315a7: independent verifier, no blockers; native review (risk, resilience,
+  reliability) granted by the user, approved and acknowledged, lineage review-db24792d3a2d295c. Fixed from
+  its findings because it broke S8: DuckDB was imported when the backend started, so an addon that could not
+  load would have stopped the backend (d5b52d9; RED with a module that throws on load). Left as they are,
+  reported to the user: a request whose stream throws instead of ending in an error message leaves no row;
+  the file is never closed at backend exit; recording stops for the rest of the run after the first failed
+  write; no test forces a failed write on an open file.
+- L10 2026-12-18. Settled while implementing. S6: the fixed prompt is the prompt built for an empty part with
+  the same genre and the same instructions of the user, and no profile, previous correction or findings; the
+  profile update hands none, so its version is its system text and schema. S2: a local step that throws
+  leaves no row (nobody asked for it). S11 and S12: the case travels from the model's answer to the save as a
+  list beside the suggestions (`cases`, by position, only when some suggestion declares one), so the stored
+  suggestion has none; `completePart` returns the ids it stored. S14: `origin` is null for the history, which
+  never stored it; the suggestion and decision tables take each id once.
+- L11 2026-12-18. T6, observed. Built server at e387203 run on its own with Electron's runtime, port 41791,
+  an empty temporary database and the user's Pi folder; the user's hub was running and was not touched. No
+  DuckDB file before the first analysis. One analysis of two invented sentences left 5 spans (load-profile,
+  static-check, correction, save, profile-update), the two model ones with provider, model, tokens, cost
+  (0.014 and 0.010), prompt version, first token at 4.5 s and 1.6 s; 3 suggestions with the ids the API
+  answered, case `error`, origin `model`; one decision after one accepted feedback. Whole suite at T4: 1857
+  passed. Assessments with base 32315a7: medium, `under_budget`, no review due. Not verified: the packaged
+  app loading DuckDB from outside the asar (needs an installer build), Windows arm64, the preference pass
+  and a static finding in a real run (covered by tests only).
