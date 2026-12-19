@@ -28,3 +28,10 @@ export type AnalysisSample = [
   suggested: number,
   seconds: number
 ]
+
+/** What a list is asked here: its page and the one filter the preview honors, `analysis=latest`. */
+export interface Query {
+  offset?: number | undefined
+  limit?: number | undefined
+  analysis?: 'latest' | undefined
+}

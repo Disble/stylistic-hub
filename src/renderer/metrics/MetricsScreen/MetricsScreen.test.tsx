@@ -31,6 +31,18 @@ describe('the way into Explore and back', () => {
     expect(reads.breakdown).toHaveBeenCalled()
   })
 
+  it('opens Explore on the list of a card, with the period of the header', async () => {
+    recordHub()
+    render(<MetricsScreen />)
+    await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Explore suggestions' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Explore' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Suggestions', pressed: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove filter Period is Last 30 days' })).toBeTruthy()
+  })
+
   it('goes back to the metrics when the author follows the Metrics link of the breadcrumb', async () => {
     recordHub()
     render(<MetricsScreen />)

@@ -49,6 +49,17 @@ sug AS (
   LEFT JOIN latest l ON l.suggestion_id = s.id
 )`
 
+/**
+ * The newest analysis of each document: the one whose first step started last. An analysis with no document is
+ * its own newest. Whatever the period, so a document's newest run is the same run for any period.
+ */
+const NEWEST_ANALYSES = `(
+  SELECT arg_max(analysis_id, started_at) FROM (
+    SELECT analysis_id, coalesce(max(document_key), analysis_id) AS document_key, min(started_at) AS started_at
+    FROM span WHERE analysis_id IS NOT NULL GROUP BY analysis_id
+  ) GROUP BY document_key
+)`
+
 /** What a suggestion `ALIAS` must be to match the case, category and severity filters, each left out being no bound. */
 const KIND_FILTER = `
   AND (CAST($caseName AS VARCHAR) IS NULL OR ALIAS."case" = $caseName)
@@ -63,6 +74,7 @@ const SPAN_FILTER = `
   AND (CAST($model AS VARCHAR) IS NULL OR sp.model = $model)
   AND (CAST($documentKey AS VARCHAR) IS NULL OR sp.document_key = $documentKey)
   AND (CAST($promptVersion AS VARCHAR) IS NULL OR sp.prompt_version = $promptVersion)
+  AND (CAST($analysis AS VARCHAR) IS NULL OR sp.analysis_id IN ${NEWEST_ANALYSES})
   AND ((CAST($caseName AS VARCHAR) IS NULL AND CAST($category AS VARCHAR) IS NULL AND CAST($severity AS VARCHAR) IS NULL)
     OR (sp.step = $correctionStep AND EXISTS (
     SELECT 1 FROM suggestion s WHERE s.analysis_id = sp.analysis_id AND s.chunk_id = sp.chunk_id
@@ -79,6 +91,7 @@ const SUGGESTION_FILTER = `
   AND (CAST($model AS VARCHAR) IS NULL OR g.model = $model)
   AND (CAST($documentKey AS VARCHAR) IS NULL OR g.document_key = $documentKey)
   AND (CAST($promptVersion AS VARCHAR) IS NULL OR g.prompt_version = $promptVersion)
+  AND (CAST($analysis AS VARCHAR) IS NULL OR g.analysis_id IN ${NEWEST_ANALYSES})
   ${KIND_FILTER.replaceAll('ALIAS', 'g')}`
 
 /** The columns of a request and of a suggestion a breakdown groups by; a request has no case. */
@@ -110,6 +123,15 @@ SELECT CAST(count(*) AS INTEGER) AS suggestions,
   CAST(count(*) FILTER (WHERE g.decision = 'accept') AS INTEGER) AS accepted,
   CAST(count(*) FILTER (WHERE g.decision = 'reject') AS INTEGER) AS rejected
 FROM sug g WHERE true ${SUGGESTION_FILTER}`
+
+/** How many analyses the filters leave: those with a step or a suggestion that matches, as the analyses list has. */
+export const TOTALS_ANALYSES = `
+WITH ${VIEWS}
+SELECT CAST(count(DISTINCT id) AS INTEGER) AS analyses FROM (
+  SELECT sp.analysis_id AS id FROM span sp WHERE sp.analysis_id IS NOT NULL ${SPAN_FILTER}
+  UNION ALL
+  SELECT g.analysis_id AS id FROM sug g WHERE true ${SUGGESTION_FILTER}
+)`
 
 /**
  * Tokens and cost per day with a model request. A day is the computer's own: the backend runs on the author's
@@ -173,7 +195,8 @@ steps AS (
   GROUP BY sp.analysis_id
 ),
 saved AS (
-  SELECT g.analysis_id, count(*) AS suggestions, max(g.document_key) AS document_key
+  SELECT g.analysis_id, count(*) AS suggestions, max(g.document_key) AS document_key,
+    count(*) FILTER (WHERE g.decision = 'accept') AS accepted, count(*) FILTER (WHERE g.decision = 'reject') AS rejected
   FROM sug g WHERE true ${SUGGESTION_FILTER}
   GROUP BY g.analysis_id
 )
@@ -182,6 +205,7 @@ SELECT coalesce(a.analysis_id, b.analysis_id) AS analysisId, strftime(a.started_
   CAST(coalesce(a.parts, 0) AS INTEGER) AS parts, CAST(coalesce(a.requests, 0) AS INTEGER) AS requests,
   CAST(coalesce(a.tokens, 0) AS DOUBLE) AS tokens, CAST(coalesce(a.cost, 0) AS DOUBLE) AS cost,
   CAST(coalesce(b.suggestions, 0) AS INTEGER) AS suggestions,
+  CAST(coalesce(b.accepted, 0) AS INTEGER) AS accepted, CAST(coalesce(b.rejected, 0) AS INTEGER) AS rejected,
   CAST(coalesce(epoch_ms(a.ended_at) - epoch_ms(a.started_at), 0) AS DOUBLE) AS durationMs
 FROM steps a FULL JOIN saved b ON a.analysis_id = b.analysis_id
 WHERE CAST($search AS VARCHAR) IS NULL OR coalesce(a.analysis_id, b.analysis_id) IN (
@@ -311,7 +335,8 @@ export const NO_TOTALS: ObservabilityTotals = {
   cost: 0,
   suggestions: 0,
   accepted: 0,
-  rejected: 0
+  rejected: 0,
+  analyses: 0
 }
 
 /** The figures of a value the period before had no request or suggestion for. */

@@ -14,6 +14,7 @@ export type FilterField =
   | 'decision'
   | 'duration'
   | 'rejected'
+  | 'analysis'
 
 /** The fields whose values are the rows of a breakdown. */
 export type OptionField = 'document' | 'step' | 'model' | 'promptVersion'

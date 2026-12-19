@@ -40,6 +40,7 @@ import {
   SUGGESTIONS,
   SUGGESTIONS_ORDER,
   SUGGESTIONS_SOURCES,
+  TOTALS_ANALYSES,
   TOTALS_REQUESTS,
   TOTALS_SUGGESTIONS
 } from './reader.constants'
@@ -96,7 +97,8 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
       const values = filterValues(filter)
       const [requests] = await rows<Partial<ObservabilityTotals>>(TOTALS_REQUESTS, values)
       const [suggestions] = await rows<Partial<ObservabilityTotals>>(TOTALS_SUGGESTIONS, values)
-      return { ...NO_TOTALS, ...requests, ...suggestions }
+      const [analyses] = await rows<Partial<ObservabilityTotals>>(TOTALS_ANALYSES, values)
+      return { ...NO_TOTALS, ...requests, ...suggestions, ...analyses }
     },
 
     async breakdown(filter, by) {

@@ -19,15 +19,17 @@ export const LISTS: {
     table: 'Analyses',
     sorted: 'started',
     columns: [
-      ['started', 'Started', '15%'],
-      ['status', 'Status', '16%'],
-      ['document', 'Document', '15%'],
-      ['parts', 'Parts', '8%', 'right'],
-      ['calls', 'Model calls', '11%', 'right'],
-      ['tokens', 'Tokens', '9%', 'right'],
-      ['cost', 'Cost', '8%', 'right'],
+      ['started', 'Started', '13%'],
+      ['status', 'Status', '14%'],
+      ['document', 'Document', '13%'],
+      ['parts', 'Parts', '6%', 'right'],
+      ['calls', 'Model calls', '9%', 'right'],
+      ['tokens', 'Tokens', '8%', 'right'],
+      ['cost', 'Cost', '7%', 'right'],
       ['suggested', 'Suggested', '8%', 'right'],
-      ['duration', 'Duration', '10%', 'right']
+      ['accepted', 'Accepted', '8%', 'right'],
+      ['rejected', 'Rejected', '7%', 'right'],
+      ['duration', 'Duration', '7%', 'right']
     ]
   },
   {

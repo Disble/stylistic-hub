@@ -85,7 +85,8 @@ export function recordHub(
     cost: 25.87,
     suggestions: 100,
     accepted: 60,
-    rejected: 30
+    rejected: 30,
+    analyses: 31
   }
   const before: ObservabilityTotals = {
     ...period,

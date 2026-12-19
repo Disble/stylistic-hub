@@ -112,12 +112,19 @@ that span's `ended_at`; when a suggestion has several decisions the latest one c
   - S15c "tenemos bastante espacio vertical para utilizar en los detail y me gustaría poder expandir hacia abajo
     cuando haga falta y no tener un scroll innecesario allí, sabiendo que tengo espacio."
   - S15d "me gustaría poder entrar a la página de explore más directamente que a través de un atajo [...] se
-    siente como si estuviera oculta." Open: how (L11).
+    siente como si estuviera oculta." Approved: option D (L19), three cards under the Metrics header: "<n> analyses in
+    this period / Explore analyses ›", "<n> model calls in this period / Explore model calls ›", "<n> suggestions in
+    this period / Explore suggestions ›"; each opens Explore on that list with the header's Period and Document.
   - S15e "instructions sí que envía sugerencias y debería capturarse como tal. Lo mismo pasa con Save".
   - S15f "que los textos que son JSON [...] también tengo una opción raw y pretty".
   - S15g "me gustaría tener la opción de buscar con ctrl + F en los textos."
   - S15h "pongas document a la izquierda del todo como opción por defecto" (the breakdown's groupings).
   - S15i "que los textos tengan también una opción para copiar todo el texto".
+- S17 The latest workflow run (L14, L19). The user: "Lo que yo quiero filtrar es la última iteración de un workflow.
+  Porque yo puedo enviar varias veces un documento." Explore gets an Analysis filter with the value "Latest": only what
+  the latest analysis of each document in the filters produced (with one document chosen, its last run). The Analyses
+  list shows Accepted and Rejected per analysis, the user's ratio: "Si es que yo hago 40 sugerencias y de las 40 me las
+  rechazan 30, pues estamos haciendo algo mal."
 - S16 Charts for the author on Metrics (L15, L16). The user: "a un usuario común y corriente, tal vez le interese saber
   el ratio de aceptación y rechazos [...] relación token sugerencias, o si no, caracteres sugerencias". Mockup
   approved ("Yes, me gusta"): scratchpad `author-charts/author-charts-2.png` (copied to the brief). Three charts above
@@ -165,9 +172,9 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
   for the hub's five groups. Delegated (writer obs-feedback-1, context backstop).
 - [x] T11 [commit 1e44753; Copy fixed in fab8500, panel height in c804421] (S15b, S15c, S15e, S15g, S15h, S15i) The detail panel and the breakdown
   order. Delegated (writer obs-feedback-1, context backstop).
-- [ ] T12 (S15d) Direct entry to Explore: mockups shown (options A, A2, C, D); A2 and B rejected, D pending.
-- [ ] T13 Filter suggestions by analysis ("Latest") and Accepted/Rejected per analysis: proposed, pending.
-- [x] T14 (S16) Author charts on Metrics [backend 91de7ac, screen in the next commit]. Delegated (writer obs-author-charts, context backstop): backend query, API
+- [ ] T12 (S15d) Direct entry to Explore, option D. Delegated (obs-author-charts, context backstop).
+- [ ] T13 (S17) "Latest" analysis filter and Accepted/Rejected per analysis. Delegated (obs-author-charts).
+- [x] T14 (S16) Author charts on Metrics [backend 91de7ac, screen 885680a]. Delegated (writer obs-author-charts, context backstop): backend query, API
   route, bridge, then the renderer.
 
 T4 to T6 are independent screens with disjoint folders once T3 exists; they may run as parallel writers.
@@ -287,3 +294,5 @@ of 400; the delivery strategy applies when the user asks to publish.
   estaba mal como era originalmente [...] Pero otra cosa es irse al otro extremo". Fixed in c804421; all periods now use
   local days. The line of Suggestions per 1,000 words draws no markers: `@fluentui/react-charts` 9.3.30 `lines+markers`
   pushes an unkeyed Fragment (`LineChart.js:617`), and the review fails on that console error.
+- L19 2026-12-19. The user: "sí, ya había aprobados esas cards de explorer. 2. todavía no veo el filtro, me debes".
+  Building option D (T12) and the Latest filter with Accepted/Rejected per analysis (T13).

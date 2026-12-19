@@ -138,6 +138,7 @@ export function mountPreview(): void {
     effectiveModel: (chosen) => Promise.resolve(chosen ?? global)
   })
 
+  const metrics = metricsPreview()
   window.hub = fakeHub({
     provider: {
       list: () => Promise.resolve(providers),
@@ -160,7 +161,7 @@ export function mountPreview(): void {
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     },
-    observability: { ...metricsPreview(), ...explorePreview(), ...analysisPreview() }
+    observability: { ...metrics, ...explorePreview(metrics.totals), ...analysisPreview() }
   })
 
   const obsidian = params.get('obsidian')

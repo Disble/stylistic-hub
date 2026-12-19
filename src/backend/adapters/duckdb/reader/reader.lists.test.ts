@@ -26,6 +26,8 @@ describe('createDuckDbReader analyses', () => {
         tokens: 130,
         cost: expect.closeTo(0.3, 9),
         suggestions: 1,
+        accepted: 0,
+        rejected: 1,
         durationMs: 63000
       },
       {
@@ -37,6 +39,8 @@ describe('createDuckDbReader analyses', () => {
         tokens: 465,
         cost: 1.5,
         suggestions: 3,
+        accepted: 1,
+        rejected: 1,
         durationMs: 70000
       },
       {
@@ -48,6 +52,8 @@ describe('createDuckDbReader analyses', () => {
         tokens: 0,
         cost: 0,
         suggestions: 1,
+        accepted: 0,
+        rejected: 0,
         durationMs: 0
       }
     ])

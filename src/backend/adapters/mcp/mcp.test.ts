@@ -99,6 +99,7 @@ describe('createObservabilityMcp', () => {
 
     const totals = await rpc(mcp, 'tools/call', { name: 'totals', arguments: { step: 'correction' } })
     const breakdown = await rpc(mcp, 'tools/call', { name: 'breakdown', arguments: { by: 'model' } })
+    await rpc(mcp, 'tools/call', { name: 'analyses', arguments: { analysis: 'latest' } })
     await rpc(mcp, 'tools/call', {
       name: 'requests',
       arguments: { sort: 'duration', limit: 5, model: 'm-big' }
@@ -107,6 +108,11 @@ describe('createObservabilityMcp', () => {
     expect(JSON.parse(totals.message.result.content[0]?.text ?? '')).toEqual({ requests: 3 })
     expect(JSON.parse(breakdown.message.result.content[0]?.text ?? '')).toEqual({ rows: [{ key: 'm-big' }] })
     expect(service.totals).toHaveBeenCalledWith({ step: 'correction' })
+    expect(service.analyses).toHaveBeenCalledWith(
+      { analysis: 'latest' },
+      { search: undefined },
+      { limit: 50, offset: 0 }
+    )
     expect(service.breakdown).toHaveBeenCalledWith({}, 'model')
     expect(service.requests).toHaveBeenCalledWith(
       { model: 'm-big' },

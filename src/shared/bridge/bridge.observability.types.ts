@@ -26,6 +26,8 @@ export interface ObservabilityFilter {
   category?: string | undefined
   /** The suggestion's severity: `high`, `medium` or `low`. */
   severity?: string | undefined
+  /** `latest`: only what the newest analysis of each document produced. */
+  analysis?: 'latest' | undefined
 }
 
 /** The page of a list: 1 to 200 items, 50 when left out. */
@@ -99,7 +101,8 @@ export type ObservabilityTotals = Record<
   | 'cost'
   | 'suggestions'
   | 'accepted'
-  | 'rejected',
+  | 'rejected'
+  | 'analyses',
   number
 >
 
@@ -180,7 +183,8 @@ export interface ObservabilityAuthor {
 }
 
 /** One analysis of the record. */
-export interface ObservabilityAnalysisItem extends Spend, Documented {
+export interface ObservabilityAnalysisItem
+  extends Spend, Documented, Pick<ObservabilityFigures, 'accepted' | 'rejected'> {
   analysisId: string
   /** Null for an analysis kept from before the record. */
   startedAt: string | null

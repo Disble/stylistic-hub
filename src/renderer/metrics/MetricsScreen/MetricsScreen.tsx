@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ObservabilityFilter } from '../../../shared/bridge'
 import { AnalysisView } from '../analysis-view'
 import { ExploreView } from '../explore-view'
+import type { ExploreList } from '../explore-view/explore-lists'
 import { MetricsView } from '../metrics-view'
 import type { ScreenView } from './metrics-screen.types'
 
@@ -15,16 +16,23 @@ export function MetricsScreen() {
   const [view, setView] = useState<ScreenView>({ name: 'metrics' })
   if (view.name === 'metrics')
     return (
-      <MetricsView onOpenExplore={(filter: ObservabilityFilter) => setView({ name: 'explore', filter })} />
+      <MetricsView
+        onOpenExplore={(filter: ObservabilityFilter, list?: ExploreList) =>
+          setView({ name: 'explore', filter, ...(list && { list }) })
+        }
+      />
     )
-  const { filter } = view
+  const { filter, list } = view
   return (
     <>
       <div style={{ display: view.name === 'explore' ? 'contents' : 'none' }}>
         <ExploreView
           filter={filter}
+          list={list}
           onBack={() => setView({ name: 'metrics' })}
-          onOpenAnalysis={(analysisId, label) => setView({ name: 'analysis', filter, analysisId, label })}
+          onOpenAnalysis={(analysisId, label) =>
+            setView({ name: 'analysis', filter, ...(list && { list }), analysisId, label })
+          }
         />
       </div>
       {view.name === 'analysis' && (
@@ -33,7 +41,7 @@ export function MetricsScreen() {
           analysisId={view.analysisId}
           label={view.label}
           onOpenMetrics={() => setView({ name: 'metrics' })}
-          onOpenExplore={() => setView({ name: 'explore', filter })}
+          onOpenExplore={() => setView({ name: 'explore', filter, ...(list && { list }) })}
         />
       )}
     </>

@@ -22,6 +22,9 @@ const count = z.number().nullable()
 /** The tokens, cost and suggestions that analyses, requests and breakdown rows all report. */
 const spend = { tokens: z.number(), cost: z.number(), suggestions: z.number().int() }
 
+/** What the author decided on the suggestions of something, by the latest decision of each. */
+const verdicts = { accepted: z.number().int(), rejected: z.number().int() }
+
 /** A document as the hub knows it; its title is null when the hub no longer has the document. */
 const document = { documentKey: text, documentTitle: text }
 
@@ -38,8 +41,8 @@ export const TotalsSchema = z.object({
   reasoningTokens: z.number(),
   cost: z.number(),
   suggestions: z.number().int(),
-  accepted: z.number().int(),
-  rejected: z.number().int()
+  ...verdicts,
+  analyses: z.number().int()
 })
 
 /** The figures of one value of a breakdown, for one period. */
@@ -77,7 +80,7 @@ export const SeriesSchema = rowsOf(
 )
 
 /** The counts of a group of suggestions by what the author decided. */
-const decided = { accepted: z.number().int(), rejected: z.number().int(), notReviewed: z.number().int() }
+const decided = { ...verdicts, notReviewed: z.number().int() }
 
 /** The two figures a period is summed up by. */
 const HeadlineSchema = z.object({
@@ -111,6 +114,7 @@ export const AnalysesSchema = pageOf(
     parts: z.number().int(),
     requests: z.number().int(),
     durationMs: z.number().int(),
+    ...verdicts,
     ...spend
   })
 )

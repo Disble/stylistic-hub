@@ -21,22 +21,41 @@ function cycled<T extends [Date, ...unknown[]]>(samples: T[], index: number): { 
   return { sample, when: new Date(sample[0].getTime() - cycle * EXPLORE_REPEAT_DAYS * DAY_MS).toISOString() }
 }
 
+/** The document of the `index`th analysis, and of the model calls and suggestions it made: the mockup's calls have two. */
+export function documentOf(index: number): string {
+  return CALL_SAMPLES[index % CALL_SAMPLES.length]!.documentKey ?? ''
+}
+
+/** The ids of the newest analysis of each document, as `analysis=latest` keeps them. */
+export function latestIds(analyses: ObservabilityAnalysisItem[]): Set<string> {
+  const newest = new Map<string, ObservabilityAnalysisItem>()
+  for (const item of analyses) {
+    const key = item.documentKey ?? item.analysisId
+    const seen = newest.get(key)
+    if (!seen || (item.startedAt ?? '') > (seen.startedAt ?? '')) newest.set(key, item)
+  }
+  return new Set([...newest.values()].map((item) => item.analysisId))
+}
+
 /** Every item of the preview's analyses list: `count` of them, built from the mockup's six. */
 export function analysisItems(count: number): ObservabilityAnalysisItem[] {
   return Array.from({ length: count }, (_, index) => {
     const { sample, when } = cycled(ANALYSIS_SAMPLES, index)
-    const [, status, document, parts, calls, tokens, cost, suggestions, seconds] = sample
+    const [, status, , parts, calls, tokens, cost, suggestions, seconds] = sample
     return {
       analysisId: `analysis-${index}`,
       startedAt: when,
       status,
-      documentKey: document,
-      documentTitle: METRICS_TITLES[document] ?? null,
+      documentKey: documentOf(index),
+      documentTitle: METRICS_TITLES[documentOf(index)] ?? null,
       parts,
       requests: calls,
       tokens,
       cost,
       suggestions,
+      // The sample gives no decisions: seven in ten are accepted and two in ten rejected, the rest pending.
+      accepted: Math.round(suggestions * 0.7),
+      rejected: Math.round(suggestions * 0.2),
       durationMs: seconds * 1000
     }
   })
@@ -64,7 +83,8 @@ export function requestItems(count: number): ObservabilityRequestItem[] {
 export function suggestionItems(count: number): ObservabilitySuggestionItem[] {
   return Array.from({ length: count }, (_, index) => {
     const { sample, when } = cycled(SUGGESTION_SAMPLES, index)
-    const [, from, to, step, document, part] = sample
+    const [, from, to, step, , part] = sample
+    const document = documentOf(index)
     return {
       id: `suggestion-${index}`,
       analysisId: `analysis-${index}`,

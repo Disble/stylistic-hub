@@ -110,7 +110,8 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       cost: 0.5,
       suggestions: 1,
       accepted: 0,
-      rejected: 1
+      rejected: 1,
+      analyses: 1
     })
   })
 
@@ -224,6 +225,44 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       [A3, null, null]
     ])
     expect(items[2]).toMatchObject({ startedAt: null, requests: 0, suggestions: 1 })
+  })
+
+  it('keeps the newest analysis of each document with analysis=latest, over every list and total', async () => {
+    const { send, recorder } = await filled()
+    await recorder.recordSpan({
+      id: 's-old',
+      kind: 'model',
+      step: 'correction',
+      analysisId: '11111111-2222-4333-8444-555555555555',
+      chunkId: '0',
+      part: 0,
+      documentKey: DOC,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      endedAt: '2026-12-01T10:00:04.000Z'
+    })
+
+    const every = (await (await send('GET', '/observability/analyses')).json()) as { total: number }
+    const newest = (await (await send('GET', '/observability/analyses?analysis=latest')).json()) as {
+      items: { analysisId: string; accepted: number; rejected: number }[]
+    }
+    const requests = (await (await send('GET', '/observability/requests?analysis=latest')).json()) as {
+      items: { id: string }[]
+    }
+    const totals = (await (await send('GET', '/observability/totals?analysis=latest')).json()) as {
+      analyses: number
+      requests: number
+    }
+    const invalid = await send('GET', '/observability/analyses?analysis=oldest')
+
+    expect(every.total).toBe(4)
+    expect(newest.items.map((item) => item.analysisId)).toEqual([A2, A1])
+    expect(newest.items.map((item) => [item.accepted, item.rejected])).toEqual([
+      [0, 0],
+      [0, 1]
+    ])
+    expect(requests.items.map((item) => item.id)).toEqual(['s2', 's1'])
+    expect([totals.analyses, totals.requests]).toEqual([2, 2])
+    expect(invalid.status).toBe(400)
   })
 
   it('finds analyses by the text of their steps, ignoring case and taking % for no wildcard', async () => {

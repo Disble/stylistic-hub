@@ -14,5 +14,6 @@ export const COMMON_FILTERS = [
   'promptVersion',
   'case',
   'category',
-  'severity'
+  'severity',
+  'analysis'
 ] as const

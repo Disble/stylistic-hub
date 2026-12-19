@@ -26,6 +26,8 @@ export interface ObservabilityFilter {
   category?: string | undefined
   /** The suggestion's severity as the model gave it (`high`, `medium`, `low`). */
   severity?: string | undefined
+  /** `latest`: only what the newest analysis of each document produced (the one whose first step started last). */
+  analysis?: 'latest' | undefined
 }
 
 /** Which slice of a list to read: at most `limit` rows after `offset` rows. */
@@ -52,6 +54,8 @@ export interface ObservabilityTotals {
   suggestions: number
   accepted: number
   rejected: number
+  /** How many analyses the filters leave (as the analyses list counts them). */
+  analyses: number
 }
 
 /** The figures a breakdown row holds for the period and, again, for the period before it. */
@@ -89,7 +93,7 @@ export type SeriesRow = {
 >
 
 /** One analysis as the record knows it, before the hub database adds its status and document title. */
-export interface RecordedAnalysis {
+export interface RecordedAnalysis extends Pick<BreakdownFigures, 'accepted' | 'rejected'> {
   analysisId: string
   /** When its first step started; null for one that has suggestions and no spans. */
   startedAt: string | null
@@ -99,6 +103,7 @@ export interface RecordedAnalysis {
   requests: number
   tokens: number
   cost: number
+  /** With `accepted` and `rejected`: its suggestions, by the latest decision on each. */
   suggestions: number
   durationMs: number
 }

@@ -16,12 +16,14 @@ import { useDebounced, useExploreList, useFilterOptions, type ExploreSort } from
  * The Explore view: one list of the record, seen as analyses, model calls or suggestions, narrowed by filter chips
  * and a search, with a line saying what matches. It opens on the filters of the breakdown row the author came from.
  */
-export function ExploreView({ filter, onBack, onOpenAnalysis }: ExploreViewProps) {
+export function ExploreView({ filter, list: opened, onBack, onOpenAnalysis }: ExploreViewProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const [now] = useState(() => new Date())
-  const [list, setList] = useState(() => initialList(filter))
-  const [chips, setChips] = useState(() => chipsFromFilter(filter, LIST_FIELDS[initialList(filter)]))
+  const [list, setList] = useState(() => opened ?? initialList(filter))
+  const [chips, setChips] = useState(() =>
+    chipsFromFilter(filter, LIST_FIELDS[opened ?? initialList(filter)])
+  )
   const [text, setText] = useState('')
   const [sort, setSort] = useState<ExploreSort>('started')
   const search = useDebounced(text)

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { AuthorCharts } from '../author-charts'
 import { ChartSection } from '../chart-section'
+import { ExploreCards } from '../explore-cards'
 import { MetricsBreakdown, rowFilter } from '../metrics-breakdown'
 import { MetricsHeader } from '../metrics-header'
 import type { Measure } from '../metrics-chart'
@@ -72,6 +73,11 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
       )}
       {data && totals && !empty && (
         <div className={styles.body}>
+          <ExploreCards
+            counts={{ analyses: totals.analyses, requests: totals.requests, suggestions: totals.suggestions }}
+            filter={{ ...range, ...(documentKey && { documentKey }) }}
+            onOpen={onOpenExplore}
+          />
           {author.value && <AuthorCharts author={author.value} against={against} />}
           <ChartSection
             measure={measure}

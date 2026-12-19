@@ -25,7 +25,11 @@ const FilterQuerySchema = z.object({
   // Not a closed set here: the model's categories are in the analysis schemas, and a suggestion kept from
   // before the record may carry another value.
   category: KindSchema.openapi({ description: "The suggestion's category, such as `gramatica`." }),
-  severity: KindSchema.openapi({ description: "The suggestion's severity: `high`, `medium` or `low`." })
+  severity: KindSchema.openapi({ description: "The suggestion's severity: `high`, `medium` or `low`." }),
+  analysis: z.enum(['latest']).optional().openapi({
+    description:
+      'With `latest`, only what the newest analysis of each document produced (the one whose first step started last).'
+  })
 })
 
 /** The page of a list. */
@@ -79,7 +83,8 @@ const TotalsSchema = z
     cost: z.number(),
     suggestions: z.number().int(),
     accepted: z.number().int(),
-    rejected: z.number().int()
+    rejected: z.number().int(),
+    analyses: z.number().int().openapi({ description: 'The analyses the filters leave.' })
   })
   .openapi('ObservabilityTotals')
 
@@ -211,6 +216,14 @@ const AnalysisItemSchema = z.object({
   parts: z.number().int(),
   requests: z.number().int(),
   durationMs: z.number().int(),
+  accepted: z
+    .number()
+    .int()
+    .openapi({ description: 'Its suggestions the author accepted (latest decision).' }),
+  rejected: z
+    .number()
+    .int()
+    .openapi({ description: 'Its suggestions the author rejected (latest decision).' }),
   ...spend
 })
 

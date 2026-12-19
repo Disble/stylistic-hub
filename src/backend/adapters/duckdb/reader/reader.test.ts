@@ -21,7 +21,8 @@ const ZERO_TOTALS = {
   cost: 0,
   suggestions: 0,
   accepted: 0,
-  rejected: 0
+  rejected: 0,
+  analyses: 0
 }
 
 describe('createDuckDbReader, when there is no file', () => {
@@ -102,7 +103,8 @@ describe('createDuckDbReader totals', () => {
       cost: 1.8,
       suggestions: 5,
       accepted: 1,
-      rejected: 2
+      rejected: 2,
+      analyses: 3
     })
   })
 

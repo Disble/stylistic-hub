@@ -40,6 +40,8 @@ function analysisRow(item: ObservabilityAnalysisItem, open: OpenAnalysis): Explo
       figure(formatRowTokens(item.tokens)),
       figure(formatCost(item.cost)),
       formatCount(item.suggestions),
+      formatCount(item.accepted),
+      formatCount(item.rejected),
       figure(formatDuration(item.durationMs))
     ]
   }

@@ -1,4 +1,5 @@
 import type { ObservabilityFilter } from '../../../shared/bridge'
+import type { ExploreList } from '../explore-view/explore-lists'
 
 /**
  * Which view the screen shows: the metrics, Explore on the filters of the row the author opened, or one analysis
@@ -6,5 +7,5 @@ import type { ObservabilityFilter } from '../../../shared/bridge'
  */
 export type ScreenView =
   | { name: 'metrics' }
-  | { name: 'explore'; filter: ObservabilityFilter }
-  | { name: 'analysis'; filter: ObservabilityFilter; analysisId: string; label: string }
+  | { name: 'explore'; filter: ObservabilityFilter; list?: ExploreList }
+  | { name: 'analysis'; filter: ObservabilityFilter; list?: ExploreList; analysisId: string; label: string }

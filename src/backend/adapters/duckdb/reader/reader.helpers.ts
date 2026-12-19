@@ -26,6 +26,7 @@ export function filterValues(filter: ObservabilityFilter): QueryValues {
     caseName: filter.case ?? null,
     category: filter.category ?? null,
     severity: filter.severity ?? null,
+    analysis: filter.analysis ?? null,
     correctionStep: CORRECTION_STEP
   }
 }

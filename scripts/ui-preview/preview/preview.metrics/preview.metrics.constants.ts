@@ -85,7 +85,8 @@ export const METRICS_TOTALS: ObservabilityTotals = {
   cost: 25.87,
   suggestions: 841,
   accepted: 608,
-  rejected: 152
+  rejected: 152,
+  analyses: 31
 }
 
 /** The totals of the period before the sample one: 8.1M tokens and $28.12. */

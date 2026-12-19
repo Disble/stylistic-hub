@@ -1,6 +1,6 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 import { DECISIONS, type ExploreList } from '../explore-lists'
-import type { FilterChoice, FilterField, OptionField } from './explore-filters.types'
+import type { ChipsQuery, FilterChoice, FilterField, OptionField } from './explore-filters.types'
 
 /** What each field is called and how it reads between the field and its value. */
 export const FIELDS: Record<FilterField, { label: string; op: string }> = {
@@ -14,7 +14,8 @@ export const FIELDS: Record<FilterField, { label: string; op: string }> = {
   severity: { label: 'Severity', op: 'is' },
   decision: { label: 'Decision', op: 'is' },
   duration: { label: 'Duration', op: 'over' },
-  rejected: { label: 'Rejected suggestions', op: 'at least' }
+  rejected: { label: 'Rejected suggestions', op: 'at least' },
+  analysis: { label: 'Analysis', op: 'is' }
 }
 
 /**
@@ -22,9 +23,9 @@ export const FIELDS: Record<FilterField, { label: string; op: string }> = {
  * the model breakdown lands. A field is offered only where the hub can apply it to that list.
  */
 export const LIST_FIELDS: Record<ExploreList, FilterField[]> = {
-  analyses: ['period', 'document'],
-  requests: ['step', 'model', 'promptVersion', 'duration', 'rejected', 'period', 'document'],
-  suggestions: ['case', 'category', 'severity', 'decision', 'period', 'document']
+  analyses: ['period', 'document', 'analysis'],
+  requests: ['step', 'model', 'promptVersion', 'duration', 'rejected', 'period', 'document', 'analysis'],
+  suggestions: ['case', 'category', 'severity', 'decision', 'period', 'document', 'analysis']
 }
 
 /** The cases a suggestion declares, as a filter's values. */
@@ -53,6 +54,9 @@ export const DECISION_CHOICES: FilterChoice[] = (['accept', 'reject', 'none'] as
   label: DECISIONS[value].text
 }))
 
+/** The analyses an Analysis filter can keep: only the newest of each document. */
+export const ANALYSIS_CHOICES: FilterChoice[] = [{ value: 'latest', label: 'Latest' }]
+
 /** The fields whose value is a whole number the author types. */
 export const NUMBER_FIELDS: FilterField[] = ['duration', 'rejected']
 
@@ -60,6 +64,17 @@ export const NUMBER_FIELDS: FilterField[] = ['duration', 'rejected']
 export const NUMBER_UNITS: Partial<Record<FilterField, string>> = {
   duration: 'Seconds',
   rejected: 'Suggestions'
+}
+
+/** How a chip of a field is written into the query; a field with none is sent under its own name. */
+export const QUERY_FIELDS: Partial<Record<FilterField, (query: ChipsQuery, value: string) => void>> = {
+  document: (query, value) => void (query.documentKey = value),
+  case: (query, value) => void (query.case = value as ChipsQuery['case']),
+  decision: (query, value) => void (query.decision = value as ChipsQuery['decision']),
+  analysis: (query, value) => void (query.analysis = value as ChipsQuery['analysis']),
+  // A duration is typed in seconds and asked in milliseconds.
+  duration: (query, value) => void (query.minDurationMs = Number(value) * 1000),
+  rejected: (query, value) => void (query.minRejected = Number(value))
 }
 
 /** Griffel classes: the chips and the Add filter button of the Explore mockup, and the form Add filter opens. */

@@ -35,6 +35,8 @@ export function exploreHub(
       tokens: 214_000,
       cost: 0.66,
       suggestions: 58,
+      accepted: 40,
+      rejected: 10,
       durationMs: 408_000
     },
     {
@@ -48,6 +50,8 @@ export function exploreHub(
       tokens: 41_200,
       cost: 0.13,
       suggestions: 8,
+      accepted: 2,
+      rejected: 5,
       durationMs: 62_000
     },
     {
@@ -61,6 +65,8 @@ export function exploreHub(
       tokens: 0,
       cost: 0,
       suggestions: 4,
+      accepted: 0,
+      rejected: 0,
       durationMs: 0
     }
   ]
@@ -136,7 +142,8 @@ export function exploreHub(
     cost: 17.52,
     suggestions: 566,
     accepted: 400,
-    rejected: 97
+    rejected: 97,
+    analyses: 3
   }
 
   /** A page of `items`: `limit` of them from `offset`, and how many there are in all. */

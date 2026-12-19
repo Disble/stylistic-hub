@@ -29,7 +29,8 @@ export const EMPTY_TOTALS: ObservabilityTotals = {
   cost: 0,
   suggestions: 0,
   accepted: 0,
-  rejected: 0
+  rejected: 0,
+  analyses: 0
 }
 
 /** What the author charts show of a record with nothing in it. */

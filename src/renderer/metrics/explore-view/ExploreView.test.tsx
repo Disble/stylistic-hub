@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeHub, RUNNING, serverLifecycle, STARTING } from '../../fake-hub'
-import { periodRange } from '../period'
 import { ExploreView } from './ExploreView'
 import { exploreHub } from './explore-view.fixtures'
+import { NOW, SEVEN_DAYS, THIRTY_DAYS } from './explore-view.clock.constants'
+import { addFilter, open, rows } from './explore-view.harness'
 
 beforeAll(() => {
   // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
@@ -15,49 +16,6 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
-
-/** The clock the tests read: 18 December 2026, 15:30 UTC, which is a different day on some computers. */
-const NOW = new Date('2026-12-18T15:30:00Z')
-
-/** The range the last 30 days cover at `NOW`, in the days of the computer the tests run on. */
-const THIRTY_DAYS = periodRange('30 days', NOW) as { from: string; to: string }
-/** The range the last 7 days cover at `NOW`. */
-const SEVEN_DAYS = periodRange('7 days', NOW) as { from: string; to: string }
-
-/** Shows the view over an invented record, opened on `filter`, and waits for its first rows. */
-async function open(filter = THIRTY_DAYS as Parameters<typeof ExploreView>[0]['filter'], hub = exploreHub()) {
-  const onBack = vi.fn()
-  const onOpenAnalysis = vi.fn()
-  render(<ExploreView filter={filter} onBack={onBack} onOpenAnalysis={onOpenAnalysis} />)
-  await screen.findByRole('table')
-  return { hub, onBack, onOpenAnalysis }
-}
-
-/** The text of the cells of each body row of the table on screen. */
-function rows(): string[][] {
-  return within(screen.getByRole('table'))
-    .getAllByRole('row')
-    .slice(1)
-    .map((row) =>
-      within(row)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent ?? '')
-    )
-}
-
-/** Opens Add filter, picks `field` and then `value` (or types it), and presses Add. */
-async function addFilter(field: string, value: string) {
-  fireEvent.click(screen.getByRole('button', { name: 'Add filter' }))
-  fireEvent.click(await screen.findByRole('combobox', { name: 'Field' }))
-  fireEvent.click(await screen.findByRole('option', { name: field }))
-  const input = screen.queryByRole('spinbutton')
-  if (input) fireEvent.change(input, { target: { value } })
-  else {
-    fireEvent.click(await screen.findByRole('combobox', { name: 'Value' }))
-    fireEvent.click(await screen.findByRole('option', { name: value }))
-  }
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-}
 
 describe('what it opens on', () => {
   it('asks for the analyses of the period and the document it came with, and shows them as chips', async () => {
@@ -162,10 +120,43 @@ describe('the three lists', () => {
     await open({ ...THIRTY_DAYS, documentKey: '7f3a91c2d0' })
 
     expect(rows()).toEqual([
-      ['Dec 17, 19:05', 'Completed', 'Chapter notes', '6', '13', '214K', '$0.66', '58', '6 min 48 s'],
-      ['Dec 17, 08:12', 'Failed', 'Document c21e44b8', '3', '3', '41.2K', '$0.13', '8', '1 min 2 s'],
-      ['Before the record', '–', 'No document', '–', '–', '–', '–', '4', '–']
+      [
+        'Dec 17, 19:05',
+        'Completed',
+        'Chapter notes',
+        '6',
+        '13',
+        '214K',
+        '$0.66',
+        '58',
+        '40',
+        '10',
+        '6 min 48 s'
+      ],
+      [
+        'Dec 17, 08:12',
+        'Failed',
+        'Document c21e44b8',
+        '3',
+        '3',
+        '41.2K',
+        '$0.13',
+        '8',
+        '2',
+        '5',
+        '1 min 2 s'
+      ],
+      ['Before the record', '–', 'No document', '–', '–', '–', '–', '4', '0', '0', '–']
     ])
+  })
+
+  it('heads the analyses with Accepted and Rejected after Suggested', async () => {
+    await open()
+
+    const headers = within(screen.getByRole('table'))
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent)
+    expect(headers.slice(7, 10)).toEqual(['Suggested', 'Accepted', 'Rejected'])
   })
 
   it('writes the model calls with the start of the text the model received', async () => {

@@ -278,6 +278,48 @@ describe('the breakdown', () => {
   })
 })
 
+describe('the cards that open Explore', () => {
+  it('count the analyses, model calls and suggestions of the period', async () => {
+    await open()
+
+    for (const [figure, noun, link] of [
+      ['31', 'analyses in this period', 'Explore analyses'],
+      ['300', 'model calls in this period', 'Explore model calls'],
+      ['100', 'suggestions in this period', 'Explore suggestions']
+    ] as const) {
+      const card = screen.getByRole('group', { name: noun })
+      expect(within(card).getByText(figure)).toBeTruthy()
+      expect(within(card).getByText(noun)).toBeTruthy()
+      expect(within(card).getByRole('button', { name: link })).toBeTruthy()
+    }
+  })
+
+  it.each([
+    ['Explore analyses', 'analyses'],
+    ['Explore model calls', 'requests'],
+    ['Explore suggestions', 'suggestions']
+  ])('hand the period of the header to the screen with the list: %s', async (link, list) => {
+    const { onOpenExplore } = await open()
+
+    fireEvent.click(screen.getByRole('button', { name: link }))
+
+    expect(onOpenExplore).toHaveBeenCalledWith(THIRTY_DAYS, list)
+  })
+
+  it('hand the document of the header along with the period', async () => {
+    const { reads, onOpenExplore } = await open()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Document' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Document c21e44b8' }))
+    await waitFor(() =>
+      expect(reads.totals).toHaveBeenCalledWith(expect.objectContaining({ documentKey: 'c21e44b8aa' }))
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Explore analyses' }))
+
+    expect(onOpenExplore).toHaveBeenCalledWith({ ...THIRTY_DAYS, documentKey: 'c21e44b8aa' }, 'analyses')
+  })
+})
+
 describe('what the screen shows instead of data', () => {
   it('says nothing was recorded for a period with no analysis', async () => {
     recordHub({ totals: async () => EMPTY_TOTALS, series: async () => [], breakdown: async () => [] })

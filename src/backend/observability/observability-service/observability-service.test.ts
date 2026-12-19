@@ -35,6 +35,8 @@ const analysisRow = (analysisId: string, documentKey: string | null): RecordedAn
   tokens: 0,
   cost: 0,
   suggestions: 0,
+  accepted: 0,
+  rejected: 0,
   durationMs: 0
 })
 

@@ -9,12 +9,14 @@ import {
 } from '../../period'
 import { rowName } from '../../metrics-breakdown'
 import {
+  ANALYSIS_CHOICES,
   CASES,
   CATEGORIES,
   DECISION_CHOICES,
   FIELDS,
   OPTION_FIELDS,
   PERIOD_CHOICES,
+  QUERY_FIELDS,
   SEVERITIES
 } from './explore-filters.constants'
 import type {
@@ -42,7 +44,7 @@ export function chipsFromFilter(filter: ObservabilityFilter, fields: FilterField
     }
     chips.push({ field: 'period', range })
   }
-  for (const field of [...OPTION_FIELDS, 'case', 'category', 'severity'] as const) {
+  for (const field of [...OPTION_FIELDS, 'case', 'category', 'severity', 'analysis'] as const) {
     const value = field === 'document' ? filter.documentKey : filter[field]
     if (value) chips.push({ field, value })
   }
@@ -86,12 +88,10 @@ export function chipText(chip: FilterChip, options: FilterOptions, now: Date): C
     return { field: label, op, value: rowName(field, value, row?.title, row?.step) }
   }
   if (field === 'case') return { field: label, op, value: rowName('case', value) }
-  if (field === 'decision')
-    return {
-      field: label,
-      op,
-      value: DECISION_CHOICES.find((choice) => choice.value === value)?.label ?? value
-    }
+  if (field === 'decision' || field === 'analysis') {
+    const choices = field === 'decision' ? DECISION_CHOICES : ANALYSIS_CHOICES
+    return { field: label, op, value: choices.find((choice) => choice.value === value)?.label ?? value }
+  }
   return { field: label, op, value: field === 'duration' ? `${value} s` : value }
 }
 
@@ -99,6 +99,7 @@ export function chipText(chip: FilterChip, options: FilterOptions, now: Date): C
 export function choicesFor(field: FilterField, options: FilterOptions): FilterChoice[] {
   if (field === 'period') return PERIOD_CHOICES
   if (field === 'decision') return DECISION_CHOICES
+  if (field === 'analysis') return ANALYSIS_CHOICES
   if (field === 'case') return CASES.map((value) => ({ value, label: rowName('case', value) }))
   if (field === 'category') return CATEGORIES.map((value) => ({ value, label: value }))
   if (field === 'severity') return SEVERITIES.map((value) => ({ value, label: value }))
@@ -108,19 +109,18 @@ export function choicesFor(field: FilterField, options: FilterOptions): FilterCh
   )
 }
 
-/** What the chips ask of the hub. A duration is typed in seconds and asked in milliseconds. */
+/** What the chips ask of the hub. */
 export function chipsQuery(chips: FilterChip[]): ChipsQuery {
   const query: ChipsQuery = {}
   for (const chip of chips) {
     if (chip.field === 'period') {
       if (chip.range.from) query.from = chip.range.from
       if (chip.range.to) query.to = chip.range.to
-    } else if (chip.field === 'document') query.documentKey = chip.value
-    else if (chip.field === 'case') query.case = chip.value as ChipsQuery['case']
-    else if (chip.field === 'decision') query.decision = chip.value as ChipsQuery['decision']
-    else if (chip.field === 'duration') query.minDurationMs = Number(chip.value) * 1000
-    else if (chip.field === 'rejected') query.minRejected = Number(chip.value)
-    else query[chip.field] = chip.value
+    } else
+      (QUERY_FIELDS[chip.field] ?? ((rest, value) => void (rest[chip.field as 'step'] = value)))(
+        query,
+        chip.value
+      )
   }
   return query
 }

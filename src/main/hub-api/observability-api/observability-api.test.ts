@@ -46,7 +46,8 @@ const TOTALS: ObservabilityTotals = {
   cost: 0.42,
   suggestions: 5,
   accepted: 2,
-  rejected: 1
+  rejected: 1,
+  analyses: 2
 }
 
 /** One analysis of a list, invented. */
@@ -61,7 +62,9 @@ const ANALYSIS: ObservabilityAnalysisItem = {
   tokens: 1560,
   cost: 0.42,
   suggestions: 5,
-  durationMs: 4200
+  durationMs: 4200,
+  accepted: 3,
+  rejected: 1
 }
 
 /** One request of a list, invented. */
