@@ -65,15 +65,17 @@ filters `step`, `model`, `documentKey`, `promptVersion`, `case`. Lists also take
   Duration): `{ analysisId, startedAt, status, documentKey, documentTitle, parts, requests, tokens, cost,
   suggestions, durationMs }`, newest first. `status` and `documentTitle` come from the hub database, which
   is where they live; null when it no longer has them. An analysis loaded from the history has suggestions
-  and no spans: its figures are zero and `startedAt` null, and it sorts last.
+  and no spans: its figures are zero and `startedAt` null, and it sorts last. Extra parameter: `search`
+  (text in the `input` or `output` of any of its spans).
 - `requests` (canvas columns Started, Document, Text received, Duration, Tokens, Cost, Suggested, Rejected):
-  the model spans, `{ id, analysisId, startedAt, documentKey, documentTitle, step, model, promptVersion,
-  preview, durationMs, tokens, cost, suggestions, rejected }`. `preview` is the first 200 characters of
+  the model spans, `{ id, analysisId, startedAt, documentKey, documentTitle, step, part, model,
+  promptVersion, preview, durationMs, tokens, cost, suggestions, rejected }`. `preview` is the first 200 characters of
   `input`. Extra parameters: `minDurationMs`, `minRejected`, `search`, and `sort` (`started`, the default,
   or `duration`), both descending.
 - `suggestions` (canvas columns Suggested, Case, Change, Decision, Step, Document): `{ id, analysisId,
-  suggestedAt, case, origin, category, severity, body, decision, documentKey, documentTitle }`, newest
-  first; `body` is the stored JSON as an object, from which the screen draws the change. Extra parameters:
+  suggestedAt, case, origin, category, severity, step, part, body, decision, documentKey, documentTitle }`, newest
+  first, with `requests` and `analyses` beside `items` and `total`: how many distinct model requests and
+  analyses all the matching suggestions come from; `body` is the stored JSON as an object, from which the screen draws the change. Extra parameters:
   `decision` (`accept`, `reject`, `none`) and `search`.
 - `analyses/{analysisId}` answers `{ analysisId, status, documentKey, documentTitle, spans, suggestions }`
   with every column of each span and each suggestion with its decision.

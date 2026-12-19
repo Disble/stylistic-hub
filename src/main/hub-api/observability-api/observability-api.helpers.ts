@@ -11,8 +11,10 @@ export function withQuery(path: string, values: object): string {
 }
 
 /** The answer of a list: one page and how many items match in all. */
-export const pageOf = <T extends z.ZodType>(item: T) =>
-  z.object({ items: z.array(item), total: z.number().int() })
+export const pageOf = <T extends z.ZodType, E extends z.ZodRawShape = Record<never, never>>(
+  item: T,
+  extra?: E
+) => z.object({ items: z.array(item), total: z.number().int(), ...(extra ?? ({} as E)) })
 
 /** The answer of a route that gives rows. */
 export const rowsOf = <T extends z.ZodType>(row: T) => z.object({ rows: z.array(row) })

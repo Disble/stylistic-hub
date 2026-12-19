@@ -10,7 +10,7 @@ import type {
   ObservabilityRequestItem,
   ObservabilityRequestsQuery,
   ObservabilitySeriesRow,
-  ObservabilitySuggestionItem,
+  ObservabilitySuggestionPage,
   ObservabilitySuggestionsQuery,
   ObservabilityTotals
 } from './bridge.observability.types'
@@ -401,7 +401,7 @@ export interface HubBridge {
     /** The requests to the model, newest first unless sorted by duration. */
     requests(query: ObservabilityRequestsQuery): Promise<ObservabilityPage<ObservabilityRequestItem>>
     /** The suggestions, newest first, with the author's latest decision. */
-    suggestions(query: ObservabilitySuggestionsQuery): Promise<ObservabilityPage<ObservabilitySuggestionItem>>
+    suggestions(query: ObservabilitySuggestionsQuery): Promise<ObservabilitySuggestionPage>
     /** One analysis with its steps and suggestions; rejects when neither the record nor the hub knows it. */
     analysis(analysisId: string): Promise<ObservabilityAnalysisDetail>
   }

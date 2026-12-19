@@ -88,6 +88,34 @@ describe('the period', () => {
     )
   })
 
+  it('asks for the days still in the fields when Custom is picked again', async () => {
+    const { reads } = await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+    fireEvent.change(await screen.findByLabelText('From'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-05' } })
+    await screen.findByText(/in the 5 days before/)
+
+    fireEvent.click(screen.getByRole('button', { name: '7 days' }))
+    await screen.findByText(/in the 7 days before/)
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+
+    await screen.findByText(/in the 5 days before/)
+    expect(reads.series).toHaveBeenLastCalledWith(
+      expect.objectContaining({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-06T00:00:00.000Z' })
+    )
+  })
+
+  it('says the day before, not 1 days before, for a one-day range', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
+    fireEvent.change(await screen.findByLabelText('From'), { target: { value: '2026-12-03' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-03' } })
+
+    await screen.findByText(/in the day before/)
+    expect(screen.getByText(/how it moved against the day before/)).toBeTruthy()
+    expect(screen.queryByText(/1 days/)).toBeNull()
+  })
+
   it('hides the date fields again when another period is picked', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
@@ -96,6 +124,16 @@ describe('the period', () => {
     fireEvent.click(screen.getByRole('button', { name: '7 days' }))
 
     expect(screen.queryByLabelText('From')).toBeNull()
+  })
+})
+
+describe('the prompt version notes', () => {
+  it('writes since under the newest version of a step that began inside the period', async () => {
+    await open()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Prompt version' }))
+
+    expect(await screen.findByText('since Dec 2')).toBeTruthy()
   })
 })
 

@@ -20,8 +20,8 @@ export function registerObservabilityRoutes(
   )
 
   api.openapi(routes.analyses, async (c) => {
-    const { limit, offset, ...filter } = c.req.valid('query')
-    return c.json(await observability.analyses(filter, { limit, offset }), 200)
+    const { limit, offset, search, ...filter } = c.req.valid('query')
+    return c.json(await observability.analyses(filter, { search }, { limit, offset }), 200)
   })
 
   api.openapi(routes.requests, async (c) => {

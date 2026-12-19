@@ -31,7 +31,7 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
   const totals = data?.totals
   const empty = !!totals && totals.requests === 0 && totals.suggestions === 0
   const length = rangeDays(range)
-  const against = length ? `${length} days before` : undefined
+  const against = length ? (length === 1 ? 'day before' : `${length} days before`) : undefined
 
   return (
     <div className={styles.screen}>
@@ -39,8 +39,10 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
         period={period}
         onPeriod={(next) => {
           setPeriod(next)
-          // Custom keeps what is shown until both of its days are set.
+          // Custom keeps what is shown until both of its days are set, and asks for them again when they still are.
+          const custom = next === 'Custom' ? customRange(days.from, days.to) : undefined
           if (next !== 'Custom') setRange(periodRange(next, new Date()))
+          else if (custom) setRange(custom)
         }}
         days={days}
         onDay={(which, value) => {

@@ -5,6 +5,8 @@ import {
   formatCount,
   formatDay,
   formatDuration,
+  formatMoment,
+  formatRowTokens,
   formatPointsChange,
   formatTokens
 } from './format.helpers'
@@ -75,5 +77,26 @@ describe('formatDay', () => {
   it('writes the UTC day of an instant as the mockups do', () => {
     expect(formatDay('2026-12-02T23:30:00.000Z')).toBe('Dec 2')
     expect(formatDay('2026-11-19')).toBe('Nov 19')
+  })
+})
+
+describe('formatMoment', () => {
+  it('writes the local day and 24-hour time of an instant as the Explore mockup does', () => {
+    expect(formatMoment(new Date(2026, 11, 17, 19, 9).toISOString())).toBe('Dec 17, 19:09')
+    expect(formatMoment(new Date(2026, 11, 18, 0, 5).toISOString())).toBe('Dec 18, 00:05')
+  })
+})
+
+describe('formatRowTokens', () => {
+  it('keeps one decimal under 100K, where a row is small enough for it to matter', () => {
+    expect(formatRowTokens(412)).toBe('412')
+    expect(formatRowTokens(41_800)).toBe('41.8K')
+    expect(formatRowTokens(98_300)).toBe('98.3K')
+  })
+
+  it('writes whole thousands from 100K and millions with one decimal', () => {
+    expect(formatRowTokens(139_000)).toBe('139K')
+    expect(formatRowTokens(213_600)).toBe('214K')
+    expect(formatRowTokens(5_400_000)).toBe('5.4M')
   })
 })

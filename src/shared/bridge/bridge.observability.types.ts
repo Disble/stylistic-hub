@@ -35,7 +35,10 @@ export interface ObservabilityBreakdownQuery extends ObservabilityFilter {
 }
 
 /** What the analyses list asks. */
-export interface ObservabilityAnalysesQuery extends ObservabilityFilter, ObservabilityPaging {}
+export interface ObservabilityAnalysesQuery extends ObservabilityFilter, ObservabilityPaging {
+  /** Text in what any step of the analysis received or answered. */
+  search?: string | undefined
+}
 
 /** What the model requests list asks. */
 export interface ObservabilityRequestsQuery extends ObservabilityFilter, ObservabilityPaging {
@@ -59,6 +62,14 @@ export interface ObservabilitySuggestionsQuery extends ObservabilityFilter, Obse
 export interface ObservabilityPage<T> {
   items: T[]
   total: number
+}
+
+/** A page of suggestions, and where all the matching ones (not only the page) come from. */
+export interface ObservabilitySuggestionPage extends ObservabilityPage<ObservabilitySuggestionItem> {
+  /** How many model requests they come from. */
+  requests: number
+  /** How many analyses they come from. */
+  analyses: number
 }
 
 /** What the model requests of a period used, and the suggestions they produced. */
@@ -140,6 +151,8 @@ export interface ObservabilityRequestItem extends Spend, Documented {
   analysisId: string | null
   startedAt: string
   step: string | null
+  /** The part of the chunk it worked on. */
+  part: number | null
   model: string | null
   promptVersion: string | null
   /** The first 200 characters of what the model received. */
@@ -160,6 +173,9 @@ export interface ObservabilitySuggestionItem {
   origin: ObservabilityOrigin
   category: string
   severity: string
+  /** The step of the request that wrote it; null for a suggestion kept from before the record. */
+  step: string | null
+  part: number
   /** The suggestion as the hub stores it. */
   body: Record<string, unknown>
   /** The latest decision, if there is one. */

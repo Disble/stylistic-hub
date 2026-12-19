@@ -50,7 +50,7 @@ describe('createObservabilityService', () => {
       })
     })
 
-    const { items, total } = await createObservabilityService({ reader, ...hub }).analyses({}, paging)
+    const { items, total } = await createObservabilityService({ reader, ...hub }).analyses({}, {}, paging)
 
     expect(total).toBe(3)
     expect(items.map((item) => [item.status, item.documentTitle])).toEqual([
@@ -63,7 +63,7 @@ describe('createObservabilityService', () => {
   it('takes the document of an analysis with no steps from the hub database', async () => {
     const reader = readerOf({ analyses: async () => ({ total: 1, items: [analysisRow('known', null)] }) })
 
-    const { items } = await createObservabilityService({ reader, ...hub }).analyses({}, paging)
+    const { items } = await createObservabilityService({ reader, ...hub }).analyses({}, {}, paging)
 
     expect(items[0]).toMatchObject({ documentKey: 'doc-1', documentTitle: 'Mi novela' })
   })
@@ -71,12 +71,19 @@ describe('createObservabilityService', () => {
   it('adds the document title to requests and suggestions', async () => {
     const reader = readerOf({
       requests: async () => ({ total: 1, items: [{ id: 's1', documentKey: 'doc-1' } as RecordedRequest] }),
-      suggestions: async () => ({ total: 1, items: [{ id: 'g1', documentKey: null } as RecordedSuggestion] })
+      suggestions: async () => ({
+        total: 1,
+        requests: 4,
+        analyses: 2,
+        items: [{ id: 'g1', documentKey: null } as RecordedSuggestion]
+      })
     })
     const service = createObservabilityService({ reader, ...hub })
 
     expect((await service.requests({}, {}, paging)).items[0]?.documentTitle).toBe('Mi novela')
-    expect((await service.suggestions({}, {}, paging)).items[0]?.documentTitle).toBeNull()
+    const suggestions = await service.suggestions({}, {}, paging)
+    expect(suggestions.items[0]?.documentTitle).toBeNull()
+    expect([suggestions.requests, suggestions.analyses]).toEqual([4, 2])
   })
 
   it('gives each document its title in a breakdown by document, and no title in any other', async () => {

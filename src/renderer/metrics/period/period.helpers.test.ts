@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { customRange, periodRange, previousRange, rangeDays } from './period.helpers'
+import { customRange, periodLabel, periodRange, previousRange, rangeDays } from './period.helpers'
 
 /** An instant in the afternoon of 18 December 2026, UTC. */
 const NOW = new Date('2026-12-18T15:30:00Z')
@@ -60,5 +60,22 @@ describe('rangeDays', () => {
   it('counts the days of a bounded range and nothing for an open one', () => {
     expect(rangeDays({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-11T00:00:00.000Z' })).toBe(10)
     expect(rangeDays({})).toBeUndefined()
+  })
+})
+
+describe('periodLabel', () => {
+  it('names the 7 and 30 day periods as the filter chip does', () => {
+    expect(periodLabel(periodRange('30 days', NOW), NOW)).toBe('Last 30 days')
+    expect(periodLabel(periodRange('7 days', NOW), NOW)).toBe('Last 7 days')
+  })
+
+  it('writes the first and last day of any other bounded range', () => {
+    expect(periodLabel({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-11T00:00:00.000Z' }, NOW)).toBe(
+      'Dec 1 – Dec 10'
+    )
+  })
+
+  it('says all time for a range with no bounds', () => {
+    expect(periodLabel({}, NOW)).toBe('All time')
   })
 })

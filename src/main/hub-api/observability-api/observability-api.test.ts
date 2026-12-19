@@ -72,6 +72,7 @@ const REQUEST: ObservabilityRequestItem = {
   documentKey: 'doc-1',
   documentTitle: null,
   step: 'correction',
+  part: 0,
   model: 'openai/gpt-5.4',
   promptVersion: 'v3',
   preview: 'The text the model received.',
@@ -91,6 +92,8 @@ const SUGGESTION: ObservabilitySuggestionItem = {
   origin: 'model',
   category: 'style',
   severity: 'low',
+  step: 'correction',
+  part: 0,
   body: { original: 'one', replacement: 'two' },
   decision: null,
   documentKey: 'doc-1',
@@ -254,9 +257,11 @@ describe('observability api', () => {
     }
     const { api, seen } = await setup(ok(page))
 
-    await expect(api.analyses({ limit: 2, offset: 4, step: 'correction' })).resolves.toEqual(page)
+    await expect(api.analyses({ limit: 2, offset: 4, step: 'correction', search: 'a b' })).resolves.toEqual(
+      page
+    )
 
-    expect(seen[0]?.url).toBe('/api/v1/observability/analyses?limit=2&offset=4&step=correction')
+    expect(seen[0]?.url).toBe('/api/v1/observability/analyses?limit=2&offset=4&step=correction&search=a+b')
   })
 
   it('rejects an analyses answer whose item is malformed', async () => {
@@ -285,7 +290,7 @@ describe('observability api', () => {
   })
 
   it('reads a page of suggestions with its decision filter', async () => {
-    const page = { items: [SUGGESTION], total: 1 }
+    const page = { items: [SUGGESTION], total: 1, requests: 3, analyses: 2 }
     const { api, seen } = await setup(ok(page))
 
     await expect(api.suggestions({ decision: 'none', search: 'one' })).resolves.toEqual(page)
@@ -294,7 +299,9 @@ describe('observability api', () => {
   })
 
   it('rejects a suggestions answer whose body is not an object', async () => {
-    const { api } = await setup(ok({ items: [{ ...SUGGESTION, body: 'text' }], total: 1 }))
+    const { api } = await setup(
+      ok({ items: [{ ...SUGGESTION, body: 'text' }], total: 1, requests: 1, analyses: 1 })
+    )
 
     await expect(api.suggestions({})).rejects.toThrow(NOT_UNDERSTOOD)
   })

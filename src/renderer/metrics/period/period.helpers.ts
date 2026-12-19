@@ -1,3 +1,4 @@
+import { formatDay } from '../format'
 import { DAY_MS, PERIOD_DAYS } from './period.constants'
 import type { Period, PeriodRange } from './period.types'
 
@@ -30,4 +31,18 @@ export function customRange(firstDay: string, lastDay: string): PeriodRange | un
   const last = Date.parse(lastDay)
   if (Number.isNaN(from) || Number.isNaN(last) || last < from) return undefined
   return { from: new Date(from).toISOString(), to: new Date(last + DAY_MS).toISOString() }
+}
+
+/**
+ * How a range is named on a filter chip: `Last 7 days` or `Last 30 days` when it is what that period covers at
+ * `now`, else its first and last day, or `All time` when it has no bounds.
+ */
+export function periodLabel(range: PeriodRange, now: Date): string {
+  const named = (Object.entries(PERIOD_DAYS) as [Period, number][]).find(([period]) => {
+    const covered = periodRange(period, now)
+    return covered.from === range.from && covered.to === range.to
+  })
+  if (named) return `Last ${named[1]} days`
+  if (!range.from || !range.to) return 'All time'
+  return `${formatDay(range.from)} – ${formatDay(new Date(Date.parse(range.to) - DAY_MS).toISOString())}`
 }

@@ -60,22 +60,26 @@ function accepted(row: ObservabilityBreakdownRow): Figure {
 }
 
 /**
- * What is written under a prompt version's name: until when it was used if a newer version of its step exists, or
- * since when it has been used if it is the newest and first appeared inside the period.
+ * What is written under a prompt version's name: until the day it was last used, when a newer version of its step
+ * exists; or since the day it first appeared, when it is the newest version of its step and appeared inside the
+ * period. A row with no prompt version has no note and is never the newer version of another row.
  */
 function versionNote(
   row: ObservabilityBreakdownRow,
   rows: ObservabilityBreakdownRow[],
   range: PeriodRange
 ): string {
-  if (!row.firstSeen) return ''
-  const first = row.firstSeen
-  const newer = rows
-    .filter((other) => other.step === row.step && other.firstSeen && other.firstSeen > first)
-    .map((other) => other.firstSeen as string)
-    .sort()
-  if (newer[0]) return `until ${formatDay(newer[0])}`
-  return !range.from || first >= range.from ? `since ${formatDay(first)}` : ''
+  if (row.key === null || !row.firstSeen) return ''
+  const first = Date.parse(row.firstSeen)
+  const replaced = rows.some(
+    (other) =>
+      other.key !== null &&
+      other.step === row.step &&
+      other.firstSeen !== null &&
+      Date.parse(other.firstSeen) > first
+  )
+  if (replaced) return row.lastSeen ? `until ${formatDay(row.lastSeen)}` : ''
+  return !range.from || first >= Date.parse(range.from) ? `since ${formatDay(row.firstSeen)}` : ''
 }
 
 /** What is written under a row's name: that a step made no model call, or the span a prompt version was used. */
@@ -93,7 +97,7 @@ function noteOf(
 export function buildLines(
   dimension: Dimension,
   rows: ObservabilityBreakdownRow[],
-  range: PeriodRange = {}
+  range: PeriodRange
 ): BreakdownLine[] {
   return rows.map((row) => ({
     key: row.key,

@@ -44,3 +44,20 @@ export function formatDuration(milliseconds: number): string {
   if (seconds >= 60) return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`
   return `${Math.round(seconds)} s`
 }
+
+/** The local day and 24-hour time of an instant, as the Explore lists write when something started: `Dec 17, 19:09`. */
+export function formatMoment(instant: string): string {
+  return new Date(instant).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  })
+}
+
+/** A token count of one analysis or request: like `formatTokens`, but with one decimal under 100K (`41.8K`). */
+export function formatRowTokens(tokens: number): string {
+  if (tokens >= 1000 && tokens < 100_000) return `${(tokens / 1000).toFixed(1)}K`
+  return formatTokens(tokens)
+}

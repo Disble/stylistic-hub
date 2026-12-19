@@ -18,8 +18,12 @@ export function nullableOf<T extends z.ZodType, K extends string>(type: T, keys:
 }
 
 /** A page of a list: `total` is how many rows the filters leave in all. */
-export function pageOf<T extends z.ZodType>(item: T, name: string) {
-  return z.object({ items: z.array(item), total: z.number().int() }).openapi(name)
+export function pageOf<T extends z.ZodType, E extends z.ZodRawShape = Record<never, never>>(
+  item: T,
+  name: string,
+  extra?: E
+) {
+  return z.object({ items: z.array(item), total: z.number().int(), ...(extra ?? ({} as E)) }).openapi(name)
 }
 
 /** A read over a query: it answers `200` with `schema`, or `400` for a query that does not fit. */

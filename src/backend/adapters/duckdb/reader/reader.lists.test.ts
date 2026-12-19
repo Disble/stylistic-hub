@@ -13,7 +13,7 @@ describe('createDuckDbReader analyses', () => {
     const { reader, recorder } = setup()
     await fill(recorder)
 
-    const { items, total } = await reader.analyses({}, first)
+    const { items, total } = await reader.analyses({}, {}, first)
 
     expect(total).toBe(3)
     expect(items).toEqual([
@@ -65,7 +65,7 @@ describe('createDuckDbReader analyses', () => {
       })
     )
 
-    const { items } = await reader.analyses({}, { limit: 50, offset: 0 })
+    const { items } = await reader.analyses({}, {}, { limit: 50, offset: 0 })
 
     expect(items[0]?.durationMs).toBe(41 * 24 * 3600 * 1000 + 4000)
   })
@@ -74,7 +74,7 @@ describe('createDuckDbReader analyses', () => {
     const { reader, recorder } = setup()
     await fill(recorder)
 
-    const { items, total } = await reader.analyses({}, { limit: 1, offset: 1 })
+    const { items, total } = await reader.analyses({}, {}, { limit: 1, offset: 1 })
 
     expect([items.map((item) => item.analysisId), total]).toEqual([['a1'], 3])
   })
@@ -83,7 +83,7 @@ describe('createDuckDbReader analyses', () => {
     const { reader, recorder } = setup()
     await fill(recorder)
 
-    const { items, total } = await reader.analyses({ model: 'm-small' }, first)
+    const { items, total } = await reader.analyses({ model: 'm-small' }, {}, first)
 
     expect(total).toBe(1)
     expect(items[0]).toMatchObject({ analysisId: 'a1', requests: 1, tokens: 300, suggestions: 1 })
@@ -107,6 +107,7 @@ describe('createDuckDbReader requests', () => {
       step: 'correction',
       model: 'm-big',
       promptVersion: 'p1',
+      part: 0,
       preview: 'Ñandú come BAYAS. '.repeat(20).slice(0, 200),
       durationMs: 4000,
       tokens: 165,
@@ -194,9 +195,18 @@ describe('createDuckDbReader suggestions', () => {
       severity: 'high',
       body: { anchor: 'voseo' },
       decision: 'reject',
-      documentKey: 'doc-2'
+      documentKey: 'doc-2',
+      step: 'correction',
+      part: 0
     })
-    expect(items[4]).toMatchObject({ suggestedAt: null, case: null, origin: null, documentKey: null })
+    expect(items[4]).toMatchObject({
+      step: null,
+      part: 0,
+      suggestedAt: null,
+      case: null,
+      origin: null,
+      documentKey: null
+    })
   })
 
   it.each([
@@ -222,6 +232,44 @@ describe('createDuckDbReader suggestions', () => {
 
     expect(byCase.items.map((item) => item.id)).toEqual(['g3', 'g1'])
     expect([paged.items.map((item) => item.id), paged.total]).toEqual([['h1'], 5])
+  })
+})
+
+describe('createDuckDbReader analyses, searched', () => {
+  it.each([
+    ['what a step received, ignoring case', 'BAYAS', ['a1']],
+    ['what a step answered', 'tilde', ['a1']],
+    ['text in another analysis', 'third', ['a2']],
+    ['a character that is no wildcard', '%', []]
+  ])('finds the analyses by %s', async (_name, search, ids) => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items, total } = await reader.analyses({}, { search }, first)
+
+    expect([items.map((item) => item.analysisId), total]).toEqual([ids, ids.length])
+  })
+})
+
+describe('createDuckDbReader suggestions, where they come from', () => {
+  it('counts the model requests and the analyses all the matching suggestions come from, not only the page', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const all = await reader.suggestions({}, {}, { limit: 1, offset: 0 })
+    const errors = await reader.suggestions({ case: 'error' }, {}, first)
+
+    expect([all.items.length, all.total, all.requests, all.analyses]).toEqual([1, 5, 3, 3])
+    expect([errors.total, errors.requests, errors.analyses]).toEqual([2, 2, 1])
+  })
+
+  it('leaves the request id out of the items', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { items } = await reader.suggestions({}, {}, first)
+
+    expect(items[0]).not.toHaveProperty('spanId')
   })
 })
 

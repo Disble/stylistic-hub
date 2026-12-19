@@ -102,6 +102,12 @@ export interface RecordedAnalysis {
   durationMs: number
 }
 
+/** The extra filter of the analyses list. */
+export interface AnalysisQuery {
+  /** Text found, ignoring case, in what any step of the analysis received or answered. */
+  search?: string | undefined
+}
+
 /** The extra filters of the model requests list. */
 export interface RequestQuery {
   minDurationMs?: number | undefined
@@ -119,6 +125,8 @@ export interface RecordedRequest {
   startedAt: string
   documentKey: string | null
   step: string | null
+  /** The part of the chunk it worked on; null for a request that has none. */
+  part: number | null
   model: string | null
   promptVersion: string | null
   /** The first 200 characters of what the model received. */
@@ -128,6 +136,14 @@ export interface RecordedRequest {
   cost: number
   suggestions: number
   rejected: number
+}
+
+/** A page of suggestions, and where all the matching ones (not only the page) come from. */
+export interface SuggestionPage extends ObservabilityPage<RecordedSuggestion> {
+  /** How many distinct model requests they come from. */
+  requests: number
+  /** How many distinct analyses they come from. */
+  analyses: number
 }
 
 /** The extra filters of the suggestions list. */
@@ -148,6 +164,9 @@ export interface RecordedSuggestion {
   origin: 'model' | 'static' | null
   category: string
   severity: string
+  /** The step of the request that wrote it; null for one kept from before the record. */
+  step: string | null
+  part: number
   /** The suggestion as stored. */
   body: Record<string, unknown>
   /** The author's latest decision. */
@@ -197,6 +216,7 @@ export interface ObservabilityReader {
   /** Analyses, newest first; those with no spans last. */
   analyses(
     filter: ObservabilityFilter,
+    query: AnalysisQuery,
     paging: ObservabilityPaging
   ): Promise<ObservabilityPage<RecordedAnalysis>>
   /** Model requests, newest first unless `sort` says otherwise. */
@@ -210,7 +230,7 @@ export interface ObservabilityReader {
     filter: ObservabilityFilter,
     query: SuggestionQuery,
     paging: ObservabilityPaging
-  ): Promise<ObservabilityPage<RecordedSuggestion>>
+  ): Promise<SuggestionPage>
   /** One analysis with its steps and suggestions; nothing when the record has neither. */
   analysis(analysisId: string): Promise<RecordedAnalysisDetail | undefined>
 }

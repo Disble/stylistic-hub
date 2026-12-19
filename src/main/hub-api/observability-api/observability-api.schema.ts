@@ -98,6 +98,7 @@ export const RequestsSchema = pageOf(
     startedAt: z.string(),
     ...document,
     step: text,
+    part: z.number().int().nullable(),
     model: text,
     promptVersion: text,
     preview: text,
@@ -116,9 +117,12 @@ export const SuggestionsSchema = pageOf(
     case: CaseSchema.nullable(),
     origin: OriginSchema,
     ...suggested,
+    step: text,
+    part: z.number().int(),
     decision: DecisionSchema.nullable(),
     ...document
-  })
+  }),
+  { requests: z.number().int(), analyses: z.number().int() }
 )
 
 /** One step of an analysis, with every column the record keeps. */

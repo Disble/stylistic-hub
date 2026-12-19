@@ -200,11 +200,43 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     expect(items[2]).toMatchObject({ startedAt: null, requests: 0, suggestions: 1 })
   })
 
+  it('finds analyses by the text of their steps, ignoring case and taking % for no wildcard', async () => {
+    const { send } = await filled()
+
+    const found = (await (await send('GET', '/observability/analyses?search=BAYAS')).json()) as {
+      items: { analysisId: string }[]
+      total: number
+    }
+    const none = await (await send('GET', '/observability/analyses?search=%25')).json()
+
+    expect([found.items.map((item) => item.analysisId), found.total]).toEqual([[A1], 1])
+    expect(none).toEqual({ items: [], total: 0 })
+  })
+
+  it('says where the matching suggestions come from, and the step and part of each', async () => {
+    const { send } = await filled()
+
+    const answer = (await (await send('GET', '/observability/suggestions?limit=1')).json()) as Record<
+      string,
+      unknown
+    >
+    const all = (await (await send('GET', '/observability/suggestions')).json()) as {
+      items: { id: string; step: string | null; part: number }[]
+    }
+
+    expect([answer['total'], answer['requests'], answer['analyses']]).toEqual([3, 2, 3])
+    expect(all.items.map((item) => [item.id, item.step, item.part])).toEqual([
+      ['g2', 'correction', 0],
+      ['g1', 'correction', 0],
+      ['g3', null, 0]
+    ])
+  })
+
   it('lists the model requests, filtered, searched, sorted and paged, with the document title', async () => {
     const { send } = await filled()
 
     const all = (await (await send('GET', '/observability/requests')).json()) as {
-      items: { id: string; documentTitle: string | null; preview: string }[]
+      items: { id: string; documentTitle: string | null; preview: string; part: number | null }[]
       total: number
     }
     const searched = await (await send('GET', '/observability/requests?search=BAYAS')).json()
@@ -216,6 +248,7 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       ['s2', null],
       ['s1', 'La casa del río']
     ])
+    expect(all.items.map((item) => item.part)).toEqual([0, 0])
     expect(all.items[1]?.preview).toBe('Ñandú come bayas')
     expect((searched as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['s1'])
     expect(slowest).toMatchObject({ items: [{ id: 's2' }], total: 2 })
@@ -291,6 +324,7 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     ['a limit over 200', '/observability/requests?limit=201'],
     ['a duration past what the record can hold', '/observability/requests?minDurationMs=2147483648'],
     ['a count past what the record can hold', '/observability/requests?minRejected=2147483648'],
+    ['an empty search of the analyses', '/observability/analyses?search='],
     ['a limit under 1', '/observability/analyses?limit=0'],
     ['a negative offset', '/observability/suggestions?offset=-1'],
     ['a sort that does not exist', '/observability/requests?sort=cost'],
@@ -332,6 +366,28 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     )
     expect(Object.keys(breakdown ?? {})).toEqual(
       expect.arrayContaining(['rejected', 'firstSeen', 'lastSeen', 'step', 'title', 'previous'])
+    )
+  })
+
+  it('publishes the list fields of the Explore screen in the OpenAPI document', async () => {
+    const { send } = await setup()
+
+    const { components, paths } = (await (await send('GET', '/openapi.json')).json()) as {
+      components: {
+        schemas: Record<string, { properties: Record<string, { items?: { properties: object } }> }>
+      }
+      paths: Record<string, { get: { parameters: { name: string }[] } }>
+    }
+
+    const suggestions = components.schemas['ObservabilitySuggestions']?.properties
+    const requests = components.schemas['ObservabilityRequests']?.properties
+    expect(Object.keys(suggestions ?? {})).toEqual(expect.arrayContaining(['requests', 'analyses']))
+    expect(Object.keys(suggestions?.['items']?.items?.properties ?? {})).toEqual(
+      expect.arrayContaining(['step', 'part'])
+    )
+    expect(Object.keys(requests?.['items']?.items?.properties ?? {})).toContain('part')
+    expect(paths['/observability/analyses']?.get.parameters.map((parameter) => parameter.name)).toContain(
+      'search'
     )
   })
 

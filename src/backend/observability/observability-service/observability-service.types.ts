@@ -2,6 +2,7 @@ import type { AnalysisStatus } from '../../analysis/analysis'
 import type { AnalysisRepository } from '../../ports/analysis-repository'
 import type { DocumentRepository } from '../../ports/document-repository'
 import type {
+  AnalysisQuery,
   BreakdownDimension,
   BreakdownRow,
   ObservabilityPage,
@@ -13,6 +14,7 @@ import type {
   RecordedRequest,
   RecordedSuggestion,
   RequestQuery,
+  SuggestionPage,
   SuggestionQuery
 } from '../../ports/observability-reader'
 
@@ -55,6 +57,7 @@ export interface ObservabilityService extends Pick<ObservabilityReader, 'totals'
   ): Promise<(BreakdownRow & { title: string | null })[]>
   analyses(
     filter: ObservabilityFilter,
+    query: AnalysisQuery,
     paging: ObservabilityPaging
   ): Promise<ObservabilityPage<AnalysisSummary>>
   requests(
@@ -66,7 +69,7 @@ export interface ObservabilityService extends Pick<ObservabilityReader, 'totals'
     filter: ObservabilityFilter,
     query: SuggestionQuery,
     paging: ObservabilityPaging
-  ): Promise<ObservabilityPage<SuggestionSummary>>
+  ): Promise<ObservabilityPage<SuggestionSummary> & Pick<SuggestionPage, 'requests' | 'analyses'>>
   /** One analysis; nothing when neither the record nor the hub database knows it. */
   analysis(analysisId: string): Promise<AnalysisDetail | undefined>
 }

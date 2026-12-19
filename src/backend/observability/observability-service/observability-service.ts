@@ -17,8 +17,8 @@ export function createObservabilityService({
     },
     series: (filter) => reader.series(filter),
 
-    async analyses(filter, paging) {
-      const { items, total } = await reader.analyses(filter, paging)
+    async analyses(filter, query, paging) {
+      const { items, total } = await reader.analyses(filter, query, paging)
       return {
         total,
         items: items.map((item) => {
@@ -36,8 +36,11 @@ export function createObservabilityService({
     },
 
     async suggestions(filter, query, paging) {
-      const { items, total } = await reader.suggestions(filter, query, paging)
-      return { total, items: items.map((item) => ({ ...item, documentTitle: titleOf(item.documentKey) })) }
+      const { items, ...counts } = await reader.suggestions(filter, query, paging)
+      return {
+        ...counts,
+        items: items.map((item) => ({ ...item, documentTitle: titleOf(item.documentKey) }))
+      }
     },
 
     async analysis(analysisId) {

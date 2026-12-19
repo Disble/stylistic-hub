@@ -32,6 +32,15 @@ const BreakdownQuerySchema = FilterQuerySchema.extend({
   by: z.enum(['step', 'model', 'document', 'promptVersion', 'case'])
 })
 
+/** The analyses list's extra parameter. */
+const AnalysesQuerySchema = FilterQuerySchema.extend(PagingQuerySchema.shape).extend({
+  search: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({ description: 'Text in what any step of the analysis received or answered.' })
+})
+
 /** The model requests list's extra parameters. */
 const RequestsQuerySchema = FilterQuerySchema.extend(PagingQuerySchema.shape).extend({
   // Capped at what the record's 32-bit comparison takes, so a larger number is refused, not an error.
@@ -156,6 +165,7 @@ const RequestItemSchema = z.object({
   documentKey: z.string().nullable(),
   documentTitle,
   step: z.string().nullable(),
+  part: z.number().int().nullable(),
   model: z.string().nullable(),
   promptVersion: z.string().nullable(),
   preview: z
@@ -179,6 +189,8 @@ const SuggestionItemSchema = z.object({
   origin: OriginSchema,
   category: z.string(),
   severity: z.string(),
+  step: z.string().nullable().openapi({ description: 'The step of the request that wrote it.' }),
+  part: z.number().int(),
   body: z.record(z.string(), z.unknown()).openapi({ description: 'The suggestion as the hub stores it.' }),
   decision: DecisionSchema.nullable().openapi({ description: 'The latest decision, if there is one.' }),
   documentKey: z.string().nullable(),
@@ -278,7 +290,7 @@ export const observabilityRoutes = {
   analyses: readRoute({
     path: '/observability/analyses',
     summary: 'The analyses, newest first',
-    query: FilterQuerySchema.extend(PagingQuerySchema.shape),
+    query: AnalysesQuerySchema,
     schema: pageOf(AnalysisItemSchema, 'ObservabilityAnalyses'),
     description: 'A page of analyses'
   }),
@@ -293,7 +305,16 @@ export const observabilityRoutes = {
     path: '/observability/suggestions',
     summary: 'The suggestions, newest first, with the author’s latest decision',
     query: SuggestionsQuerySchema,
-    schema: pageOf(SuggestionItemSchema, 'ObservabilitySuggestions'),
+    schema: pageOf(SuggestionItemSchema, 'ObservabilitySuggestions', {
+      requests: z
+        .number()
+        .int()
+        .openapi({ description: 'The model requests all the matching suggestions come from.' }),
+      analyses: z
+        .number()
+        .int()
+        .openapi({ description: 'The analyses all the matching suggestions come from.' })
+    }),
     description: 'A page of suggestions'
   }),
   analysis: resourceRoute({

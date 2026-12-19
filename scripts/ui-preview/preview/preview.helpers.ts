@@ -19,6 +19,7 @@ import {
   REAL_PROVIDERS,
   RUNNING_ANALYSIS
 } from './preview.constants'
+import { EXPLORE_ENTRIES, explorePreview } from './preview.explore'
 import { metricsPreview } from './preview.metrics'
 
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
@@ -151,14 +152,17 @@ export function mountPreview(): void {
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     },
-    observability: metricsPreview()
+    observability: { ...metricsPreview(), ...explorePreview() }
   })
 
   createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))
 
   void (async () => {
-    const tab = params.get('tab') ?? (scene ? 'Workflow' : null)
+    const entry = EXPLORE_ENTRIES[params.get('explore') ?? '']
+    const tab = params.get('tab') ?? (entry ? 'Metrics' : scene ? 'Workflow' : null)
     if (tab) await click(byText('[role=tab]', tab))
+    if (entry?.split) await click(byText('[role=tab]', entry.split))
+    if (entry) await click(byText('button', entry.row))
     const card = params.get('card')
     if (card) await click(byText('button', card))
     if (params.get('edit')) await click(byText('button', 'Change for this step'))

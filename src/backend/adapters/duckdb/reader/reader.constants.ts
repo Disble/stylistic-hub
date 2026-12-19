@@ -163,7 +163,10 @@ SELECT coalesce(a.analysis_id, b.analysis_id) AS analysisId, strftime(a.started_
   CAST(coalesce(a.tokens, 0) AS DOUBLE) AS tokens, CAST(coalesce(a.cost, 0) AS DOUBLE) AS cost,
   CAST(coalesce(b.suggestions, 0) AS INTEGER) AS suggestions,
   CAST(coalesce(epoch_ms(a.ended_at) - epoch_ms(a.started_at), 0) AS DOUBLE) AS durationMs
-FROM steps a FULL JOIN saved b ON a.analysis_id = b.analysis_id`
+FROM steps a FULL JOIN saved b ON a.analysis_id = b.analysis_id
+WHERE CAST($search AS VARCHAR) IS NULL OR coalesce(a.analysis_id, b.analysis_id) IN (
+  SELECT analysis_id FROM span
+  WHERE contains(lower(input), lower($search)) OR contains(lower(output), lower($search)))`
 
 /** How the analyses list is ordered: the newest first, the ones with no steps last. */
 export const ANALYSES_ORDER = 'startedAt DESC NULLS LAST, analysisId'
@@ -176,8 +179,8 @@ made AS (
   FROM sug GROUP BY span_id
 )
 SELECT sp.id AS id, sp.analysis_id AS analysisId, strftime(sp.started_at AT TIME ZONE 'UTC', ${ISO}) AS startedAt,
-  sp.document_key AS documentKey, sp.step AS step, sp.model AS model, sp.prompt_version AS promptVersion,
-  left(sp.input, 200) AS preview, ${DURATION} AS durationMs, CAST(${TOKENS} AS DOUBLE) AS tokens,
+  sp.document_key AS documentKey, sp.step AS step, sp.part AS part, sp.model AS model,
+  sp.prompt_version AS promptVersion, left(sp.input, 200) AS preview, ${DURATION} AS durationMs, CAST(${TOKENS} AS DOUBLE) AS tokens,
   CAST(coalesce(sp.cost, 0) AS DOUBLE) AS cost, CAST(coalesce(m.suggestions, 0) AS INTEGER) AS suggestions,
   CAST(coalesce(m.rejected, 0) AS INTEGER) AS rejected
 FROM span sp LEFT JOIN made m ON m.span_id = sp.id
@@ -198,11 +201,16 @@ export const SUGGESTIONS = `
 WITH ${VIEWS}
 SELECT g.id AS id, g.analysis_id AS analysisId, strftime(g.suggested_at AT TIME ZONE 'UTC', ${ISO}) AS suggestedAt, g."case" AS "case",
   g.origin AS origin, g.category AS category, g.severity AS severity, g.body AS body,
-  g.decision AS decision, g.document_key AS documentKey
+  g.decision AS decision, g.document_key AS documentKey, g.step AS step, g.part AS part, g.span_id AS spanId
 FROM sug g WHERE true ${SUGGESTION_FILTER}
   AND (CAST($decision AS VARCHAR) IS NULL
     OR (CAST($decision AS VARCHAR) = 'none' AND g.decision IS NULL) OR g.decision = $decision)
   AND (CAST($search AS VARCHAR) IS NULL OR contains(lower(g.body), lower($search)))`
+
+/** Where the matching suggestions come from; wraps the suggestions query. */
+export const SUGGESTIONS_SOURCES = `
+SELECT CAST(count(DISTINCT spanId) AS INTEGER) AS requests, CAST(count(DISTINCT analysisId) AS INTEGER) AS analyses
+FROM (QUERY)`
 
 /** How the suggestions list is ordered: the newest first, those with no time last. */
 export const SUGGESTIONS_ORDER = 'suggestedAt DESC NULLS LAST, id'

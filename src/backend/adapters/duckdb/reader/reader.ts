@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import type {
+  AnalysisQuery,
   BreakdownDimension,
   ObservabilityFilter,
   ObservabilityPage,
@@ -28,6 +29,7 @@ import {
   SERIES,
   SUGGESTIONS,
   SUGGESTIONS_ORDER,
+  SUGGESTIONS_SOURCES,
   TOTALS_REQUESTS,
   TOTALS_SUGGESTIONS
 } from './reader.constants'
@@ -111,9 +113,10 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
       return rows<SeriesRow>(SERIES, filterValues(filter))
     },
 
-    async analyses(filter, paging) {
+    async analyses(filter, query: AnalysisQuery, paging) {
       if (!existsSync(path)) return { items: [], total: 0 }
-      return page<RecordedAnalysis>(ANALYSES, ANALYSES_ORDER, filterValues(filter), paging)
+      const values = { ...filterValues(filter), search: query.search ?? null }
+      return page<RecordedAnalysis>(ANALYSES, ANALYSES_ORDER, values, paging)
     },
 
     async requests(filter, query: RequestQuery, paging) {
@@ -128,20 +131,26 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
     },
 
     async suggestions(filter, query: SuggestionQuery, paging) {
-      if (!existsSync(path)) return { items: [], total: 0 }
+      if (!existsSync(path)) return { items: [], total: 0, requests: 0, analyses: 0 }
       const values = {
         ...filterValues(filter),
         decision: query.decision ?? null,
         search: query.search ?? null
       }
       const result = await page<Omit<RecordedSuggestion, 'body'> & { body: string }>(
-        SUGGESTIONS,
+        `SELECT * EXCLUDE (spanId) FROM (${SUGGESTIONS})`,
         SUGGESTIONS_ORDER,
         values,
         paging
       )
+      const [sources] = await rows<{ requests: number; analyses: number }>(
+        SUGGESTIONS_SOURCES.replace('QUERY', () => SUGGESTIONS),
+        values
+      )
       return {
         total: result.total,
+        requests: sources?.requests ?? 0,
+        analyses: sources?.analyses ?? 0,
         items: result.items.map((row) => ({ ...row, body: parseBody(row.body) }))
       }
     },
