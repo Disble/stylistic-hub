@@ -4,7 +4,6 @@ import { sameToken, scopeOf } from './module-tokens.helpers'
 import type { ApiScope } from './module-tokens.types'
 
 /**
-/**
  * The token of the agents that read the observability record (the MCP endpoint): HMAC-SHA256 of
  * {@link AGENT_TOKEN_LABEL} keyed by the hub token, derived like a module's, so nothing is stored and a
  * new hub token renews it. The hub writes it to the `agent-token` file for the agent's configuration.
