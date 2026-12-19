@@ -13,6 +13,9 @@ export const COPY_LABEL = 'Copy'
 /** What the copy button says once it copied. */
 export const COPIED_LABEL = 'Copied'
 
+/** What the tooltip over the Copy button says, only after a copy that worked. */
+export const COPIED_TOOLTIP = 'Copied to the clipboard'
+
 /** For how long, in milliseconds, the button says it copied. */
 export const COPIED_FOR_MS = 1500
 

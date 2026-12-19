@@ -1,4 +1,4 @@
-import { Button } from '@fluentui/react-components'
+import { Button, Tooltip } from '@fluentui/react-components'
 import { Checkmark16Regular, Copy16Regular } from '@fluentui/react-icons'
 import { useEffect, useRef, useState } from 'react'
 import { ButtonGroup } from '../../../../ui/button-group'
@@ -6,6 +6,7 @@ import { prettyOf } from '../step-panel.helpers'
 import {
   COPIED_FOR_MS,
   COPIED_LABEL,
+  COPIED_TOOLTIP,
   COPY_LABEL,
   FIND_ATTRIBUTE,
   FORMATS,
@@ -53,14 +54,16 @@ export function TextBlock({ title, size, text }: TextBlockProps) {
               onChange={setFormat}
             />
           )}
-          <Button
-            size="small"
-            appearance="subtle"
-            icon={copied ? <Checkmark16Regular /> : <Copy16Regular />}
-            onClick={copy}
-          >
-            {copied ? COPIED_LABEL : COPY_LABEL}
-          </Button>
+          <Tooltip content={COPIED_TOOLTIP} relationship="inaccessible" visible={copied} positioning="above">
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={copied ? <Checkmark16Regular /> : <Copy16Regular />}
+              onClick={copy}
+            >
+              {copied ? COPIED_LABEL : COPY_LABEL}
+            </Button>
+          </Tooltip>
         </span>
       </div>
       <pre className={styles.text} {...{ [FIND_ATTRIBUTE]: '' }}>

@@ -132,8 +132,10 @@ describe('copying a block', () => {
 
     expect(writeText).toHaveBeenLastCalledWith(shown)
     expect(within(panel).getByRole('button', { name: 'Copied' })).toBeTruthy()
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Copied to the clipboard')
     act(() => void vi.advanceTimersByTime(2000))
     expect(within(panel).getByRole('button', { name: 'Copy' })).toBeTruthy()
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Raw' }))
     await act(async () => fireEvent.click(within(panel).getByRole('button', { name: 'Copy' })))
@@ -147,6 +149,7 @@ describe('copying a block', () => {
     await act(async () => fireEvent.click(within(panel).getByRole('button', { name: 'Copy' })))
 
     expect(within(panel).queryByRole('button', { name: 'Copied' })).toBeNull()
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
   })
 })
 
