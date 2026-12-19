@@ -46,7 +46,6 @@ export function SuggestionsPerWords({ analyses, headline, previous, against }: S
                 }
               ]
             }}
-            height={WORDS_HEIGHT}
             margins={WORDS_MARGINS}
             hideLegend
             yMinValue={0}

@@ -27,7 +27,6 @@ export function AcceptedPerWeek({ weeks, headline, previous, against }: Accepted
         ) : (
           <VerticalStackedBarChart
             data={bars}
-            height={WEEK_HEIGHT}
             margins={WEEK_MARGINS}
             hideLegend
             yMinValue={0}

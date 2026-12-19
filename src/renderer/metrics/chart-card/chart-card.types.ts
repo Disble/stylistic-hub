@@ -15,5 +15,7 @@ export interface ChartCardProps {
   how?: string | undefined
   /** The height of the chart in pixels: a chart fills the box it is in, and without a height takes its own. */
   height?: number | undefined
+  /** More classes for the box the chart fills, such as a chart that sits nearer its legend. */
+  plotClassName?: string | undefined
   children: ReactNode
 }
