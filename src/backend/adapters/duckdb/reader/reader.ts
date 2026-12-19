@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs'
 import type {
   AnalysisQuery,
+  AuthorAnalysis,
+  AuthorCategory,
+  AuthorWeek,
   BreakdownDimension,
   ObservabilityFilter,
   ObservabilityPage,
@@ -20,9 +23,13 @@ import type {
 } from '../../../ports/observability-reader'
 import {
   ANALYSES,
+  AUTHOR_ANALYSES,
+  AUTHOR_CATEGORIES,
+  AUTHOR_WEEKS,
   ANALYSES_ORDER,
   ANALYSIS_SPANS,
   ANALYSIS_SUGGESTIONS,
+  NO_AUTHOR_FIGURES,
   NO_FIGURES,
   NO_REQUEST_SUMS,
   NO_TOTALS,
@@ -37,6 +44,7 @@ import {
   TOTALS_SUGGESTIONS
 } from './reader.constants'
 import {
+  authorHeadline,
   breakdownQuery,
   filterValues,
   firstSeenQuery,
@@ -114,6 +122,25 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
     async series(filter) {
       if (!existsSync(path)) return []
       return rows<SeriesRow>(SERIES, filterValues(filter))
+    },
+
+    async author(filter) {
+      if (!existsSync(path)) return NO_AUTHOR_FIGURES
+      const headlineOf = async (period: ObservabilityFilter) => {
+        const values = filterValues(period)
+        const categories = await rows<AuthorCategory>(AUTHOR_CATEGORIES, values)
+        const analyses = await rows<AuthorAnalysis>(AUTHOR_ANALYSES, values)
+        return { categories, analyses, headline: authorHeadline(categories, analyses) }
+      }
+      const { categories, analyses, headline } = await headlineOf(filter)
+      const before = previousPeriod(filter)
+      return {
+        weeks: await rows<AuthorWeek>(AUTHOR_WEEKS, filterValues(filter)),
+        analyses,
+        categories,
+        headline,
+        previous: before ? (await headlineOf(before)).headline : null
+      }
     },
 
     async analyses(filter, query: AnalysisQuery, paging) {

@@ -1,4 +1,9 @@
-import type { ObservabilityFilter } from '../../../ports/observability-reader'
+import type {
+  AuthorAnalysis,
+  AuthorCategory,
+  AuthorHeadline,
+  ObservabilityFilter
+} from '../../../ports/observability-reader'
 import {
   BREAKDOWN_REQUEST,
   BREAKDOWN_SUGGESTION,
@@ -60,4 +65,16 @@ export function previousPeriod(filter: ObservabilityFilter): ObservabilityFilter
 /** A suggestion's stored JSON text as the object it holds. */
 export function parseBody(body: string): Record<string, unknown> {
   return JSON.parse(body) as Record<string, unknown>
+}
+
+/** The two figures a period is summed up by, from its categories and its analyses. */
+export function authorHeadline(categories: AuthorCategory[], analyses: AuthorAnalysis[]): AuthorHeadline {
+  const accepted = categories.reduce((total, row) => total + row.accepted, 0)
+  const reviewed = accepted + categories.reduce((total, row) => total + row.rejected, 0)
+  const words = analyses.reduce((total, row) => total + row.words, 0)
+  const suggestions = analyses.reduce((total, row) => total + row.suggestions, 0)
+  return {
+    acceptedShare: reviewed === 0 ? null : accepted / reviewed,
+    suggestionsPerThousandWords: words === 0 ? null : (suggestions / words) * 1000
+  }
 }

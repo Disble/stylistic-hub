@@ -7,6 +7,7 @@ import { withQuery } from './observability-api.helpers'
 import {
   AnalysesSchema,
   AnalysisDetailSchema,
+  AuthorSchema,
   BreakdownSchema,
   RequestsSchema,
   SeriesSchema,
@@ -40,6 +41,7 @@ export function createObservabilityApi(connection: HubConnection): HubBridge['ob
       (await read(withQuery(`${OBSERVABILITY_PATH}/breakdown`, query), BreakdownSchema)).rows,
     series: async (filter) =>
       (await read(withQuery(`${OBSERVABILITY_PATH}/series`, filter), SeriesSchema)).rows,
+    author: (filter) => read(withQuery(`${OBSERVABILITY_PATH}/author`, filter), AuthorSchema),
     analyses: (query) => read(withQuery(`${OBSERVABILITY_PATH}/analyses`, query), AnalysesSchema),
     requests: (query) => read(withQuery(`${OBSERVABILITY_PATH}/requests`, query), RequestsSchema),
     suggestions: (query) => read(withQuery(`${OBSERVABILITY_PATH}/suggestions`, query), SuggestionsSchema),

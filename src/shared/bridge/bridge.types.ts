@@ -9,6 +9,7 @@ import type {
   ObservabilityPage,
   ObservabilityRequestPage,
   ObservabilityRequestsQuery,
+  ObservabilityAuthor,
   ObservabilitySeriesRow,
   ObservabilitySuggestionPage,
   ObservabilitySuggestionsQuery,
@@ -405,6 +406,8 @@ export interface HubBridge {
     breakdown(query: ObservabilityBreakdownQuery): Promise<ObservabilityBreakdownRow[]>
     /** Tokens and cost per day, oldest first. */
     series(filter: ObservabilityFilter): Promise<ObservabilitySeriesRow[]>
+    /** The suggestions per week, analysis and category, over the period and document, with the period before. */
+    author(filter: ObservabilityFilter): Promise<ObservabilityAuthor>
     /** The analyses, newest first. */
     analyses(query: ObservabilityAnalysesQuery): Promise<ObservabilityPage<ObservabilityAnalysisItem>>
     /** The requests to the model, newest first unless sorted by duration. */

@@ -103,6 +103,57 @@ export interface RecordedAnalysis {
   durationMs: number
 }
 
+/** The counts of a group of suggestions by what the author decided on them (the latest decision of each). */
+interface DecisionCounts {
+  accepted: number
+  rejected: number
+  /** No decision yet. */
+  notReviewed: number
+}
+
+/** The suggestions made in one week of the computer's calendar. */
+export interface AuthorWeek extends DecisionCounts {
+  /** The Monday that starts the week, `YYYY-MM-DD`. */
+  week: string
+}
+
+/** One analysis that has a recorded static-check step, with the words of its text. */
+export interface AuthorAnalysis {
+  analysisId: string
+  /** When its first static-check step started. */
+  startedAt: string
+  /** Runs of non-space characters in the text of its parts. */
+  words: number
+  suggestions: number
+}
+
+/** The suggestions of one category. */
+export interface AuthorCategory extends DecisionCounts {
+  category: string
+  suggestions: number
+}
+
+/** The two figures a period is summed up by; null where it has nothing to divide by. */
+export interface AuthorHeadline {
+  /** Accepted over accepted plus rejected. */
+  acceptedShare: number | null
+  /** Suggestions of the analyses listed, per 1,000 words of their text. */
+  suggestionsPerThousandWords: number | null
+}
+
+/** What the author charts show for a period, and the headline of the period before. */
+export interface AuthorFigures {
+  /** Oldest first. */
+  weeks: AuthorWeek[]
+  /** Oldest first. */
+  analyses: AuthorAnalysis[]
+  /** The most suggestions first. */
+  categories: AuthorCategory[]
+  headline: AuthorHeadline
+  /** The period of equal length just before `from`; null when `from` or `to` is left out. */
+  previous: AuthorHeadline | null
+}
+
 /** The extra filter of the analyses list. */
 export interface AnalysisQuery {
   /** Text found, ignoring case, in what any step of the analysis received or answered. */
@@ -229,6 +280,8 @@ export interface ObservabilityReader {
   breakdown(filter: ObservabilityFilter, by: BreakdownDimension): Promise<BreakdownRow[]>
   /** Tokens and cost per day, oldest first. */
   series(filter: ObservabilityFilter): Promise<SeriesRow[]>
+  /** What the author charts show: suggestions per week, per analysis and per category, over the filter's period and document. */
+  author(filter: ObservabilityFilter): Promise<AuthorFigures>
   /** Analyses, newest first; those with no spans last. */
   analyses(
     filter: ObservabilityFilter,

@@ -17,6 +17,7 @@ function source() {
     totals: vi.fn(async () => 'totals' as never),
     breakdown: vi.fn(async () => 'breakdown' as never),
     series: vi.fn(async () => 'series' as never),
+    author: vi.fn(async () => 'author' as never),
     analyses: vi.fn(async () => 'analyses' as never),
     requests: vi.fn(async () => 'requests' as never),
     suggestions: vi.fn(async () => 'suggestions' as never),
@@ -34,6 +35,7 @@ describe('registerObservabilityIpc', () => {
     ['totals', { model: 'm' }],
     ['breakdown', { by: 'step' }],
     ['series', { step: 's' }],
+    ['author', { documentKey: 'd' }],
     ['analyses', { limit: 5 }],
     ['requests', { sort: 'duration' }],
     ['suggestions', { decision: 'none' }]

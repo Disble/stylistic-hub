@@ -127,6 +127,7 @@ describe('preload bridge', () => {
     await hub.observability.totals({ model: 'm' })
     await hub.observability.breakdown({ by: 'step' })
     await hub.observability.series({})
+    await hub.observability.author({ documentKey: 'd' })
     await hub.observability.analyses({ limit: 5 })
     await hub.observability.requests({ sort: 'duration' })
     await hub.observability.suggestions({ decision: 'none' })
@@ -136,6 +137,7 @@ describe('preload bridge', () => {
       ['hub:observability:totals', { model: 'm' }],
       ['hub:observability:breakdown', { by: 'step' }],
       ['hub:observability:series', {}],
+      ['hub:observability:author', { documentKey: 'd' }],
       ['hub:observability:analyses', { limit: 5 }],
       ['hub:observability:requests', { sort: 'duration' }],
       ['hub:observability:suggestions', { decision: 'none' }],

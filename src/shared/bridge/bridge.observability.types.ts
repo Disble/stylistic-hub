@@ -150,6 +150,35 @@ export interface ObservabilitySeriesRow {
   outputCost: number
 }
 
+/** The counts of a group of suggestions by what the author decided on them. */
+interface ObservabilityDecided {
+  accepted: number
+  rejected: number
+  /** No decision yet. */
+  notReviewed: number
+}
+
+/** The two figures a period is summed up by; null where there is nothing to divide by. */
+export interface ObservabilityAuthorHeadline {
+  /** Accepted over accepted plus rejected. */
+  acceptedShare: number | null
+  /** Suggestions of the listed analyses per 1,000 words of their text. */
+  suggestionsPerThousandWords: number | null
+}
+
+/** What the author charts show: suggestions per week, per analysis and per category, and the headline. */
+export interface ObservabilityAuthor {
+  /** Oldest first; `week` is the Monday that starts it, `YYYY-MM-DD`, in the computer's calendar. */
+  weeks: (ObservabilityDecided & { week: string })[]
+  /** Analyses with a recorded static-check step, oldest first. */
+  analyses: { analysisId: string; startedAt: string; words: number; suggestions: number }[]
+  /** The most suggestions first. */
+  categories: (ObservabilityDecided & { category: string; suggestions: number })[]
+  headline: ObservabilityAuthorHeadline
+  /** The period of equal length just before `from`; null when `from` or `to` is left out. */
+  previous: ObservabilityAuthorHeadline | null
+}
+
 /** One analysis of the record. */
 export interface ObservabilityAnalysisItem extends Spend, Documented {
   analysisId: string

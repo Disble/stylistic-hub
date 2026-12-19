@@ -5,9 +5,8 @@ import { observabilityRoutes as routes } from './api-v1.observability.schema'
 import type { ApiV1Options } from './api-v1.types'
 
 /** The query of the route `name`, validated: what its handler and the MCP tool of the same name receive. */
-type Query<K extends 'totals' | 'breakdown' | 'series' | 'analyses' | 'requests' | 'suggestions'> = z.infer<
-  (typeof routes)[K]['request']['query']
->
+type Query<K extends 'totals' | 'breakdown' | 'series' | 'author' | 'analyses' | 'requests' | 'suggestions'> =
+  z.infer<(typeof routes)[K]['request']['query']>
 
 /**
  * The reads of the record, one per route, as the routes answer them: validated input in, the answer's JSON out.
@@ -20,6 +19,7 @@ export function observabilityReads({ observability }: Pick<ApiV1Options, 'observ
       rows: await observability.breakdown(filter, by)
     }),
     series: async (query: Query<'series'>) => ({ rows: await observability.series(query) }),
+    author: (query: Query<'author'>) => observability.author(query),
     analyses: ({ limit, offset, search, ...filter }: Query<'analyses'>) =>
       observability.analyses(filter, { search }, { limit, offset }),
     requests: ({ limit, offset, minDurationMs, minRejected, search, sort, ...filter }: Query<'requests'>) =>
@@ -45,6 +45,7 @@ export function registerObservabilityRoutes(
   api.openapi(routes.totals, async (c) => c.json(await reads.totals(c.req.valid('query')), 200))
   api.openapi(routes.breakdown, async (c) => c.json(await reads.breakdown(c.req.valid('query')), 200))
   api.openapi(routes.series, async (c) => c.json(await reads.series(c.req.valid('query')), 200))
+  api.openapi(routes.author, async (c) => c.json(await reads.author(c.req.valid('query')), 200))
   api.openapi(routes.analyses, async (c) => c.json(await reads.analyses(c.req.valid('query')), 200))
   api.openapi(routes.requests, async (c) => c.json(await reads.requests(c.req.valid('query')), 200))
   api.openapi(routes.suggestions, async (c) => c.json(await reads.suggestions(c.req.valid('query')), 200))

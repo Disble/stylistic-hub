@@ -50,7 +50,7 @@ type AnalysisDetail = RecordedAnalysisDetail & Titled & { status: AnalysisStatus
  * What the record says about the backend's work, joined with what only the hub database knows. The figures
  * come from the record alone; the hub database adds an analysis' status and a document's title.
  */
-export interface ObservabilityService extends Pick<ObservabilityReader, 'totals' | 'series'> {
+export interface ObservabilityService extends Pick<ObservabilityReader, 'totals' | 'series' | 'author'> {
   /** The breakdown, each row with its document's title when grouped by document, else null. */
   breakdown(
     filter: ObservabilityFilter,

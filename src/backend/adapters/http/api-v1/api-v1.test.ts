@@ -495,6 +495,7 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/modules',
       '/observability/analyses',
       '/observability/analyses/{analysisId}',
+      '/observability/author',
       '/observability/breakdown',
       '/observability/requests',
       '/observability/series',

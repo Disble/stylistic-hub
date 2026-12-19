@@ -16,6 +16,7 @@ export function createObservabilityService({
       return rows.map((row) => ({ ...row, title: by === 'document' ? titleOf(row.key) : null }))
     },
     series: (filter) => reader.series(filter),
+    author: (filter) => reader.author(filter),
 
     async analyses(filter, query, paging) {
       const { items, total } = await reader.analyses(filter, query, paging)

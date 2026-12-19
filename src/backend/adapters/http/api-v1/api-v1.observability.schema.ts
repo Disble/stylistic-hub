@@ -142,6 +142,56 @@ const SeriesSchema = z
   })
   .openapi('ObservabilitySeries')
 
+/** What the author of a text wants to see of the suggestions: the counts by what was decided, and the headline. */
+const DecisionCountsShape = {
+  accepted: z.number().int(),
+  rejected: z.number().int(),
+  notReviewed: z.number().int().openapi({ description: 'Suggestions with no decision yet.' })
+}
+
+/** The two figures a period is summed up by. */
+const HeadlineSchema = z.object({
+  acceptedShare: z
+    .number()
+    .nullable()
+    .openapi({ description: 'Accepted over accepted plus rejected; null when none was reviewed.' }),
+  suggestionsPerThousandWords: z.number().nullable().openapi({
+    description:
+      'Suggestions of the listed analyses per 1,000 words of their text; null when they have no words.'
+  })
+})
+
+/** The suggestions per week, analysis and category, and the headline of the period and of the one before. */
+const AuthorSchema = z
+  .object({
+    weeks: z.array(
+      z.object({
+        week: z.string().openapi({ description: 'The Monday that starts the week, `YYYY-MM-DD`.' }),
+        ...DecisionCountsShape
+      })
+    ),
+    analyses: z.array(
+      z.object({
+        analysisId: z.string(),
+        startedAt: z.string(),
+        words: z
+          .number()
+          .int()
+          .openapi({ description: 'Runs of non-space characters in the text of its parts.' }),
+        suggestions: z.number().int()
+      })
+    ),
+    categories: z.array(
+      z.object({ category: z.string(), suggestions: z.number().int(), ...DecisionCountsShape })
+    ),
+    headline: HeadlineSchema,
+    previous: HeadlineSchema.nullable().openapi({
+      description:
+        'The same figures for the period of equal length just before `from`; null when `from` or `to` is left out.'
+    })
+  })
+  .openapi('ObservabilityAuthor')
+
 /** The status of an analysis, as `GET /analyses/{analysisId}` gives it. */
 const AnalysisStatusSchema = z.enum(['running', 'completed', 'partial', 'failed', 'canceled'])
 
@@ -293,6 +343,13 @@ export const observabilityRoutes = {
     query: FilterQuerySchema,
     schema: SeriesSchema,
     description: 'One row per day with a model request'
+  }),
+  author: readRoute({
+    path: '/observability/author',
+    summary: 'The suggestions per week, per analysis and per category, for the author charts',
+    query: FilterQuerySchema,
+    schema: AuthorSchema,
+    description: 'The weeks, analyses and categories of the period, and its headline with the period before'
   }),
   analyses: readRoute({
     path: '/observability/analyses',

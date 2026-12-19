@@ -244,6 +244,28 @@ describe('observability api', () => {
     expect(seen[0]?.url).toBe('/api/v1/observability/series?documentKey=doc-1')
   })
 
+  it('reads the author figures, with the filter it asks for', async () => {
+    const headline = { acceptedShare: 0.5, suggestionsPerThousandWords: 12 }
+    const figures = {
+      weeks: [{ week: '2026-12-07', accepted: 1, rejected: 1, notReviewed: 0 }],
+      analyses: [{ analysisId: 'a1', startedAt: '2026-12-10T10:00:00.000Z', words: 100, suggestions: 2 }],
+      categories: [{ category: 'estilo', suggestions: 2, accepted: 1, rejected: 1, notReviewed: 0 }],
+      headline,
+      previous: null
+    }
+    const { api, seen } = await setup(ok(figures))
+
+    await expect(api.author({ documentKey: 'doc-1' })).resolves.toEqual(figures)
+
+    expect(seen[0]?.url).toBe('/api/v1/observability/author?documentKey=doc-1')
+  })
+
+  it('rejects an author answer that is not what the charts draw', async () => {
+    const { api } = await setup(ok({ weeks: [] }))
+
+    await expect(api.author({})).rejects.toThrow(NOT_UNDERSTOOD)
+  })
+
   it('rejects a series answer without rows', async () => {
     const { api } = await setup(ok({}))
 

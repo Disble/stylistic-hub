@@ -143,6 +143,24 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     })
   })
 
+  it('answers the author figures: weeks, analyses, categories and the headline with the period before', async () => {
+    const { send } = await filled()
+
+    const response = await send(
+      'GET',
+      '/observability/author?from=2026-12-10T00:00:00Z&to=2026-12-12T00:00:00Z'
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      weeks: [{ week: '2026-12-07', accepted: 0, rejected: 1, notReviewed: 1 }],
+      analyses: [],
+      categories: [{ category: 'gramatica', suggestions: 2, accepted: 0, rejected: 1, notReviewed: 1 }],
+      headline: { acceptedShare: 0, suggestionsPerThousandWords: null },
+      previous: { acceptedShare: null, suggestionsPerThousandWords: null }
+    })
+  })
+
   it('names the step of each prompt version in a breakdown by prompt version', async () => {
     const { send } = await filled()
 
@@ -438,6 +456,7 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     ).toEqual([
       '/observability/analyses',
       '/observability/analyses/{analysisId}',
+      '/observability/author',
       '/observability/breakdown',
       '/observability/requests',
       '/observability/series',

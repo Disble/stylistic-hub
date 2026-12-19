@@ -76,6 +76,31 @@ export const SeriesSchema = rowsOf(
   })
 )
 
+/** The counts of a group of suggestions by what the author decided. */
+const decided = { accepted: z.number().int(), rejected: z.number().int(), notReviewed: z.number().int() }
+
+/** The two figures a period is summed up by. */
+const HeadlineSchema = z.object({
+  acceptedShare: z.number().nullable(),
+  suggestionsPerThousandWords: z.number().nullable()
+})
+
+/** The suggestions per week, analysis and category, with the headline of the period and the one before. */
+export const AuthorSchema = z.object({
+  weeks: z.array(z.object({ week: z.string(), ...decided })),
+  analyses: z.array(
+    z.object({
+      analysisId: z.string(),
+      startedAt: z.string(),
+      words: z.number().int(),
+      suggestions: z.number().int()
+    })
+  ),
+  categories: z.array(z.object({ category: z.string(), suggestions: z.number().int(), ...decided })),
+  headline: HeadlineSchema,
+  previous: HeadlineSchema.nullable()
+})
+
 /** A page of analyses. */
 export const AnalysesSchema = pageOf(
   z.object({

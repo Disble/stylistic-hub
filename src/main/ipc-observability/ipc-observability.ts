@@ -6,6 +6,7 @@ export function registerObservabilityIpc(observability: ObservabilitySource): vo
   ipcMain.handle('hub:observability:totals', (_e, filter) => observability.totals(filter))
   ipcMain.handle('hub:observability:breakdown', (_e, query) => observability.breakdown(query))
   ipcMain.handle('hub:observability:series', (_e, filter) => observability.series(filter))
+  ipcMain.handle('hub:observability:author', (_e, filter) => observability.author(filter))
   ipcMain.handle('hub:observability:analyses', (_e, query) => observability.analyses(query))
   ipcMain.handle('hub:observability:requests', (_e, query) => observability.requests(query))
   ipcMain.handle('hub:observability:suggestions', (_e, query) => observability.suggestions(query))

@@ -1,8 +1,16 @@
-import type { BreakdownFigures, ObservabilityTotals, RequestSums } from '../../../ports/observability-reader'
+import type {
+  AuthorFigures,
+  BreakdownFigures,
+  ObservabilityTotals,
+  RequestSums
+} from '../../../ports/observability-reader'
 import { PIPELINE_STEP } from '../../../pipeline/pipeline-catalog'
 
 /** The step whose model request a suggestion belongs to: the request that wrote it. */
 export const CORRECTION_STEP = PIPELINE_STEP.correction
+
+/** The step that records the text of each part before the model sees it. */
+const STATIC_CHECK_STEP = PIPELINE_STEP.staticCheck
 
 /** How every instant leaves the file: ISO 8601 text in UTC with milliseconds, from a TIMESTAMPTZ column. */
 const ISO = "'%Y-%m-%dT%H:%M:%S.%gZ'"
@@ -254,6 +262,44 @@ SELECT g.id AS id, g.span_id AS spanId, g.chunk_id AS chunkId, g.part AS part, g
   g.decision AS decision
 FROM sug g WHERE g.analysis_id = $analysisId ORDER BY g.chunk_id, g.part, g.position, g.id`
 
+/** The suggestions of the filters per week (the computer's, starting on Monday) of when they were made. */
+export const AUTHOR_WEEKS = `
+WITH ${VIEWS}
+SELECT strftime(date_trunc('week', g.suggested_at), '%Y-%m-%d') AS week,
+  CAST(count(*) FILTER (WHERE g.decision = 'accept') AS INTEGER) AS accepted,
+  CAST(count(*) FILTER (WHERE g.decision = 'reject') AS INTEGER) AS rejected,
+  CAST(count(*) FILTER (WHERE g.decision IS NULL) AS INTEGER) AS notReviewed
+FROM sug g WHERE g.suggested_at IS NOT NULL ${SUGGESTION_FILTER}
+GROUP BY week ORDER BY week`
+
+/** The suggestions of the filters per category, the most first. */
+export const AUTHOR_CATEGORIES = `
+WITH ${VIEWS}
+SELECT g.category AS category, CAST(count(*) AS INTEGER) AS suggestions,
+  CAST(count(*) FILTER (WHERE g.decision = 'accept') AS INTEGER) AS accepted,
+  CAST(count(*) FILTER (WHERE g.decision = 'reject') AS INTEGER) AS rejected,
+  CAST(count(*) FILTER (WHERE g.decision IS NULL) AS INTEGER) AS notReviewed
+FROM sug g WHERE true ${SUGGESTION_FILTER}
+GROUP BY g.category ORDER BY suggestions DESC, g.category`
+
+/**
+ * The analyses with a static-check step the filters leave, and some words in it: when the first one started, the words of the text
+ * of all its parts (the step's input is `{"text": ...}`), and every suggestion the analysis has.
+ */
+export const AUTHOR_ANALYSES = `
+WITH ${VIEWS},
+checked AS (
+  SELECT sp.analysis_id, min(sp.started_at) AS started_at,
+    sum(len(regexp_extract_all(coalesce(CAST(sp.input AS JSON) ->> 'text', ''), '\\S+'))) AS words
+  FROM span sp WHERE sp.step = '${STATIC_CHECK_STEP}' AND sp.analysis_id IS NOT NULL ${SPAN_FILTER}
+  GROUP BY sp.analysis_id HAVING words > 0
+),
+made AS (SELECT analysis_id, count(*) AS suggestions FROM sug GROUP BY analysis_id)
+SELECT c.analysis_id AS analysisId, strftime(c.started_at AT TIME ZONE 'UTC', ${ISO}) AS startedAt,
+  CAST(c.words AS INTEGER) AS words, CAST(coalesce(m.suggestions, 0) AS INTEGER) AS suggestions
+FROM checked c LEFT JOIN made m ON m.analysis_id = c.analysis_id
+ORDER BY c.started_at, c.analysis_id`
+
 /** What a read answers when the file does not exist yet. */
 export const NO_TOTALS: ObservabilityTotals = {
   requests: 0,
@@ -276,6 +322,15 @@ export const NO_FIGURES: BreakdownFigures = {
   suggestions: 0,
   accepted: 0,
   rejected: 0
+}
+
+/** What the author charts show of a record with nothing in it. */
+export const NO_AUTHOR_FIGURES: AuthorFigures = {
+  weeks: [],
+  analyses: [],
+  categories: [],
+  headline: { acceptedShare: null, suggestionsPerThousandWords: null },
+  previous: null
 }
 
 /** The sums over no requests. */
