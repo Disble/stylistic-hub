@@ -21,7 +21,7 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
   const [days, setDays] = useState<CustomDays>({ from: '', to: '' })
   const [documentKey, setDocumentKey] = useState<string>()
   const [measure, setMeasure] = useState<Measure>('tokens')
-  const [dimension, setDimension] = useState<Dimension>('step')
+  const [dimension, setDimension] = useState<Dimension>('document')
   const overview = useOverview(range, documentKey)
   const breakdown = useBreakdown(range, documentKey, dimension)
   const failure = overview.error ?? breakdown.error

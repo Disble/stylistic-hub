@@ -1,10 +1,11 @@
-import { formatCost, formatDuration, formatStepTokens } from '../../format'
+import { formatCost, formatDuration, formatStepTokens, formatTokens } from '../../format'
 import { DECISIONS, readBody } from '../../explore-view/explore-lists'
 import { rowName } from '../../metrics-breakdown'
 import type { ObservabilityDetailSuggestion, ObservabilitySpan } from '../../../../shared/bridge'
 import type { Step } from '../analysis-view.types'
-import { FAST_TIER_FALLBACK, FAST_TIER_NOTE } from './step-panel.constants'
+import { FAST_TIER_FALLBACK, FAST_TIER_NOTE, INSTRUCTIONS_STEP } from './step-panel.constants'
 import type { Field, SuggestionCard, TextBlock } from './step-panel.types'
+import type { TokenCounter } from './use-token-counter'
 
 /** What the requests of a step did at the fast tier: it failed and the last was sent without it, or the last used it or did not. */
 function fastTierOf(step: Step): string | null {
@@ -59,8 +60,17 @@ export function fieldsOf(step: Step): Field[] {
     ...known('First token after', firstToken === null ? null : `${(firstToken / 1000).toFixed(1)} s`),
     ...known('Speed', speed === null ? null : `${Math.round(speed)} tokens per second`),
     ...known('Response id', span.responseId),
-    ['Suggestions', String(step.suggestions.length)]
+    ['Suggestions', String(cardsOf(step).length)]
   ]
+}
+
+/**
+ * A text indented by two spaces when it is a JSON object or list, and nothing for any other text (a JSON string or
+ * number is no more readable indented, and the text of a part is no JSON).
+ */
+export function prettyOf(text: string): string | undefined {
+  const value = parsed(text)
+  return typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : undefined
 }
 
 /** What a recorded text holds as JSON, or undefined when it is not JSON. */
@@ -81,8 +91,8 @@ function parsed(text: string | null): unknown {
 export function blocksOf(step: Step, which: 'input' | 'output', steps: Step[]): TextBlock[] {
   const { span } = step
   const size = (count: number | null) => (count === null ? '' : `${formatStepTokens(count)} tokens`)
-  const block = (title: string, text: string | null, label = ''): TextBlock[] =>
-    text === null ? [] : [{ title, size: label, text }]
+  const block = (title: string, text: string | null, label = '', estimated = false): TextBlock[] =>
+    text === null ? [] : [{ title, size: label, text, estimated }]
   if (which === 'output')
     return block(span.kind === 'model' ? 'Answer' : 'Output', span.output, size(span.outputTokens))
   if (span.kind === 'local') {
@@ -99,19 +109,28 @@ export function blocksOf(step: Step, which: 'input' | 'output', steps: Step[]): 
       entry.span.part === span.part &&
       entry.span.output !== null
   )?.span.output
-  const cached = span.cacheReadTokens
-  const read = cached ? `${formatStepTokens(cached)} tokens, read from cache` : ''
+  const read = span.cacheReadTokens ? 'read from cache' : ''
   return [
-    ...block('System prompt', span.system, read),
-    ...block(
-      'Static check findings',
-      findings === undefined || findings === null
-        ? null
-        : JSON.stringify(parsed(findings) ?? findings, null, 2),
-      'from the step before'
-    ),
-    ...block('Text of the part', span.input, size(span.inputTokens))
+    ...block('System prompt', span.system, read, true),
+    ...block('Static check findings', findings ?? null, 'from the step before', true),
+    ...block('Text of the part', span.input, '', true)
   ]
+}
+
+/**
+ * The blocks with the tokens of each one's text, estimated here as `≈ 12K tokens` before the block's own note: the
+ * provider reports only the request's total. Nothing is written until the counter is ready.
+ */
+export function withEstimates(blocks: TextBlock[], count: TokenCounter | undefined): TextBlock[] {
+  if (!count) return blocks
+  return blocks.map((block) =>
+    block.estimated
+      ? {
+          ...block,
+          size: [`≈ ${formatTokens(count(block.text))} tokens`, block.size].filter(Boolean).join(', ')
+        }
+      : block
+  )
 }
 
 /** What a step on this computer came to, in a line, when its recorded output says: findings counted, suggestions stored, a profile read. */
@@ -134,6 +153,41 @@ export function resultOf(step: Step): string | undefined {
     return stored && `${stored} stored`
   }
   return span.step === 'load-profile' && typeof output === 'string' && output ? 'Profile read' : undefined
+}
+
+/**
+ * The suggestions in the recorded answer of the instructions step, as cards with no decision: they go to the
+ * correction and the author never sees them. An answer that is missing or does not list any gives none.
+ */
+export function instructionCardsOf(step: Step): SuggestionCard[] {
+  const list = (parsed(step.span.output) as { suggestions?: unknown } | null | undefined)?.suggestions
+  if (!Array.isArray(list)) return []
+  return list.flatMap((entry: unknown, index) => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const { kind, category } = entry as { kind?: unknown; category?: unknown }
+    const { from, to, why } = readBody(entry as Record<string, unknown>)
+    const replaces = from !== undefined && to !== undefined
+    return [
+      {
+        id: `${INSTRUCTIONS_STEP}-${index}`,
+        kind:
+          typeof kind === 'string'
+            ? rowName('case', kind)
+            : typeof category === 'string'
+              ? category
+              : rowName('case', null),
+        state: undefined,
+        from: replaces ? from : undefined,
+        to: replaces ? to : undefined,
+        why
+      }
+    ]
+  })
+}
+
+/** The cards of the Suggestions tab: those the instructions answered, or those the record ties to the step. */
+export function cardsOf(step: Step): SuggestionCard[] {
+  return step.span.step === INSTRUCTIONS_STEP ? instructionCardsOf(step) : step.suggestions.map(cardOf)
 }
 
 /** A suggestion as its card shows it: its case, what the author decided, and what it changes and why. */

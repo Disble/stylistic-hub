@@ -19,13 +19,16 @@ export interface TextBlock {
   title: string
   size: string
   text: string
+  /** Whether the block's tokens are counted here, because the provider reports none for it. */
+  estimated: boolean
 }
 
 /** A suggestion of a step as its card shows it: the original and the replacement only when it replaces something. */
 export interface SuggestionCard {
   id: string
   kind: string
-  state: StatusMarkProps
+  /** What the author decided; nothing for a suggestion the author never saw. */
+  state: StatusMarkProps | undefined
   from: string | undefined
   to: string | undefined
   why: string | undefined

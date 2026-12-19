@@ -89,7 +89,7 @@ export const CALL_SAMPLES: CallSample[] = [
 export const SUGGESTION_SAMPLES: SuggestionSample[] = [
   [new Date(2026, 11, 18, 10, 43), 'El día de hoy', 'Hoy', 'correction', '7f3a', 1],
   [new Date(2026, 11, 17, 19, 9), 'a fin de que', 'para que', 'correction', '7f3a', 4],
-  [new Date(2026, 11, 17, 19, 7), 'con anterioridad', 'antes', 'preference-pass', '7f3a', 2],
+  [new Date(2026, 11, 17, 19, 7), 'con anterioridad', 'antes', 'instructions', '7f3a', 2],
   [new Date(2026, 11, 15, 8, 14), 'en el momento en que', 'cuando', 'correction', '7f3a', 2],
   [new Date(2026, 11, 14, 21, 50), 'llevó a cabo', 'hizo', 'correction', 'c21e', 2],
   [new Date(2026, 11, 12, 9, 31), 'dio comienzo', 'comenzó', 'correction', 'c21e', 5]
@@ -119,7 +119,7 @@ export const ANALYSIS_SAMPLES: AnalysisSample[] = [
  */
 export const EXPLORE_ENTRIES: Record<string, { split?: string; row: string }> = {
   analyses: { split: 'Document', row: 'Chapter 3 draft' },
-  calls: { row: 'Correction' },
+  calls: { split: 'Step', row: 'Correction' },
   suggestions: { split: 'Case', row: 'Variant' },
   category: { split: 'Category', row: 'gramatica' },
   severity: { split: 'Severity', row: 'high' }

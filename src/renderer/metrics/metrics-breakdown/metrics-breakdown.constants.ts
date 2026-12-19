@@ -11,11 +11,11 @@ export const NOTHING = { value: DASH, change: '' }
 /** How many characters of a document's key name its row, as the hub does not keep titles yet. */
 export const DOCUMENT_KEY_LENGTH = 8
 
-/** The dimension tabs, in the mockup's order. */
+/** The dimension tabs, Document first as the one the screen opens on. */
 export const DIMENSIONS: { value: Dimension; label: string }[] = [
+  { value: 'document', label: 'Document' },
   { value: 'step', label: 'Step' },
   { value: 'model', label: 'Model' },
-  { value: 'document', label: 'Document' },
   { value: 'promptVersion', label: 'Prompt version' },
   { value: 'case', label: 'Case' },
   { value: 'category', label: 'Category' },

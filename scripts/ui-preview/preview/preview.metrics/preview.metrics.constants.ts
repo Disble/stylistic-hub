@@ -11,7 +11,7 @@ export const METRICS_PREVIEW_DAYS = 30
 export const METRICS_SAMPLES: Record<string, MetricsSample[]> = {
   step: [
     ['correction', 145, 9, 5400, 11, 16.02, -6, 512, 70, 3],
-    ['preference-pass', 141, 9, 2000, 13, 5.61, -11, 329, 76, 1],
+    ['instructions', 141, 9, 2000, 13, 5.61, -11, 329, 76, 1],
     ['profile-update', 47, 19, 1200, 10, 3.38, -9, 0, 0, 0],
     ['feedback', 48, 33, 358, 21, 0.86, 4, 0, 0, 0],
     ['static-check', 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -57,7 +57,7 @@ export const METRICS_TITLES: Record<string, string> = { '7f3a': 'Chapter 3 draft
 export const METRICS_VERSION_STEPS: Record<string, string> = {
   a41c9e2: 'correction',
   '9d02b7f': 'correction',
-  '3f1c9a2': 'preference-pass',
+  '3f1c9a2': 'instructions',
   '77b0d14': 'profile-update',
   '5e8a001': 'feedback'
 }

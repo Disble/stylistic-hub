@@ -7,30 +7,33 @@ export const ANALYSIS_START = new Date(2026, 11, 18, 10, 42)
 export const STEP_SAMPLES: StepSample[] = [
   ['load-profile', 1, 0, 0.3],
   ['static-check', 1, 0.3, 0.5],
-  ['preference-pass', 1, 1, 18],
+  ['instructions', 1, 1, 18],
   ['correction', 1, 19, 6],
   ['correction', 1, 25, 37],
   ['save', 1, 63.7, 0.3],
   ['load-profile', 2, 64, 0.3],
   ['static-check', 2, 64.3, 0.4],
-  ['preference-pass', 2, 65, 16],
+  ['instructions', 2, 65, 16],
   ['correction', 2, 81, 42],
   ['save', 2, 123.7, 0.3],
   ['profile-update', 0, 124, 12]
 ]
 
-/** What each model call used and made, by step and part (0 for none), as the mockup's rows give them. */
+/**
+ * What each model call used and made, by step and part (0 for none), as the mockup's rows give them. What a call
+ * made is what the record ties to it: the instructions' suggestions are in their answer, not recorded as such.
+ */
 export const CALL_FIGURES: Record<string, CallFigures> = {
-  'preference-pass:1': [4.1, 8.9, 1.2, 0.04, 5],
-  'correction:1': [6.4, 11.2, 2.2, 0.07, 9],
-  'preference-pass:2': [3.6, 7.3, 1.0, 0.03, 3],
-  'correction:2': [5.0, 8.8, 1.7, 0.05, 6],
+  'instructions:1': [4.1, 8.9, 1.2, 0.04, 0],
+  'correction:1': [6.4, 11.2, 2.2, 0.07, 12],
+  'instructions:2': [3.6, 7.3, 1.0, 0.03, 0],
+  'correction:2': [5.0, 8.8, 1.7, 0.05, 7],
   'profile-update:0': [2.4, 2.9, 0.8, 0.02, 0]
 }
 
 /** The prompt version of each model step. */
 export const PROMPT_VERSIONS: Record<string, string> = {
-  'preference-pass': '3f1c9a2',
+  instructions: '3f1c9a2',
   correction: 'a41c9e2',
   'profile-update': '77b0d14'
 }
@@ -46,9 +49,11 @@ export const SYSTEM_PROMPT =
 export const PART_TEXT =
   'Habían muchas razones para quedarse, pero ninguna le parecía suficiente. Comenzó a empezar a caminar hacia la estación sin mirar atrás. El día de hoy, pensó, todo sería distinto.\n[…]'
 
-/** The answer of a correction the mockup shows, with invented text. */
-export const ANSWER =
-  '{\n  "suggestions": [\n    { "case": "error", "original": "Habían muchas razones", "replacement": "Había muchas razones", "reason": "Haber impersonal va en singular." },\n    { "case": "improvement", "original": "Comenzó a empezar a caminar", "replacement": "Empezó a caminar", "reason": "Redundancia." },\n    { "case": "variant", "original": "El día de hoy", "replacement": "Hoy", "reason": "Forma más breve; ambas son válidas." }\n    […]\n  ]\n}'
+/** How many suggestions the instructions answer, by part (counted from 1), as the mockup's rows once counted them. */
+export const INSTRUCTIONS_MADE: Record<number, number> = { 1: 5, 2: 3 }
+
+/** How many findings of the static check the correction passes through as suggestions of their own, by part. */
+export const STATIC_MADE = 2
 
 /** The style profile the first step reads, with invented text. */
 export const PROFILE = '# Style profile\n\n## Live patterns\n[…]\n\n## Intervention criteria\n[…]'

@@ -18,6 +18,12 @@ export const NO_SUGGESTIONS = {
   local: 'Suggestions come from the model calls; this step produced none.'
 }
 
+/** The step whose answer holds suggestions of its own, which are passed to the correction and never reach the author. */
+export const INSTRUCTIONS_STEP = 'instructions'
+
+/** The line over the suggestions of the instructions step. */
+export const PASSED_NOTE = 'Passed to the correction; never shown to the author.'
+
 /** What a step says about where it ran, after its part. */
 export const WHERE = { model: 'model call', local: 'runs on this computer, no model call' }
 
@@ -77,32 +83,6 @@ export const useStyles = makeStyles({
     textAlign: 'right',
     fontVariantNumeric: 'tabular-nums'
   },
-  block: { display: 'flex', flexDirection: 'column', rowGap: '6px' },
-  blockHead: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    columnGap: '8px',
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
-    color: tokens.colorNeutralForeground2
-  },
-  blockTitle: { fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
-  text: {
-    margin: 0,
-    padding: '10px 12px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke3}`,
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: '18px',
-    boxSizing: 'content-box',
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'anywhere',
-    overflow: 'auto'
-  },
-  inputText: { maxHeight: '190px' },
-  outputText: { maxHeight: '380px' },
   cards: {
     margin: 0,
     padding: 0,
@@ -141,5 +121,6 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200,
     color: tokens.colorNeutralForeground2
   },
-  none: { margin: 0, color: tokens.colorNeutralForeground2 }
+  none: { margin: 0, color: tokens.colorNeutralForeground2 },
+  content: { display: 'flex', flexDirection: 'column', rowGap: '12px' }
 })

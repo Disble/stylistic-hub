@@ -105,6 +105,19 @@ that span's `ended_at`; when a suggestion has several decisions the latest one c
   `@fluentui/react-charts` (the chart package of the design system already in use) rather than drawing it by
   hand, per "do not reinvent the wheel"; if it does not fit the canvas, say so before writing a custom one.
 - S11 UI text is English, as the rest of the hub's screens.
+- S15 Feedback of the user after using the screens on real data (L10, L11):
+  - S15a Days of the series: "acabo de abrirlo hoy 19 y ayer era 18 cuando se marcó". A day is the computer's own.
+  - S15b Tokens of each input block: "Todo lo que está en input cuenta como tokens y incluso lo contabilizas en la
+    tabla de la izquierda, pero en el detalle no." Open: the provider answers only totals per request (L11).
+  - S15c "tenemos bastante espacio vertical para utilizar en los detail y me gustaría poder expandir hacia abajo
+    cuando haga falta y no tener un scroll innecesario allí, sabiendo que tengo espacio."
+  - S15d "me gustaría poder entrar a la página de explore más directamente que a través de un atajo [...] se
+    siente como si estuviera oculta." Open: how (L11).
+  - S15e "instructions sí que envía sugerencias y debería capturarse como tal. Lo mismo pasa con Save".
+  - S15f "que los textos que son JSON [...] también tengo una opción raw y pretty".
+  - S15g "me gustaría tener la opción de buscar con ctrl + F en los textos."
+  - S15h "pongas document a la izquierda del todo como opción por defecto" (the breakdown's groupings).
+  - S15i "que los textos tengan también una opción para copiar todo el texto".
 
 ### Agents
 
@@ -140,6 +153,14 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
   assumptions (L4).
 - [x] T8 [commit 69c69a4, fixes in 4d203ae] (S12-S14) The MCP server in the backend, the agent's token file and the configuration example in
   the docs, after the user confirms S13 and S14.
+- [x] T9 [commit 6b9d47d] (S15a) Days of the series in the computer's time zone. Inline; RED observed.
+- [x] T10 [commit b234f51] (S15f, user feedback L13) One shared `ButtonGroup` in `src/renderer/ui/`
+  for the hub's five groups. Delegated (writer obs-feedback-1, context backstop).
+- [x] T11 [commit: see git log, "detail panel"] (S15b, S15c, S15e, S15g, S15h, S15i) The detail panel and the breakdown
+  order. Delegated (writer obs-feedback-1, context backstop).
+- [ ] T12 (S15d) Direct entry to Explore: mockups shown (options A, A2, C, D); A2 and B rejected, D pending.
+- [ ] T13 Filter suggestions by analysis ("Latest") and Accepted/Rejected per analysis: proposed, pending.
+- [ ] T14 Author charts on Metrics (accepted per week, suggestions per 1,000 words, by category): mockup shown, pending.
 
 T4 to T6 are independent screens with disjoint folders once T3 exists; they may run as parallel writers.
 
@@ -225,3 +246,26 @@ of 400; the delivery strategy applies when the user asks to publish.
   that is not JSON fails its page; MCP tool errors carry the raw message; the requests page and its sums are two
   queries. Differences from the mockup left: "Failed" without the failed part; no Custom period in "Add filter";
   findings shown as indented JSON; day labels under bars; the Suggestions list has no category or severity column.
+- L10 2026-12-19. The user, on the series: "Revísame los timestamps de los objetos date que se están utilizando
+  para guardar [...] me sale que tengo datos del 19, lo cual es imposible". Checked: instants are stored in UTC
+  (right); the series grouped them by UTC day, and the user's zone is America/Guayaquil (UTC-5), so 22:51 on Dec 18
+  fell on Dec 19. Asked "¿Lo corrijo así?" (group by the computer's day): "Sì". Fixed in 6b9d47d, RED first.
+- L11 2026-12-19. The user's feedback on the screens with real data, S15b to S15i, quoted there. Checked in
+  `analysis-workflow.ts`: the instructions step (`preference-guided-correction`) answers suggestions of its own,
+  passed to the correction prompt and never shown to the author; save receives the correction's suggestions and
+  the static-check findings it passes through, and stores them for the add-in. Only what save stores is recorded
+  as suggestions; the instructions' are in its recorded output. The provider reports input tokens per request,
+  not per block of the prompt.
+- L12 2026-12-19. The user on S15b, asked to choose: "Estimación con ≈ (Recommended)". Built with `ai-tokenizer`
+  (already a devDependency for `prompt:tokens`), loaded on demand as its own 2.5 MB chunk.
+- L13 2026-12-19. The user: "el group button de pretty raw está mal diseñado. Aparte ya se supone que había un
+  componente de eso y pues no lo has reutilizado." Then: "tienes que buscar bien dónde nomás se utiliza para poder
+  hacer el cambio global." Five groups found (Profiles Live | Source, Period, Tokens | Cost, Show, Pretty | Raw);
+  all now render one `ButtonGroup`, the Live | Source look, in three sizes.
+- L14 2026-12-19. The user on the decisions: "todas las respuestas a una sugerencia son válidas y deben ser guardadas".
+  Checked: the add-in sends every accept and reject, and the hub records each in `decision` before anything else; the
+  Feedback step calls the model only when there is a comment, so Model calls showed 3. The user confirmed in Explore
+  → Suggestions. Then: "Lo que yo quiero filtrar es la última iteración de un workflow" (T13).
+- L15 2026-12-19. The user: "a un usuario común y corriente, tal vez le interese saber el ratio de aceptación y
+  rechazos [...] relación token sugerencias, o si no, caracteres sugerencias". Proposed three charts; "sí, hazme la
+  maqueta con esas tres" (T14).

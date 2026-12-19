@@ -190,8 +190,19 @@ describe('the breakdown', () => {
       .slice(1)
       .map((r) => within(r).getAllByRole('button')[0]?.textContent)
 
-  it('starts by step, with the largest cost first, each figure under its change against the period before', async () => {
+  it('starts by document, the first tab', async () => {
+    const { reads } = await open()
+
+    expect(screen.getAllByRole('tab')[0]?.textContent).toBe('Document')
+    expect(screen.getByRole('tab', { name: 'Document', selected: true })).toBeTruthy()
+    await waitFor(() =>
+      expect(reads.breakdown).toHaveBeenCalledWith(expect.objectContaining({ by: 'document' }))
+    )
+  })
+
+  it('splits by step, with the largest cost first, each figure under its change against the period before', async () => {
     await open()
+    fireEvent.click(screen.getByRole('tab', { name: 'Step' }))
 
     await screen.findByRole('button', { name: 'Correction' })
     expect(names()).toEqual(['Correction', 'Feedback', 'Static check'])
@@ -225,6 +236,7 @@ describe('the breakdown', () => {
 
   it('sorts by the column picked, largest first', async () => {
     await open()
+    fireEvent.click(screen.getByRole('tab', { name: 'Step' }))
     await screen.findByRole('button', { name: 'Correction' })
 
     const table = within(screen.getByRole('table'))
@@ -251,6 +263,7 @@ describe('the breakdown', () => {
   it('hands the filters of the row to the screen when the author opens it', async () => {
     const { onOpenExplore } = await open()
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Step' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))
 
     expect(onOpenExplore).toHaveBeenCalledWith({ ...THIRTY_DAYS, step: 'correction' })

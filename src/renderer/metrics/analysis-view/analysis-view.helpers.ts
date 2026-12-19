@@ -1,7 +1,11 @@
-import type { ObservabilityAnalysisDetail, ObservabilitySpan } from '../../../shared/bridge'
+import type {
+  ObservabilityAnalysisDetail,
+  ObservabilityDetailSuggestion,
+  ObservabilitySpan
+} from '../../../shared/bridge'
 import { formatCost, formatDuration, formatStepTokens } from '../format'
 import { rowName } from '../metrics-breakdown'
-import { ENDED } from './analysis-view.constants'
+import { CORRECTION_STEP, ENDED, SAVE_STEP } from './analysis-view.constants'
 import type { Step, TimelineRow } from './analysis-view.types'
 
 /** An instant of the record in milliseconds. */
@@ -34,6 +38,24 @@ function sum(values: (number | null)[]): number | null {
 }
 
 /**
+ * The suggestions a step shows. The record ties each to the correction's last request, so the correction has those
+ * its model wrote (the others are static findings it passed through) and the save, which stored them for the add-in,
+ * has every one of its chunk and part. The instructions record none: their suggestions are in their answer.
+ */
+function suggestionsOf(
+  detail: ObservabilityAnalysisDetail,
+  span: ObservabilitySpan,
+  ids: Set<string>
+): ObservabilityDetailSuggestion[] {
+  if (span.step === SAVE_STEP)
+    return detail.suggestions.filter(
+      (suggestion) => suggestion.chunkId === span.chunkId && suggestion.part === span.part
+    )
+  const tied = detail.suggestions.filter((suggestion) => suggestion.spanId && ids.has(suggestion.spanId))
+  return span.step === CORRECTION_STEP ? tied.filter((suggestion) => suggestion.origin === 'model') : tied
+}
+
+/**
  * The steps of an analysis in time order, each placed from the analysis's start. The requests of one step, chunk and
  * part (a step the model was asked again, after a failure) are one step.
  */
@@ -57,7 +79,7 @@ export function stepsOf(detail: ObservabilityAnalysisDetail): Step[] {
       durationMs: ms(span.endedAt) - ms(spans[0]!.startedAt),
       tokens: model ? sum(spans.map(tokensOf)) : null,
       cost: sum(spans.map((entry) => entry.cost)),
-      suggestions: detail.suggestions.filter((suggestion) => suggestion.spanId && ids.has(suggestion.spanId))
+      suggestions: suggestionsOf(detail, span, ids)
     }
   })
 }

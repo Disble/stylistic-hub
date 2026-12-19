@@ -133,7 +133,7 @@ describe('AnalysisView', () => {
       'Part 134.0K$0.111 min 2 s',
       'Load profile0.3 s',
       'Static check0.5 s',
-      'Preference pass14.2K$0.0418 s',
+      'Instructions14.2K$0.0418 s',
       'Correction19.8K$0.0743 s',
       'Save0.3 s',
       'Profile update6.1K$0.0212 s'
@@ -211,7 +211,7 @@ describe('AnalysisView', () => {
 
   it('details a model call with every figure the record kept of it, in tokens as the mockup writes them', async () => {
     await open()
-    const panel = pick('Preference pass')
+    const panel = pick('Instructions')
     const details = within(panel)
       .getAllByRole('term')
       .map((term) => [term.textContent, term.nextElementSibling?.textContent])
@@ -219,7 +219,7 @@ describe('AnalysisView', () => {
       ['Started at', '1 s'],
       ['Duration', '18 s'],
       ['Model', 'claude-sonnet-5-5'],
-      ['Prompt version', 'preference-pass · 3f1c9a2'],
+      ['Prompt version', 'instructions · 3f1c9a2'],
       ['Provider requests', '1'],
       ['Fast tier', 'used'],
       ['Input tokens', '4.1K'],
@@ -232,7 +232,7 @@ describe('AnalysisView', () => {
       ['First token after', '0.9 s'],
       ['Speed', '67 tokens per second'],
       ['Response id', 'resp_01H3'],
-      ['Suggestions', '1']
+      ['Suggestions', '2']
     ])
   })
 
@@ -286,7 +286,7 @@ describe('AnalysisView', () => {
     await open()
     const warning = 'The first request failed on the fast tier and was sent again without it.'
     expect(within(pick('Correction')).getByText(warning)).toBeTruthy()
-    expect(within(pick('Preference pass')).queryByText(warning)).toBeNull()
+    expect(within(pick('Instructions')).queryByText(warning)).toBeNull()
   })
 
   it('shows the error of a request that failed with nothing sent again', async () => {
@@ -294,7 +294,7 @@ describe('AnalysisView', () => {
     detail.spans[2]!.stopReason = 'error'
     detail.spans[2]!.error = 'Rate limited.'
     await open(detail)
-    expect(within(pick('Preference pass')).getByText('Rate limited.')).toBeTruthy()
+    expect(within(pick('Instructions')).getByText('Rate limited.')).toBeTruthy()
   })
 
   it('details a local step by when it ran and how long it took', async () => {
@@ -312,28 +312,28 @@ describe('AnalysisView', () => {
 
   it('shows what a step received: the system prompt and the text of the part, with its size', async () => {
     await open()
-    pick('Preference pass')
+    pick('Instructions')
     const panel = tab('Input')
     expect(within(panel).getByText('System prompt')).toBeTruthy()
     expect(within(panel).getByText('You are a careful copy editor.')).toBeTruthy()
-    expect(within(panel).getByText('4.1K tokens').previousElementSibling?.textContent).toBe(
-      'Text of the part'
-    )
+    expect(
+      (await within(panel).findAllByText(/^≈ \d+ tokens$/))[0]?.previousElementSibling?.textContent
+    ).toBe('Text of the part')
     expect(within(panel).getByText('Habían muchas razones para quedarse.')).toBeTruthy()
   })
 
   it('shows what a step returned, with its size', async () => {
     await open()
-    pick('Preference pass')
+    pick('Instructions')
     const panel = tab('Output')
     expect(within(panel).getByText('1.2K tokens').previousElementSibling?.textContent).toBe('Answer')
-    expect(within(panel).getByText('{ "suggestions": [] }')).toBeTruthy()
+    expect(within(panel).getByText(/"suggestions": \[/)).toBeTruthy()
   })
 
   it('shows the input and output of a local step without a size', async () => {
     await open()
     pick('Load profile')
-    expect(within(tab('Input')).getByText('{"documentKey":"7f3a91c2d0"}')).toBeTruthy()
+    expect(within(tab('Input')).getByText(/"documentKey": "7f3a91c2d0"/)).toBeTruthy()
     const panel = tab('Output')
     expect(within(panel).getByText(/Style profile/).parentElement?.textContent).toContain('Output')
     expect(within(panel).queryByText(/tokens/)).toBeNull()
@@ -348,15 +348,16 @@ describe('AnalysisView', () => {
 
   it('shows what a model call received as the mockup lists it: system prompt, the findings before it, the text of the part', async () => {
     await open()
-    pick('Preference pass')
+    pick('Instructions')
     const panel = tab('Input')
+    await within(panel).findByText(/^≈ \d+ tokens, read from cache$/)
     const heads = within(panel)
       .getAllByText(/tokens|step before/)
       .map((size) => [size.previousElementSibling?.textContent, size.textContent])
     expect(heads).toEqual([
-      ['System prompt', '8.9K tokens, read from cache'],
-      ['Static check findings', 'from the step before'],
-      ['Text of the part', '4.1K tokens']
+      ['System prompt', expect.stringMatching(/^≈ \d+ tokens, read from cache$/)],
+      ['Static check findings', expect.stringMatching(/^≈ \d+ tokens, from the step before$/)],
+      ['Text of the part', expect.stringMatching(/^≈ \d+ tokens$/)]
     ])
     expect(within(panel).getByText(/HABER_IMPERSONAL/)).toBeTruthy()
   })
@@ -405,8 +406,8 @@ describe('AnalysisView', () => {
 
   it('shows a suggestion that only comments with its reason and no replacement', async () => {
     await open()
-    pick('Preference pass')
-    const card = within(tab('Suggestions')).getByRole('listitem')
+    pick('Save')
+    const card = within(tab('Suggestions')).getAllByRole('listitem')[3]!
     expect(card.textContent).toBe('No casePendingRevisar el registro de este párrafo.')
     expect(card.textContent).not.toContain('→')
   })
@@ -419,7 +420,7 @@ describe('AnalysisView', () => {
 
   it('says a local step makes no suggestions', async () => {
     await open()
-    pick('Save')
+    pick('Load profile')
     expect(
       within(tab('Suggestions')).getByText('Suggestions come from the model calls; this step produced none.')
     ).toBeTruthy()
@@ -427,10 +428,10 @@ describe('AnalysisView', () => {
 
   it('keeps the tab open when another step is picked', async () => {
     await open()
-    pick('Preference pass')
+    pick('Instructions')
     tab('Output')
     const panel = pick('Correction')
-    expect(within(panel).getByText('{ "suggestions": [3] }')).toBeTruthy()
+    expect(within(panel).getByText(/"suggestions": \[/)).toBeTruthy()
   })
 
   it('shows an analysis with no steps as empty', async () => {

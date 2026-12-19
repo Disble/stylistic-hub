@@ -2,8 +2,8 @@ import type { ObservabilityAnalysisDetail, ObservabilitySpan } from '../../../sh
 
 /**
  * An analysis of the invented record: one part with two local steps, two model calls (the correction asked twice, the
- * first at the fast tier, which failed) and a save, then a model call outside the parts. It lasts 136 seconds; the correction produced three suggestions and the preference pass one
- * comment, and one more suggestion has no step.
+ * first at the fast tier, which failed) and a save, then a model call outside the parts. It lasts 136 seconds; the instructions answered two suggestions of their own, the correction wrote three and the static check found one
+ * more, and one more suggestion has no step.
  */
 export function analysisDetail(): ObservabilityAnalysisDetail {
   const START = Date.UTC(2026, 11, 18, 9, 42)
@@ -67,7 +67,7 @@ export function analysisDetail(): ObservabilityAnalysisDetail {
         input: '{"text":"Habían muchas razones para quedarse."}',
         output: '[{"rule":"HABER_IMPERSONAL"},{"rule":"REDUNDANCIA"}]'
       }),
-      span('s3', 'model', 'preference-pass', 1, 18, 0, {
+      span('s3', 'model', 'instructions', 1, 18, 0, {
         model: 'claude-sonnet-5-5',
         promptVersion: '3f1c9a2',
         fastTier: true,
@@ -82,7 +82,26 @@ export function analysisDetail(): ObservabilityAnalysisDetail {
         responseId: 'resp_01H3',
         system: 'You are a careful copy editor.',
         input: 'Habían muchas razones para quedarse.',
-        output: '{ "suggestions": [] }'
+        output: JSON.stringify({
+          suggestions: [
+            {
+              type: 'track-change',
+              anchor: 'Habían muchas razones',
+              suggestedText: 'Había muchas razones',
+              justification: 'Haber impersonal va en singular.',
+              category: 'grammar',
+              severity: 'high',
+              kind: 'error'
+            },
+            {
+              type: 'comment-only',
+              anchor: 'quedarse',
+              justification: 'Revisar el registro de este párrafo.',
+              category: 'style',
+              severity: 'low'
+            }
+          ]
+        })
       }),
       span('s4a', 'model', 'correction', 19, 6, 0, {
         model: 'claude-sonnet-5-5',
@@ -141,7 +160,7 @@ export function analysisDetail(): ObservabilityAnalysisDetail {
         suggestedText: 'Hoy',
         justification: 'Forma más breve; ambas son válidas.'
       }),
-      suggestion('g4', 's3', null, null, { justification: 'Revisar el registro de este párrafo.' }),
+      suggestion('g4', 's4', null, null, { justification: 'Revisar el registro de este párrafo.' }, 'static'),
       suggestion('g5', null, 'error', 'accept', { anchor: 'a', suggestedText: 'b', justification: 'c' })
     ]
   }
@@ -152,7 +171,8 @@ export function analysisDetail(): ObservabilityAnalysisDetail {
     spanId: string | null,
     kind: 'error' | 'mejora' | 'variante' | null,
     decision: 'accept' | 'reject' | null,
-    body: Record<string, unknown>
+    body: Record<string, unknown>,
+    origin: 'model' | 'static' = 'model'
   ): ObservabilityAnalysisDetail['suggestions'][number] {
     return {
       id,
@@ -163,7 +183,7 @@ export function analysisDetail(): ObservabilityAnalysisDetail {
       category: 'style',
       severity: 'low',
       case: kind,
-      origin: 'model',
+      origin,
       body,
       decision
     }

@@ -21,6 +21,7 @@ describe('the way into Explore and back', () => {
     render(<MetricsScreen />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Step' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Explore' })).toBeTruthy()
@@ -34,6 +35,7 @@ describe('the way into Explore and back', () => {
     recordHub()
     render(<MetricsScreen />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Step' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))
     await screen.findByRole('heading', { level: 1, name: 'Explore' })
 
@@ -76,6 +78,7 @@ describe('the way into Explore and back', () => {
     })
     render(<MetricsScreen />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Step' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Dec 17, 19:09' }))
     await screen.findByRole('region', { name: 'Steps' })

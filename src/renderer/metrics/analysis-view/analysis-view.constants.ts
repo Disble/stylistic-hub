@@ -7,6 +7,12 @@ export const WAITING = 'Starting the hub server…'
 /** Shown in place of the steps when the record holds none for the analysis. */
 export const NO_STEPS = 'This analysis recorded no steps.'
 
+/** The step whose model call writes the suggestions. */
+export const CORRECTION_STEP = 'correction'
+
+/** The step on this computer that stores the suggestions for the add-in. */
+export const SAVE_STEP = 'save'
+
 /** How the header says how the analysis ended, before its total time. */
 export const ENDED: Record<NonNullable<ObservabilityAnalysisDetail['status']>, string> = {
   completed: 'completed in',

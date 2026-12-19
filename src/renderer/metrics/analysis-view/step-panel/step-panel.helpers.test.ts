@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { analysisDetail } from '../analysis-view.fixtures'
 import { stepsOf } from '../analysis-view.helpers'
-import { blocksOf, cardOf, fieldsOf, noteOf, resultOf } from './step-panel.helpers'
+import {
+  blocksOf,
+  cardOf,
+  fieldsOf,
+  instructionCardsOf,
+  noteOf,
+  prettyOf,
+  resultOf,
+  withEstimates
+} from './step-panel.helpers'
 
 /** The steps of the invented analysis. */
 const STEPS = stepsOf(analysisDetail())
@@ -69,15 +78,21 @@ describe('noteOf', () => {
 describe('blocksOf', () => {
   it('gives a model call its system prompt, the findings of the static check before it, and the text of the part', () => {
     expect(blocksOf(STEPS[2]!, 'input', STEPS).map((block) => [block.title, block.size])).toEqual([
-      ['System prompt', '8.9K tokens, read from cache'],
+      ['System prompt', 'read from cache'],
       ['Static check findings', 'from the step before'],
-      ['Text of the part', '4.1K tokens']
+      ['Text of the part', '']
     ])
   })
 
-  it('writes the findings indented', () => {
+  it('leaves the output size to the provider and gives no estimate to a local step', () => {
+    expect(blocksOf(STEPS[2]!, 'output', STEPS)[0]).toMatchObject({ size: '1.2K tokens', estimated: false })
+    expect(blocksOf(STEPS[0]!, 'input', STEPS)[0]).toMatchObject({ estimated: false })
+    expect(blocksOf(STEPS[2]!, 'input', STEPS).map((block) => block.estimated)).toEqual([true, true, true])
+  })
+
+  it('gives the findings as the static check recorded them', () => {
     expect(blocksOf(STEPS[2]!, 'input', STEPS)[1]!.text).toBe(
-      '[\n  {\n    "rule": "HABER_IMPERSONAL"\n  },\n  {\n    "rule": "REDUNDANCIA"\n  }\n]'
+      '[{"rule":"HABER_IMPERSONAL"},{"rule":"REDUNDANCIA"}]'
     )
   })
 
@@ -100,13 +115,13 @@ describe('blocksOf', () => {
 
   it('gives a local step its input as it was recorded, without a size', () => {
     expect(blocksOf(STEPS[0]!, 'input', STEPS)).toEqual([
-      { title: 'Input', size: '', text: '{"documentKey":"7f3a91c2d0"}' }
+      { title: 'Input', size: '', text: '{"documentKey":"7f3a91c2d0"}', estimated: false }
     ])
   })
 
   it('gives a static check the text of the part it received', () => {
     expect(blocksOf(STEPS[1]!, 'input', STEPS)).toEqual([
-      { title: 'Text of the part', size: '', text: 'Habían muchas razones para quedarse.' }
+      { title: 'Text of the part', size: '', text: 'Habían muchas razones para quedarse.', estimated: false }
     ])
   })
 
@@ -182,5 +197,81 @@ describe('cardOf', () => {
   it('has no reason when the body gives none', () => {
     const suggestion = { ...analysisDetail().suggestions[3]!, body: {} }
     expect(cardOf(suggestion).why).toBeUndefined()
+  })
+})
+
+describe('prettyOf', () => {
+  it('indents a JSON object or list by two spaces', () => {
+    expect(prettyOf('{"a":[1,2],"b":{"c":null}}')).toBe(
+      '{\n  "a": [\n    1,\n    2\n  ],\n  "b": {\n    "c": null\n  }\n}'
+    )
+    expect(prettyOf('[]')).toBe('[]')
+  })
+
+  it('has nothing for a text that is not JSON, or is JSON but no object or list', () => {
+    expect(prettyOf('Habían muchas razones')).toBeUndefined()
+    expect(prettyOf('{"a":')).toBeUndefined()
+    expect(prettyOf('42')).toBeUndefined()
+    expect(prettyOf('"# Style profile"')).toBeUndefined()
+    expect(prettyOf('null')).toBeUndefined()
+  })
+})
+
+describe('instructionCardsOf', () => {
+  it('reads the suggestions of the answer as cards with no decision', () => {
+    expect(instructionCardsOf(STEPS[2]!)).toEqual([
+      {
+        id: 'instructions-0',
+        kind: 'Error',
+        state: undefined,
+        from: 'Habían muchas razones',
+        to: 'Había muchas razones',
+        why: 'Haber impersonal va en singular.'
+      },
+      {
+        id: 'instructions-1',
+        kind: 'style',
+        state: undefined,
+        from: undefined,
+        to: undefined,
+        why: 'Revisar el registro de este párrafo.'
+      }
+    ])
+  })
+
+  it('has no cards when the answer is missing, does not parse, or lists none', () => {
+    const detail = analysisDetail()
+    for (const output of [null, 'not json', '{"suggestions":"x"}', '{}', '{"suggestions":[]}', '[1]']) {
+      detail.spans[2]!.output = output
+      expect(instructionCardsOf(stepsOf(detail)[2]!)).toEqual([])
+    }
+  })
+
+  it('skips an entry that is not an object, and calls one with neither a case nor a category no case', () => {
+    const detail = analysisDetail()
+    detail.spans[2]!.output = '{"suggestions":[3,null,{"justification":"Motivo."}]}'
+    expect(instructionCardsOf(stepsOf(detail)[2]!).map((card) => [card.kind, card.why])).toEqual([
+      ['No case', 'Motivo.']
+    ])
+  })
+})
+
+describe('withEstimates', () => {
+  const count = (text: string) => text.length
+  const blocks = blocksOf(STEPS[2]!, 'input', STEPS)
+
+  it('writes an estimate before the note of each model-call input block, formatted as the screen does', () => {
+    expect(withEstimates(blocks, count).map((block) => block.size)).toEqual([
+      '≈ 30 tokens, read from cache',
+      '≈ 52 tokens, from the step before',
+      '≈ 36 tokens'
+    ])
+    expect(withEstimates(blocks, () => 12_400)[2]!.size).toBe('≈ 12K tokens')
+  })
+
+  it('writes nothing until the counter is ready, and never to a block that is not estimated', () => {
+    expect(withEstimates(blocks, undefined)).toEqual(blocks)
+    const output = blocksOf(STEPS[2]!, 'output', STEPS)
+    expect(withEstimates(output, count)).toEqual(output)
   })
 })

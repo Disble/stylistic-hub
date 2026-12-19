@@ -10,11 +10,30 @@ describe('stepsOf', () => {
     ).toEqual([
       ['Load profile', 0, 300, 0],
       ['Static check', 300, 500, 0],
-      ['Preference pass', 1000, 18_000, 1],
+      ['Instructions', 1000, 18_000, 0],
       ['Correction', 19_000, 43_000, 3],
-      ['Save', 62_000, 300, 0],
+      ['Save', 62_000, 300, 5],
       ['Profile update', 124_000, 12_000, 0]
     ])
+  })
+
+  it('gives the correction only the suggestions the model wrote, and the save every one of its part, static findings included', () => {
+    const steps = stepsOf(analysisDetail())
+    expect(steps[3]!.suggestions.map((suggestion) => suggestion.id)).toEqual(['g1', 'g2', 'g3'])
+    expect(steps[4]!.suggestions.map((suggestion) => [suggestion.id, suggestion.origin])).toEqual([
+      ['g1', 'model'],
+      ['g2', 'model'],
+      ['g3', 'model'],
+      ['g4', 'static'],
+      ['g5', 'model']
+    ])
+  })
+
+  it('gives the save the suggestions of its own part only', () => {
+    const detail = analysisDetail()
+    detail.spans[5] = { ...detail.spans[5]!, part: 1 }
+    detail.suggestions[0] = { ...detail.suggestions[0]!, part: 1 }
+    expect(stepsOf(detail)[4]!.suggestions.map((suggestion) => suggestion.id)).toEqual(['g1'])
   })
 
   it('joins the requests of one step, chunk and part into one step, in time order', () => {
@@ -56,7 +75,7 @@ describe('rowsOf', () => {
       ['part', 'Part 1', 1],
       ['step', 'Load profile', 2],
       ['step', 'Static check', 2],
-      ['step', 'Preference pass', 2],
+      ['step', 'Instructions', 2],
       ['step', 'Correction', 2],
       ['step', 'Save', 2],
       ['step', 'Profile update', 1]
