@@ -1,2 +1,5 @@
 export * from './MetricsChart'
 export * from './metrics-chart.types'
+export { ChartTooltip } from './chart-tooltip'
+export { AXIS_INTERVALS } from './metrics-chart.constants'
+export { axisTop } from './metrics-chart.helpers'

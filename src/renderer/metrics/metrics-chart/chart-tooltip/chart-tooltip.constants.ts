@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
+import { formatCost, formatCount, formatTokens } from '../../format'
 
 /** Griffel classes: the box of a day's tooltip, its day and its rows. */
 export const useStyles = makeStyles({
@@ -19,3 +20,6 @@ export const useStyles = makeStyles({
   name: { flexGrow: 1, color: tokens.colorNeutralForeground2 },
   value: { fontVariantNumeric: 'tabular-nums' }
 })
+
+/** How each kind of value is written. */
+export const FORMATS = { tokens: formatTokens, cost: formatCost, count: formatCount }

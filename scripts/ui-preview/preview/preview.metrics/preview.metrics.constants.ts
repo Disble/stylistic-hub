@@ -95,3 +95,25 @@ export const METRICS_PREVIOUS_TOTALS: ObservabilityTotals = {
   cacheReadTokens: 5_300_000,
   cost: 28.12
 }
+
+/** The mockup's weeks as the sample has them, newest last: accepted, rejected, not reviewed yet. */
+export const METRICS_WEEKS: [accepted: number, rejected: number, notReviewed: number][] = [
+  [112, 50, 6],
+  [129, 66, 6],
+  [99, 38, 5],
+  [153, 51, 10],
+  [52, 14, 50]
+]
+
+/** The mockup's categories: suggestions, accepted, rejected, not reviewed yet. */
+export const METRICS_CATEGORIES: [category: string, ...counts: [number, number, number, number]][] = [
+  ['estilo', 312, 170, 118, 24],
+  ['puntuacion', 198, 154, 34, 10],
+  ['gramatica', 141, 113, 20, 8],
+  ['lexico', 96, 58, 29, 9],
+  ['ortografia', 62, 54, 3, 5],
+  ['tipografia', 32, 26, 3, 3]
+]
+
+/** What the period before had of the two headline figures, as the mockup's captions say. */
+export const METRICS_PREVIOUS_HEADLINE = { acceptedShare: 0.66, suggestionsPerThousandWords: 21 }

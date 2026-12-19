@@ -1,10 +1,18 @@
-import type { ObservabilityBreakdownRow, ObservabilitySeriesRow } from '../../../../src/shared/bridge'
+import type {
+  ObservabilityAuthor,
+  ObservabilityBreakdownRow,
+  ObservabilityFilter,
+  ObservabilitySeriesRow
+} from '../../../../src/shared/bridge'
 import {
   DAY_MS,
+  METRICS_CATEGORIES,
   METRICS_FIRST_SEEN,
   METRICS_PREVIEW_DAYS,
+  METRICS_PREVIOUS_HEADLINE,
   METRICS_TITLES,
-  METRICS_VERSION_STEPS
+  METRICS_VERSION_STEPS,
+  METRICS_WEEKS
 } from './preview.metrics.constants'
 import type { MetricsSample } from './preview.metrics.types'
 
@@ -76,4 +84,61 @@ export function sampleSeries(now: Date): ObservabilitySeriesRow[] {
       })
   }
   return rows
+}
+
+/** The Monday of the week that holds `time`, `YYYY-MM-DD` in UTC (the sample has no time zone of its own). */
+function mondayOf(time: number): string {
+  const date = new Date(time)
+  return new Date(time - ((date.getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10)
+}
+
+/**
+ * The author charts' sample: five weeks ending this week, one analysis a day for 30 days with its words and
+ * suggestions, and the mockup's categories. The period narrows the weeks and the analyses.
+ */
+export function sampleAuthor(now: Date, { from, to }: ObservabilityFilter): ObservabilityAuthor {
+  const today = Math.floor(now.getTime() / DAY_MS) * DAY_MS
+  const weeks = METRICS_WEEKS.map(([accepted, rejected, notReviewed], index) => ({
+    week: mondayOf(today - (METRICS_WEEKS.length - 1 - index) * 7 * DAY_MS),
+    accepted,
+    rejected,
+    notReviewed
+  })).filter(({ week }) => (!from || week >= mondayOf(Date.parse(from))) && (!to || week < to.slice(0, 10)))
+  let seed = 7
+  const rand = () => {
+    seed = (seed * 9301 + 49297) % 233280
+    return seed / 233280
+  }
+  const analyses = Array.from({ length: METRICS_PREVIEW_DAYS }, (_, day) => {
+    const words = Math.round(500 + rand() * 1000)
+    const rate = 21 - day * 0.27 + (rand() - 0.5) * 3.2
+    return {
+      analysisId: `sample-${day}`,
+      startedAt: new Date(today - (METRICS_PREVIEW_DAYS - 1 - day) * DAY_MS + 12 * 3_600_000).toISOString(),
+      words,
+      suggestions: Math.round((rate * words) / 1000)
+    }
+  }).filter(({ startedAt }) => (!from || startedAt >= from) && (!to || startedAt < to))
+  const categories = METRICS_CATEGORIES.map(([category, suggestions, accepted, rejected, notReviewed]) => ({
+    category,
+    suggestions,
+    accepted,
+    rejected,
+    notReviewed
+  }))
+  const sum = (rows: { [key: string]: number }[], key: string) =>
+    rows.reduce((total, row) => total + (row[key] ?? 0), 0)
+  const accepted = sum(weeks, 'accepted')
+  const reviewed = accepted + sum(weeks, 'rejected')
+  const words = sum(analyses, 'words')
+  return {
+    weeks,
+    analyses,
+    categories,
+    headline: {
+      acceptedShare: reviewed === 0 ? null : accepted / reviewed,
+      suggestionsPerThousandWords: words === 0 ? null : (sum(analyses, 'suggestions') / words) * 1000
+    },
+    previous: from && to ? METRICS_PREVIOUS_HEADLINE : null
+  }
 }

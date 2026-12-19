@@ -43,6 +43,9 @@ export function scanControls(page: Page, parent: string): Promise<{ list: Contro
         scope.querySelectorAll(CONTROLS).forEach((el) => {
           if (!visible(el) || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true')
             return
+          // The marks of a chart (a line's points are options) sit under the chart's own hover layer: they are read by
+          // hovering, which the hover step below does, and no person clicks them.
+          if (el.closest('svg')) return
           const role = el.getAttribute('role')
           const base = `${prefix}${role ?? el.tagName.toLowerCase()}|${label(el)}`
           const n = seen.get(base) ?? 0
@@ -191,7 +194,10 @@ export async function runReview(): Promise<void> {
   // A chart's tooltip shows only under a pointer: hover the middle of a bar and look at what opens.
   const bars = page.locator('svg rect[fill]')
   if ((await bars.count()) > 0) {
-    const box = await bars.nth(Math.floor((await bars.count()) / 3)).boundingBox()
+    const bar = bars.nth(Math.floor((await bars.count()) / 3))
+    // A screen longer than the window has the bar below it: the pointer needs the bar in view.
+    await bar.scrollIntoViewIfNeeded()
+    const box = await bar.boundingBox()
     if (box) {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await page.waitForTimeout(500)

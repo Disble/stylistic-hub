@@ -118,6 +118,13 @@ that span's `ended_at`; when a suggestion has several decisions the latest one c
   - S15g "me gustaría tener la opción de buscar con ctrl + F en los textos."
   - S15h "pongas document a la izquierda del todo como opción por defecto" (the breakdown's groupings).
   - S15i "que los textos tengan también una opción para copiar todo el texto".
+- S16 Charts for the author on Metrics (L15, L16). The user: "a un usuario común y corriente, tal vez le interese saber
+  el ratio de aceptación y rechazos [...] relación token sugerencias, o si no, caracteres sugerencias". Mockup
+  approved ("Yes, me gusta"): scratchpad `author-charts/author-charts-2.png` (copied to the brief). Three charts above
+  Tokens per day: Accepted per week (stacked accepted / rejected / not reviewed yet, share accepted on top), Suggestions
+  per 1,000 words (one point per analysis), By category (stacked bar, Accepted %, Rejected %). The user on colors:
+  "Tenemos un system design. No nos pongamos a poner 8 colores en los charts." Only Fluent brand blue, its light tint
+  and two neutrals, Tokens per day included; every chart has a legend and a how-to-read line.
 
 ### Agents
 
@@ -156,11 +163,12 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
 - [x] T9 [commit 6b9d47d] (S15a) Days of the series in the computer's time zone. Inline; RED observed.
 - [x] T10 [commit b234f51] (S15f, user feedback L13) One shared `ButtonGroup` in `src/renderer/ui/`
   for the hub's five groups. Delegated (writer obs-feedback-1, context backstop).
-- [x] T11 [commit: see git log, "detail panel"] (S15b, S15c, S15e, S15g, S15h, S15i) The detail panel and the breakdown
+- [x] T11 [commit 1e44753; Copy fixed in fab8500, panel height in c804421] (S15b, S15c, S15e, S15g, S15h, S15i) The detail panel and the breakdown
   order. Delegated (writer obs-feedback-1, context backstop).
 - [ ] T12 (S15d) Direct entry to Explore: mockups shown (options A, A2, C, D); A2 and B rejected, D pending.
 - [ ] T13 Filter suggestions by analysis ("Latest") and Accepted/Rejected per analysis: proposed, pending.
-- [ ] T14 Author charts on Metrics (accepted per week, suggestions per 1,000 words, by category): mockup shown, pending.
+- [x] T14 (S16) Author charts on Metrics [backend 91de7ac, screen in the next commit]. Delegated (writer obs-author-charts, context backstop): backend query, API
+  route, bridge, then the renderer.
 
 T4 to T6 are independent screens with disjoint folders once T3 exists; they may run as parallel writers.
 
@@ -269,3 +277,13 @@ of 400; the delivery strategy applies when the user asks to publish.
 - L15 2026-12-19. The user: "a un usuario común y corriente, tal vez le interese saber el ratio de aceptación y
   rechazos [...] relación token sugerencias, o si no, caracteres sugerencias". Proposed three charts; "sí, hazme la
   maqueta con esas tres" (T14).
+- L16 2026-12-19. The user on the first chart mockup: "me falta un poco de leyendas. No todas las charts se entienden
+  de buenas a primeras. Y sobre todo veo demasiados colores en los charts. Tenemos un system design." Redrawn with the
+  brand ramp and neutrals, legends and how-to-read lines; "Yes, me gusta."
+- L17 2026-12-19. The user: "El botón copy no está funcionando. Cuando funcione, debería salir también un tooltip".
+  Reproduced in a real Electron: the hub's permission handlers refused `clipboard-sanitized-write`. Fixed in fab8500
+  (own window only; native review approved, independent verifier PASS).
+- L18 2026-12-19. The user: "Necesito un rango más amplio para esto" (Explore's period) and, on the panel height, "No
+  estaba mal como era originalmente [...] Pero otra cosa es irse al otro extremo". Fixed in c804421; all periods now use
+  local days. The line of Suggestions per 1,000 words draws no markers: `@fluentui/react-charts` 9.3.30 `lines+markers`
+  pushes an unkeyed Fragment (`LineChart.js:617`), and the review fails on that console error.

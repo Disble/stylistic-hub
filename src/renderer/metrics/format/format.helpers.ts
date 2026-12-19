@@ -37,6 +37,11 @@ export function formatDay(instant: string): string {
   return new Date(instant).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
+/** The day of an instant on this computer's clock, as the mockups write it: `Dec 2`. */
+export function formatLocalDay(instant: string): string {
+  return new Date(instant).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
 /** A duration given in milliseconds, as the analysis detail writes it: `0.4 s`, `58 s`, `2 min 5 s`. */
 export function formatDuration(milliseconds: number): string {
   const seconds = milliseconds / 1000

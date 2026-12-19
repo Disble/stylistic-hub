@@ -46,7 +46,7 @@ describe('chartBars', () => {
     expect(bar?.xAxisPoint).toBe('Dec 2')
     expect(bar?.chartData.map((p) => [p.legend, p.data])).toEqual([
       ['Input', 100],
-      ['Cache read', 200],
+      ['Input read from cache', 200],
       ['Output', 30]
     ])
   })
@@ -55,7 +55,7 @@ describe('chartBars', () => {
     const [bar] = chartBars(days, 'cost')
     expect(bar?.chartData.map((p) => [p.legend, p.data])).toEqual([
       ['Input', 1],
-      ['Cache read', 0.4],
+      ['Input read from cache', 0.4],
       ['Output', 0.1]
     ])
   })

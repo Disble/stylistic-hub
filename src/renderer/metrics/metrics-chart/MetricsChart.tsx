@@ -1,5 +1,6 @@
 import { VerticalStackedBarChart } from '@fluentui/react-charts'
 import { useMemo } from 'react'
+import { ChartCard } from '../chart-card'
 import { ChartTooltip } from './chart-tooltip'
 import { formatCost, formatTokens } from '../format'
 import { AXIS_INTERVALS, CHART_HEIGHT, LEGEND, MARGINS, useStyles } from './metrics-chart.constants'
@@ -12,15 +13,7 @@ export function MetricsChart({ series, range, measure }: MetricsChartProps) {
   const bars = useMemo(() => chartBars(daysOf(series, range), measure), [series, range, measure])
   const format = measure === 'cost' ? formatCost : formatTokens
   return (
-    <div className={styles.card}>
-      <div className={styles.legend}>
-        {LEGEND.map((entry) => (
-          <span key={entry.name} className={styles.legendItem}>
-            <span aria-hidden="true" className={styles.swatch} style={{ backgroundColor: entry.color }} />
-            {entry.name}
-          </span>
-        ))}
-      </div>
+    <ChartCard legend={LEGEND}>
       <div className={styles.plot}>
         <VerticalStackedBarChart
           data={bars}
@@ -44,6 +37,6 @@ export function MetricsChart({ series, range, measure }: MetricsChartProps) {
           onRenderCalloutPerStack={(bar) => (bar ? <ChartTooltip bar={bar} measure={measure} /> : null)}
         />
       </div>
-    </div>
+    </ChartCard>
   )
 }

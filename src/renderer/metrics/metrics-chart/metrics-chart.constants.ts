@@ -1,7 +1,15 @@
-import { makeStyles, tokens } from '@fluentui/react-components'
+import { makeStyles } from '@fluentui/react-components'
+import { CHART_COLORS } from '../chart-palette'
 
-/** The colours of the series, as the mockup draws them; the chart takes colours as data, so no token applies. */
-export const SERIES_COLORS = { input: '#257de0', cacheRead: '#f47230', output: '#00b894' }
+/** The colours of the series: input is the brand blue, what was read from the cache its tint, output a dark neutral. */
+export const SERIES_COLORS = {
+  input: CHART_COLORS.brand,
+  cacheRead: CHART_COLORS.brandTint,
+  output: CHART_COLORS.dark
+}
+
+/** What each kind of token is called, in the legend, the tooltip and the bars. */
+export const LEGEND_NAMES = { input: 'Input', cacheRead: 'Input read from cache', output: 'Output' }
 
 /** The room the chart leaves around its plot: the value labels on the left, the day labels below. */
 export const MARGINS = { top: 8, right: 4, bottom: 23, left: 50 }
@@ -12,60 +20,22 @@ const PLOT_HEIGHT = 180
 /** The height of the whole chart: the plot and the room around it. */
 export const CHART_HEIGHT = PLOT_HEIGHT + MARGINS.top + MARGINS.bottom
 
-/** Griffel classes: the chart's card, its legend and its plot. */
+/** Griffel classes: the plot, which the chart's card holds under its legend. */
 export const useStyles = makeStyles({
-  card: {
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: '14px',
-    padding: '20px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    boxShadow: tokens.shadow2
-  },
-  legend: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    columnGap: '16px',
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
-    color: tokens.colorNeutralForeground2
-  },
-  legendItem: { display: 'flex', alignItems: 'center', columnGap: '6px' },
-  // The chart's tooltip sits beside the bar and would cover the next bars: a pointer passes through it.
-  // The chart fits the box it is in, so the box has the chart's height. Its tooltip is only to be read: a pointer passes through.
+  // The chart fits the box it is in, so the box has the chart's height.
   plot: {
     height: `${CHART_HEIGHT}px`,
     // The plot starts 1px higher than the chart's own margin puts it, as the mockup's does; the card keeps its height.
     marginTop: `-${MARGINS.top + 1}px`,
-    marginBottom: '1px',
-    // The chart sizes the tooltip to the room it finds above the bar: cut to it, a tall one would scroll inside
-    // itself or spill out of its box, so the tooltip keeps the height of its content.
-    // The chart's root hides what overflows it, and the tooltip opens inside it: let a tooltip near the axis show whole.
-    '& .fui-cart__root': { overflow: 'visible' },
-    '& .fui-PopoverSurface': {
-      pointerEvents: 'none',
-      height: 'auto !important',
-      maxHeight: 'none !important',
-      overflow: 'visible !important'
-    },
-    // The axis labels are plain text, not the chart's semibold, as the mockup writes them.
-    '& .tick text': {
-      fontSize: '11px',
-      fontWeight: tokens.fontWeightRegular,
-      fill: tokens.colorNeutralForeground2
-    },
-    '& .fui-cart__xAxis .tick text': { transform: 'translateY(-5px)' }
-  },
-  swatch: { width: '10px', height: '10px', borderRadius: tokens.borderRadiusSmall }
+    marginBottom: '1px'
+  }
 })
 
 /** The legend: the kinds of token the bars stack, in tokens and in cost alike. */
 export const LEGEND = [
-  { name: 'Input', color: SERIES_COLORS.input },
-  { name: 'Cache read', color: SERIES_COLORS.cacheRead },
-  { name: 'Output', color: SERIES_COLORS.output }
+  { name: LEGEND_NAMES.input, color: SERIES_COLORS.input },
+  { name: LEGEND_NAMES.cacheRead, color: SERIES_COLORS.cacheRead },
+  { name: LEGEND_NAMES.output, color: SERIES_COLORS.output }
 ]
 
 /** The steps the axis may count by, as fractions of a power of ten. */

@@ -1,12 +1,13 @@
 import { MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
 import { useState } from 'react'
 import { ServerWaiting } from '../../ui/server-waiting'
+import { AuthorCharts } from '../author-charts'
 import { ChartSection } from '../chart-section'
 import { MetricsBreakdown, rowFilter } from '../metrics-breakdown'
 import { MetricsHeader } from '../metrics-header'
 import type { Measure } from '../metrics-chart'
 import { DEFAULT_PERIOD, customRange, periodRange, rangeDays, type CustomDays, type Period } from '../period'
-import { useBreakdown, useOverview, type Dimension } from '../use-metrics'
+import { useAuthor, useBreakdown, useOverview, type Dimension } from '../use-metrics'
 import { EMPTY, WAITING, useStyles } from './metrics-view.constants'
 import type { MetricsViewProps } from './metrics-view.types'
 
@@ -24,7 +25,8 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
   const [dimension, setDimension] = useState<Dimension>('document')
   const overview = useOverview(range, documentKey)
   const breakdown = useBreakdown(range, documentKey, dimension)
-  const failure = overview.error ?? breakdown.error
+  const author = useAuthor(range, documentKey)
+  const failure = overview.error ?? breakdown.error ?? author.error
   if (overview.waiting && !failure) return <ServerWaiting label={WAITING} />
 
   const data = overview.value
@@ -70,6 +72,7 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
       )}
       {data && totals && !empty && (
         <div className={styles.body}>
+          {author.value && <AuthorCharts author={author.value} against={against} />}
           <ChartSection
             measure={measure}
             onMeasure={setMeasure}

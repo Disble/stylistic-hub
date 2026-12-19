@@ -4,6 +4,7 @@ import {
   formatCost,
   formatCount,
   formatDay,
+  formatLocalDay,
   formatDuration,
   formatMoment,
   formatRowTokens,
@@ -78,6 +79,13 @@ describe('formatDay', () => {
   it('writes the UTC day of an instant as the mockups do', () => {
     expect(formatDay('2026-12-02T23:30:00.000Z')).toBe('Dec 2')
     expect(formatDay('2026-11-19')).toBe('Nov 19')
+  })
+})
+
+describe('formatLocalDay', () => {
+  it("writes the day of an instant on the computer's clock, not UTC's", () => {
+    expect(formatLocalDay(new Date(2026, 11, 2, 23, 30).toISOString())).toBe('Dec 2')
+    expect(formatLocalDay(new Date(2026, 11, 3, 0, 30).toISOString())).toBe('Dec 3')
   })
 })
 

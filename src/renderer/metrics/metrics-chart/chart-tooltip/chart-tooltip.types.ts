@@ -5,5 +5,6 @@ import type { Measure } from '../metrics-chart.types'
 export interface ChartTooltipProps {
   /** The day's stack, as the chart draws it. */
   bar: VerticalStackedChartProps
-  measure: Measure
+  /** What the values count: tokens or money as the screen writes them, or plain numbers. */
+  measure: Measure | 'count'
 }

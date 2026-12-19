@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import type { ObservabilityAuthor } from '../../../shared/bridge'
 import { useServerLoad } from '../../server-ready'
 import { previousRange, type PeriodRange } from '../period'
 import type { BreakdownRows, Dimension, MetricsLoad, Overview } from './use-metrics.types'
@@ -22,6 +23,20 @@ export function useOverview(range: PeriodRange, documentKey: string | undefined)
   }, [range, documentKey])
   const { waiting, error } = useServerLoad(load, setOverview)
   return { value: overview, waiting, error }
+}
+
+/** What the author charts show for `range`, narrowed to one document when `documentKey` is given. */
+export function useAuthor(
+  range: PeriodRange,
+  documentKey: string | undefined
+): MetricsLoad<ObservabilityAuthor> {
+  const [author, setAuthor] = useState<ObservabilityAuthor>()
+  const load = useCallback(
+    () => window.hub.observability.author({ ...range, documentKey }),
+    [range, documentKey]
+  )
+  const { waiting, error } = useServerLoad(load, setAuthor)
+  return { value: author, waiting, error }
 }
 
 /** The rows of `range` split by `dimension`, narrowed to one document when `documentKey` is given. */

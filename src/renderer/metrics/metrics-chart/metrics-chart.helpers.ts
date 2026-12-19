@@ -2,7 +2,7 @@ import type { VerticalStackedChartProps } from '@fluentui/react-charts'
 import type { ObservabilitySeriesRow } from '../../../shared/bridge'
 import { formatDay } from '../format'
 import { DAY_MS, type PeriodRange } from '../period'
-import { AXIS_INTERVALS, AXIS_STEPS, SERIES_COLORS } from './metrics-chart.constants'
+import { AXIS_INTERVALS, AXIS_STEPS, LEGEND_NAMES, SERIES_COLORS } from './metrics-chart.constants'
 import type { Measure } from './metrics-chart.types'
 
 /** The UTC day (`2026-12-02`) of an instant. */
@@ -51,21 +51,25 @@ export function chartBars(days: ObservabilitySeriesRow[], measure: Measure): Ver
     return {
       xAxisPoint: formatDay(row.day),
       chartData: [
-        { legend: 'Input', data: input, color: SERIES_COLORS.input },
-        { legend: 'Cache read', data: cacheRead, color: SERIES_COLORS.cacheRead },
-        { legend: 'Output', data: output, color: SERIES_COLORS.output }
+        { legend: LEGEND_NAMES.input, data: input, color: SERIES_COLORS.input },
+        { legend: LEGEND_NAMES.cacheRead, data: cacheRead, color: SERIES_COLORS.cacheRead },
+        { legend: LEGEND_NAMES.output, data: output, color: SERIES_COLORS.output }
       ]
     }
   })
 }
 
-/** The top of the axis for bars as tall as `largest`: `AXIS_INTERVALS` equal, round steps that reach it. */
-export function axisTop(largest: number): number {
-  if (largest <= 0) return AXIS_INTERVALS
-  const raw = largest / AXIS_INTERVALS
+/** The top of the axis for bars as tall as `largest`: `intervals` equal steps, taken from `steps`, that reach it. */
+export function axisTop(
+  largest: number,
+  steps: number[] = AXIS_STEPS,
+  intervals: number = AXIS_INTERVALS
+): number {
+  if (largest <= 0) return intervals
+  const raw = largest / intervals
   const power = 10 ** Math.floor(Math.log10(raw))
-  const step = (AXIS_STEPS.find((candidate) => candidate * power >= raw - 1e-9) ?? 10) * power
-  return step * AXIS_INTERVALS
+  const step = (steps.find((candidate) => candidate * power >= raw - 1e-9) ?? 10) * power
+  return step * intervals
 }
 
 /** The height of the tallest bar of the chart. */

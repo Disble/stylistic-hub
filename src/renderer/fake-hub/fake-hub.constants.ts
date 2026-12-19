@@ -1,4 +1,4 @@
-import type { ObservabilityTotals, ServerStatus } from '../../shared/bridge'
+import type { ObservabilityAuthor, ObservabilityTotals, ServerStatus } from '../../shared/bridge'
 
 /** A running server, as most screen tests need it. */
 export const RUNNING: ServerStatus = {
@@ -30,4 +30,13 @@ export const EMPTY_TOTALS: ObservabilityTotals = {
   suggestions: 0,
   accepted: 0,
   rejected: 0
+}
+
+/** What the author charts show of a record with nothing in it. */
+export const EMPTY_AUTHOR: ObservabilityAuthor = {
+  weeks: [],
+  analyses: [],
+  categories: [],
+  headline: { acceptedShare: null, suggestionsPerThousandWords: null },
+  previous: null
 }

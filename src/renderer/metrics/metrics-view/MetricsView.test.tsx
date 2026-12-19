@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPTY_TOTALS } from '../../fake-hub'
+import { periodRange, previousRange } from '../period'
 import { recordHub } from './metrics-view.fixtures'
 import { MetricsView } from './MetricsView'
 
@@ -9,14 +10,19 @@ beforeAll(() => {
   // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
   Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
 })
-beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T15:30:00Z') }))
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
 
-/** The range the last 30 days cover when the clock reads 18 December 2026, UTC. */
-const THIRTY_DAYS = { from: '2026-11-19T00:00:00.000Z', to: '2026-12-19T00:00:00.000Z' }
+/** The clock the tests read: 18 December 2026, 15:30 UTC, which is a different day on some computers. */
+const NOW = new Date('2026-12-18T15:30:00Z')
+
+/** The range the last 30 days cover at `NOW`, in the days of the computer the tests run on. */
+const THIRTY_DAYS = periodRange('30 days', NOW) as { from: string; to: string }
+/** The range the last 7 days cover at `NOW`. */
+const SEVEN_DAYS = periodRange('7 days', NOW) as { from: string; to: string }
 
 /** Shows the view over an invented record and waits for its data. */
 async function open(onOpenExplore = vi.fn()) {
@@ -31,9 +37,7 @@ describe('the period', () => {
     const { reads } = await open()
 
     expect(reads.totals).toHaveBeenCalledWith(expect.objectContaining(THIRTY_DAYS))
-    expect(reads.totals).toHaveBeenCalledWith(
-      expect.objectContaining({ from: '2026-10-20T00:00:00.000Z', to: '2026-11-19T00:00:00.000Z' })
-    )
+    expect(reads.totals).toHaveBeenCalledWith(expect.objectContaining(previousRange(THIRTY_DAYS)))
     expect(screen.getByRole('button', { name: '30 days', pressed: true })).toBeTruthy()
     expect(screen.getByText('9.0M tokens in this period · 8.1M in the 30 days before')).toBeTruthy()
   })
@@ -44,9 +48,7 @@ describe('the period', () => {
     fireEvent.click(screen.getByRole('button', { name: '7 days' }))
 
     await screen.findByText(/in the 7 days before/)
-    expect(reads.series).toHaveBeenLastCalledWith(
-      expect.objectContaining({ from: '2026-12-12T00:00:00.000Z', to: '2026-12-19T00:00:00.000Z' })
-    )
+    expect(reads.series).toHaveBeenLastCalledWith(expect.objectContaining(SEVEN_DAYS))
     expect(screen.getByText(/Under each figure, how it moved against the 7 days before/)).toBeTruthy()
   })
 
@@ -84,7 +86,10 @@ describe('the period', () => {
 
     await screen.findByText(/in the 10 days before/)
     expect(reads.series).toHaveBeenLastCalledWith(
-      expect.objectContaining({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-11T00:00:00.000Z' })
+      expect.objectContaining({
+        from: new Date(2026, 11, 1).toISOString(),
+        to: new Date(2026, 11, 11).toISOString()
+      })
     )
   })
 
@@ -101,7 +106,10 @@ describe('the period', () => {
 
     await screen.findByText(/in the 5 days before/)
     expect(reads.series).toHaveBeenLastCalledWith(
-      expect.objectContaining({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-06T00:00:00.000Z' })
+      expect.objectContaining({
+        from: new Date(2026, 11, 1).toISOString(),
+        to: new Date(2026, 11, 6).toISOString()
+      })
     )
   })
 
