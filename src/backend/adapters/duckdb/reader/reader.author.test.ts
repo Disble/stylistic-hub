@@ -45,7 +45,8 @@ describe('createDuckDbReader author', () => {
 
   it('counts per week of when each suggestion was made, with the latest decision of each', async () => {
     const { reader, recorder } = setup()
-    // A Monday 03:30 UTC is still Sunday night where the computer is west of UTC: the week depends on the zone.
+    // A Monday 03:30 UTC is still Sunday night where the computer is west of UTC: the week depends on the zone, and
+    // the expected weeks are worked out in the same zone as the reader's.
     const monday = '2026-12-21T03:30:00.000Z'
     const earlier = '2026-12-09T10:00:00.000Z'
     await recorder.recordSpan(
@@ -89,7 +90,6 @@ describe('createDuckDbReader author', () => {
       { week: localMonday(earlier), accepted: 1, rejected: 0, notReviewed: 1 },
       { week: localMonday(monday), accepted: 0, rejected: 1, notReviewed: 1 }
     ])
-    expect(localMonday(monday)).not.toBe(monday.slice(0, 10))
   })
 
   it('lists the analyses with a static-check step, summing the words of their parts, oldest first', async () => {
