@@ -138,7 +138,7 @@ export interface ObservabilityBreakdownRow extends ObservabilityFigures {
   previous: ObservabilityFigures | null
 }
 
-/** Tokens and cost of one day (UTC) with a model request. */
+/** Tokens and cost of one day (in the computer's time zone) with a model request. */
 export interface ObservabilitySeriesRow {
   day: string
   inputTokens: number

@@ -79,7 +79,7 @@ export interface BreakdownRow extends BreakdownFigures {
   previous: BreakdownFigures | null
 }
 
-/** The tokens and cost of one day (UTC) with a model request. */
+/** The tokens and cost of one day (in the computer's time zone) with a model request. */
 export type SeriesRow = {
   /** `YYYY-MM-DD`. */
   day: string

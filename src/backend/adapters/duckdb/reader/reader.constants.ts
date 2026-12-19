@@ -103,9 +103,12 @@ SELECT CAST(count(*) AS INTEGER) AS suggestions,
   CAST(count(*) FILTER (WHERE g.decision = 'reject') AS INTEGER) AS rejected
 FROM sug g WHERE true ${SUGGESTION_FILTER}`
 
-/** Tokens and cost per day (UTC) with a model request. */
+/**
+ * Tokens and cost per day with a model request. A day is the computer's own: the backend runs on the author's
+ * computer, and DuckDB reads its time zone, so work done late in the evening stays in that evening's day.
+ */
 export const SERIES = `
-SELECT strftime(sp.started_at AT TIME ZONE 'UTC', '%Y-%m-%d') AS day,
+SELECT strftime(sp.started_at, '%Y-%m-%d') AS day,
   CAST(coalesce(sum(sp.input_tokens), 0) AS DOUBLE) AS inputTokens,
   CAST(coalesce(sum(sp.cache_read_tokens), 0) AS DOUBLE) AS cacheReadTokens,
   CAST(coalesce(sum(sp.output_tokens), 0) AS DOUBLE) AS outputTokens,

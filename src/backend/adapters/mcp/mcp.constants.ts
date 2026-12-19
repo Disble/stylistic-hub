@@ -8,7 +8,7 @@ export const MCP_TOOL_DESCRIPTIONS = {
   breakdown:
     'The same figures grouped by step, model, document, prompt version or suggestion case, category or severity (the required `by`), one row per value, largest token use first, each with the previous period of equal length to compare.',
   series:
-    'Tokens and cost per day (UTC) over a period, oldest day first, with the cost split by kind of token: input, cache read and output.',
+    'Tokens and cost per day (in the time zone of the computer) over a period, oldest day first, with the cost split by kind of token: input, cache read and output.',
   analyses:
     'A page of analyses, newest first, each with its document, status, number of model requests, tokens, cost and suggestions. `search` keeps those where any step received or answered that text.',
   requests:

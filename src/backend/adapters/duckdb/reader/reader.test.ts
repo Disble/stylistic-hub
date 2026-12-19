@@ -291,4 +291,18 @@ describe('createDuckDbReader series', () => {
 
     expect((await reader.series({ model: 'm-small' })).map((row) => row.day)).toEqual(['2026-12-10'])
   })
+  it('puts a request in the day it started on this computer, not in UTC', async () => {
+    const { reader, recorder } = setup()
+    // 22:51 on Dec 18 in Ecuador is 03:51 on Dec 19 in UTC: the day depends on the zone.
+    const startedAt = '2026-12-19T03:51:00.000Z'
+    await recorder.recordSpan(
+      modelSpan('late', { startedAt, endedAt: '2026-12-19T03:51:04.000Z', inputTokens: 5 })
+    )
+    const local = new Date(startedAt)
+    const day = [local.getFullYear(), local.getMonth() + 1, local.getDate()]
+      .map((part) => String(part).padStart(2, '0'))
+      .join('-')
+
+    expect((await reader.series({})).map((row) => row.day)).toEqual([day])
+  })
 })

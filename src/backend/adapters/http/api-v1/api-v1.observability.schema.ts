@@ -124,7 +124,7 @@ const BreakdownSchema = z
   })
   .openapi('ObservabilityBreakdown')
 
-/** Tokens and cost per day (UTC) with a model request. */
+/** Tokens and cost per day (in the computer's time zone) with a model request. */
 const SeriesSchema = z
   .object({
     rows: z.array(
