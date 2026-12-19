@@ -68,12 +68,15 @@ describe('the suggestions of a step', () => {
 })
 
 describe('the blocks', () => {
-  it('keeps a long list of suggestions inside the card: the list scrolls, not past the border', () => {
-    const list = within(show(SAVE, 'Suggestions')).getByRole('list')
-    expect(getComputedStyle(list).overflowY).toBe('auto')
-    expect(getComputedStyle(list).minHeight).toBe('0')
-    expect(getComputedStyle(list).flexShrink).toBe('1')
-  })
+  it.each(['Details', 'Input', 'Output', 'Suggestions'])(
+    'keeps what the %s tab shows inside the card: the tab scrolls, never past the border',
+    (tab) => {
+      const content = within(show(SAVE, tab)).getByRole('tabpanel')
+      expect(getComputedStyle(content).overflowY).toBe('auto')
+      expect(getComputedStyle(content).minHeight).toBe('0')
+      expect(getComputedStyle(content).flexShrink).toBe('1')
+    }
+  )
 
   it('share the height the panel has: each can shrink, down to a least height, and scrolls inside itself', () => {
     const panel = show(CORRECTION, 'Output')

@@ -59,7 +59,7 @@ export function StepPanel({ step, steps }: StepPanelProps) {
           ))}
         </TabList>
         {find.open && <FindBox find={find} />}
-        <div ref={content} className={styles.content}>
+        <div ref={content} role="tabpanel" className={styles.content}>
           {tab === 'details' && (
             <>
               {note && (

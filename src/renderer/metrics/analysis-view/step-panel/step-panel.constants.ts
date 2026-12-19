@@ -105,9 +105,6 @@ export const useStyles = makeStyles({
     margin: 0,
     padding: 0,
     listStyle: 'none',
-    flex: '0 1 auto',
-    minHeight: 0,
-    overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
     rowGap: '12px'
@@ -146,6 +143,7 @@ export const useStyles = makeStyles({
   content: {
     flex: '1 1 auto',
     minHeight: 0,
+    overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
     rowGap: `${BLOCK_GAP}px`
