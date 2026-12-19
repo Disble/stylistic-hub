@@ -1,5 +1,45 @@
 # Stylistic Hub changelog
 
+## [1.15.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0...hub-v1.15.0-beta.1) (2026-12-19)
+
+### Features
+
+* **hub:** give each component its own screen and one shared card ([fbf5624](https://github.com/Disble/stylistic-hub/commit/fbf562418a7ccb016a19eb3c007209a385460ab5))
+* **hub:** split the rail into the writer's screens and the setup ([ba637fd](https://github.com/Disble/stylistic-hub/commit/ba637fde0b80a356fb926a0379d486736f8023ee))
+* **metrics:** open Explore from Metrics and narrow it to the latest run ([69500ef](https://github.com/Disble/stylistic-hub/commit/69500efb3bfce5715a0ff58bc839d4006a224360))
+* **metrics:** read the detail of an analysis more easily ([1e44753](https://github.com/Disble/stylistic-hub/commit/1e447539fc4401c58a93e67456b35846440e7ecf))
+* **metrics:** show the author how their suggestions land ([885680a](https://github.com/Disble/stylistic-hub/commit/885680ad5b884153f507d60f939ff0b6c97a0a9a))
+* **observability:** answer the author's figures per week, analysis and category ([91de7ac](https://github.com/Disble/stylistic-hub/commit/91de7acb428c5f14f3994f3bc011de7b77ec7582))
+* **observability:** explore the record inside the Metrics screen ([286624c](https://github.com/Disble/stylistic-hub/commit/286624c4135b2364627a80dd70615dc68a80c582))
+* **observability:** let the window read the record ([8c24b8d](https://github.com/Disble/stylistic-hub/commit/8c24b8d9c9cdb2d8600de5e6b165adfa713e5065))
+* **observability:** load the suggestions and decisions the hub already had ([e387203](https://github.com/Disble/stylistic-hub/commit/e387203684aede6c1c20db151710521a3a5d6b50))
+* **observability:** name a prompt version by its step and say when it changed ([f65d33a](https://github.com/Disble/stylistic-hub/commit/f65d33aa3bc3ebe687162967dd8726f7ef148fbb))
+* **observability:** open one analysis, group and filter by category and severity ([4d203ae](https://github.com/Disble/stylistic-hub/commit/4d203ae537251ea74fe85c98c692e553d157986c))
+* **observability:** read the record through the API ([43bcd50](https://github.com/Disble/stylistic-hub/commit/43bcd5047fe02b4d2dd4dbf708fdfa8806055946))
+* **observability:** record every model request in a DuckDB file ([32315a7](https://github.com/Disble/stylistic-hub/commit/32315a73e72dafae1ad7317c7cabf6ba728fb795))
+* **observability:** record suggestions with their case, and the author's decisions ([24f3e89](https://github.com/Disble/stylistic-hub/commit/24f3e893dedb3093a96345203c5523fe379c8c08))
+* **observability:** record the local steps of a part and the context of each call ([b87cd46](https://github.com/Disble/stylistic-hub/commit/b87cd460101c63d94b405d08c4aa8ffd18bc589e))
+* **observability:** serve the record to agents over MCP ([69c69a4](https://github.com/Disble/stylistic-hub/commit/69c69a4fdbeae39a53b4f56fae82156d15b24e05))
+* **observability:** show the Metrics screen ([83ec9ca](https://github.com/Disble/stylistic-hub/commit/83ec9cac39a9cf20fece7a5e96965d8d46c02f8b))
+
+### Bug Fixes
+
+* **library:** offer the Obsidian plugin only where Obsidian is ([33c5f82](https://github.com/Disble/stylistic-hub/commit/33c5f827f1815fccf2ba4b88b58b2d383bfd9a76))
+* **main:** report the server running only once it answers ([944057e](https://github.com/Disble/stylistic-hub/commit/944057ef0767a3f3d0913b293083e9d136c98d1e))
+* **mcp:** answer an analysis an agent can read, and its texts one at a time ([32d8b68](https://github.com/Disble/stylistic-hub/commit/32d8b68ebb774bb92a53d634e0d1c93e2e4bb1ca))
+* **metrics:** count periods in local days and fit the step panel to the window ([c804421](https://github.com/Disble/stylistic-hub/commit/c804421405e27f79badabad230ce0e61b07c820a))
+* **metrics:** keep a long list of suggestions inside its card ([cfe48bf](https://github.com/Disble/stylistic-hub/commit/cfe48bf2601c017ef07cd63fd17b284bd810e7fc))
+* **metrics:** let Copy write to the clipboard in the hub window ([fab8500](https://github.com/Disble/stylistic-hub/commit/fab8500dbfeec83d121431808b826da8af56c953))
+* **metrics:** let every chart follow its card's width ([008bab9](https://github.com/Disble/stylistic-hub/commit/008bab9edff1d1e6668b34aa30bd7697f29f1e24))
+* **metrics:** put the step panel's scroll bar at the card's edge ([8961315](https://github.com/Disble/stylistic-hub/commit/8961315329fcee27a62f236fd3d437f55b953a26))
+* **metrics:** render the Add filter popup and the chart tooltip in the theme ([31be7ec](https://github.com/Disble/stylistic-hub/commit/31be7ece63ef39dc52fc48f518711e46b61f6592))
+* **metrics:** scroll every tab of the step panel inside its card ([d899c59](https://github.com/Disble/stylistic-hub/commit/d899c594c10c3bff1c197cf632cc1853aa36b65d))
+* **metrics:** show the chart tooltip whole near the axis ([9366f42](https://github.com/Disble/stylistic-hub/commit/9366f42581bdd04fc554829c14f72c2fe1f6180c))
+* **observability:** count a day of the series in the computer's time zone ([6b9d47d](https://github.com/Disble/stylistic-hub/commit/6b9d47df4d91d3587b5a5cb985d9fbb7be0e4ff0))
+* **observability:** list long analyses and refuse numbers the record cannot hold ([20db99d](https://github.com/Disble/stylistic-hub/commit/20db99d7d672e6375b5d20fd4832c8e48bfe2dce))
+* **observability:** load DuckDB with the first row, not with the backend ([d5b52d9](https://github.com/Disble/stylistic-hub/commit/d5b52d9b3704747a212f8c0f3f99a46a482b57e3))
+* **ui-preview:** pass each step sample to spanOf by name ([d06a3fd](https://github.com/Disble/stylistic-hub/commit/d06a3fdcf77a837a27a41bef9ea8d9052978e924))
+
 ## [1.14.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.13.1...hub-v1.14.0) (2026-12-18)
 
 ### Features
