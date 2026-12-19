@@ -148,4 +148,20 @@ describe('restrictPermissions', () => {
     expect(hub.checks(null, 'media', audio)).toBe(false)
     expect(hub.checks(3, 'geolocation', audio)).toBe(false)
   })
+
+  it('lets the hub window write to the clipboard, for its Copy buttons, and nothing more', () => {
+    const hub = install(PACKAGED)
+    const own: PermissionDetails = { requestingUrl: PACKAGED.url, isMainFrame: true }
+
+    expect(hub.asks(3, 'clipboard-sanitized-write', own)).toBe(true)
+    expect(hub.checks(3, 'clipboard-sanitized-write', own)).toBe(true)
+    expect(hub.asks(3, 'clipboard-read', own)).toBe(false)
+    expect(hub.checks(3, 'clipboard-read', own)).toBe(false)
+    expect(hub.asks(3, 'clipboard-sanitized-write', { ...own, requestingUrl: 'https://evil.example/' })).toBe(
+      false
+    )
+    expect(hub.asks(3, 'clipboard-sanitized-write', { ...own, isMainFrame: false })).toBe(false)
+    expect(hub.asks(4, 'clipboard-sanitized-write', own)).toBe(false)
+    expect(hub.checks(null, 'clipboard-sanitized-write', own)).toBe(false)
+  })
 })

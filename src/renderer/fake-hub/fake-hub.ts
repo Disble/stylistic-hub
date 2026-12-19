@@ -1,5 +1,5 @@
 import type { HubBridge } from '../../shared/bridge'
-import { RUNNING } from './fake-hub.constants'
+import { EMPTY_AUTHOR, EMPTY_TOTALS, RUNNING } from './fake-hub.constants'
 
 /** A `window.hub` for renderer tests: every call answers with an empty, healthy hub unless overridden. */
 export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[K]> } = {}): HubBridge {
@@ -35,6 +35,19 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
     analyses: {
       running: async () => [],
       ...overrides.analyses
+    },
+    observability: {
+      totals: async () => EMPTY_TOTALS,
+      breakdown: async () => [],
+      series: async () => [],
+      author: async () => EMPTY_AUTHOR,
+      analyses: async () => ({ items: [], total: 0 }),
+      requests: async () => ({ items: [], total: 0, cost: 0, tokens: 0, suggestions: 0, rejected: 0 }),
+      suggestions: async () => ({ items: [], total: 0, requests: 0, analyses: 0 }),
+      analysis: async () => {
+        throw new Error('This fake hub has no analysis.')
+      },
+      ...overrides.observability
     },
     server: {
       status: async () => RUNNING,

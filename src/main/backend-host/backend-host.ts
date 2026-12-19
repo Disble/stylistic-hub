@@ -4,6 +4,7 @@ import { utilityProcess } from 'electron'
 import type { ModuleBackend } from '../module-switch'
 import type { ServerBackend } from '../server-switch'
 import { createSupervisor, type Supervisor } from '../supervisor'
+import { waitForListen } from './backend-host.helpers'
 import { BACKOFF_MS, BUILT_IN_ENTRY, CRASH_LOOP_EXITS } from './backend-host.constants'
 import type { BackendOptions } from './backend-host.types'
 
@@ -24,7 +25,8 @@ export function createBackend({
   languageToolUrl,
   status,
   onCrashLoop,
-  onMessage
+  onMessage,
+  listening = waitForListen
 }: BackendOptions): Supervisor & Pick<ServerBackend, 'startFrom'> & Pick<ModuleBackend, 'setModules'> {
   mkdirSync(dirname(logFile), { recursive: true })
   const log = createWriteStream(logFile, { flags: 'a' })
@@ -57,7 +59,11 @@ export function createBackend({
       child.stdout?.on('data', (chunk: Buffer) => (log.write(chunk), process.stdout.write(chunk)))
       child.stderr?.on('data', (chunk: Buffer) => (log.write(chunk), process.stderr.write(chunk)))
       if (onMessage) child.on('message', onMessage)
-      status.started()
+      // `running` means it answers: the screens ask as soon as they see it, and a process that is forked but
+      // still loading refuses them (measured: about a second, which each screen then waited out in retries).
+      const exited = new AbortController()
+      child.on('exit', () => exited.abort())
+      void listening(port, exited.signal).then((up) => up && status.started())
       return child
     },
     backoffMs: BACKOFF_MS,

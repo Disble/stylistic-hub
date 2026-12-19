@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { WorkflowBody } from '../../ports/workflow-engine'
 import type { AnalysisPass, AnalysisSection } from '../analysis'
@@ -22,6 +23,7 @@ import {
   PROFILE_WORKFLOW,
   STATIC_CHECK_PROGRESS
 } from './analysis-workflow.constants'
+import { suggestionRecords } from './analysis-workflow.helpers'
 import type {
   AnalysisInput,
   AnalysisWorkflowDeps,
@@ -41,16 +43,46 @@ export function analyzePartWorkflow({
   documents,
   analyses,
   correctionInstructions,
-  staticChecks
+  staticChecks,
+  recorder
 }: AnalysisWorkflowDeps): WorkflowBody {
+  /**
+   * Runs a step that calls no model and records what went in and what came out. It is the step's own
+   * function, so a step OpenWorkflow answers from its store records nothing.
+   */
+  const local = async <T>(
+    { analysisId, chunkId, part, documentId }: PartInput,
+    name: string,
+    given: unknown,
+    work: () => T | Promise<T>
+  ): Promise<T> => {
+    const startedAt = new Date().toISOString()
+    const result = await work()
+    await recorder?.recordSpan({
+      id: randomUUID(),
+      analysisId,
+      chunkId,
+      part,
+      documentKey: documentId,
+      step: name,
+      kind: 'local',
+      startedAt,
+      endedAt: new Date().toISOString(),
+      input: JSON.stringify(given),
+      output: JSON.stringify(result)
+    })
+    return result
+  }
+
   /**
    * One correction call of the stylistic agent: deterministic, normalized output. The part's live
    * progress starts at reading, as some providers send no thinking events, then follows the model.
    */
   const correct = async (
-    { analysisId, chunkId, part }: PartInput,
+    { analysisId, chunkId, part, documentId }: PartInput,
     pass: AnalysisPass,
-    prompt: string
+    prompt: string,
+    fixedPrompt: string
   ): Promise<StylisticWorkflowOutput> => {
     let current: AnalysisSection = 'reading'
     analyses.setProgress(analysisId, chunkId, part, { pass, section: current })
@@ -61,6 +93,8 @@ export function analyzePartWorkflow({
         schema: portableStylisticWorkflowOutputSchema,
         temperature: 0,
         step: PASS_STEP[pass],
+        trace: { analysisId, chunkId, part, documentKey: documentId },
+        fixedPrompt,
         // Thinking deltas arrive by the hundred; only a new section is worth recording.
         onProgress: (progress) => {
           const section = sectionOf(progress)
@@ -77,23 +111,31 @@ export function analyzePartWorkflow({
     const started = await step.run('start', async () => analyses.startChunk(input.analysisId, input.chunkId))
     if (!started) return null
 
-    const profile = await step.run(
-      'load-profile',
-      async () => documents.resolve({ documentKey: input.documentId }).profileMarkdown
+    const profile = await step.run('load-profile', () =>
+      local(
+        input,
+        'load-profile',
+        { documentKey: input.documentId },
+        () => documents.resolve({ documentKey: input.documentId }).profileMarkdown
+      )
     )
     // A run persisted before this step existed has no stored result under this name, so the step runs
     // and records on replay; the correction call hints at the findings, and the steps after it keep
     // their stored outputs, which name no finding, so such a run applies none.
-    const findings = await step.run('static-check', async () => {
-      analyses.setProgress(input.analysisId, input.chunkId, input.part, STATIC_CHECK_PROGRESS)
-      return runStaticCheck(input.text, staticChecks)
-    })
+    const findings = await step.run('static-check', () =>
+      local(input, 'static-check', { text: input.text }, () => {
+        analyses.setProgress(input.analysisId, input.chunkId, input.part, STATIC_CHECK_PROGRESS)
+        return runStaticCheck(input.text, staticChecks)
+      })
+    )
 
     const request: StylisticWorkflowInput = {
       text: input.text,
       documentUuid: input.documentId,
       genero: input.genre
     }
+    /** The same request with no text: what its prompts say before the author's text, profile and findings. */
+    const empty: StylisticWorkflowInput = { text: '', documentUuid: '', genero: input.genre }
 
     const previousCorrection = await step.run('preference-guided-correction', async () => {
       const instructions = await correctionInstructions()
@@ -101,33 +143,40 @@ export function analyzePartWorkflow({
       return correct(
         input,
         'instructions',
-        buildPreferenceGuidedCorrectionPrompt(request, profile, instructions)
+        buildPreferenceGuidedCorrectionPrompt(request, profile, instructions),
+        buildPreferenceGuidedCorrectionPrompt(empty, null, instructions)
       )
     })
 
     // The instructions are read again here, not returned by the preference step: a run persisted
     // before this change replays that step's stored output, whose shape must stay the same.
-    const output = await step.run('correct-text', async () =>
-      correct(
+    const output = await step.run('correct-text', async () => {
+      const instructions = await correctionInstructions()
+      return correct(
         input,
         'correction',
-        buildPrompt(request, profile, previousCorrection, await correctionInstructions(), findings)
+        buildPrompt(request, profile, previousCorrection, instructions, findings),
+        buildPrompt(empty, null, null, instructions)
       )
-    )
-
-    return step.run('save', async () => {
-      // The passed findings come after the model's suggestions, so `placeable` keeps the model's
-      // where they overlap; an output stored before findings existed names none.
-      const { suggestions, dropped } = placeable(input.text, [
-        ...output.suggestions,
-        ...passThroughSuggestions(input.text, findings, output.passThrough)
-      ])
-      analyses.clearProgress(input.analysisId, input.chunkId, input.part)
-      analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
-      // A correction stored before the corrector reported conventions replays without them.
-      const conventions = (output as Partial<StylisticWorkflowOutput>).conventions ?? []
-      return { suggestions, cleanPatterns: output.cleanPatterns, conventions }
     })
+
+    const given = { suggestions: output.suggestions, passThrough: output.passThrough, findings }
+    return step.run('save', () =>
+      local(input, 'save', given, async () => {
+        // The passed findings come after the model's suggestions, so `placeable` keeps the model's
+        // where they overlap; an output stored before findings existed names none.
+        const { suggestions, dropped } = placeable(input.text, [
+          ...output.suggestions,
+          ...passThroughSuggestions(input.text, findings, output.passThrough)
+        ])
+        analyses.clearProgress(input.analysisId, input.chunkId, input.part)
+        const ids = analyses.completePart(input.analysisId, input.chunkId, input.part, suggestions, dropped)
+        await recorder?.recordSuggestions(suggestionRecords(input, output, suggestions, ids))
+        // A correction stored before the corrector reported conventions replays without them.
+        const conventions = (output as Partial<StylisticWorkflowOutput>).conventions ?? []
+        return { suggestions, cleanPatterns: output.cleanPatterns, conventions }
+      })
+    )
   }
 }
 
@@ -158,7 +207,8 @@ export function updateProfileWorkflow({ llm, analyses, profile }: AnalysisWorkfl
             conventions
           }),
           schema: updateDocumentStyleProfileResultSchema,
-          step: PIPELINE_STEP.profileUpdate
+          step: PIPELINE_STEP.profileUpdate,
+          trace: { analysisId, documentKey: documentId }
         })
         return updated.profileMarkdown
       })

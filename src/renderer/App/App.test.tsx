@@ -1,13 +1,45 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import type { HubUpdateStatus, Library } from '../../shared/bridge'
+import type { HubUpdateStatus, Library, LibraryComponent } from '../../shared/bridge'
 import { fakeHub } from '../fake-hub'
+import { recordHub } from '../metrics/metrics-view/metrics-view.fixtures'
+
+/** A module installed at `installed`, or absent. */
+const module = (
+  id: string,
+  installed: string | null,
+  extra: Partial<LibraryComponent> = {}
+): LibraryComponent => ({
+  id,
+  kind: 'module',
+  installed,
+  requested: false,
+  channel: 'stable',
+  available: '1.0.0',
+  offers: { stable: '1.0.0', beta: '1.0.0' },
+  history: [],
+  ...extra
+})
+
+/** A Library holding `components`. */
+const libraryOf = (...components: LibraryComponent[]): Library => ({
+  firstRun: false,
+  catalog: true,
+  components
+})
+
+/** The Word module and the Obsidian plugin, both installed. */
+const BOTH = libraryOf(module('stylistic-word-addin', '1.0.0'), module('stylistic-obsidian', '1.0.0'))
+
+/** Which of the components' own screens the navigation shows, in order. */
+const componentTabs = () =>
+  ['Word', 'Obsidian'].filter((name) => screen.queryByRole('tab', { name, hidden: false }) !== null)
 
 describe('App', () => {
   beforeEach(() => {
-    window.hub = fakeHub()
+    window.hub = fakeHub({ library: { list: async () => BOTH } })
   })
 
   afterEach(cleanup)
@@ -18,19 +50,103 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome to Stylistic' })).toBeTruthy()
     const navigation = screen.getByRole('navigation', { name: 'Main' })
     expect(within(navigation).getByRole('img', { name: 'Stylistic' })).toBeTruthy()
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
     const tabs = within(navigation).getAllByRole('tab')
-    expect(tabs).toHaveLength(7)
+    expect(tabs).toHaveLength(10)
     for (const [index, name] of [
       'Home',
       'Word',
-      'Server',
-      'Provider',
-      'Library',
+      'Obsidian',
       'Profiles',
-      'Workflow'
+      'Progress',
+      'Metrics',
+      'Workflow',
+      'Provider',
+      'Server',
+      'Library'
     ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
+  })
+
+  it("splits the navigation in two: the writer's screens at the top, the setup and the record below a separator", async () => {
+    render(<App />)
+
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    const separator = within(navigation).getByRole('separator')
+    const before = (name: string) =>
+      !!(
+        within(navigation).getByRole('tab', { name }).compareDocumentPosition(separator) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    expect(['Home', 'Word', 'Obsidian', 'Profiles', 'Progress'].every(before)).toBe(true)
+    expect(['Metrics', 'Workflow', 'Provider', 'Server', 'Library'].some(before)).toBe(false)
+  })
+
+  it('goes from Progress to Metrics and back by their links', async () => {
+    // A record with analyses: an empty period shows no charts in Metrics, and no link with them.
+    recordHub()
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
+    fireEvent.click(await screen.findByRole('button', { name: /is in Metrics/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Metrics' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Metrics', selected: true })).toBeTruthy()
+
+    fireEvent.click(await screen.findByRole('button', { name: /is in Progress/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Progress' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Progress', selected: true })).toBeTruthy()
+  })
+
+  it('shows the screen of a component only while it is installed or being installed', async () => {
+    const shows = async (library: Library) => {
+      cleanup()
+      const list = vi.fn(async () => library)
+      window.hub = fakeHub({ library: { list } })
+      render(<App />)
+      await waitFor(() => expect(list).toHaveBeenCalled())
+      // Lets the listed library reach the navigation.
+      await act(async () => undefined)
+      return componentTabs()
+    }
+
+    expect(await shows(libraryOf())).toEqual([])
+    expect(
+      await shows(libraryOf(module('stylistic-word-addin', null), module('stylistic-obsidian', null)))
+    ).toEqual([])
+    expect(await shows(BOTH)).toEqual(['Word', 'Obsidian'])
+    // Any Word module brings the Word screen: the one for an older Word too.
+    expect(
+      await shows(libraryOf(module('stylistic-word-addin-2016', '1.0.0', { worksWith: 'Word before 2024' })))
+    ).toEqual(['Word'])
+    expect(await shows(libraryOf(module('stylistic-obsidian', null, { requested: true })))).toEqual([
+      'Obsidian'
+    ])
+  })
+
+  it('keeps the open screen of a component after the component is uninstalled', async () => {
+    let checked = () => undefined as void
+    let library = BOTH
+    window.hub = fakeHub({
+      library: {
+        list: async () => library,
+        onChecked: (listener) => {
+          checked = listener
+          return () => undefined
+        }
+      }
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Obsidian' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Stylistic for Obsidian' })).toBeTruthy()
+
+    library = libraryOf()
+    act(() => checked())
+
+    await waitFor(() => expect(componentTabs()).toEqual(['Obsidian']))
+    expect(screen.getByRole('tab', { name: 'Obsidian', selected: true })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Stylistic for Obsidian' })).toBeTruthy()
   })
 
   /** A Library whose hub card carries the given update status. */
@@ -73,15 +189,18 @@ describe('App', () => {
 
   it.each([
     ['Word', 'Stylistic for Word'],
+    ['Obsidian', 'Stylistic for Obsidian'],
     ['Server', 'Local server'],
     ['Provider', 'AI provider'],
     ['Library', 'Library'],
     ['Profiles', 'Profiles'],
-    ['Workflow', 'Workflow']
+    ['Workflow', 'Workflow'],
+    ['Progress', 'Progress'],
+    ['Metrics', 'Metrics']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
     render(<App />)
 
-    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    fireEvent.click(await screen.findByRole('tab', { name: tab }))
 
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
   })
@@ -101,7 +220,7 @@ describe('App', () => {
   ])('lets the %s screen use the whole width of the window, with no empty columns', async (tab, heading) => {
     render(<App />)
 
-    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    fireEvent.click(await screen.findByRole('tab', { name: tab }))
     await screen.findByRole('heading', { level: 1, name: heading })
 
     const content = document.querySelector('main')?.firstElementChild

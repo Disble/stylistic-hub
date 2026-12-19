@@ -7,7 +7,7 @@ export function HubUpdate({ update, run }: HubUpdateProps) {
   const styles = useStyles()
   switch (update.state) {
     case 'up-to-date':
-      return <p className={styles.status}>Up to date: no newer hub on this channel.</p>
+      return null
     case 'downloading':
       return (
         <Spinner size="tiny" labelPosition="after" label={`Downloading and verifying ${update.version}…`} />

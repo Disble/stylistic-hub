@@ -10,7 +10,7 @@ import { hostAllowlist } from '../host-allowlist'
 import { hubProofRoute } from '../hub-proof'
 import { tokenVerifier } from '../module-tokens'
 import { problem } from '../problem'
-import { LOOPBACK } from './app.constants'
+import { LOOPBACK, MCP_PATH } from './app.constants'
 import { servedModules } from './app.helpers'
 import type { HttpAppOptions } from './app.types'
 
@@ -29,7 +29,8 @@ export function createHttpApp({
   modules,
   moduleToken,
   hubProof,
-  router
+  router,
+  mcp
 }: HttpAppOptions): Hono {
   const app = new Hono()
   const { scheme, port, trusted } = access
@@ -46,6 +47,9 @@ export function createHttpApp({
     app.route('/', hubProofRoute({ plugins, moduleToken, proof: hubProof }))
   }
 
+  // The agents' MCP endpoint, inside the bearer check above: its first path segment gives it the
+  // `observability` scope, and only a trusted access takes the agent's token.
+  if (trusted && mcp) app.all(MCP_PATH, (c) => mcp(c.req.raw))
   const served = servedModules(modules)
   app.route('/api/v1', router)
   app.notFound((c) =>

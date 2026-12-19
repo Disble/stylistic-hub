@@ -12,7 +12,9 @@ export interface BackendOptions {
   token: string
   /** Where the server's output is appended, so the Server screen's logs folder holds it. */
   logFile: string
-  /** Told when the process starts and when it exits unexpectedly. */
+  /** Resolves true once the backend accepts connections on `port`, false if `signal` aborts first; the real one polls. */
+  listening?: ((port: number, signal: AbortSignal) => Promise<boolean>) | undefined
+  /** Told when the backend answers and when the process exits unexpectedly. */
   status: ReturnType<typeof createServerStatus>
   /** Asked after 3 exits of runs that never became stable: true when it takes over (a rollback). */
   onCrashLoop: () => boolean

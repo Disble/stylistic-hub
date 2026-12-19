@@ -1,11 +1,10 @@
 import { Badge, MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { DocumentText24Regular } from '@fluentui/react-icons'
 import { DEFAULT_WORKS_WITH, wordReady } from '../../hub-state'
 import { WordSwitch } from '../../word/word-switch'
-import { ComponentCard } from '../component-card'
+import { ComponentCard } from '../../ui/component-card'
+import { ComponentIcon } from '../../ui/component-icon'
 import { WordDownloadAction } from '../word-download-action'
 import { WordManageButton } from '../word-manage-button'
-import { useStyles } from './word-card.constants'
 import { downloadLabel } from './word-card.helpers'
 import type { WordCardProps } from './word-card.types'
 
@@ -21,15 +20,13 @@ export function WordCard({
   wordSwitch,
   onOpen
 }: WordCardProps) {
-  const styles = useStyles()
   const inWord = wordReady(word)
   const downloaded = Boolean(module?.installed)
   return (
     <ComponentCard
       title="Word add-in"
       caption={`${word?.worksWith ?? DEFAULT_WORKS_WITH}, on Windows`}
-      icon={DocumentText24Regular}
-      iconClass={styles.wordIcon}
+      icon={<ComponentIcon of="word" />}
       badge={
         <Badge appearance="tint" color={inWord ? 'success' : 'warning'}>
           {inWord ? 'Added' : 'Not added'}

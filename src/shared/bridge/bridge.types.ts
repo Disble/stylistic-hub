@@ -1,4 +1,20 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
+import type {
+  ObservabilityAnalysesQuery,
+  ObservabilityAnalysisDetail,
+  ObservabilityAnalysisItem,
+  ObservabilityBreakdownQuery,
+  ObservabilityBreakdownRow,
+  ObservabilityFilter,
+  ObservabilityPage,
+  ObservabilityRequestPage,
+  ObservabilityRequestsQuery,
+  ObservabilityAuthor,
+  ObservabilitySeriesRow,
+  ObservabilitySuggestionPage,
+  ObservabilitySuggestionsQuery,
+  ObservabilityTotals
+} from './bridge.observability.types'
 
 /** A Pi provider as the Provider screen shows it. */
 export interface ProviderSummary {
@@ -142,6 +158,8 @@ export interface LibraryComponent {
   buildRange?: string
   /** A Word module that does not work with the Word installed on this computer; absent when it does or the build is unknown. */
   notForThisWord?: true
+  /** The Obsidian plugin, when Obsidian is not on this computer; absent when it is or that is unknown. */
+  obsidianMissing?: true
   /** Hub card only: where the hub's own update stands, once a catalog check verified. */
   update?: HubUpdateStatus
   /** The newest history lines first. */
@@ -382,6 +400,24 @@ export interface HubBridge {
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>
+  }
+  observability: {
+    /** What the model requests of a period used, and the suggestions they produced. */
+    totals(filter: ObservabilityFilter): Promise<ObservabilityTotals>
+    /** One row per value of one dimension, with the period just before. */
+    breakdown(query: ObservabilityBreakdownQuery): Promise<ObservabilityBreakdownRow[]>
+    /** Tokens and cost per day, oldest first. */
+    series(filter: ObservabilityFilter): Promise<ObservabilitySeriesRow[]>
+    /** The suggestions per week, analysis and category, over the period and document, with the period before. */
+    author(filter: ObservabilityFilter): Promise<ObservabilityAuthor>
+    /** The analyses, newest first. */
+    analyses(query: ObservabilityAnalysesQuery): Promise<ObservabilityPage<ObservabilityAnalysisItem>>
+    /** The requests to the model, newest first unless sorted by duration. */
+    requests(query: ObservabilityRequestsQuery): Promise<ObservabilityRequestPage>
+    /** The suggestions, newest first, with the author's latest decision. */
+    suggestions(query: ObservabilitySuggestionsQuery): Promise<ObservabilitySuggestionPage>
+    /** One analysis with its steps and suggestions; rejects when neither the record nor the hub knows it. */
+    analysis(analysisId: string): Promise<ObservabilityAnalysisDetail>
   }
   server: {
     status(): Promise<ServerStatus>

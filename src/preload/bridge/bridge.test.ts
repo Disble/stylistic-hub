@@ -120,6 +120,31 @@ describe('preload bridge', () => {
     ])
   })
 
+  it('exposes the seven reads of the observability record on their own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.observability.totals({ model: 'm' })
+    await hub.observability.breakdown({ by: 'step' })
+    await hub.observability.series({})
+    await hub.observability.author({ documentKey: 'd' })
+    await hub.observability.analyses({ limit: 5 })
+    await hub.observability.requests({ sort: 'duration' })
+    await hub.observability.suggestions({ decision: 'none' })
+    await hub.observability.analysis('a1')
+
+    expect(electron.invoked).toEqual([
+      ['hub:observability:totals', { model: 'm' }],
+      ['hub:observability:breakdown', { by: 'step' }],
+      ['hub:observability:series', {}],
+      ['hub:observability:author', { documentKey: 'd' }],
+      ['hub:observability:analyses', { limit: 5 }],
+      ['hub:observability:requests', { sort: 'duration' }],
+      ['hub:observability:suggestions', { decision: 'none' }],
+      ['hub:observability:analysis', 'a1']
+    ])
+  })
+
   it('exposes the running analyses on their own channel', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -201,6 +226,7 @@ describe('preload bridge', () => {
       'analyses',
       'languageTool',
       'library',
+      'observability',
       'obsidian',
       'pipeline',
       'profiles',

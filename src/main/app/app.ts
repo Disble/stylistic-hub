@@ -13,10 +13,16 @@ import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
 import { waitUntilHealthy } from '../health-check'
 import { hubStatusRequest } from '../health-request'
-import { createAnalysesApi, createFastModeApi, createPipelineApi, createProfilesApi } from '../hub-api'
+import {
+  createAnalysesApi,
+  createFastModeApi,
+  createObservabilityApi,
+  createPipelineApi,
+  createProfilesApi
+} from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
-import { loadOrCreateHubToken } from '../hub-token'
+import { loadOrCreateHubToken, writeAgentToken } from '../hub-token'
 import { createLanguageTool, LANGUAGETOOL_MANIFEST } from '../languagetool'
 import {
   createLanguageToolHost,
@@ -27,10 +33,11 @@ import {
 } from '../languagetool-host'
 import { createLibrary } from '../library'
 import { createObsidianPlugin } from '../obsidian-plugin'
-import { obsidianConfigFile, readVaultList } from '../obsidian-vault-list'
+import { obsidianConfigFile, obsidianFound, readVaultList } from '../obsidian-vault-list'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
+import { registerObservabilityIpc } from '../ipc-observability'
 import { registerPipelineIpc } from '../ipc-pipeline'
 import { registerProviderIpc } from '../ipc-provider'
 import { registerScreenIpc } from '../ipc-screens'
@@ -81,6 +88,7 @@ if (!app.requestSingleInstanceLock()) {
     const userData = app.getPath('userData')
     const paths = hubPaths(userData)
     const token = loadOrCreateHubToken(paths.token)
+    writeAgentToken(paths.agentToken, token)
     const status = createServerStatus({
       version: SERVER_VERSION,
       address: HUB_ORIGIN,
@@ -195,7 +203,8 @@ if (!app.requestSingleInstanceLock()) {
       check: updates.check,
       hubVersion: app.getVersion(),
       hubUpdate: selfUpdate,
-      wordBuild: () => word.build()
+      wordBuild: () => word.build(),
+      obsidianFound: () => obsidianFound(obsidianConfigFile(app.getPath('appData')))
     })
     const serverSwitch = createServerSwitch({
       engine: updates.engine,
@@ -343,6 +352,7 @@ if (!app.requestSingleInstanceLock()) {
     )
     registerPipelineIpc(createPipelineApi(hubConnection), piProvider)
     registerAnalysesIpc(createAnalysesApi(hubConnection))
+    registerObservabilityIpc(createObservabilityApi(hubConnection))
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.
     const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: PARAKEET_MANIFEST, fetch })

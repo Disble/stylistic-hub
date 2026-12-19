@@ -8,9 +8,10 @@ import {
   parseSubmitted,
   readsImages,
   requestOf,
+  spanOf,
   submittedArguments
 } from './pi-llm.helpers'
-import type { PiLlmDeps, StreamFn } from './pi-llm.types'
+import type { PiLlmDeps, RequestTimes, StreamFn } from './pi-llm.types'
 
 /**
  * Structured output over Pi, streamed so the caller can follow the response: the answer schema becomes the parameters of a `submit` tool the model
@@ -27,20 +28,28 @@ export function createPiLlm({
   modelFor,
   timeoutMs = 180_000,
   fastMode = () => false,
-  log = (message) => console.error(`backend: ${message}`)
+  log = (message) => console.error(`backend: ${message}`),
+  recorder
 }: PiLlmDeps): LlmPort {
   /** The `provider/id` of every model whose fast call failed; they go out at the standard tier from then on. */
   const withoutFast = new Set<string>()
 
-  /** One attempt: the request with `fast` (or none), followed to its final message. */
-  const attempt = <T>(
+  /** One attempt: the request with `fast` (or none), followed to its final message and then recorded. */
+  async function attempt<T>(
     send: StreamFn,
     input: StructuredCallInput<T>,
     model: Model<Api>,
     timeout: AbortSignal,
     fast: FastTier | undefined
-  ): Promise<AssistantMessage> =>
-    follow(send(model, ...requestOf(input, model, timeout, fast)), input.onProgress)
+  ): Promise<AssistantMessage> {
+    const [context, options] = requestOf(input, model, timeout, fast)
+    const times: RequestTimes = { startedAt: new Date(), firstTokenAt: undefined }
+    const message = await follow(send(model, context, options), input.onProgress, () => {
+      times.firstTokenAt ??= new Date()
+    })
+    await recorder?.recordSpan(spanOf(input, model, context, fast, message, times))
+    return message
+  }
 
   /** The final message of a call, asked at the fast tier when it is on, and retried once at the standard tier if that fails. */
   async function answer<T>(

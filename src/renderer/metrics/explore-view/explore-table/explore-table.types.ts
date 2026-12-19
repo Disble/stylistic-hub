@@ -1,0 +1,56 @@
+/** A cell that opens something: the first cell of a row. Without `onOpen` it is plain text. */
+export interface LinkCell {
+  kind: 'link'
+  text: string
+  onOpen?: () => void
+}
+
+/** A cell that says where something stands, as a colored mark and a word. */
+interface StatusCell {
+  kind: 'status'
+  text: string
+  /** The color of the mark. */
+  tone: 'success' | 'danger' | 'warning' | 'brand' | 'neutral'
+  /** A circle for what went well, a square for anything else, so the mark does not rely on color alone. */
+  round: boolean
+}
+
+/** A cell that shows what a suggestion changes: the original struck through, an arrow, the replacement. */
+export interface ChangeCell {
+  kind: 'change'
+  from: string
+  to: string
+}
+
+/** What a cell holds: text, or one of the shapes above. */
+export type Cell = string | LinkCell | StatusCell | ChangeCell
+
+/** What a column can be besides plain text on the left: figures on the right, long text cut short, sortable. */
+export type ColumnFlag = 'right' | 'clip' | 'sortable'
+
+/** One column of a table: its key, its title, its share of the table's width (such as `13%`), and what it can be. */
+export interface ExploreColumn {
+  key: string
+  label: string
+  width: string
+  flags: ColumnFlag[]
+}
+
+/** One row of a table, ready to draw. */
+export interface ExploreRow {
+  key: string
+  /** One cell per column, in the columns' order. */
+  cells: Cell[]
+}
+
+/** What the table needs from its list. */
+export interface ExploreTableProps {
+  /** Names the table for assistive technology. */
+  label: string
+  columns: ExploreColumn[]
+  rows: ExploreRow[]
+  /** The key of the column the rows are sorted by, largest first. */
+  sorted: string
+  /** The author picked a sortable column; absent when no column of this table can be sorted. */
+  onSort?: ((key: string) => void) | undefined
+}

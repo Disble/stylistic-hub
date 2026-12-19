@@ -108,7 +108,7 @@ vi.mock('electron', () => ({
   shell: {},
   utilityProcess: { fork: vi.fn() }
 }))
-vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token' }))
+vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token', writeAgentToken: vi.fn() }))
 vi.mock('../backend-host', () => ({ BUILT_IN_ENTRY: 'entry.js', createBackend: hub.createBackend }))
 vi.mock('../server-status', () => ({ createServerStatus: () => ({ setReason: vi.fn() }) }))
 vi.mock('../server-switch', () => ({ createServerSwitch: hub.createServer, serverDirFlag: vi.fn() }))
@@ -134,6 +134,7 @@ vi.mock('../local-model', () => ({ createLocalModel: () => ({}) }))
 vi.mock('../ipc-provider', () => ({ registerProviderIpc: vi.fn() }))
 vi.mock('../ipc-analyses', () => ({ registerAnalysesIpc: vi.fn() }))
 vi.mock('../ipc-languagetool', () => ({ registerLanguageToolIpc: vi.fn() }))
+vi.mock('../ipc-observability', () => ({ registerObservabilityIpc: vi.fn() }))
 vi.mock('../ipc-pipeline', () => ({ registerPipelineIpc: vi.fn() }))
 vi.mock('../ipc-screens', () => ({ registerScreenIpc: hub.registerScreens }))
 vi.mock('../library', () => ({

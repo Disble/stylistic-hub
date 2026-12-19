@@ -8,6 +8,8 @@ export interface HubPaths {
   certificates: string
   /** This install's hub token, the secret the task pane presents to the API. */
   token: string
+  /** The token for agents that read the observability record, derived from the hub token; their configuration reads this file. */
+  agentToken: string
   /** The CA certificate the backend writes, the one Windows is asked to trust. */
   caCert: string
   /** The localhost leaf certificate the backend writes, pinned by health checks only. */

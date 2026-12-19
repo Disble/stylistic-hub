@@ -1,0 +1,135 @@
+import { createHmac } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { describe, expect, it } from 'vitest'
+import { fromPeer, local, moduleToken, shell, token, trusted } from './__tests__/shells'
+
+/** Port the trusted app under test serves on. */
+const port = trusted.port
+
+/** What an MCP answer's `result` holds, as far as these tests read it. */
+interface McpResult {
+  serverInfo: { name: string }
+  tools: unknown[]
+  isError?: boolean
+  content: { text: string }[]
+}
+
+describe('createHttpApp', () => {
+  describe('the agent token and the MCP endpoint', () => {
+    /** The agent's token as the hub derives it: HMAC-SHA256 of "agent:observability" keyed by the hub token. */
+    const agent = createHmac('sha256', token).update('agent:observability').digest('hex')
+    /** The MCP endpoint's path. */
+    const MCP = '/api/v1/observability/mcp'
+    /** An app with a module that may only read the status. */
+    const withModule = shell(trusted, {
+      modules: [{ id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status'] }]
+    })
+    /** A request to `path` with `bearer` (none when undefined), from the task pane. */
+    const call = (path: string, bearer: string | undefined, init: RequestInit = {}) =>
+      withModule.request(
+        path,
+        {
+          ...init,
+          headers: {
+            host: `localhost:${port}`,
+            origin: `https://localhost:${port}`,
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` })
+          }
+        },
+        fromPeer('127.0.0.1')
+      )
+    /** A JSON-RPC message to the MCP endpoint. */
+    const rpc = (bearer: string | undefined, method: string, params: unknown = {}) =>
+      call(MCP, bearer, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
+    /** The message an MCP answer carries, plain or as one server-sent event. */
+    const messageOf = async (response: Response) => {
+      const text = await response.text()
+      const data = text.split('\n').find((line) => line.startsWith('data:'))
+      return JSON.parse(data ? data.slice(5) : text) as { result: McpResult }
+    }
+
+    it('serves initialize, tools/list and a tool call to the agent token', async () => {
+      const init = await rpc(agent, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'test-agent', version: '1' }
+      })
+      const list = await rpc(agent, 'tools/list')
+      const totals = await rpc(agent, 'tools/call', { name: 'totals', arguments: {} })
+
+      expect(init.status).toBe(200)
+      expect((await messageOf(init)).result.serverInfo.name).toBe('stylistic-hub-observability')
+      expect((await messageOf(list)).result.tools).toHaveLength(8)
+      const call = (await messageOf(totals)).result
+      expect(call.isError).toBeFalsy()
+      expect(JSON.parse(call.content[0]?.text ?? '')).toMatchObject({ requests: 0, suggestions: 0 })
+    })
+
+    it('serves the hub token too', async () => {
+      expect((await rpc(token, 'tools/list')).status).toBe(200)
+    })
+
+    it('answers 401 to a request with no token, a wrong one, or a module token without the scope', async () => {
+      for (const bearer of [undefined, 'f'.repeat(64), moduleToken('module-a')]) {
+        const response = await rpc(bearer, 'tools/list')
+        expect(response.status).toBe(401)
+        expect(response.headers.get('content-type')).toContain('application/problem+json')
+      }
+    })
+
+    it('lets the agent token read the observability routes and refuses it on every other route', async () => {
+      const spec = (await (await call('/api/v1/openapi.json', token)).json()) as {
+        paths: Record<string, Record<string, unknown>>
+      }
+      const paths = Object.entries(spec.paths)
+      expect(paths.length).toBeGreaterThan(20)
+
+      for (const [path, item] of paths) {
+        for (const method of Object.keys(item)) {
+          const url = `/api/v1${path.replace(/\{[^}]+\}/g, '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b')}`
+          const status = (await call(url, agent, { method: method.toUpperCase() })).status
+          if (path.startsWith('/observability/')) expect(status, `${method} ${url}`).not.toBe(401)
+          else expect(status, `${method} ${url}`).toBe(401)
+        }
+      }
+      expect((await call('/api/v1/openapi.json', agent)).status).toBe(401)
+    })
+
+    it('keeps the endpoint out of the OpenAPI document', async () => {
+      const spec = (await (await call('/api/v1/openapi.json', token)).json()) as { paths: object }
+
+      expect(Object.keys(spec.paths).filter((path) => path.includes('mcp'))).toEqual([])
+    })
+
+    it('does not open the endpoint to a Host it does not serve', async () => {
+      const response = await withModule.request(
+        MCP,
+        { method: 'POST', headers: { host: 'evil.example:3000', authorization: `Bearer ${agent}` } },
+        fromPeer('127.0.0.1')
+      )
+
+      expect(response.status).toBe(403)
+    })
+
+    it('refuses the agent token and the MCP endpoint on the local access', async () => {
+      const response = await shell(local).request(
+        MCP,
+        {
+          method: 'POST',
+          headers: {
+            host: `127.0.0.1:${local.port}`,
+            authorization: `Bearer ${agent}`,
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream'
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+        },
+        fromPeer('127.0.0.1')
+      )
+
+      expect(response.status).toBe(401)
+    })
+  })
+})

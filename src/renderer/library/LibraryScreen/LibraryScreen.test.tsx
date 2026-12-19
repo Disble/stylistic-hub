@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HistoryLine, HubUpdateStatus, Library, LibraryComponent } from '../../../shared/bridge'
 import { fakeHub } from '../../fake-hub'
 import { WORD_MODULE_ID } from '../../hub-state'
+import logo from '../../assets/logo.png'
+import obsidian from '../../assets/brands/obsidian.svg'
+import word from '../../assets/brands/word.svg'
 import { LibraryScreen } from './LibraryScreen'
 
 afterEach(cleanup)
@@ -85,6 +88,65 @@ describe('LibraryScreen', () => {
     expect(screen.queryByText(/is being downloaded/)).toBeNull()
   })
 
+  it('says where each component stands on its badge', async () => {
+    const badge = (name: string) =>
+      screen.getByRole('article', { name }).querySelector('.fui-Badge')?.textContent
+    await renderLibrary({
+      ...LIBRARY,
+      components: [
+        ...LIBRARY.components,
+        card(WORD_MODULE_ID, 'module', { requested: true }),
+        card('stylistic-obsidian', 'module', { obsidianMissing: true })
+      ]
+    })
+
+    expect(badge('Server')).toBe('Update available')
+    expect(badge('Stylistic Hub')).toBe('Up to date')
+    expect(badge('word-addin')).toBe('Up to date')
+    expect(badge('glossary')).toBe('Not installed')
+    expect(badge('Stylistic for Word')).toBe('Installing')
+    expect(badge('Stylistic for Obsidian')).toBe('Not for this computer')
+    cleanup()
+
+    await renderLibrary({ ...LIBRARY, catalog: false })
+    expect(badge('Server')).toBe('Installed')
+    cleanup()
+
+    for (const [update, label] of [
+      [{ state: 'downloading', version: '1.0.0' }, 'Updating'],
+      [{ state: 'ready', version: '1.0.0' }, 'Restart to update'],
+      [{ state: 'up-to-date' }, 'Up to date']
+    ] as const) {
+      await renderLibrary(withUpdate(update))
+      expect(badge('Stylistic Hub')).toBe(label)
+      cleanup()
+    }
+  })
+
+  it('shows each component with its own icon: the real logo of the app a module lives in', async () => {
+    const icon = (name: string) => {
+      const article = screen.getByRole('article', { name })
+      return article.querySelector('img')?.getAttribute('src') ?? article.querySelector('svg')?.outerHTML
+    }
+    await renderLibrary({
+      ...LIBRARY,
+      components: [
+        ...LIBRARY.components,
+        card(WORD_MODULE_ID, 'module'),
+        card('stylistic-word-addin-2016', 'module', { worksWith: 'Word before 2024' }),
+        card('stylistic-obsidian', 'module')
+      ]
+    })
+
+    expect(icon('Stylistic for Word')).toBe(word)
+    expect(icon('Stylistic for Word before 2024')).toBe(word)
+    expect(icon('Stylistic for Obsidian')).toBe(obsidian)
+    expect(icon('Stylistic Hub')).toBe(logo)
+    expect(icon('Server')).toMatch(/<svg/)
+    expect(icon('glossary')).toMatch(/<svg/)
+    expect(icon('glossary')).not.toBe(icon('Server'))
+  })
+
   it('installs a module, then reads the library again', async () => {
     const install = vi.fn(async () => undefined)
     const list = vi.fn(async () => LIBRARY)
@@ -111,6 +173,28 @@ describe('LibraryScreen', () => {
     const article = await screen.findByRole('article', { name: 'Stylistic for Word before 2024' })
     expect(within(article).getByText('Not for the Word on this computer')).toBeTruthy()
     expect(within(article).getByText('Works with Word before 2024')).toBeTruthy()
+    const button = within(article).getByRole('button', { name: 'Install' })
+    expect(button.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(button)
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('shows the Obsidian plugin disabled, with what to do, when Obsidian is not on this computer', async () => {
+    const install = vi.fn(async () => undefined)
+    const obsidian = card('stylistic-obsidian', 'module', {
+      available: '1.0.0',
+      offers: { stable: '1.0.0', beta: '1.0.0' },
+      obsidianMissing: true
+    })
+    await renderLibrary(
+      { ...LIBRARY, components: [...LIBRARY.components, obsidian] },
+      { library: { install } }
+    )
+
+    const article = await screen.findByRole('article', { name: 'Stylistic for Obsidian' })
+    expect(within(article).getByText('Obsidian is not on this computer')).toBeTruthy()
+    expect(within(article).getByText('Install Obsidian and open a vault, then come back here.')).toBeTruthy()
+    expect(article.textContent).not.toContain('Not for the Word')
     const button = within(article).getByRole('button', { name: 'Install' })
     expect(button.hasAttribute('disabled')).toBe(true)
     fireEvent.click(button)
@@ -282,7 +366,7 @@ describe('LibraryScreen', () => {
 
   it('shows each step of the hub’s update on its card: up to date, downloading, failed', async () => {
     await renderLibrary(withUpdate({ state: 'up-to-date' }))
-    expect(hubCard().textContent).toContain('Up to date: no newer hub on this channel.')
+    expect(within(hubCard()).getByText('Up to date')).toBeTruthy()
     cleanup()
 
     await renderLibrary(withUpdate({ state: 'downloading', version: '1.2.0-beta.2' }))

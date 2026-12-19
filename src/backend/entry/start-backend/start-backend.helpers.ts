@@ -26,6 +26,7 @@ import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { apiV1 } from '../../adapters/http/api-v1'
 import { createHttpApp, servedModules, type AccessPolicy } from '../../adapters/http/app'
+import { createObservabilityMcp } from '../../adapters/mcp'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
@@ -47,6 +48,8 @@ import { loadModules, type ServedModule } from '../../modules'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
+import type { ObservabilityService } from '../../observability/observability-service'
+import type { Recorder } from '../../ports/recorder'
 import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
@@ -198,7 +201,8 @@ export function createWorkflowRuntime(
   llm: PiLlm,
   repositories: Repositories,
   languageTool: LanguageToolAccess,
-  pipeline: PipelineService
+  pipeline: PipelineService,
+  recorder: Recorder
 ) {
   const { documents, analyses, feedback, profile, preferences } = repositories
   const analysisDeps = {
@@ -207,7 +211,8 @@ export function createWorkflowRuntime(
     analyses,
     profile,
     correctionInstructions: () => Promise.resolve(preferences.getCorrectionInstructions() ?? undefined),
-    staticChecks: createStaticChecks(languageTool, pipeline)
+    staticChecks: createStaticChecks(languageTool, pipeline),
+    recorder
   }
   const feedbackDeps = { llm, analyses, feedback, profile }
   return createOpenWorkflowEngine({
@@ -233,13 +238,17 @@ export function createHub(
     llm,
     repositories,
     pipeline,
-    engine
+    engine,
+    recorder,
+    observability
   }: {
     pi: ChosenPi
     llm: PiLlm
     repositories: Repositories
     pipeline: PipelineService
     engine: WorkflowRuntime
+    recorder: Recorder
+    observability: ObservabilityService
   }
 ): { https: HubApp; local: HubApp } {
   const { documents, analyses, feedback, profile, preferences } = repositories
@@ -256,18 +265,20 @@ export function createHub(
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     analyses: analysisService,
-    feedback: createFeedbackService({ analyses, feedback, engine }),
+    feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
     profile,
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,
+    observability,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),
     modules: servedModules(options.modules)
   })
+  const mcp = createObservabilityMcp(observability)
   const shell = (access: AccessPolicy) =>
     createHttpApp({
       access,
@@ -276,7 +287,8 @@ export function createHub(
       modules: options.modules,
       moduleToken: (id) => moduleToken(options.token, id),
       hubProof,
-      router
+      router,
+      mcp
     })
   // The launch decides the HTTPS port; the local access has a port of its own.
   return { https: shell({ ...HUB_ACCESS, port: options.port }), local: shell(LOCAL_ACCESS) }

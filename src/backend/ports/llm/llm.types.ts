@@ -25,6 +25,14 @@ interface ImageSupport {
   model: string | undefined
 }
 
+/** Where a call belongs, for the record of what the backend did: the analysis, and the part of it. */
+interface CallTrace {
+  analysisId: string
+  chunkId?: string
+  part?: number
+  documentKey: string
+}
+
 /** One request whose answer must match `schema`. */
 export interface StructuredCallInput<T> {
   system: string
@@ -38,6 +46,13 @@ export interface StructuredCallInput<T> {
   onProgress?: (progress: LlmProgress) => void
   /** The pipeline step id; the adapter picks that step's model. */
   step?: string
+  /** The analysis this call works for; recorded with the request, never sent to the model. */
+  trace?: CallTrace
+  /**
+   * The part of `prompt` that does not depend on the text: the prompt as built for an empty part with the same
+   * settings. With the system text and the schema it names the prompt version; never sent to the model.
+   */
+  fixedPrompt?: string
 }
 
 /** The language model as the workflows use it: a prompt in, a validated object out. */

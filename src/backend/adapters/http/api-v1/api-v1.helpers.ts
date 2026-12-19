@@ -12,6 +12,38 @@ export function json<T extends z.ZodType>(schema: T, description: string) {
   return { description, content: { 'application/json': { schema } } }
 }
 
+/** The fields `keys` as nullable `type`s, so a schema of many of one kind states them once. */
+export function nullableOf<T extends z.ZodType, K extends string>(type: T, keys: readonly K[]) {
+  return Object.fromEntries(keys.map((key) => [key, type.nullable()])) as Record<K, z.ZodNullable<T>>
+}
+
+/** A page of a list: `total` is how many rows the filters leave in all. */
+export function pageOf<T extends z.ZodType, E extends z.ZodRawShape = Record<never, never>>(
+  item: T,
+  name: string,
+  extra?: E
+) {
+  return z.object({ items: z.array(item), total: z.number().int(), ...(extra ?? ({} as E)) }).openapi(name)
+}
+
+/** A read over a query: it answers `200` with `schema`, or `400` for a query that does not fit. */
+export function readRoute<T extends z.ZodType, Q extends z.ZodObject>(read: {
+  path: string
+  summary: string
+  query: Q
+  schema: T
+  description: string
+}) {
+  return createRoute({
+    method: 'get',
+    path: read.path,
+    security,
+    summary: read.summary,
+    request: { query: read.query },
+    responses: { 200: json(read.schema, read.description), ...refused }
+  })
+}
+
 /** A route on one resource named by a UUID, answering it or a `not_found` problem. */
 export function resourceRoute<K extends string, T extends z.ZodType>(route: {
   method: 'get' | 'post'

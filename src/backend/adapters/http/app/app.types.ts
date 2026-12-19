@@ -30,6 +30,8 @@ export interface HttpAppOptions {
   hubProof: (moduleToken: string, nonce: string) => string
   /** The `/api/v1` router, built once and mounted in every shell. */
   router: ReturnType<typeof apiV1>
+  /** The agents' MCP endpoint over the observability record, served on a trusted access when given. */
+  mcp?: ((request: Request) => Response | Promise<Response>) | undefined
   /** Modules, each served at `/m/<id>/` like the add-in at the root, with the API scopes it declared. */
   modules: readonly {
     id: string

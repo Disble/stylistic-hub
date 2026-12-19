@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { obsidianConfigFile } from './obsidian-vault-list.helpers'
-import { readVaultList } from './obsidian-vault-list'
+import { obsidianFound, readVaultList } from './obsidian-vault-list'
 
 /** Temp folder holding the fake Obsidian config and the vaults. */
 let root: string
@@ -26,6 +26,18 @@ function folder(name: string, vault: boolean): string {
 describe('obsidianConfigFile', () => {
   it('is obsidian.json in the obsidian folder of the roaming app data', () => {
     expect(obsidianConfigFile(join(root, 'Roaming'))).toBe(join(root, 'Roaming', 'obsidian', 'obsidian.json'))
+  })
+})
+
+describe('obsidianFound', () => {
+  it('is true once Obsidian has kept its own list on this computer, and false with no list or a folder in its place', async () => {
+    const file = join(root, 'obsidian.json')
+    expect(await obsidianFound(file)).toBe(false)
+    mkdirSync(file)
+    expect(await obsidianFound(file)).toBe(false)
+    rmSync(file, { recursive: true })
+    writeFileSync(file, '{}')
+    expect(await obsidianFound(file)).toBe(true)
   })
 })
 

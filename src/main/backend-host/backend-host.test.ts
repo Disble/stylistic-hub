@@ -40,6 +40,59 @@ function forkWith(extra: Partial<BackendOptions>) {
 }
 
 describe('createBackend', () => {
+  /** A backend whose fake process can exit, and whose "listening" the test decides. */
+  function startWithProbe() {
+    const exits: Array<() => void> = []
+    fork.mockReturnValue({
+      stdout: null,
+      stderr: null,
+      on: (event: string, listener: () => void) => event === 'exit' && exits.push(listener),
+      kill: vi.fn()
+    })
+    let listening: (up: boolean) => void = () => undefined
+    const probe = vi.fn<(port: number, signal: AbortSignal) => Promise<boolean>>(
+      () => new Promise<boolean>((resolve) => (listening = resolve))
+    )
+    const started = vi.fn()
+    const backend = createBackend({
+      certificatesDir: 'certs',
+      database: 'db',
+      piDir: 'pi',
+      port: 41730,
+      token: 'secret',
+      logFile: join(scratch, 'server.log'),
+      status: { started, exited: vi.fn() } as unknown as BackendOptions['status'],
+      onCrashLoop: () => false,
+      listening: probe
+    })
+    backend.start()
+    return { backend, probe, started, exits, listen: (up = true) => listening(up) }
+  }
+
+  it('reports the server running only once it listens, not when the process is forked', async () => {
+    const { backend, probe, started, listen } = startWithProbe()
+
+    expect(probe).toHaveBeenCalledWith(41730, expect.any(AbortSignal))
+    expect(started).not.toHaveBeenCalled()
+
+    listen()
+    await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+    backend.stop()
+  })
+
+  it('stops waiting for the listen when the process exits first, and reports nothing', async () => {
+    const { backend, probe, started, exits, listen } = startWithProbe()
+    const signal = probe.mock.calls[0]![1]
+
+    exits.forEach((exit) => exit())
+    listen(false)
+    await Promise.resolve()
+
+    expect(signal.aborted).toBe(true)
+    expect(started).not.toHaveBeenCalled()
+    backend.stop()
+  })
+
   it('passes the LanguageTool address through the environment, never as an argument', () => {
     const [, args, options] = forkWith({ languageToolUrl: 'http://127.0.0.1:41731' })
 
