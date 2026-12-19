@@ -31,21 +31,6 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200,
     color: tokens.colorNeutralForeground2
   },
-  group: { display: 'flex' },
-  show: {
-    minWidth: 'unset',
-    height: '32px',
-    padding: '0 12px',
-    borderRadius: 0,
-    marginLeft: '-1px',
-    fontWeight: tokens.fontWeightRegular,
-    ':first-child': {
-      marginLeft: 0,
-      borderRadius: `${tokens.borderRadiusMedium} 0 0 ${tokens.borderRadiusMedium}`
-    },
-    ':last-child': { borderRadius: `0 ${tokens.borderRadiusMedium} ${tokens.borderRadiusMedium} 0` }
-  },
-  showOn: { fontWeight: tokens.fontWeightSemibold },
   body: {
     flex: '0 0 auto',
     display: 'flex',

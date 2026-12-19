@@ -1,6 +1,6 @@
-import { ToggleButton, mergeClasses } from '@fluentui/react-components'
+import { ButtonGroup } from '../../ui/button-group'
 import { MetricsChart } from '../metrics-chart'
-import { useStyles } from './chart-section.constants'
+import { MEASURES, useStyles } from './chart-section.constants'
 import { totalsLine } from './chart-section.helpers'
 import type { ChartSectionProps } from './chart-section.types'
 
@@ -22,24 +22,13 @@ export function ChartSection({
           <h2 className={styles.title}>{measure === 'cost' ? 'Cost per day' : 'Tokens per day'}</h2>
           <span className={styles.caption}>{totalsLine(measure, totals, previous, against)}</span>
         </div>
-        <div role="group" aria-label="Measure" className={styles.group}>
-          <ToggleButton
-            size="small"
-            checked={measure === 'tokens'}
-            onClick={() => onMeasure('tokens')}
-            className={mergeClasses(styles.button, styles.first)}
-          >
-            Tokens
-          </ToggleButton>
-          <ToggleButton
-            size="small"
-            checked={measure === 'cost'}
-            onClick={() => onMeasure('cost')}
-            className={mergeClasses(styles.button, styles.last)}
-          >
-            Cost
-          </ToggleButton>
-        </div>
+        <ButtonGroup
+          aria-label="Measure"
+          size="small"
+          options={MEASURES}
+          value={measure}
+          onChange={onMeasure}
+        />
       </div>
       <MetricsChart series={series} range={range} measure={measure} />
     </section>

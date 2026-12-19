@@ -1,4 +1,11 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
+import type { Measure } from '../metrics-chart'
+
+/** The two measures the chart switches between. */
+export const MEASURES: { value: Measure; label: string }[] = [
+  { value: 'tokens', label: 'Tokens' },
+  { value: 'cost', label: 'Cost' }
+]
 
 /** Griffel classes: the title and totals on the left, the Tokens/Cost switch on the right, the chart under them. */
 export const useStyles = makeStyles({
@@ -20,9 +27,5 @@ export const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2,
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200
-  },
-  group: { display: 'flex' },
-  button: { minWidth: 'unset', height: '24px', padding: '0 10px', fontSize: tokens.fontSizeBase200 },
-  first: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
-  last: { borderTopLeftRadius: 0, borderBottomLeftRadius: 0, marginLeft: '-1px' }
+  }
 })

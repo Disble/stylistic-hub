@@ -1,6 +1,6 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 
-/** Griffel classes of the Live/Source switch: one bordered group, the chosen half dark. */
+/** Griffel classes of the button group: one bordered group of buttons, the chosen one dark. */
 export const useStyles = makeStyles({
   group: {
     display: 'flex',
@@ -19,5 +19,7 @@ export const useStyles = makeStyles({
     cursor: 'pointer',
     ':focus-visible': { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: '-2px' }
   },
+  small: { height: '24px' },
+  large: { height: '32px', fontSize: tokens.fontSizeBase300 },
   pressed: { backgroundColor: tokens.colorNeutralForeground1, color: tokens.colorNeutralForegroundOnBrand }
 })

@@ -1,4 +1,12 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
+import { PERIODS } from '../period'
+import type { Period } from '../period'
+
+/** The period buttons, in order. */
+export const PERIOD_OPTIONS: { value: Period; label: string }[] = PERIODS.map((entry) => ({
+  value: entry,
+  label: entry
+}))
 
 /** What the screen is for, under its title. */
 export const DESCRIPTION =
@@ -41,25 +49,6 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200,
     fontWeight: tokens.fontWeightRegular,
     color: tokens.colorNeutralForeground2
-  },
-  group: { display: 'flex' },
-  periodButton: {
-    minWidth: 'unset',
-    height: '32px',
-    padding: '0 10px',
-    borderRadius: 0,
-    marginLeft: '-1px',
-    fontWeight: tokens.fontWeightRegular
-  },
-  periodOn: { fontWeight: tokens.fontWeightSemibold },
-  periodFirst: {
-    borderTopLeftRadius: tokens.borderRadiusMedium,
-    borderBottomLeftRadius: tokens.borderRadiusMedium,
-    marginLeft: 0
-  },
-  periodLast: {
-    borderTopRightRadius: tokens.borderRadiusMedium,
-    borderBottomRightRadius: tokens.borderRadiusMedium
   },
   date: { width: '132px' },
   documents: { minWidth: '160px' }

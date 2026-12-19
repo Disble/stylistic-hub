@@ -1,7 +1,7 @@
-import { Dropdown, Field, Input, Option, ToggleButton, mergeClasses } from '@fluentui/react-components'
+import { Dropdown, Field, Input, Option } from '@fluentui/react-components'
 import { rowName } from '../metrics-breakdown'
-import { PERIODS } from '../period'
-import { DESCRIPTION, useStyles } from './metrics-header.constants'
+import { ButtonGroup } from '../../ui/button-group'
+import { DESCRIPTION, PERIOD_OPTIONS, useStyles } from './metrics-header.constants'
 import type { MetricsHeaderProps } from './metrics-header.types'
 
 /** The band over the Metrics view: its title and purpose, the period buttons and the document filter. */
@@ -24,23 +24,13 @@ export function MetricsHeader({
       <div className={styles.controls}>
         <div className={styles.control}>
           Period
-          <div role="group" aria-label="Period" className={styles.group}>
-            {PERIODS.map((entry, index) => (
-              <ToggleButton
-                key={entry}
-                checked={entry === period}
-                onClick={() => onPeriod(entry)}
-                className={mergeClasses(
-                  styles.periodButton,
-                  entry === period && styles.periodOn,
-                  index === 0 && styles.periodFirst,
-                  index === PERIODS.length - 1 && styles.periodLast
-                )}
-              >
-                {entry}
-              </ToggleButton>
-            ))}
-          </div>
+          <ButtonGroup
+            aria-label="Period"
+            size="large"
+            options={PERIOD_OPTIONS}
+            value={period}
+            onChange={onPeriod}
+          />
         </div>
         {period === 'Custom' &&
           (['from', 'to'] as const).map((which) => (

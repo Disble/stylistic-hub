@@ -1,5 +1,11 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 
+/** The two views of the editor, in the order the switch draws them. */
+export const VIEWS: { value: 'live' | 'source'; label: string }[] = [
+  { value: 'live', label: 'Live' },
+  { value: 'source', label: 'Source' }
+]
+
 /** Griffel classes of the header. */
 export const useStyles = makeStyles({
   header: {

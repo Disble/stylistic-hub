@@ -1,15 +1,7 @@
-import {
-  Button,
-  Input,
-  Link,
-  MessageBar,
-  MessageBarBody,
-  Text,
-  ToggleButton,
-  mergeClasses
-} from '@fluentui/react-components'
+import { Button, Input, Link, MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
 import { Search16Regular } from '@fluentui/react-icons'
 import { useMemo, useState } from 'react'
+import { ButtonGroup } from '../../ui/button-group'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { useHeaderStyles } from './header-styles'
 import { ExploreFilters, LIST_FIELDS, chipsFor, chipsFromFilter } from './explore-filters'
@@ -64,18 +56,7 @@ export function ExploreView({ filter, onBack, onOpenAnalysis }: ExploreViewProps
         </div>
         <div className={styles.control}>
           Show
-          <div role="group" aria-label="Show" className={styles.group}>
-            {LISTS.map((entry) => (
-              <ToggleButton
-                key={entry.value}
-                checked={entry.value === list}
-                onClick={() => pick(entry.value)}
-                className={mergeClasses(styles.show, entry.value === list && styles.showOn)}
-              >
-                {entry.label}
-              </ToggleButton>
-            ))}
-          </div>
+          <ButtonGroup aria-label="Show" size="large" options={LISTS} value={list} onChange={pick} />
         </div>
       </header>
       {failure && (
