@@ -4,15 +4,35 @@ import { WORD_MODULE_ID } from '../../hub-state'
 
 /** Griffel classes from the Stylistic theme tokens. */
 export const useStyles = makeStyles({
-  cardTitle: { margin: 0, fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold },
-  status: { margin: 0, fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground2 },
+  note: { display: 'flex', flexDirection: 'column' },
+  // The latest lines of what the engine did, quiet, one per line.
   history: {
     margin: 0,
-    paddingLeft: '16px',
+    padding: 0,
+    listStyle: 'none',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2
-  }
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground3
+  },
+  channel: { alignItems: 'center', columnGap: '8px', gridTemplateColumns: 'auto auto' },
+  // Install or Uninstall at the right of the foot, whether or not a channel sits at its left.
+  action: { marginLeft: 'auto' }
 })
+
+/** What each state of a component says on its badge, and the badge's color. */
+export const STATES = {
+  unfit: { label: 'Not for this computer', color: 'warning' },
+  requested: { label: 'Installing', color: 'informative' },
+  absent: { label: 'Not installed', color: 'subtle' },
+  updating: { label: 'Updating', color: 'informative' },
+  ready: { label: 'Restart to update', color: 'brand' },
+  behind: { label: 'Update available', color: 'brand' },
+  installed: { label: 'Installed', color: 'informative' },
+  current: { label: 'Up to date', color: 'success' }
+} as const
 
 /** The catalog id of the Obsidian plugin module, whose card lists the user's vaults. */
 export const OBSIDIAN_MODULE_ID = 'stylistic-obsidian'

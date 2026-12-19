@@ -4,8 +4,6 @@ import {
   ArrowTrendingLines24Regular,
   DataBarVertical24Filled,
   DataBarVertical24Regular,
-  DocumentText24Filled,
-  DocumentText24Regular,
   Flowchart24Filled,
   Flowchart24Regular,
   Home24Filled,
@@ -19,10 +17,14 @@ import {
   Sparkle24Filled,
   Sparkle24Regular
 } from '@fluentui/react-icons'
+import { ObsidianMark, WordMark } from '../ui/brand-marks'
 import { screenEntry } from './app.helpers'
 import type { ScreenEntry } from './app.types'
 
-/** The navigation entries in two groups: the writer's screens at the top, the setup and the record at the bottom. */
+/**
+ * The navigation entries in two groups: the writer's screens at the top, the setup and the record at the bottom. An
+ * entry with a `component` is that component's own screen, shown only while the component is installed.
+ */
 export const SCREEN_GROUPS: {
   label: string
   screens: ScreenEntry[]
@@ -31,7 +33,8 @@ export const SCREEN_GROUPS: {
     label: 'Writing',
     screens: [
       screenEntry('home', 'Home', Home24Filled, Home24Regular),
-      screenEntry('word', 'Word', DocumentText24Filled, DocumentText24Regular),
+      { ...screenEntry('word', 'Word', WordMark, WordMark), component: 'word' },
+      { ...screenEntry('obsidian', 'Obsidian', ObsidianMark, ObsidianMark), component: 'obsidian' },
       screenEntry('profiles', 'Profiles', PersonNote24Filled, PersonNote24Regular),
       screenEntry('progress', 'Progress', ArrowTrendingLines24Filled, ArrowTrendingLines24Regular)
     ]

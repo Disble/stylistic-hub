@@ -12,7 +12,9 @@ import { ProfilesScreen } from '../profiles/ProfilesScreen'
 import { ProgressScreen } from '../progress/ProgressScreen'
 import { WordScreen } from '../word/WordScreen'
 import { WorkflowScreen } from '../workflow/WorkflowScreen'
+import { ObsidianScreen } from '../obsidian/ObsidianScreen'
 import { SCREEN_GROUPS, useStyles } from './app.constants'
+import { installed } from './app.helpers'
 
 /**
  * Root of the hub window: the navigation rail, the writer's screens at the top and the setup and the record under a
@@ -21,11 +23,18 @@ import { SCREEN_GROUPS, useStyles } from './app.constants'
 export function App() {
   const styles = useStyles()
   const [screen, setScreen] = useState<Screen>('home')
-  const flush =
-    screen === 'profiles' || screen === 'progress' || screen === 'workflow' || screen === 'metrics'
   // The hub's own downloaded update waits for a restart; the server and modules update by themselves.
   const { library } = useLibrary()
   const updateReady = library?.components.some((component) => component.update?.state === 'ready') ?? false
+  const groups = SCREEN_GROUPS.map((group) => ({
+    ...group,
+    // The open screen stays: Home's next step opens Word's screen to download the module it needs.
+    screens: group.screens.filter(
+      (entry) => !entry.component || entry.value === screen || installed(library, entry.component)
+    )
+  }))
+  const flush =
+    screen === 'profiles' || screen === 'progress' || screen === 'workflow' || screen === 'metrics'
 
   return (
     <FluentProvider theme={stylisticTheme}>
@@ -33,7 +42,7 @@ export function App() {
       <div className={styles.root}>
         <nav aria-label="Main" className={styles.rail}>
           <img src={logo} alt="Stylistic" className={styles.logo} />
-          {SCREEN_GROUPS.map((group, index) => (
+          {groups.map((group, index) => (
             <Fragment key={group.label}>
               {index > 0 && <hr className={styles.separator} />}
               <TabList
@@ -65,6 +74,7 @@ export function App() {
           <div className={mergeClasses(styles.content, flush && styles.contentFlush)}>
             {screen === 'home' && <HomeScreen onOpen={setScreen} />}
             {screen === 'word' && <WordScreen />}
+            {screen === 'obsidian' && <ObsidianScreen />}
             {screen === 'server' && <ServerScreen onOpen={setScreen} />}
             {screen === 'provider' && <ProviderScreen onOpenWorkflow={() => setScreen('workflow')} />}
             {screen === 'library' && <LibraryScreen />}

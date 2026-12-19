@@ -1,10 +1,9 @@
 import { Badge, Button } from '@fluentui/react-components'
-import { Server24Regular } from '@fluentui/react-icons'
 import type { ServerStatus } from '../../../shared/bridge'
 import type { Screen } from '../../hub-state'
 import { SERVER_STATE } from '../../server/server-state'
-import { ComponentCard } from '../component-card'
-import { useStyles } from './server-card.constants'
+import { ComponentCard } from '../../ui/component-card'
+import { ComponentIcon } from '../../ui/component-icon'
 
 /** The local server: its state, version and address, and the Server screen. */
 export function ServerCard({
@@ -14,13 +13,11 @@ export function ServerCard({
   server: ServerStatus | undefined
   onOpen: (screen: Screen) => void
 }) {
-  const styles = useStyles()
   return (
     <ComponentCard
       title="Local server"
       caption="Analysis engine, AI provider and document memory"
-      icon={Server24Regular}
-      iconClass={styles.serverIcon}
+      icon={<ComponentIcon of="server" />}
       badge={
         server && (
           <Badge appearance="tint" color={SERVER_STATE[server.state].color}>

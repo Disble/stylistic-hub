@@ -91,7 +91,7 @@ The server runs only while analyses need it (`src/main/languagetool-host/`): the
 src/
   main/       # Electron main process: window, tray, supervisor (desktop shell); index.ts only re-exports app.ts
   preload/    # contextBridge API exposed to the renderer as window.hub
-  renderer/   # React + Fluent UI v9 screens (Home, Word, Profiles, Progress, Metrics, Workflow, Provider, Server, Library); main.tsx is the entry
+  renderer/   # React + Fluent UI v9 screens (Home, Word, Obsidian, Profiles, Progress, Metrics, Workflow, Provider, Server, Library); main.tsx is the entry
   backend/    # local server in a utilityProcess; hexagonal, see architecture.md
   shared/     # types shared across processes
 packages/
