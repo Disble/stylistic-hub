@@ -30,7 +30,9 @@ step" is a workflow step that calls no model. A "row" is one record of the table
   `id`, `analysis_id`, `chunk_id`, `part`, `document_key`, `step`, `kind` (`model` or `local`),
   `started_at`, `ended_at`, `first_token_at`, `provider`, `model`, `fast_tier` (boolean), `prompt_version`,
   `response_id`, `stop_reason`, `error`, `input_tokens`, `output_tokens`, `cache_read_tokens`,
-  `cache_write_tokens`, `reasoning_tokens`, `cost`, `system`, `input`, `output`.
+  `cache_write_tokens`, `reasoning_tokens`, `cost`, `input_cost`, `output_cost`, `cache_read_cost`,
+  `cache_write_cost` (the catalog price of each kind of token; `cost` may be the billed total and differ from
+  their sum), `system`, `input`, `output`.
   For a model request `system` and `input` are the exact system text and prompt sent, and `output` the
   arguments the model submitted (or nothing when it failed). Columns that do not apply are null. The system
   text is stored in every row: storing it once saved 3 MB of 26 MB over 1,000 analyses (measured

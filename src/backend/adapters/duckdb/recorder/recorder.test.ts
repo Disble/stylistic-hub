@@ -54,6 +54,10 @@ const full: Span = {
   cacheWriteTokens: 50,
   reasoningTokens: 70,
   cost: 0.0123,
+  inputCost: 0.004,
+  outputCost: 0.005,
+  cacheReadCost: 0.0003,
+  cacheWriteCost: 0.0002,
   system: 'system text',
   input: 'prompt text',
   output: '{"suggestions":[]}'
@@ -97,7 +101,7 @@ function readSpans(path: string): Promise<Record<string, unknown>[]> {
               strftime(first_token_at AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%g') AS first_token_at,
               provider, model, fast_tier, prompt_version, response_id, stop_reason, error,
               input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-              cost, system, input, output
+              cost, input_cost, output_cost, cache_read_cost, cache_write_cost, system, input, output
        FROM span ORDER BY id`
   )
 }
@@ -141,6 +145,10 @@ describe('createDuckDbRecorder', () => {
       cache_write_tokens: 50,
       reasoning_tokens: 70,
       cost: 0.0123,
+      input_cost: 0.004,
+      output_cost: 0.005,
+      cache_read_cost: 0.0003,
+      cache_write_cost: 0.0002,
       system: 'system text',
       input: 'prompt text',
       output: '{"suggestions":[]}'
@@ -151,6 +159,7 @@ describe('createDuckDbRecorder', () => {
       part: null,
       fast_tier: null,
       cost: null,
+      input_cost: null,
       output: null
     })
   })

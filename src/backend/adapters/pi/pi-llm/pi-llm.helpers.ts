@@ -223,6 +223,10 @@ export function spanOf<T>(
     cacheWriteTokens: message.usage.cacheWrite,
     reasoningTokens: message.usage.reasoning ?? null,
     cost: message.usage.cost.total,
+    inputCost: message.usage.cost.input,
+    outputCost: message.usage.cost.output,
+    cacheReadCost: message.usage.cost.cacheRead,
+    cacheWriteCost: message.usage.cost.cacheWrite,
     system: context.systemPrompt ?? null,
     input: input.prompt,
     output: call?.type === 'toolCall' ? JSON.stringify(call.arguments) : null

@@ -43,10 +43,17 @@ export const TotalsSchema = z.object({
 })
 
 /** The figures of one value of a breakdown, for one period. */
-const FiguresSchema = z.object({ requests: z.number().int(), accepted: z.number().int(), ...spend })
+const FiguresSchema = z.object({
+  requests: z.number().int(),
+  accepted: z.number().int(),
+  rejected: z.number().int(),
+  ...spend
+})
 
 /** The breakdown: one row per value, with the period before. */
-export const BreakdownSchema = rowsOf(FiguresSchema.extend({ key: text, previous: FiguresSchema.nullable() }))
+export const BreakdownSchema = rowsOf(
+  FiguresSchema.extend({ key: text, title: text, firstSeen: text, previous: FiguresSchema.nullable() })
+)
 
 /** Tokens and cost per day. */
 export const SeriesSchema = rowsOf(
@@ -55,7 +62,10 @@ export const SeriesSchema = rowsOf(
     inputTokens: z.number(),
     cacheReadTokens: z.number(),
     outputTokens: z.number(),
-    cost: z.number()
+    cost: z.number(),
+    inputCost: z.number(),
+    cacheReadCost: z.number(),
+    outputCost: z.number()
   })
 )
 
@@ -131,7 +141,11 @@ const SpanSchema = z.object({
   cacheReadTokens: count,
   cacheWriteTokens: count,
   reasoningTokens: count,
-  cost: count
+  cost: count,
+  inputCost: count,
+  outputCost: count,
+  cacheReadCost: count,
+  cacheWriteCost: count
 })
 
 /** One analysis with its steps in time order and the suggestions it produced. */

@@ -35,6 +35,8 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       inputTokens: 100,
       outputTokens: 50,
       cost: 0.5,
+      inputCost: 0.2,
+      outputCost: 0.3,
       input: 'Ñandú come bayas',
       output: 'listo'
     })
@@ -53,6 +55,8 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       inputTokens: 40,
       outputTokens: 10,
       cost: 0.1,
+      inputCost: 0.04,
+      outputCost: 0.06,
       input: 'otra cosa',
       output: 'x'
     })
@@ -120,9 +124,26 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
           cost: 0.1,
           suggestions: 1,
           accepted: 0,
-          previous: { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0 }
+          rejected: 0,
+          firstSeen: '2026-12-11T09:00:00.000Z',
+          title: null,
+          previous: { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0, rejected: 0 }
         }
       ]
+    })
+  })
+
+  it('gives the title of each document in a breakdown by document', async () => {
+    const { send } = await filled()
+
+    const { rows } = (await (await send('GET', '/observability/breakdown?by=document')).json()) as {
+      rows: { key: string | null; title: string | null }[]
+    }
+
+    expect(Object.fromEntries(rows.map((row) => [row.key, row.title]))).toEqual({
+      [DOC]: 'La casa del río',
+      'other-doc': null,
+      null: null
     })
   })
 
@@ -132,7 +153,18 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     const response = await send('GET', '/observability/series?model=m-big')
 
     expect(await response.json()).toEqual({
-      rows: [{ day: '2026-12-10', inputTokens: 100, cacheReadTokens: 0, outputTokens: 50, cost: 0.5 }]
+      rows: [
+        {
+          day: '2026-12-10',
+          inputTokens: 100,
+          cacheReadTokens: 0,
+          outputTokens: 50,
+          cost: 0.5,
+          inputCost: 0.2,
+          cacheReadCost: 0,
+          outputCost: 0.3
+        }
+      ]
     })
   })
 
@@ -209,7 +241,16 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       status: 'running',
       documentKey: DOC,
       documentTitle: 'La casa del río',
-      spans: [{ id: 's1', kind: 'model', input: 'Ñandú come bayas', output: 'listo', inputTokens: 100 }],
+      spans: [
+        {
+          id: 's1',
+          kind: 'model',
+          input: 'Ñandú come bayas',
+          output: 'listo',
+          inputTokens: 100,
+          inputCost: 0.2
+        }
+      ],
       suggestions: [{ id: 'g1', spanId: 's1', case: 'error', decision: 'reject' }]
     })
   })
@@ -257,6 +298,25 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     expect(totals).toMatchObject({ requests: 0, cost: 0, suggestions: 0 })
     expect(analyses).toEqual({ items: [], total: 0 })
     expect(existsSync(observabilityPath)).toBe(false)
+  })
+
+  it('publishes the cost per kind, the rejected count, the first sight and the title in the OpenAPI document', async () => {
+    const { send } = await setup()
+
+    const { components } = (await (await send('GET', '/openapi.json')).json()) as {
+      components: {
+        schemas: Record<string, { properties: { rows: { items: { properties: Record<string, unknown> } } } }>
+      }
+    }
+
+    const series = components.schemas['ObservabilitySeries']?.properties.rows.items.properties
+    const breakdown = components.schemas['ObservabilityBreakdown']?.properties.rows.items.properties
+    expect(Object.keys(series ?? {})).toEqual(
+      expect.arrayContaining(['inputCost', 'cacheReadCost', 'outputCost'])
+    )
+    expect(Object.keys(breakdown ?? {})).toEqual(
+      expect.arrayContaining(['rejected', 'firstSeen', 'title', 'previous'])
+    )
   })
 
   it('publishes the routes and their schemas in the OpenAPI document', async () => {

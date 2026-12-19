@@ -19,6 +19,7 @@ import {
   REAL_PROVIDERS,
   RUNNING_ANALYSIS
 } from './preview.constants'
+import { metricsPreview } from './preview.metrics'
 
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
 export function plain<T>(value: T): T {
@@ -149,7 +150,8 @@ export function mountPreview(): void {
     library: libraryScene(params.get('library')),
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
-    }
+    },
+    observability: metricsPreview()
   })
 
   createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))

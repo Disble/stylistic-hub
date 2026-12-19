@@ -52,12 +52,14 @@ filters `step`, `model`, `documentKey`, `promptVersion`, `case`. Lists also take
 - `totals` answers `{ requests, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
   reasoningTokens, cost, suggestions, accepted, rejected }`.
 - `breakdown` takes `by` (`step`, `model`, `document`, `promptVersion`, `case`) and answers one row per
-  value: `{ key, requests, tokens, cost, suggestions, accepted, previous }`, where `previous` holds the same
-  five figures for the period of equal length just before `from`, or null when `from` or `to` is left out.
+  value: `{ key, title, firstSeen, requests, tokens, cost, suggestions, accepted, rejected, previous }`
+  (`title` is the document's title when grouping by document, else null; `firstSeen` the earliest request
+  with that value in the whole record), where `previous` holds the same
+  six figures for the period of equal length just before `from`, or null when `from` or `to` is left out.
   `tokens` is input plus output plus cache-read plus cache-write. The canvas's columns are Model calls,
   Tokens, Cost, Suggestions, Accepted; sorting is the screen's work.
 - `series` answers one row per day with a request: `{ day, inputTokens, cacheReadTokens, outputTokens,
-  cost }` (the canvas's three stacked series and the cost).
+  cost, inputCost, cacheReadCost, outputCost }` (the canvas's three stacked series and the cost).
 - `analyses` (canvas columns Started, Status, Document, Parts, Model calls, Tokens, Cost, Suggested,
   Duration): `{ analysisId, startedAt, status, documentKey, documentTitle, parts, requests, tokens, cost,
   suggestions, durationMs }`, newest first. `status` and `documentTitle` come from the hub database, which
@@ -188,3 +190,15 @@ of 400; the delivery strategy applies when the user asks to publish.
   is cached, so reads answer 500 until the backend restarts; one stored body that is not JSON fails its whole
   page; the file's `close()` leaves it unusable for the reader; `KEY` and `ROWS` placeholders replaced by
   name in the breakdown SQL; the status list restated in the route schema.
+- L7 2026-12-18. T3 done in commit 8c24b8d (which also carries a fix of the case filter the verifier found:
+  an earlier try of a part counted under a case it wrote nothing for). T4's first side-by-side against the
+  canvas showed gaps in the contracts, which are the parent's: the breakdown rows lack `rejected` (the canvas
+  says "share of decided suggestions"), a title for a document, and the date a value was first seen (the
+  canvas notes "since Dec 2" under a prompt version); the series lacks the cost per kind of token. Asked
+  about the cost chart, the user chose "Guardar coste por tipo": the capture step gains the input, output,
+  cache-read and cache-write cost of each request (the model library gives them as catalog prices; the total
+  may be the billed one and differ from their sum). Nothing is published yet, so no file is migrated. Asked
+  about Custom, which the canvas shows as a button with no way to pick dates, the user chose "Dos fechas al
+  pulsarlo": two Fluent date fields beside the selector, compared with the period of equal length before;
+  to be shown to the user, since the canvas does not draw it. Chart package: `@fluentui/react-charts`
+  9.3.30 adopted (S10 confirmed against its docs and by the first render).

@@ -130,7 +130,11 @@ const DETAIL: ObservabilityAnalysisDetail = {
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
       reasoningTokens: null,
-      cost: 0.01
+      cost: 0.01,
+      inputCost: 0.004,
+      outputCost: 0.006,
+      cacheReadCost: null,
+      cacheWriteCost: null
     }
   ],
   suggestions: [
@@ -191,10 +195,16 @@ describe('observability api', () => {
   })
 
   it('reads the breakdown rows by one dimension, with the period before or null', async () => {
-    const figures = { requests: 1, tokens: 10, cost: 0.1, suggestions: 2, accepted: 1 }
+    const figures = { requests: 1, tokens: 10, cost: 0.1, suggestions: 2, accepted: 1, rejected: 1 }
     const rows = [
-      { key: 'correction', ...figures, previous: figures },
-      { key: null, ...figures, previous: null }
+      {
+        key: 'correction',
+        title: null,
+        firstSeen: '2026-12-01T10:00:00.000Z',
+        ...figures,
+        previous: figures
+      },
+      { key: null, title: 'La casa', firstSeen: null, ...figures, previous: null }
     ]
     const { api, seen } = await setup(ok({ rows }))
 
@@ -210,7 +220,18 @@ describe('observability api', () => {
   })
 
   it('reads the series rows', async () => {
-    const rows = [{ day: '2026-12-01', inputTokens: 10, cacheReadTokens: 2, outputTokens: 3, cost: 0.01 }]
+    const rows = [
+      {
+        day: '2026-12-01',
+        inputTokens: 10,
+        cacheReadTokens: 2,
+        outputTokens: 3,
+        cost: 0.01,
+        inputCost: 0.004,
+        cacheReadCost: 0.001,
+        outputCost: 0.005
+      }
+    ]
     const { api, seen } = await setup(ok({ rows }))
 
     await expect(api.series({ documentKey: 'doc-1' })).resolves.toEqual(rows)

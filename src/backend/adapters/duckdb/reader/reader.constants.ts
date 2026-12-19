@@ -100,28 +100,37 @@ SELECT strftime(sp.started_at AT TIME ZONE 'UTC', '%Y-%m-%d') AS day,
   CAST(coalesce(sum(sp.input_tokens), 0) AS DOUBLE) AS inputTokens,
   CAST(coalesce(sum(sp.cache_read_tokens), 0) AS DOUBLE) AS cacheReadTokens,
   CAST(coalesce(sum(sp.output_tokens), 0) AS DOUBLE) AS outputTokens,
-  CAST(coalesce(sum(sp.cost), 0) AS DOUBLE) AS cost
+  CAST(coalesce(sum(sp.cost), 0) AS DOUBLE) AS cost,
+  CAST(coalesce(sum(sp.input_cost), 0) AS DOUBLE) AS inputCost,
+  CAST(coalesce(sum(sp.cache_read_cost), 0) AS DOUBLE) AS cacheReadCost,
+  CAST(coalesce(sum(sp.output_cost), 0) AS DOUBLE) AS outputCost
 FROM span sp WHERE sp.kind = 'model' ${SPAN_FILTER}
 GROUP BY day ORDER BY day`
 
 /** One request, as a row of a breakdown; `KEY` is the column it is grouped by. */
 export const BREAKDOWN_REQUEST = `
 SELECT KEY AS dimension, 1 AS requests, ${TOKENS} AS tokens, CAST(coalesce(sp.cost, 0) AS DOUBLE) AS cost,
-  0 AS suggestions, 0 AS accepted
+  0 AS suggestions, 0 AS accepted, 0 AS rejected
 FROM span sp WHERE sp.kind = 'model' ${SPAN_FILTER}`
 
 /** One suggestion, as a row of a breakdown; `KEY` is the column it is grouped by. */
 export const BREAKDOWN_SUGGESTION = `
 SELECT KEY AS dimension, 0 AS requests, 0 AS tokens, CAST(0 AS DOUBLE) AS cost,
-  1 AS suggestions, CASE WHEN g.decision = 'accept' THEN 1 ELSE 0 END AS accepted
+  1 AS suggestions, CASE WHEN g.decision = 'accept' THEN 1 ELSE 0 END AS accepted,
+  CASE WHEN g.decision = 'reject' THEN 1 ELSE 0 END AS rejected
 FROM sug g WHERE true ${SUGGESTION_FILTER}`
+
+/** When the first request of each value of a dimension started, whatever the period; `KEY` is the column. */
+export const FIRST_SEEN = `
+SELECT KEY AS dimension, strftime(min(sp.started_at) AT TIME ZONE 'UTC', ${ISO}) AS firstSeen
+FROM span sp WHERE sp.kind = 'model' GROUP BY dimension`
 
 /** Adds the rows of a breakdown up per value of the dimension; `ROWS` stands for the rows to add. */
 export const BREAKDOWN_SUM = `
 WITH ${VIEWS}
 SELECT dimension, CAST(sum(requests) AS INTEGER) AS requests, CAST(sum(tokens) AS DOUBLE) AS tokens,
   CAST(sum(cost) AS DOUBLE) AS cost, CAST(sum(suggestions) AS INTEGER) AS suggestions,
-  CAST(sum(accepted) AS INTEGER) AS accepted
+  CAST(sum(accepted) AS INTEGER) AS accepted, CAST(sum(rejected) AS INTEGER) AS rejected
 FROM (ROWS) GROUP BY dimension ORDER BY tokens DESC, dimension`
 
 /**
@@ -203,8 +212,8 @@ SELECT sp.id AS id, sp.analysis_id AS analysisId, sp.chunk_id AS chunkId, sp.par
   sp.fast_tier AS fastTier, sp.prompt_version AS promptVersion, sp.response_id AS responseId,
   sp.stop_reason AS stopReason, sp.error AS error, sp.input_tokens AS inputTokens,
   sp.output_tokens AS outputTokens, sp.cache_read_tokens AS cacheReadTokens,
-  sp.cache_write_tokens AS cacheWriteTokens, sp.reasoning_tokens AS reasoningTokens, sp.cost AS cost,
-  sp.system AS system, sp.input AS input, sp.output AS output
+  sp.cache_write_tokens AS cacheWriteTokens, sp.reasoning_tokens AS reasoningTokens, sp.cost AS cost, sp.input_cost AS inputCost, sp.output_cost AS outputCost,
+  sp.cache_read_cost AS cacheReadCost, sp.cache_write_cost AS cacheWriteCost, sp.system AS system, sp.input AS input, sp.output AS output
 FROM span sp WHERE sp.analysis_id = $analysisId ORDER BY sp.started_at, sp.id`
 
 /** Every suggestion of one analysis, with the step that wrote it and the author's latest decision. */
@@ -230,4 +239,11 @@ export const NO_TOTALS: ObservabilityTotals = {
 }
 
 /** The figures of a value the period before had no request or suggestion for. */
-export const NO_FIGURES: BreakdownFigures = { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0 }
+export const NO_FIGURES: BreakdownFigures = {
+  requests: 0,
+  tokens: 0,
+  cost: 0,
+  suggestions: 0,
+  accepted: 0,
+  rejected: 0
+}

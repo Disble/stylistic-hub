@@ -258,6 +258,10 @@ describe('createDuckDbReader analysis', () => {
       cacheWriteTokens: 5,
       reasoningTokens: 7,
       cost: 0.5,
+      inputCost: 0.2,
+      outputCost: 0.25,
+      cacheReadCost: 0.03,
+      cacheWriteCost: 0.02,
       system: 'system one',
       input: 'Ñandú come BAYAS. '.repeat(20),
       output: '{"suggestions":[]}'

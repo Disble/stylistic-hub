@@ -25,6 +25,10 @@ export async function fill(recorder: DuckDbRecorder): Promise<void> {
       cacheWriteTokens: 5,
       reasoningTokens: 7,
       cost: 0.5,
+      inputCost: 0.2,
+      outputCost: 0.25,
+      cacheReadCost: 0.03,
+      cacheWriteCost: 0.02,
       system: 'system one',
       input: 'Ñandú come BAYAS. '.repeat(20),
       output: '{"suggestions":[]}'
@@ -43,6 +47,8 @@ export async function fill(recorder: DuckDbRecorder): Promise<void> {
       inputTokens: 200,
       outputTokens: 100,
       cost: 1,
+      inputCost: 0.4,
+      outputCost: 0.6,
       input: 'second part',
       output: 'Respuesta con TILDE'
     })
@@ -74,6 +80,8 @@ export async function fill(recorder: DuckDbRecorder): Promise<void> {
       inputTokens: 40,
       outputTokens: 10,
       cost: 0.1,
+      inputCost: 0.04,
+      outputCost: 0.06,
       input: 'instructions prompt',
       output: 'x'
     })
@@ -91,6 +99,8 @@ export async function fill(recorder: DuckDbRecorder): Promise<void> {
       inputTokens: 60,
       outputTokens: 20,
       cost: 0.2,
+      inputCost: 0.12,
+      outputCost: 0.08,
       input: 'third prompt',
       output: 'x'
     })

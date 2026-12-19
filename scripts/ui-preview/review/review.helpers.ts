@@ -31,7 +31,8 @@ export function scanControls(page: Page, parent: string): Promise<{ list: Contro
           .trim()
           .replace(/\s+/g, ' ')
           .slice(0, 60)
-      const popups = [...document.querySelectorAll(POPUPS)].filter(visible)
+      // A chart's own listbox (its bars, an SVG group) is the screen's content, not a popup over it.
+      const popups = [...document.querySelectorAll(POPUPS)].filter(visible).filter((p) => !p.closest('svg'))
       const scopes: [Element, string][] = [
         ...popups.map((p) => [p, `${parent}>`] as [Element, string]),
         ...[...document.querySelectorAll('main')].map((m) => [m, ''] as [Element, string])

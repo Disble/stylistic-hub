@@ -30,6 +30,11 @@ export interface Span {
   cacheWriteTokens?: number | null
   reasoningTokens?: number | null
   cost?: number | null
+  /** What the input tokens cost at the catalog price; the total may be the billed one and differ from the sum of the four. */
+  inputCost?: number | null
+  outputCost?: number | null
+  cacheReadCost?: number | null
+  cacheWriteCost?: number | null
   system?: string | null
   input?: string | null
   output?: string | null

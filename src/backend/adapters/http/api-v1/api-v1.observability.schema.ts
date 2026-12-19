@@ -71,7 +71,12 @@ const TotalsSchema = z
 const spend = { tokens: z.number(), cost: z.number(), suggestions: z.number().int() }
 
 /** The figures of one value of a breakdown, for one period. */
-const FiguresSchema = z.object({ requests: z.number().int(), accepted: z.number().int(), ...spend })
+const FiguresSchema = z.object({
+  requests: z.number().int(),
+  accepted: z.number().int(),
+  rejected: z.number().int(),
+  ...spend
+})
 
 /** One value of the dimension a breakdown groups by. */
 const BreakdownSchema = z
@@ -79,6 +84,13 @@ const BreakdownSchema = z
     rows: z.array(
       FiguresSchema.extend({
         key: z.string().nullable(),
+        title: z.string().nullable().openapi({
+          description: 'The document’s title as the hub shows it, when grouped by document; else null.'
+        }),
+        firstSeen: z.string().nullable().openapi({
+          description:
+            'When the first request with this value started, over the whole record; null for a case.'
+        }),
         previous: FiguresSchema.nullable().openapi({
           description:
             'The same figures for the period of equal length just before `from`; null when `from` or `to` is left out.'
@@ -97,7 +109,10 @@ const SeriesSchema = z
         inputTokens: z.number(),
         cacheReadTokens: z.number(),
         outputTokens: z.number(),
-        cost: z.number()
+        cost: z.number(),
+        inputCost: z.number(),
+        cacheReadCost: z.number(),
+        outputCost: z.number()
       })
     )
   })
@@ -192,7 +207,11 @@ const SpanSchema = z.object({
     'cacheReadTokens',
     'cacheWriteTokens',
     'reasoningTokens',
-    'cost'
+    'cost',
+    'inputCost',
+    'outputCost',
+    'cacheReadCost',
+    'cacheWriteCost'
   ])
 })
 

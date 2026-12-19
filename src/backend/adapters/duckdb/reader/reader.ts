@@ -31,7 +31,14 @@ import {
   TOTALS_REQUESTS,
   TOTALS_SUGGESTIONS
 } from './reader.constants'
-import { breakdownQuery, filterValues, parseBody, previousPeriod, valuesFor } from './reader.helpers'
+import {
+  breakdownQuery,
+  filterValues,
+  firstSeenQuery,
+  parseBody,
+  previousPeriod,
+  valuesFor
+} from './reader.helpers'
 import type { BreakdownRecord, DuckDbReaderDeps, QueryValues } from './reader.types'
 
 /**
@@ -85,13 +92,15 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
       const current = await breakdownOf(filter, by)
       const earlier = before && (await breakdownOf(before, by))
       const figures = new Map(earlier?.map(({ dimension, ...rest }) => [dimension, rest]))
-      return current.map(({ dimension, requests, tokens, cost, suggestions, accepted }) => ({
+      const seenQuery = firstSeenQuery(by)
+      const seenRows = seenQuery
+        ? await rows<{ dimension: string | null; firstSeen: string }>(seenQuery, {})
+        : []
+      const seen = new Map(seenRows.map((row) => [row.dimension, row.firstSeen]))
+      return current.map(({ dimension, ...row }) => ({
         key: dimension,
-        requests,
-        tokens,
-        cost,
-        suggestions,
-        accepted,
+        ...row,
+        firstSeen: seen.get(dimension) ?? null,
         previous: before ? (figures.get(dimension) ?? NO_FIGURES) : null
       }))
     },

@@ -4,6 +4,7 @@ import logo from '../assets/logo.png'
 import { HomeScreen } from '../home/HomeScreen'
 import { useLibrary, type Screen } from '../hub-state'
 import { LibraryScreen } from '../library/LibraryScreen'
+import { MetricsScreen } from '../metrics/MetricsScreen'
 import { ProviderScreen } from '../provider/ProviderScreen'
 import { ServerScreen } from '../server/ServerScreen'
 import { stylisticTheme } from '../theme'
@@ -16,7 +17,7 @@ import { SCREENS, useStyles } from './app.constants'
 export function App() {
   const styles = useStyles()
   const [screen, setScreen] = useState<Screen>('home')
-  const flush = screen === 'profiles' || screen === 'workflow'
+  const flush = screen === 'profiles' || screen === 'workflow' || screen === 'metrics'
   // The hub's own downloaded update waits for a restart; the server and modules update by themselves.
   const { library } = useLibrary()
   const updateReady = library?.components.some((component) => component.update?.state === 'ready') ?? false
@@ -59,6 +60,7 @@ export function App() {
             {screen === 'library' && <LibraryScreen />}
             {screen === 'profiles' && <ProfilesScreen />}
             {screen === 'workflow' && <WorkflowScreen onOpenProvider={() => setScreen('provider')} />}
+            {screen === 'metrics' && <MetricsScreen />}
           </div>
         </main>
       </div>

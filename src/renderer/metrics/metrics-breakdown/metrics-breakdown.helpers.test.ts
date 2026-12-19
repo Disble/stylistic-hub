@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest'
+import type { ObservabilityBreakdownRow } from '../../../shared/bridge'
+import { buildLines, footnote, rowFilter, rowName, sortLines } from './metrics-breakdown.helpers'
+
+/** A row of a breakdown with `figures` over a period before whose figures are `previous`. */
+function row(
+  key: string | null,
+  figures: Partial<ObservabilityBreakdownRow> = {},
+  previous: ObservabilityBreakdownRow['previous'] = null
+): ObservabilityBreakdownRow {
+  return {
+    key,
+    title: null,
+    firstSeen: null,
+    requests: 0,
+    tokens: 0,
+    cost: 0,
+    suggestions: 0,
+    accepted: 0,
+    rejected: 0,
+    previous,
+    ...figures
+  }
+}
+
+describe('rowName', () => {
+  it('writes step keys as words and the cases in English', () => {
+    expect(rowName('step', 'preference-pass')).toBe('Preference pass')
+    expect(rowName('case', 'mejora')).toBe('Improvement')
+    expect(rowName('case', 'variante')).toBe('Variant')
+    expect(rowName('case', 'error')).toBe('Error')
+  })
+
+  it('shows a document by the start of its key and keeps model and prompt version as stored', () => {
+    expect(rowName('document', '7f3a91c2d0e5b4a6')).toBe('Document 7f3a91c2')
+    expect(rowName('model', 'claude-sonnet-5-5')).toBe('claude-sonnet-5-5')
+    expect(rowName('promptVersion', 'correction · a41c9e2')).toBe('correction · a41c9e2')
+  })
+
+  it('shows a document by its title when the hub has one', () => {
+    expect(rowName('document', '7f3a91c2d0e5b4a6', 'Chapter notes')).toBe('Chapter notes')
+    expect(rowName('document', '7f3a91c2d0e5b4a6', null)).toBe('Document 7f3a91c2')
+  })
+
+  it('names the rows that have no value', () => {
+    expect(rowName('model', null)).toBe('No model')
+    expect(rowName('promptVersion', null)).toBe('No prompt version')
+  })
+})
+
+describe('buildLines', () => {
+  const previous = {
+    requests: 100,
+    tokens: 1_000_000,
+    cost: 10,
+    suggestions: 100,
+    accepted: 60,
+    rejected: 20
+  }
+  const current = row(
+    'correction',
+    { requests: 109, tokens: 1_100_000, cost: 9.4, suggestions: 120, accepted: 84, rejected: 16 },
+    previous
+  )
+
+  it('writes each figure and how it moved against the period before', () => {
+    const [line] = buildLines('step', [current])
+    expect(line).toMatchObject({
+      name: 'Correction',
+      calls: { value: '109', change: '+9%' },
+      tokens: { value: '1.1M', change: '+10%' },
+      cost: { value: '$9.40', change: '-6%' },
+      suggestions: { value: '120', change: '' },
+      accepted: { value: '84%', change: '+9 pts' }
+    })
+  })
+
+  it('writes no change when the period has no bounds', () => {
+    const [line] = buildLines('step', [
+      row('correction', { requests: 5, suggestions: 3, accepted: 1, rejected: 1 })
+    ])
+    expect(line?.calls).toEqual({ value: '5', change: '' })
+    expect(line?.accepted).toEqual({ value: '50%', change: '' })
+  })
+
+  it('says New for what had nothing in the period before', () => {
+    const zero = { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0, rejected: 0 }
+    const [line] = buildLines('model', [
+      row('m', { requests: 3, tokens: 900, cost: 1, suggestions: 2, accepted: 1, rejected: 1 }, zero)
+    ])
+    expect(line?.calls.change).toBe('New')
+    expect(line?.cost.change).toBe('New')
+    expect(line?.accepted.change).toBe('New')
+  })
+
+  it('writes a dash where a row has nothing: no model calls for a case, no suggestions for a step', () => {
+    const [byCase, noSuggestions] = [
+      buildLines('case', [row('error', { suggestions: 312, accepted: 278, rejected: 34 })])[0],
+      buildLines('step', [row('feedback', { requests: 48, tokens: 358_000, cost: 0.86 })])[0]
+    ]
+    expect(byCase).toMatchObject({ calls: { value: '–' }, tokens: { value: '–' }, cost: { value: '–' } })
+    expect(byCase?.accepted.value).toBe('89%')
+    // Suggestions nobody has decided yet leave the share with nothing to divide.
+    expect(buildLines('step', [row('s', { requests: 1, suggestions: 4 })])[0]?.accepted.value).toBe('–')
+    expect(noSuggestions).toMatchObject({
+      suggestions: { value: '–' },
+      accepted: { value: '–' },
+      calls: { value: '48' }
+    })
+  })
+})
+
+describe('notes under a name', () => {
+  it('says no model under a step that made no model call', () => {
+    const [line] = buildLines('step', [row('static-check')])
+    expect(line?.note).toBe('no model')
+    expect(buildLines('step', [row('correction', { requests: 3 })])[0]?.note).toBe('')
+  })
+
+  it('says since when a prompt version was first seen', () => {
+    const [line] = buildLines('promptVersion', [
+      row('correction · a41c9e2', { requests: 3, firstSeen: '2026-12-02T09:30:00.000Z' })
+    ])
+    expect(line?.note).toBe('since Dec 2')
+  })
+
+  it('writes no note for the other dimensions', () => {
+    expect(
+      buildLines('model', [row('m', { requests: 3, firstSeen: '2026-12-02T09:30:00.000Z' })])[0]?.note
+    ).toBe('')
+  })
+
+  it('shows the title of a document row', () => {
+    expect(
+      buildLines('document', [row('7f3a91c2d0', { requests: 3, title: 'Chapter notes' })])[0]?.name
+    ).toBe('Chapter notes')
+  })
+})
+
+describe('footnote', () => {
+  it('counts the suggestions not decided yet under the step table, as the mockup writes it', () => {
+    expect(footnote('step', 81)).toBe(
+      'Accepted is the share of decided suggestions you accepted; 81 are still pending.'
+    )
+  })
+
+  it('keeps one note per other dimension', () => {
+    expect(footnote('case', 81)).toBe(
+      'One model call returns suggestions of several cases, so calls, tokens and cost cannot be split this way.'
+    )
+  })
+})
+
+describe('sortLines', () => {
+  const lines = buildLines('step', [
+    row('a', { requests: 1, cost: 2 }),
+    row('b', { requests: 9, cost: 1 }),
+    row('c', { suggestions: 4, accepted: 1, rejected: 1 })
+  ])
+
+  it('puts the largest first and the rows with nothing in the column last', () => {
+    expect(sortLines(lines, 'cost').map((line) => line.key)).toEqual(['a', 'b', 'c'])
+    expect(sortLines(lines, 'calls').map((line) => line.key)).toEqual(['b', 'a', 'c'])
+    expect(sortLines(lines, 'suggestions').map((line) => line.key)).toEqual(['c', 'a', 'b'])
+  })
+})
+
+describe('rowFilter', () => {
+  const range = { from: '2026-11-19T00:00:00.000Z', to: '2026-12-19T00:00:00.000Z' }
+
+  it('keeps the period and the document and adds the row as the filter of its dimension', () => {
+    expect(rowFilter('step', 'correction', range, 'doc-1')).toEqual({
+      ...range,
+      documentKey: 'doc-1',
+      step: 'correction'
+    })
+    expect(rowFilter('promptVersion', 'v1', range, undefined)).toEqual({ ...range, promptVersion: 'v1' })
+    expect(rowFilter('case', 'error', range, undefined)).toEqual({ ...range, case: 'error' })
+  })
+
+  it('lets a document row replace the selected document', () => {
+    expect(rowFilter('document', 'doc-2', range, 'doc-1').documentKey).toBe('doc-2')
+  })
+
+  it('adds nothing for a row with no value', () => {
+    expect(rowFilter('model', null, {}, undefined)).toEqual({})
+  })
+})

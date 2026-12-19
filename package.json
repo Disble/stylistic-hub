@@ -66,6 +66,7 @@
     "@commitlint/cli": "21.2.3",
     "@commitlint/config-conventional": "21.2.3",
     "@eslint/js": "10.0.1",
+    "@fluentui/react-charts": "9.3.30",
     "@fluentui/react-components": "9.74.9",
     "@fluentui/react-icons": "2.0.344",
     "@playwright/test": "1.66.0",

@@ -11,7 +11,10 @@ export function createObservabilityService({
 
   return {
     totals: (filter) => reader.totals(filter),
-    breakdown: (filter, by) => reader.breakdown(filter, by),
+    async breakdown(filter, by) {
+      const rows = await reader.breakdown(filter, by)
+      return rows.map((row) => ({ ...row, title: by === 'document' ? titleOf(row.key) : null }))
+    },
     series: (filter) => reader.series(filter),
 
     async analyses(filter, paging) {

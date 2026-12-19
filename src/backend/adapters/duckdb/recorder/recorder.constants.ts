@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS span (
   cache_write_tokens INTEGER,
   reasoning_tokens INTEGER,
   cost DOUBLE,
+  input_cost DOUBLE,
+  output_cost DOUBLE,
+  cache_read_cost DOUBLE,
+  cache_write_cost DOUBLE,
   system VARCHAR,
   input VARCHAR,
   output VARCHAR
@@ -70,5 +74,5 @@ export const INSERT_SPAN = `
 INSERT INTO span VALUES (
   $1, $2, $3, $4, $5, $6, $7,
   CAST($8 AS TIMESTAMPTZ), CAST($9 AS TIMESTAMPTZ), CAST($10 AS TIMESTAMPTZ),
-  $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
+  $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
 )`

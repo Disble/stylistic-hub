@@ -57,12 +57,15 @@ export interface BreakdownFigures {
   cost: number
   suggestions: number
   accepted: number
+  rejected: number
 }
 
 /** One value of the dimension a breakdown groups by, with its figures. */
-interface BreakdownRow extends BreakdownFigures {
+export interface BreakdownRow extends BreakdownFigures {
   /** The value; null for requests or suggestions that have none (a suggestion kept from before the record). */
   key: string | null
+  /** When the first request with this value started, over the whole record; null for a case, or a value no request has. */
+  firstSeen: string | null
   /** The period of equal length just before `from`; null when `from` or `to` is left out. */
   previous: BreakdownFigures | null
 }
@@ -75,6 +78,9 @@ export interface SeriesRow {
   cacheReadTokens: number
   outputTokens: number
   cost: number
+  inputCost: number
+  cacheReadCost: number
+  outputCost: number
 }
 
 /** One analysis as the record knows it, before the hub database adds its status and document title. */

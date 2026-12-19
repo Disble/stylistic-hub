@@ -1,6 +1,8 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 import {
   bundleIcon,
+  DataBarVertical24Filled,
+  DataBarVertical24Regular,
   DocumentText24Filled,
   DocumentText24Regular,
   Flowchart24Filled,
@@ -27,7 +29,8 @@ export const SCREENS: { value: Screen; label: string; icon: FluentIcon }[] = [
   { value: 'provider', label: 'Provider', icon: bundleIcon(Sparkle24Filled, Sparkle24Regular) },
   { value: 'library', label: 'Library', icon: bundleIcon(Library24Filled, Library24Regular) },
   { value: 'profiles', label: 'Profiles', icon: bundleIcon(PersonNote24Filled, PersonNote24Regular) },
-  { value: 'workflow', label: 'Workflow', icon: bundleIcon(Flowchart24Filled, Flowchart24Regular) }
+  { value: 'workflow', label: 'Workflow', icon: bundleIcon(Flowchart24Filled, Flowchart24Regular) },
+  { value: 'metrics', label: 'Metrics', icon: bundleIcon(DataBarVertical24Filled, DataBarVertical24Regular) }
 ]
 
 /** Griffel classes from the Stylistic theme tokens. */

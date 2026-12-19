@@ -93,11 +93,16 @@ interface Documented {
 interface ObservabilityFigures extends Spend {
   requests: number
   accepted: number
+  rejected: number
 }
 
 /** One value of the dimension a breakdown groups by. */
 export interface ObservabilityBreakdownRow extends ObservabilityFigures {
   key: string | null
+  /** The document's title when grouped by document; else null. */
+  title: string | null
+  /** When the first request with this value started, over the whole record; null for a case. */
+  firstSeen: string | null
   /** The same figures for the period of equal length just before `from`; null when `from` or `to` is left out. */
   previous: ObservabilityFigures | null
 }
@@ -109,6 +114,9 @@ export interface ObservabilitySeriesRow {
   cacheReadTokens: number
   outputTokens: number
   cost: number
+  inputCost: number
+  cacheReadCost: number
+  outputCost: number
 }
 
 /** One analysis of the record. */
@@ -183,7 +191,11 @@ type SpanNumbers = Record<
   | 'cacheReadTokens'
   | 'cacheWriteTokens'
   | 'reasoningTokens'
-  | 'cost',
+  | 'cost'
+  | 'inputCost'
+  | 'outputCost'
+  | 'cacheReadCost'
+  | 'cacheWriteCost',
   number | null
 >
 

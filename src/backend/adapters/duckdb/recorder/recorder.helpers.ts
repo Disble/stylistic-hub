@@ -27,6 +27,10 @@ export function spanParameters(span: Span): DuckDBValue[] {
     span.cacheWriteTokens,
     span.reasoningTokens,
     span.cost,
+    span.inputCost,
+    span.outputCost,
+    span.cacheReadCost,
+    span.cacheWriteCost,
     span.system,
     span.input,
     span.output

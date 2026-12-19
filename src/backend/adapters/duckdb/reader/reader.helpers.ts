@@ -4,7 +4,8 @@ import {
   BREAKDOWN_SUGGESTION,
   BREAKDOWN_SUM,
   CORRECTION_STEP,
-  DIMENSION_COLUMNS
+  DIMENSION_COLUMNS,
+  FIRST_SEEN
 } from './reader.constants'
 import type { QueryValues } from './reader.types'
 
@@ -35,6 +36,12 @@ export function breakdownQuery(dimension: keyof typeof DIMENSION_COLUMNS): strin
     BREAKDOWN_SUGGESTION.replace('KEY', () => suggestion)
   ]
   return BREAKDOWN_SUM.replace('ROWS', () => rows.join('\nUNION ALL'))
+}
+
+/** The query for when each value of `dimension` was first seen; a case has no request, so no query. */
+export function firstSeenQuery(dimension: keyof typeof DIMENSION_COLUMNS): string | undefined {
+  const { span } = DIMENSION_COLUMNS[dimension]
+  return span === null ? undefined : FIRST_SEEN.replace('KEY', () => span)
 }
 
 /**

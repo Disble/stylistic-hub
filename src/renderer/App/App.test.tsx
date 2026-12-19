@@ -19,7 +19,7 @@ describe('App', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main' })
     expect(within(navigation).getByRole('img', { name: 'Stylistic' })).toBeTruthy()
     const tabs = within(navigation).getAllByRole('tab')
-    expect(tabs).toHaveLength(7)
+    expect(tabs).toHaveLength(8)
     for (const [index, name] of [
       'Home',
       'Word',
@@ -27,7 +27,8 @@ describe('App', () => {
       'Provider',
       'Library',
       'Profiles',
-      'Workflow'
+      'Workflow',
+      'Metrics'
     ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
@@ -77,7 +78,8 @@ describe('App', () => {
     ['Provider', 'AI provider'],
     ['Library', 'Library'],
     ['Profiles', 'Profiles'],
-    ['Workflow', 'Workflow']
+    ['Workflow', 'Workflow'],
+    ['Metrics', 'Metrics']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
     render(<App />)
 

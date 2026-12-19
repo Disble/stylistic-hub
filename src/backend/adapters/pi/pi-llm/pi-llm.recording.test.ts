@@ -88,6 +88,10 @@ describe('createPiLlm, recording', () => {
       cacheWriteTokens: 50,
       reasoningTokens: 70,
       cost: 0.0095,
+      inputCost: 0.004,
+      outputCost: 0.005,
+      cacheReadCost: 0.0003,
+      cacheWriteCost: 0.0002,
       system: 'You are an editor.\n\nAnswer only by calling the submit tool.',
       input: 'Check this text.',
       output: '{"verdict":"ok"}'

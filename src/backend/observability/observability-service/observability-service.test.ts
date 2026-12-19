@@ -79,6 +79,31 @@ describe('createObservabilityService', () => {
     expect((await service.suggestions({}, {}, paging)).items[0]?.documentTitle).toBeNull()
   })
 
+  it('gives each document its title in a breakdown by document, and no title in any other', async () => {
+    const row = {
+      key: 'doc-1',
+      requests: 1,
+      tokens: 1,
+      cost: 1,
+      suggestions: 0,
+      accepted: 0,
+      rejected: 0,
+      firstSeen: null,
+      previous: null
+    }
+    const reader = readerOf({
+      breakdown: async () => [row, { ...row, key: 'doc-gone' }, { ...row, key: null }]
+    })
+    const service = createObservabilityService({ reader, ...hub })
+
+    expect((await service.breakdown({}, 'document')).map((item) => item.title)).toEqual([
+      'Mi novela',
+      null,
+      null
+    ])
+    expect((await service.breakdown({}, 'model')).map((item) => item.title)).toEqual([null, null, null])
+  })
+
   it('hands the filters, the query and the paging to the reader as they came', async () => {
     const requests = vi.fn(async () => ({ total: 0, items: [] }))
     const totals = vi.fn(async () => ({}) as never)

@@ -2,7 +2,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { fakeHub, RUNNING, serverLifecycle, STARTING, UNREACHABLE_MESSAGE } from '../fake-hub'
+import { EMPTY_TOTALS, fakeHub, RUNNING, serverLifecycle, STARTING, UNREACHABLE_MESSAGE } from '../fake-hub'
+import { MetricsScreen } from '../metrics/MetricsScreen'
 import { ProfilesScreen } from '../profiles/ProfilesScreen'
 
 afterEach(cleanup)
@@ -38,6 +39,24 @@ const BACKEND_SCREENS: Array<{
       }
     }),
     loaded: () => screen.findByRole('textbox', { name: 'Profile' })
+  },
+  {
+    name: 'Metrics',
+    screen: <MetricsScreen />,
+    hub: (up) => {
+      const read = async <T,>(answer: T): Promise<T> => {
+        if (!up()) throw new Error(UNREACHABLE_MESSAGE)
+        return answer
+      }
+      return {
+        observability: {
+          totals: () => read(EMPTY_TOTALS),
+          series: () => read([]),
+          breakdown: () => read([])
+        }
+      }
+    },
+    loaded: () => screen.findByRole('heading', { level: 1, name: 'Metrics' })
   }
 ]
 

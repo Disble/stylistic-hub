@@ -130,7 +130,9 @@ describe('createDuckDbReader breakdown', () => {
         cost: expect.closeTo(0.3, 9),
         suggestions: 1,
         accepted: 0,
-        previous: { requests: 1, tokens: 165, cost: 0.5, suggestions: 2, accepted: 0 }
+        rejected: 1,
+        firstSeen: '2026-12-10T10:00:00.000Z',
+        previous: { requests: 1, tokens: 165, cost: 0.5, suggestions: 2, accepted: 0, rejected: 1 }
       }
     ])
   })
@@ -145,8 +147,8 @@ describe('createDuckDbReader breakdown', () => {
     )
 
     expect(rows.map((row) => [row.key, row.requests, row.tokens, row.previous])).toEqual([
-      ['m-small', 1, 300, { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0 }],
-      ['m-big', 1, 165, { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0 }]
+      ['m-small', 1, 300, { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0, rejected: 0 }],
+      ['m-big', 1, 165, { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0, rejected: 0 }]
     ])
   })
 
@@ -201,19 +203,53 @@ describe('createDuckDbReader breakdown', () => {
   })
 })
 
+describe('createDuckDbReader breakdown, what the record knows of a value', () => {
+  it('counts the rejected suggestions and gives the day a value was first seen, whatever the period', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const rows = await reader.breakdown({ from: '2026-12-11T00:00:00.000Z' }, 'model')
+
+    expect(rows.map((row) => [row.key, row.rejected, row.firstSeen])).toEqual([
+      ['m-big', 1, '2026-12-10T10:00:00.000Z']
+    ])
+  })
+
+  it('has no first sight for a case, which no request has', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const rows = await reader.breakdown({}, 'case')
+
+    expect(rows.map((row) => row.firstSeen)).toEqual([null, null, null, null])
+  })
+})
+
 describe('createDuckDbReader series', () => {
   it('adds up the model requests per day, leaving out the local steps', async () => {
     const { reader, recorder } = setup()
     await fill(recorder)
 
     expect(await reader.series({})).toEqual([
-      { day: '2026-12-10', inputTokens: 300, cacheReadTokens: 10, outputTokens: 150, cost: 1.5 },
+      {
+        day: '2026-12-10',
+        inputTokens: 300,
+        cacheReadTokens: 10,
+        outputTokens: 150,
+        cost: 1.5,
+        inputCost: expect.closeTo(0.6, 9),
+        cacheReadCost: expect.closeTo(0.03, 9),
+        outputCost: expect.closeTo(0.85, 9)
+      },
       {
         day: '2026-12-11',
         inputTokens: 100,
         cacheReadTokens: 0,
         outputTokens: 30,
-        cost: expect.closeTo(0.3, 9)
+        cost: expect.closeTo(0.3, 9),
+        inputCost: expect.closeTo(0.16, 9),
+        cacheReadCost: 0,
+        outputCost: expect.closeTo(0.14, 9)
       }
     ])
   })
