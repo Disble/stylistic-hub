@@ -296,3 +296,8 @@ of 400; the delivery strategy applies when the user asks to publish.
   pushes an unkeyed Fragment (`LineChart.js:617`), and the review fails on that console error.
 - L19 2026-12-19. The user: "sí, ya había aprobados esas cards de explorer. 2. todavía no veo el filtro, me debes".
   Building option D (T12) and the Latest filter with Accepted/Rejected per analysis (T13).
+- L20 2026-12-19. MCP end to end in Claude Code (local scope, agent token through `headersHelper`): all seven tools
+  answer from the user's hub. 30 days: totals 6 requests, 64,968 tokens, 45 suggestions, 12 accepted, 1 rejected, 1
+  analysis, as Metrics shows; `analysis=latest` gives that one analysis with its 3 requests; series counts a request
+  at 03:40Z on Dec 18 (local day); schema errors and an unknown analysis come back as tool errors. Finding: `analysis`
+  for one 1-part analysis answers 262K characters, over Claude Code's tool output limit, which saves it to a file.
