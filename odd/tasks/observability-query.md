@@ -132,13 +132,13 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
   Route: delegated with T2 (long session). Commit 43bcd50; fix after review in the next commit (L6).
 - [x] T2 (S5-S7) The routes, the scope and `docs/api.md`. Route: delegated with T1. Risk: item 2 (a new
   scope in the token check). Commit 43bcd50; independent verifier and native review on it (L6).
-- [ ] T3 (S9) The bridge: preload, IPC and main-process calls for the seven routes. Route: inline.
-- [ ] T4 (S8, S10, S11) Metrics screen and its navigation entry.
-- [ ] T5 (S8, S11) Explore screen.
-- [ ] T6 (S8, S11) Analysis detail.
+- [x] T3 [commit 8c24b8d] (S9) The bridge: preload, IPC and main-process calls for the seven routes. Route: inline.
+- [x] T4 [commit 83ec9ca, f65d33a] (S8, S10, S11) Metrics screen and its navigation entry.
+- [x] T5 [commit 286624c] (S8, S11) Explore screen.
+- [x] T6 [commit 4d203ae] (S8, S11) Analysis detail.
 - [x] T7 (S14) The certificate probe, done before the rest because the user asked for evidence instead of
   assumptions (L4).
-- [ ] T8 (S12-S14) The MCP server in the backend, the agent's token file and the configuration example in
+- [x] T8 [commit 69c69a4, fixes in 4d203ae] (S12-S14) The MCP server in the backend, the agent's token file and the configuration example in
   the docs, after the user confirms S13 and S14.
 
 T4 to T6 are independent screens with disjoint folders once T3 exists; they may run as parallel writers.
@@ -211,3 +211,17 @@ of 400; the delivery strategy applies when the user asks to publish.
   "sí, la categoría deberían estar". Both become values of `by` and filters, with the rule `case` follows (a
   request counts by the suggestions of its final correction). Screens: one more grouping in the Metrics
   breakdown and one more entry in Explore's "Add filter" for each; the mockup draws neither.
+- L9 2026-12-19. T4 to T8 done. User decisions on the way: the cost chart stores the cost per kind of token
+  ("Guardar coste por tipo"); the Custom period opens two date fields ("Dos fechas al pulsarlo").
+  Checks: independent verifier on 8c24b8d..f65d33a (1,995 tests; one blocker in the Custom period, fixed);
+  native review of 43bcd50, f65d33a and 69c69a4 approved and acknowledged; independent verifier on the MCP and the
+  agent token (31 routes x 7 methods x 5 credentials, path tricks, body limits, Host and Origin, the dependency):
+  S12-S14 PASS, no blockers. Fixed after them: an agent-token file that cannot be written no longer stops the hub;
+  the documented `headersHelper` runs under cmd and bash (it broke under bash); folder name in `docs/api.md`.
+  4d203ae assessed medium, `under_budget`: not reviewed.
+  Not verified: Claude Code end to end with the `.mcp.json` example (the project server waits for the user's
+  approval); other agents; the installer; Windows arm64.
+  Left open, reported to the user: a failed first open of the DuckDB file is cached until restart; one stored body
+  that is not JSON fails its page; MCP tool errors carry the raw message; the requests page and its sums are two
+  queries. Differences from the mockup left: "Failed" without the failed part; no Custom period in "Add filter";
+  findings shown as indented JSON; day labels under bars; the Suggestions list has no category or severity column.
