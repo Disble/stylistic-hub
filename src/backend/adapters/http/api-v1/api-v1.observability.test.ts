@@ -126,10 +126,26 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
           accepted: 0,
           rejected: 0,
           firstSeen: '2026-12-11T09:00:00.000Z',
+          lastSeen: '2026-12-11T09:00:00.000Z',
+          step: null,
           title: null,
           previous: { requests: 0, tokens: 0, cost: 0, suggestions: 0, accepted: 0, rejected: 0 }
         }
       ]
+    })
+  })
+
+  it('names the step of each prompt version in a breakdown by prompt version', async () => {
+    const { send } = await filled()
+
+    const { rows } = (await (await send('GET', '/observability/breakdown?by=promptVersion')).json()) as {
+      rows: { key: string | null; step: string | null }[]
+    }
+
+    expect(Object.fromEntries(rows.map((row) => [row.key, row.step]))).toEqual({
+      p1: 'correction',
+      p2: 'correction',
+      null: null
     })
   })
 
@@ -315,7 +331,7 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       expect.arrayContaining(['inputCost', 'cacheReadCost', 'outputCost'])
     )
     expect(Object.keys(breakdown ?? {})).toEqual(
-      expect.arrayContaining(['rejected', 'firstSeen', 'title', 'previous'])
+      expect.arrayContaining(['rejected', 'firstSeen', 'lastSeen', 'step', 'title', 'previous'])
     )
   })
 

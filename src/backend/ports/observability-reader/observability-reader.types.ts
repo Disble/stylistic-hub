@@ -66,6 +66,10 @@ export interface BreakdownRow extends BreakdownFigures {
   key: string | null
   /** When the first request with this value started, over the whole record; null for a case, or a value no request has. */
   firstSeen: string | null
+  /** When the last request with this value started, over the whole record; null for a case, or a value no request has. */
+  lastSeen: string | null
+  /** For a prompt version, the step most of its requests ran in; null for any other dimension. */
+  step: string | null
   /** The period of equal length just before `from`; null when `from` or `to` is left out. */
   previous: BreakdownFigures | null
 }

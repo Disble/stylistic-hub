@@ -132,6 +132,8 @@ describe('createDuckDbReader breakdown', () => {
         accepted: 0,
         rejected: 1,
         firstSeen: '2026-12-10T10:00:00.000Z',
+        lastSeen: '2026-12-11T09:01:00.000Z',
+        step: null,
         previous: { requests: 1, tokens: 165, cost: 0.5, suggestions: 2, accepted: 0, rejected: 1 }
       }
     ])
@@ -210,9 +212,24 @@ describe('createDuckDbReader breakdown, what the record knows of a value', () =>
 
     const rows = await reader.breakdown({ from: '2026-12-11T00:00:00.000Z' }, 'model')
 
-    expect(rows.map((row) => [row.key, row.rejected, row.firstSeen])).toEqual([
-      ['m-big', 1, '2026-12-10T10:00:00.000Z']
+    expect(rows.map((row) => [row.key, row.rejected, row.firstSeen, row.lastSeen])).toEqual([
+      ['m-big', 1, '2026-12-10T10:00:00.000Z', '2026-12-11T09:01:00.000Z']
     ])
+  })
+
+  it('names the step each prompt version ran in, the one with most requests, and no step for another dimension', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const versions = await reader.breakdown({}, 'promptVersion')
+    const models = await reader.breakdown({}, 'model')
+
+    expect(Object.fromEntries(versions.map((row) => [row.key, [row.step, row.lastSeen]]))).toEqual({
+      p1: ['correction', '2026-12-11T09:01:00.000Z'],
+      p2: ['correction', '2026-12-10T10:01:00.000Z'],
+      null: [null, null]
+    })
+    expect(models.map((row) => row.step)).toEqual([null, null, null])
   })
 
   it('has no first sight for a case, which no request has', async () => {
@@ -221,7 +238,9 @@ describe('createDuckDbReader breakdown, what the record knows of a value', () =>
 
     const rows = await reader.breakdown({}, 'case')
 
-    expect(rows.map((row) => row.firstSeen)).toEqual([null, null, null, null])
+    expect(rows.map((row) => [row.firstSeen, row.lastSeen, row.step])).toEqual(
+      Array.from({ length: 4 }, () => [null, null, null])
+    )
   })
 })
 

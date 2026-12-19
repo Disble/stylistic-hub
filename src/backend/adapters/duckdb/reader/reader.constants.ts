@@ -120,9 +120,13 @@ SELECT KEY AS dimension, 0 AS requests, 0 AS tokens, CAST(0 AS DOUBLE) AS cost,
   CASE WHEN g.decision = 'reject' THEN 1 ELSE 0 END AS rejected
 FROM sug g WHERE true ${SUGGESTION_FILTER}`
 
-/** When the first request of each value of a dimension started, whatever the period; `KEY` is the column. */
+/**
+ * When the first and the last request of each value of a dimension started, whatever the period, and the
+ * step most of them ran in; `KEY` is the column.
+ */
 export const FIRST_SEEN = `
-SELECT KEY AS dimension, strftime(min(sp.started_at) AT TIME ZONE 'UTC', ${ISO}) AS firstSeen
+SELECT KEY AS dimension, strftime(min(sp.started_at) AT TIME ZONE 'UTC', ${ISO}) AS firstSeen,
+  strftime(max(sp.started_at) AT TIME ZONE 'UTC', ${ISO}) AS lastSeen, mode(sp.step) AS step
 FROM span sp WHERE sp.kind = 'model' GROUP BY dimension`
 
 /** Adds the rows of a breakdown up per value of the dimension; `ROWS` stands for the rows to add. */

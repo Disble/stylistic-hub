@@ -14,3 +14,11 @@ export type QueryValues = Record<string, string | number | null>
 
 /** A row of a breakdown query: the value of the dimension, and the figures of the period. */
 export type BreakdownRecord = BreakdownFigures & { dimension: string | null }
+
+/** A row of the query for when a value was first and last seen, and the step most of its requests ran in. */
+export interface SeenRecord {
+  dimension: string | null
+  firstSeen: string
+  lastSeen: string
+  step: string | null
+}

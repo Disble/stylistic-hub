@@ -17,7 +17,8 @@ export const METRICS_SAMPLES: Record<string, MetricsSample[]> = {
     ['static-check', 0, 0, 0, 0, 0, 0, 0, 0, 0]
   ],
   model: [
-    ['claude-sonnet-5-5', 343, -12, 8700, -9, 24.83, -7, 841, 72, 2],
+    ['claude-sonnet-5-5', 282, -12, 7200, -9, 20.43, -7, 688, 73, 2],
+    ['claude-sonnet-5-4', 61, null, 1500, null, 4.4, null, 153, 68, 0],
     ['claude-haiku-5-5', 38, 6, 361, 8, 1.04, -3, 0, 0, 0]
   ],
   document: [
@@ -25,11 +26,11 @@ export const METRICS_SAMPLES: Record<string, MetricsSample[]> = {
     ['c21e', 130, -22, 2900, -28, 8.35, -31, 275, 68, -1]
   ],
   promptVersion: [
-    ['correction · a41c9e2', 98, null, 3700, null, 10.94, null, 351, 74, 0],
-    ['correction · 9d02b7f', 47, -64, 1700, -65, 5.08, -70, 161, 61, -2],
-    ['preference-pass · 3f1c9a2', 141, 9, 2000, 13, 5.61, -11, 329, 76, 1],
-    ['profile-update · 77b0d14', 47, 19, 1200, 10, 3.38, -9, 0, 0, 0],
-    ['feedback · 5e8a001', 48, 33, 358, 21, 0.86, 4, 0, 0, 0]
+    ['a41c9e2', 98, null, 3700, null, 10.94, null, 351, 74, 0],
+    ['9d02b7f', 47, -64, 1700, -65, 5.08, -70, 161, 61, -2],
+    ['3f1c9a2', 141, 9, 2000, 13, 5.61, -11, 329, 76, 1],
+    ['77b0d14', 47, 19, 1200, 10, 3.38, -9, 0, 0, 0],
+    ['5e8a001', 48, 33, 358, 21, 0.86, 4, 0, 0, 0]
   ],
   case: [
     ['error', 0, 0, 0, 0, 0, 0, 312, 89, 1],
@@ -41,9 +42,25 @@ export const METRICS_SAMPLES: Record<string, MetricsSample[]> = {
 /** The titles the hub has for the sample's documents; a document with none is shown by its key. */
 export const METRICS_TITLES: Record<string, string> = { '7f3a': 'Chapter 3 draft' }
 
-/** When the sample's prompt versions were first seen (the mockup shows only the newest one's date). */
+/** The step each sample prompt version belongs to. */
+export const METRICS_VERSION_STEPS: Record<string, string> = {
+  a41c9e2: 'correction',
+  '9d02b7f': 'correction',
+  '3f1c9a2': 'preference-pass',
+  '77b0d14': 'profile-update',
+  '5e8a001': 'feedback'
+}
+
+/**
+ * When the sample's prompt versions were first seen: the newest correction version appeared inside the period (Dec
+ * 2), the others long before it.
+ */
 export const METRICS_FIRST_SEEN: Record<string, string> = {
-  'correction · a41c9e2': '2026-12-02T09:30:00.000Z'
+  a41c9e2: '2026-12-02T09:30:00.000Z',
+  '9d02b7f': '2026-10-01T08:00:00.000Z',
+  '3f1c9a2': '2026-09-01T08:00:00.000Z',
+  '77b0d14': '2026-09-01T08:00:00.000Z',
+  '5e8a001': '2026-09-01T08:00:00.000Z'
 }
 
 /** The totals of the sample period. */

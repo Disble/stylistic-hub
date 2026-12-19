@@ -39,7 +39,7 @@ import {
   previousPeriod,
   valuesFor
 } from './reader.helpers'
-import type { BreakdownRecord, DuckDbReaderDeps, QueryValues } from './reader.types'
+import type { BreakdownRecord, DuckDbReaderDeps, QueryValues, SeenRecord } from './reader.types'
 
 /**
  * Reads what the recorder kept, over the same open file. A read when the file does not exist answers empty
@@ -93,14 +93,15 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
       const earlier = before && (await breakdownOf(before, by))
       const figures = new Map(earlier?.map(({ dimension, ...rest }) => [dimension, rest]))
       const seenQuery = firstSeenQuery(by)
-      const seenRows = seenQuery
-        ? await rows<{ dimension: string | null; firstSeen: string }>(seenQuery, {})
-        : []
-      const seen = new Map(seenRows.map((row) => [row.dimension, row.firstSeen]))
+      const seenRows = seenQuery ? await rows<SeenRecord>(seenQuery, {}) : []
+      const seen = new Map(seenRows.map(({ dimension, ...rest }) => [dimension, rest]))
       return current.map(({ dimension, ...row }) => ({
         key: dimension,
         ...row,
-        firstSeen: seen.get(dimension) ?? null,
+        firstSeen: seen.get(dimension)?.firstSeen ?? null,
+        lastSeen: seen.get(dimension)?.lastSeen ?? null,
+        // The step names a prompt version, which is only a hash; no other dimension needs it.
+        step: (by === 'promptVersion' && seen.get(dimension)?.step) || null,
         previous: before ? (figures.get(dimension) ?? NO_FIGURES) : null
       }))
     },

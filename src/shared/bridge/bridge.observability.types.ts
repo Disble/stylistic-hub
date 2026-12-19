@@ -103,6 +103,10 @@ export interface ObservabilityBreakdownRow extends ObservabilityFigures {
   title: string | null
   /** When the first request with this value started, over the whole record; null for a case. */
   firstSeen: string | null
+  /** When the last request with this value started, over the whole record; null for a case. */
+  lastSeen: string | null
+  /** For a prompt version, the step most of its requests ran in; else null. */
+  step: string | null
   /** The same figures for the period of equal length just before `from`; null when `from` or `to` is left out. */
   previous: ObservabilityFigures | null
 }

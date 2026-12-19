@@ -14,11 +14,17 @@ import type { BreakdownLine, Figure, SortKey } from './metrics-breakdown.types'
 
 /**
  * How a row of `dimension` is named: step keys as words, cases in English, a document by its title or else by the
- * start of its key.
+ * start of its key, a prompt version by its step and its hash.
  */
-export function rowName(dimension: Dimension, key: string | null, title: string | null = null): string {
+export function rowName(
+  dimension: Dimension,
+  key: string | null,
+  title: string | null = null,
+  step: string | null = null
+): string {
   if (key === null) return `No ${DIMENSIONS.find((entry) => entry.value === dimension)?.label.toLowerCase()}`
   if (dimension === 'document') return title ?? `Document ${key.slice(0, DOCUMENT_KEY_LENGTH)}`
+  if (dimension === 'promptVersion') return step ? `${step} · ${key}` : key
   if (dimension === 'case') return CASE_NAMES[key] ?? key
   if (dimension !== 'step') return key
   const words = key.replaceAll('-', ' ')
@@ -53,19 +59,46 @@ function accepted(row: ObservabilityBreakdownRow): Figure {
   return { value: `${Math.round(now)}%`, change }
 }
 
-/** What is written under a row's name: that a step made no model call, or since when a prompt version has been used. */
-function noteOf(dimension: Dimension, row: ObservabilityBreakdownRow): string {
+/**
+ * What is written under a prompt version's name: until when it was used if a newer version of its step exists, or
+ * since when it has been used if it is the newest and first appeared inside the period.
+ */
+function versionNote(
+  row: ObservabilityBreakdownRow,
+  rows: ObservabilityBreakdownRow[],
+  range: PeriodRange
+): string {
+  if (!row.firstSeen) return ''
+  const first = row.firstSeen
+  const newer = rows
+    .filter((other) => other.step === row.step && other.firstSeen && other.firstSeen > first)
+    .map((other) => other.firstSeen as string)
+    .sort()
+  if (newer[0]) return `until ${formatDay(newer[0])}`
+  return !range.from || first >= range.from ? `since ${formatDay(first)}` : ''
+}
+
+/** What is written under a row's name: that a step made no model call, or the span a prompt version was used. */
+function noteOf(
+  dimension: Dimension,
+  row: ObservabilityBreakdownRow,
+  rows: ObservabilityBreakdownRow[],
+  range: PeriodRange
+): string {
   if (dimension === 'step' && row.requests === 0) return 'no model'
-  if (dimension === 'promptVersion' && row.firstSeen) return `since ${formatDay(row.firstSeen)}`
-  return ''
+  return dimension === 'promptVersion' ? versionNote(row, rows, range) : ''
 }
 
 /** The rows of a breakdown ready to draw: each figure written, with its change against the period before. */
-export function buildLines(dimension: Dimension, rows: ObservabilityBreakdownRow[]): BreakdownLine[] {
+export function buildLines(
+  dimension: Dimension,
+  rows: ObservabilityBreakdownRow[],
+  range: PeriodRange = {}
+): BreakdownLine[] {
   return rows.map((row) => ({
     key: row.key,
-    name: rowName(dimension, row.key, row.title),
-    note: noteOf(dimension, row),
+    name: rowName(dimension, row.key, row.title, row.step),
+    note: noteOf(dimension, row, rows, range),
     calls: spend(row, 'requests', formatCount),
     tokens: spend(row, 'tokens', formatTokens),
     cost: spend(row, 'cost', formatCost),

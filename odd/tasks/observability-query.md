@@ -52,8 +52,9 @@ filters `step`, `model`, `documentKey`, `promptVersion`, `case`. Lists also take
 - `totals` answers `{ requests, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
   reasoningTokens, cost, suggestions, accepted, rejected }`.
 - `breakdown` takes `by` (`step`, `model`, `document`, `promptVersion`, `case`) and answers one row per
-  value: `{ key, title, firstSeen, requests, tokens, cost, suggestions, accepted, rejected, previous }`
-  (`title` is the document's title when grouping by document, else null; `firstSeen` the earliest request
+  value: `{ key, title, step, firstSeen, lastSeen, requests, tokens, cost, suggestions, accepted, rejected, previous }`
+  (`title` is the document's title when grouping by document, else null; `step` the step most of a
+  prompt version's requests ran in, else null; `firstSeen` and `lastSeen` the earliest and the latest request
   with that value in the whole record), where `previous` holds the same
   six figures for the period of equal length just before `from`, or null when `from` or `to` is left out.
   `tokens` is input plus output plus cache-read plus cache-write. The canvas's columns are Model calls,

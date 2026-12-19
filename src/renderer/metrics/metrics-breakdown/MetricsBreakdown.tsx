@@ -24,6 +24,7 @@ export function MetricsBreakdown({
   breakdown,
   dimension,
   pending,
+  range,
   against,
   onSelect,
   onOpen
@@ -31,8 +32,8 @@ export function MetricsBreakdown({
   const styles = useStyles()
   const [sort, setSort] = useState(defaultSort(dimension))
   const lines = useMemo(
-    () => (breakdown ? sortLines(buildLines(breakdown.dimension, breakdown.rows), sort) : []),
-    [breakdown, sort]
+    () => (breakdown ? sortLines(buildLines(breakdown.dimension, breakdown.rows, range), sort) : []),
+    [breakdown, sort, range]
   )
   const label = DIMENSIONS.find((entry) => entry.value === dimension)?.label
   const select = (next: Dimension) => {

@@ -80,6 +80,7 @@ export function MetricsView({ onOpenExplore }: MetricsViewProps) {
           <MetricsBreakdown
             breakdown={breakdown.value}
             dimension={dimension}
+            range={range}
             pending={totals.suggestions - totals.accepted - totals.rejected}
             against={against}
             onSelect={setDimension}

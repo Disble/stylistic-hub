@@ -198,13 +198,15 @@ describe('observability api', () => {
     const figures = { requests: 1, tokens: 10, cost: 0.1, suggestions: 2, accepted: 1, rejected: 1 }
     const rows = [
       {
-        key: 'correction',
+        key: 'a41c9e2',
         title: null,
+        step: 'correction',
         firstSeen: '2026-12-01T10:00:00.000Z',
+        lastSeen: '2026-12-02T10:00:00.000Z',
         ...figures,
         previous: figures
       },
-      { key: null, title: 'La casa', firstSeen: null, ...figures, previous: null }
+      { key: null, title: 'La casa', step: null, firstSeen: null, lastSeen: null, ...figures, previous: null }
     ]
     const { api, seen } = await setup(ok({ rows }))
 

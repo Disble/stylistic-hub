@@ -12,6 +12,8 @@ function row(
     key,
     title: null,
     firstSeen: null,
+    lastSeen: null,
+    step: null,
     requests: 0,
     tokens: 0,
     cost: 0,
@@ -34,12 +36,17 @@ describe('rowName', () => {
   it('shows a document by the start of its key and keeps model and prompt version as stored', () => {
     expect(rowName('document', '7f3a91c2d0e5b4a6')).toBe('Document 7f3a91c2')
     expect(rowName('model', 'claude-sonnet-5-5')).toBe('claude-sonnet-5-5')
-    expect(rowName('promptVersion', 'correction · a41c9e2')).toBe('correction · a41c9e2')
+    expect(rowName('promptVersion', 'a41c9e2')).toBe('a41c9e2')
   })
 
   it('shows a document by its title when the hub has one', () => {
     expect(rowName('document', '7f3a91c2d0e5b4a6', 'Chapter notes')).toBe('Chapter notes')
     expect(rowName('document', '7f3a91c2d0e5b4a6', null)).toBe('Document 7f3a91c2')
+  })
+
+  it('names a prompt version by its step and its hash', () => {
+    expect(rowName('promptVersion', 'a41c9e2', null, 'preference-pass')).toBe('preference-pass · a41c9e2')
+    expect(rowName('promptVersion', 'a41c9e2', null, null)).toBe('a41c9e2')
   })
 
   it('names the rows that have no value', () => {
@@ -117,11 +124,33 @@ describe('notes under a name', () => {
     expect(buildLines('step', [row('correction', { requests: 3 })])[0]?.note).toBe('')
   })
 
-  it('says since when a prompt version was first seen', () => {
-    const [line] = buildLines('promptVersion', [
-      row('correction · a41c9e2', { requests: 3, firstSeen: '2026-12-02T09:30:00.000Z' })
-    ])
-    expect(line?.note).toBe('since Dec 2')
+  describe('under a prompt version', () => {
+    const period = { from: '2026-11-19T00:00:00.000Z', to: '2026-12-19T00:00:00.000Z' }
+    const version = (key: string, step: string, firstSeen: string) =>
+      row(key, { requests: 3, step, firstSeen, lastSeen: firstSeen })
+    const lines = buildLines(
+      'promptVersion',
+      [
+        version('a41c9e2', 'correction', '2026-12-02T09:30:00.000Z'),
+        version('9d02b7f', 'correction', '2026-10-01T08:00:00.000Z'),
+        version('3f1c9a2', 'preference-pass', '2026-09-01T08:00:00.000Z'),
+        version('5e8a001', 'feedback', '2026-11-25T08:00:00.000Z')
+      ],
+      period
+    )
+
+    it('says since when the newest version of a step first appeared inside the period', () => {
+      expect(lines[0]?.note).toBe('since Dec 2')
+      expect(lines[3]?.note).toBe('since Nov 25')
+    })
+
+    it('says until when a newer version of the step took over', () => {
+      expect(lines[1]?.note).toBe('until Dec 2')
+    })
+
+    it('says nothing for a newest version that began before the period', () => {
+      expect(lines[2]?.note).toBe('')
+    })
   })
 
   it('writes no note for the other dimensions', () => {

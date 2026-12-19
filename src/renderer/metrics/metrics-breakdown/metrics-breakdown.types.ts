@@ -1,3 +1,4 @@
+import type { PeriodRange } from '../period'
 import type { BreakdownRows, Dimension } from '../use-metrics'
 
 /** The columns a breakdown can be sorted by. */
@@ -33,6 +34,8 @@ export interface MetricsBreakdownProps {
   dimension: Dimension
   /** Suggestions of the period that the author has not decided yet. */
   pending: number
+  /** The period shown: a prompt version is noted "since" only when it first appeared inside it. */
+  range: PeriodRange
   /** What the change under each figure is against, such as `30 days before`; undefined when the period has no bounds. */
   against: string | undefined
   onSelect: (dimension: Dimension) => void

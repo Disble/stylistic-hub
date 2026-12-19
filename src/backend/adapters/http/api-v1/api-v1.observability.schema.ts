@@ -87,6 +87,14 @@ const BreakdownSchema = z
         title: z.string().nullable().openapi({
           description: 'The document’s title as the hub shows it, when grouped by document; else null.'
         }),
+        lastSeen: z.string().nullable().openapi({
+          description:
+            'When the last request with this value started, over the whole record; null for a case.'
+        }),
+        step: z
+          .string()
+          .nullable()
+          .openapi({ description: 'For a prompt version, the step most of its requests ran in; else null.' }),
         firstSeen: z.string().nullable().openapi({
           description:
             'When the first request with this value started, over the whole record; null for a case.'

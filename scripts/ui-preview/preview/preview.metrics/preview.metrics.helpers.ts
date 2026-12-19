@@ -1,5 +1,11 @@
 import type { ObservabilityBreakdownRow, ObservabilitySeriesRow } from '../../../../src/shared/bridge'
-import { DAY_MS, METRICS_FIRST_SEEN, METRICS_PREVIEW_DAYS, METRICS_TITLES } from './preview.metrics.constants'
+import {
+  DAY_MS,
+  METRICS_FIRST_SEEN,
+  METRICS_PREVIEW_DAYS,
+  METRICS_TITLES,
+  METRICS_VERSION_STEPS
+} from './preview.metrics.constants'
 import type { MetricsSample } from './preview.metrics.types'
 
 /** The figure a period before had, given today's and the change (a percentage) the mockup shows. */
@@ -15,6 +21,8 @@ export function sampleRow(sample: MetricsSample, bounded: boolean): Observabilit
     key,
     title: (key && METRICS_TITLES[key]) || null,
     firstSeen: (key && METRICS_FIRST_SEEN[key]) || null,
+    lastSeen: null,
+    step: (key && METRICS_VERSION_STEPS[key]) || null,
     requests,
     tokens: tokensK * 1000,
     cost,

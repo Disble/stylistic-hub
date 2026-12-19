@@ -72,7 +72,12 @@ export const useStyles = makeStyles({
     boxShadow: tokens.shadow2
   },
   tabs: { borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
-  tab: { padding: '12px 10px 10px', minHeight: 'unset' },
+  // The mockup's tab is its text between 10px of padding; Fluent adds 2px more on each side.
+  tab: {
+    padding: '12px 10px 10px',
+    minHeight: 'unset',
+    '& .fui-Tab__content': { padding: 0 }
+  },
   scroll: { overflowX: 'auto' },
   table: { minWidth: '940px', fontVariantNumeric: 'tabular-nums' },
   row: { minHeight: 'unset', borderBottom: `1px solid ${tokens.colorNeutralStroke3}` },

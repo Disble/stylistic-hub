@@ -52,7 +52,14 @@ const FiguresSchema = z.object({
 
 /** The breakdown: one row per value, with the period before. */
 export const BreakdownSchema = rowsOf(
-  FiguresSchema.extend({ key: text, title: text, firstSeen: text, previous: FiguresSchema.nullable() })
+  FiguresSchema.extend({
+    key: text,
+    title: text,
+    step: text,
+    firstSeen: text,
+    lastSeen: text,
+    previous: FiguresSchema.nullable()
+  })
 )
 
 /** Tokens and cost per day. */

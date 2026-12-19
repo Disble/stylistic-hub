@@ -100,6 +100,15 @@ describe('the period', () => {
 })
 
 describe('the document', () => {
+  it('lists a document by its title, and by the start of its key when it has none', async () => {
+    await open()
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Document' }))
+
+    expect(screen.getByRole('option', { name: 'Chapter notes' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Document c21e44b8' })).toBeTruthy()
+  })
+
   it('offers the documents of the period and asks only for the one picked', async () => {
     const { reads } = await open()
 

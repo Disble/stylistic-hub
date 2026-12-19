@@ -89,6 +89,8 @@ describe('createObservabilityService', () => {
       accepted: 0,
       rejected: 0,
       firstSeen: null,
+      lastSeen: null,
+      step: null,
       previous: null
     }
     const reader = readerOf({

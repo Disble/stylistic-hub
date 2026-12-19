@@ -24,6 +24,8 @@ export function recordHub(
       key,
       title: null,
       firstSeen: null,
+      lastSeen: null,
+      step: null,
       requests: 0,
       tokens: 0,
       cost: 0,
@@ -57,7 +59,8 @@ export function recordHub(
         row('c21e44b8aa', { requests: 130, tokens: 2_900_000, cost: 8.35 })
       ],
       promptVersion: [
-        row('correction · a41c9e2', {
+        row('a41c9e2', {
+          step: 'correction',
           requests: 98,
           tokens: 3_700_000,
           cost: 10.94,

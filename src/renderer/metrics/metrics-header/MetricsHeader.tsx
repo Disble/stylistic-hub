@@ -60,7 +60,11 @@ export function MetricsHeader({
         <Field label={{ children: 'Document', className: styles.fieldLabel }} className={styles.field}>
           <Dropdown
             className={styles.documents}
-            value={documentKey ? rowName('document', documentKey) : 'All documents'}
+            value={
+              documentKey
+                ? rowName('document', documentKey, documents.find((row) => row.key === documentKey)?.title)
+                : 'All documents'
+            }
             selectedOptions={[documentKey ?? '']}
             onOptionSelect={(_event, option) => onDocument(option.optionValue || undefined)}
           >
@@ -70,7 +74,7 @@ export function MetricsHeader({
                 ? []
                 : [
                     <Option key={row.key} value={row.key}>
-                      {rowName('document', row.key)}
+                      {rowName('document', row.key, row.title)}
                     </Option>
                   ]
             )}
