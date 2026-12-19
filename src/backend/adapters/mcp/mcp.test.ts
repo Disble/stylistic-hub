@@ -8,7 +8,19 @@ const KNOWN = '9b34d854-0136-4120-bfe3-300a8ecbcc0e'
 const UNKNOWN = '0f5c1c2e-7a1d-4a55-8d0f-6f1b2f8e9a10'
 
 /** The tools the endpoint offers, one per operation of the service. */
-const TOOLS = ['totals', 'breakdown', 'series', 'analyses', 'requests', 'suggestions', 'analysis']
+const TOOLS = ['totals', 'breakdown', 'series', 'analyses', 'requests', 'suggestions', 'analysis', 'text']
+
+/** A step of the known analysis, with the three long texts the record keeps. */
+const STEP = {
+  id: 'span-1',
+  step: 'correction',
+  system: 'You correct.',
+  input: 'Había muchas razones.',
+  output: '[]'
+}
+
+/** A step that calls no model: it keeps no system prompt, and this one nothing else either. */
+const LOCAL = { id: 'span-2', step: 'save', system: null, input: null, output: null }
 
 /** A service that answers a fixed value to each operation, and remembers what it was asked. */
 function stubService() {
@@ -20,7 +32,9 @@ function stubService() {
     analyses: vi.fn(async () => page),
     requests: vi.fn(async () => page),
     suggestions: vi.fn(async () => ({ ...page, requests: 0, analyses: 0 })),
-    analysis: vi.fn(async (id: string) => (id === KNOWN ? { analysisId: KNOWN } : undefined))
+    analysis: vi.fn(async (id: string) =>
+      id === KNOWN ? { analysisId: KNOWN, spans: [STEP, LOCAL], suggestions: [{ id: 's-1' }] } : undefined
+    )
   }
   return { service, mcp: createObservabilityMcp(service as unknown as ObservabilityService) }
 }
@@ -119,6 +133,66 @@ describe('createObservabilityMcp', () => {
       { minDurationMs: undefined, minRejected: undefined, search: undefined, sort: 'duration' },
       { limit: 5, offset: 0 }
     )
+  })
+
+  it('answers one analysis with the length of each long text in place of the text, so it fits an agent', async () => {
+    const { mcp } = stubService()
+
+    const { message } = await rpc(mcp, 'tools/call', { name: 'analysis', arguments: { analysisId: KNOWN } })
+
+    expect(JSON.parse(message.result.content[0]?.text ?? '')).toEqual({
+      analysisId: KNOWN,
+      spans: [
+        { id: 'span-1', step: 'correction', textLengths: { system: 12, input: 21, output: 2 } },
+        { id: 'span-2', step: 'save', textLengths: { system: 0, input: 0, output: 0 } }
+      ],
+      suggestions: [{ id: 's-1' }]
+    })
+  })
+
+  it.each(['system', 'input', 'output'] as const)(
+    'answers the %s of one step as it was, plain text',
+    async (text) => {
+      const { mcp } = stubService()
+
+      const { message } = await rpc(mcp, 'tools/call', {
+        name: 'text',
+        arguments: { analysisId: KNOWN, spanId: 'span-1', text }
+      })
+
+      expect(message.result.isError).toBeFalsy()
+      expect(message.result.content[0]?.text).toBe(STEP[text])
+    }
+  )
+
+  it('answers an empty text for a text the step does not keep', async () => {
+    const { mcp } = stubService()
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'text',
+      arguments: { analysisId: KNOWN, spanId: 'span-2', text: 'system' }
+    })
+
+    expect(message.result.isError).toBeFalsy()
+    expect(message.result.content[0]?.text).toBe('')
+  })
+
+  it('answers a tool error for a step or an analysis nothing was recorded for', async () => {
+    const { mcp } = stubService()
+
+    const noStep = await rpc(mcp, 'tools/call', {
+      name: 'text',
+      arguments: { analysisId: KNOWN, spanId: 'span-9', text: 'input' }
+    })
+    const noAnalysis = await rpc(mcp, 'tools/call', {
+      name: 'text',
+      arguments: { analysisId: UNKNOWN, spanId: 'span-1', text: 'input' }
+    })
+
+    expect(noStep.message.result.isError).toBe(true)
+    expect(noStep.message.result.content[0]?.text).toContain('No step span-9')
+    expect(noAnalysis.message.result.isError).toBe(true)
+    expect(noAnalysis.message.result.content[0]?.text).toContain(`No analysis ${UNKNOWN}`)
   })
 
   it('answers one analysis, and a tool error for one nothing recorded', async () => {

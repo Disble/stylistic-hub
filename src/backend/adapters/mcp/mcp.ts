@@ -1,12 +1,14 @@
+import { z } from '@hono/zod-openapi'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { ObservabilityService } from '../../observability/observability-service'
 import { observabilityReads, observabilityRoutes as routes } from '../http/api-v1'
-import { MCP_SERVER_INFO, MCP_TOOL_DESCRIPTIONS } from './mcp.constants'
-import { answered } from './mcp.helpers'
+import { LONG_TEXTS, MCP_SERVER_INFO, MCP_TOOL_DESCRIPTIONS } from './mcp.constants'
+import { answered, textOf, withTextLengths } from './mcp.helpers'
 
 /**
  * The MCP endpoint of the record: one read-only tool per read of `observability`, each taking the query of the
- * route of the same name (its schema, imported) and answering the route's JSON as text. Stateless: every
+ * route of the same name (its schema, imported) and answering the route's JSON as text; `analysis` leaves the long
+ * texts of its steps out, and `text` answers one of them. Stateless: every
  * request gets its own server, so there are no sessions to keep; authentication is the app's, in front of it.
  */
 export function createObservabilityMcp(
@@ -78,7 +80,20 @@ export function createObservabilityMcp(
         inputSchema: routes.analysis.request.params,
         annotations: readOnly
       },
-      ({ analysisId }) => answered(reads.analysis(analysisId))
+      ({ analysisId }) => answered(reads.analysis(analysisId).then(withTextLengths))
+    )
+    server.registerTool(
+      'text',
+      {
+        description: MCP_TOOL_DESCRIPTIONS.text,
+        inputSchema: routes.analysis.request.params.extend({
+          spanId: z.string().min(1),
+          text: z.enum(LONG_TEXTS)
+        }),
+        annotations: readOnly
+      },
+      ({ analysisId, spanId, text }) =>
+        answered(reads.analysis(analysisId), (detail) => textOf(detail, spanId, text))
     )
     return server
   })

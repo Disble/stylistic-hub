@@ -16,5 +16,9 @@ export const MCP_TOOL_DESCRIPTIONS = {
   suggestions:
     "A page of suggestions, newest first, each with its case, category, severity, the step and part that wrote it, its body and the author's latest decision. Also says how many model requests and analyses all the matching suggestions come from.",
   analysis:
-    'One analysis in full: every step in time order with everything the record keeps (system prompt, input and output included) and the suggestions it produced, each with its decision. Fails when nothing was recorded for the id.'
+    'One analysis: every step in time order with everything the record keeps, except that its system prompt, input and output are given as their length in characters (`textLengths`), and the suggestions it produced, each with its decision. Read a text with `text`. Fails when nothing was recorded for the id.',
+  text: "One long text of one step of an analysis, as it was: its `system` prompt, its `input` or its `output`, plain text. Take the step's `id` from `analysis`. Fails when nothing was recorded for the analysis or it has no such step."
 } as const
+
+/** The long texts of a step that `analysis` gives as lengths and `text` answers one at a time. */
+export const LONG_TEXTS = ['system', 'input', 'output'] as const

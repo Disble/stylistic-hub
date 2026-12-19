@@ -61,7 +61,7 @@ describe('createHttpApp', () => {
 
       expect(init.status).toBe(200)
       expect((await messageOf(init)).result.serverInfo.name).toBe('stylistic-hub-observability')
-      expect((await messageOf(list)).result.tools).toHaveLength(7)
+      expect((await messageOf(list)).result.tools).toHaveLength(8)
       const call = (await messageOf(totals)).result
       expect(call.isError).toBeFalsy()
       expect(JSON.parse(call.content[0]?.text ?? '')).toMatchObject({ requests: 0, suggestions: 0 })
