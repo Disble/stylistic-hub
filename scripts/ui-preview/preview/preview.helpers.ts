@@ -19,6 +19,7 @@ import {
   REAL_PROVIDERS,
   RUNNING_ANALYSIS
 } from './preview.constants'
+import { analysisPreview } from './preview.analysis'
 import { EXPLORE_ENTRIES, explorePreview } from './preview.explore'
 import { metricsPreview } from './preview.metrics'
 
@@ -43,6 +44,13 @@ export async function click(find: () => Element | undefined | null): Promise<voi
 /** Finds the first element matching `selector` whose text contains `text`. */
 export function byText(selector: string, text: string): () => Element | undefined {
   return () => [...document.querySelectorAll(selector)].find((e) => e.textContent?.includes(text))
+}
+
+/** The time link of the first row of an Explore table: a button written as a day and a time, which the header's buttons are not. */
+function firstRowTime(): Element | undefined {
+  return [...document.querySelectorAll('table button')].find((button) =>
+    /^[A-Z][a-z]{2} \d+, \d{2}:\d{2}$/.test(button.textContent ?? '')
+  )
 }
 
 /** The spelling and grammar side of `lt=<state>`; its retry shows the download for a moment, then finishes. */
@@ -152,17 +160,24 @@ export function mountPreview(): void {
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     },
-    observability: { ...metricsPreview(), ...explorePreview() }
+    observability: { ...metricsPreview(), ...explorePreview(), ...analysisPreview() }
   })
 
   createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))
 
   void (async () => {
-    const entry = EXPLORE_ENTRIES[params.get('explore') ?? '']
+    // The analysis detail is reached as the author reaches it: Explore on the analyses, then a row's time.
+    const opened = params.get('analysis') !== null
+    const entry = EXPLORE_ENTRIES[opened ? 'analyses' : (params.get('explore') ?? '')]
     const tab = params.get('tab') ?? (entry ? 'Metrics' : scene ? 'Workflow' : null)
     if (tab) await click(byText('[role=tab]', tab))
     if (entry?.split) await click(byText('[role=tab]', entry.split))
     if (entry) await click(byText('button', entry.row))
+    if (opened) await click(firstRowTime)
+    const step = params.get('step')
+    if (step) await click(byText('button', step))
+    const view = params.get('view')
+    if (view) await click(byText('[role=tab]', view))
     const card = params.get('card')
     if (card) await click(byText('button', card))
     if (params.get('edit')) await click(byText('button', 'Change for this step'))

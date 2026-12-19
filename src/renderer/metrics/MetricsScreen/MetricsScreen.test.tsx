@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { analysisDetail } from '../analysis-view/analysis-view.fixtures'
 import { recordHub } from '../metrics-view/metrics-view.fixtures'
 import { MetricsScreen } from './MetricsScreen'
 
@@ -42,8 +43,10 @@ describe('the way into Explore and back', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Explore' })).toBeNull()
   })
 
-  it('stays in Explore when the author opens an analysis, whose view is not built yet', async () => {
+  /** Opens the analysis of the only model call of an invented record, from Explore on the Correction step. */
+  async function openAnalysis() {
     recordHub({
+      analysis: async () => analysisDetail(),
       requests: async () => ({
         items: [
           {
@@ -64,15 +67,45 @@ describe('the way into Explore and back', () => {
             rejected: 6
           }
         ],
-        total: 1
+        total: 1,
+        cost: 0.19,
+        tokens: 41_800,
+        suggestions: 14,
+        rejected: 6
       })
     })
     render(<MetricsScreen />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))
-
     fireEvent.click(await screen.findByRole('button', { name: 'Dec 17, 19:09' }))
+    await screen.findByRole('region', { name: 'Steps' })
+  }
+
+  it('opens the analysis the author chose, titled by the time it was opened from', async () => {
+    await openAnalysis()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Analysis of Dec 17, 19:09' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Explore' })).toBeNull()
+  })
+
+  it('comes back to Explore with its filters and list as the author left them', async () => {
+    await openAnalysis()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Explore' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Explore' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Model calls', pressed: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove filter Step is Correction' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Dec 17, 19:09' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: /^Analysis of/ })).toBeNull()
+  })
+
+  it('goes back to the metrics from the analysis', async () => {
+    await openAnalysis()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Metrics' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Metrics' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: /^Analysis of/ })).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -89,5 +89,13 @@ describe('writeAgentToken', () => {
 
     expect(readFileSync(file, 'utf8')).toBe(agentToken(hub))
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600)
+  })
+
+  it('leaves the hub to start when the file cannot be written', () => {
+    // A folder stands where the file should be.
+    const file = join(dir, 'agent-token')
+    mkdirSync(file)
+
+    expect(() => writeAgentToken(file, 'a'.repeat(64))).not.toThrow()
   })
 })

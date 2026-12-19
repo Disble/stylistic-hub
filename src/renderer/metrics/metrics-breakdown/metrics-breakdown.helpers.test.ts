@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ObservabilityBreakdownRow } from '../../../shared/bridge'
-import { buildLines, footnote, rowFilter, rowName, sortLines } from './metrics-breakdown.helpers'
+import { DIMENSIONS } from './metrics-breakdown.constants'
+import { buildLines, defaultSort, footnote, rowFilter, rowName, sortLines } from './metrics-breakdown.helpers'
 
 /** A row of a breakdown with `figures` over a period before whose figures are `previous`. */
 function row(
@@ -31,6 +32,13 @@ describe('rowName', () => {
     expect(rowName('case', 'mejora')).toBe('Improvement')
     expect(rowName('case', 'variante')).toBe('Variant')
     expect(rowName('case', 'error')).toBe('Error')
+  })
+
+  it('keeps a category and a severity as stored', () => {
+    expect(rowName('category', 'gramatica')).toBe('gramatica')
+    expect(rowName('severity', 'high')).toBe('high')
+    expect(rowName('category', null)).toBe('No category')
+    expect(rowName('severity', null)).toBe('No severity')
   })
 
   it('shows a document by the start of its key and keeps model and prompt version as stored', () => {
@@ -210,6 +218,28 @@ describe('footnote', () => {
   })
 })
 
+describe('category and severity, which split like a case', () => {
+  it('sorts by suggestions, as suggestions are what they count', () => {
+    expect(defaultSort('category')).toBe('suggestions')
+    expect(defaultSort('severity')).toBe('suggestions')
+  })
+
+  it('writes a dash where a row has no model calls', () => {
+    expect(
+      buildLines('category', [row('gramatica', { suggestions: 10, accepted: 5, rejected: 5 })], {})[0]
+    ).toMatchObject({
+      calls: { value: '–' },
+      accepted: { value: '50%' }
+    })
+  })
+
+  it('gives each the note of a case and a tab after Case', () => {
+    expect(footnote('category', 0)).toBe(footnote('case', 0).replace('cases', 'categories'))
+    expect(footnote('severity', 0)).toBe(footnote('case', 0).replace('cases', 'severities'))
+    expect(DIMENSIONS.map((entry) => entry.label).slice(-3)).toEqual(['Case', 'Category', 'Severity'])
+  })
+})
+
 describe('sortLines', () => {
   const lines = buildLines(
     'step',
@@ -239,6 +269,8 @@ describe('rowFilter', () => {
     })
     expect(rowFilter('promptVersion', 'v1', range, undefined)).toEqual({ ...range, promptVersion: 'v1' })
     expect(rowFilter('case', 'error', range, undefined)).toEqual({ ...range, case: 'error' })
+    expect(rowFilter('category', 'gramatica', range, undefined)).toEqual({ ...range, category: 'gramatica' })
+    expect(rowFilter('severity', 'high', range, undefined)).toEqual({ ...range, severity: 'high' })
   })
 
   it('lets a document row replace the selected document', () => {

@@ -9,6 +9,14 @@ const A2 = '0f5c1c2e-7a1d-4a55-8d0f-6f1b2f8e9a10'
 /** An analysis only the record knows. */
 const A3 = '5d0b5e1a-2f0e-4c34-9d8a-3b7a6c1e4f22'
 
+/** What the reads answer, as far as the dimension test reads it. */
+interface Answer {
+  rows: { key: string | null; suggestions: number }[]
+  requests: number
+  suggestions: number
+  total: number
+}
+
 describe('API v1 observability', { timeout: 30_000 }, () => {
   const setup = useApiV1()
 
@@ -317,9 +325,32 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     expect(await response.json()).toMatchObject({ code: 'not_found' })
   })
 
+  it('groups by category and severity, and filters every route by them, as it does by case', async () => {
+    const { send } = await filled()
+    const get = async (path: string) => (await (await send('GET', path)).json()) as Answer
+
+    const byCategory = await get('/observability/breakdown?by=category')
+    const bySeverity = await get('/observability/breakdown?by=severity')
+    const byCase = await get('/observability/breakdown?by=case')
+    const kept = await get('/observability/totals?category=gramatica&severity=high')
+    const none = await get('/observability/totals?category=estilo')
+    const list = await get('/observability/suggestions?category=gramatica&severity=high')
+    const noneListed = await get('/observability/requests?severity=low')
+
+    expect(byCategory['rows'].map((row) => [row.key, row.suggestions])).toEqual([['gramatica', 3]])
+    expect(bySeverity['rows'].map((row) => row.key)).toEqual(['high'])
+    expect(byCase['rows'].map((row) => String(row.key)).sort()).toEqual(['error', 'mejora', 'null'])
+    expect([kept['requests'], kept['suggestions']]).toEqual([2, 3])
+    expect([none['requests'], none['suggestions']]).toEqual([0, 0])
+    expect(list['total']).toBe(3)
+    expect(noneListed).toMatchObject({ items: [], total: 0 })
+  })
+
   it.each([
     ['an instant that is no date', '/observability/totals?from=yesterday'],
     ['a case that does not exist', '/observability/totals?case=duda'],
+    ['an empty category', '/observability/totals?category='],
+    ['a severity that is not text', '/observability/series?severity=' + 'x'.repeat(65)],
     ['a dimension that does not exist', '/observability/breakdown?by=color'],
     ['no dimension for the breakdown', '/observability/breakdown'],
     ['a limit over 200', '/observability/requests?limit=201'],

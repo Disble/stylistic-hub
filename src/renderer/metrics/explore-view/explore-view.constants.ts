@@ -22,40 +22,6 @@ export const NOUNS: Record<ExploreList, [string, string]> = {
 
 /** Griffel classes: the screen of the mockup, a header band over a scrolling body. */
 export const useStyles = makeStyles({
-  screen: {
-    flex: '1 1 auto',
-    minHeight: 0,
-    minWidth: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    overflowY: 'auto',
-    backgroundColor: tokens.colorNeutralBackground1
-  },
-  band: {
-    flex: '0 0 auto',
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '16px 32px',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    padding: '20px 32px',
-    backgroundColor: tokens.colorNeutralBackground2,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`
-  },
-  heading: { display: 'flex', flexDirection: 'column', rowGap: '6px' },
-  crumbs: {
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
-    color: tokens.colorNeutralForeground2
-  },
-  // Fluent sets a link in its own size; the breadcrumb is as small as the text around it.
-  crumb: { fontSize: 'inherit', lineHeight: 'inherit' },
-  title: {
-    margin: 0,
-    fontSize: tokens.fontSizeHero800,
-    lineHeight: tokens.lineHeightHero800,
-    fontWeight: tokens.fontWeightSemibold
-  },
   description: { margin: 0, color: tokens.colorNeutralForeground2 },
   control: {
     display: 'flex',
@@ -88,7 +54,7 @@ export const useStyles = makeStyles({
     padding: '20px 32px 32px'
   },
   // The mockup's box is 32px of content inside its 1px border.
-  search: { height: '34px', '& .fui-Input__contentBefore': { paddingRight: '8px' } },
+  search: { height: '34px', '& .fui-Input__contentBefore': { paddingRight: '6px' } },
   searchIcon: { width: '14px', height: '14px' },
   notices: { padding: '16px 32px 0' },
   summary: {

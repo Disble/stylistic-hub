@@ -1,7 +1,7 @@
 import type {
   ObservabilityAnalysisItem,
   ObservabilityPage,
-  ObservabilityRequestItem,
+  ObservabilityRequestPage,
   ObservabilitySuggestionPage
 } from '../../../../shared/bridge'
 import type { ColumnFlag } from '../explore-table'
@@ -12,7 +12,7 @@ export type ExploreList = 'analyses' | 'requests' | 'suggestions'
 /** One page of a list, or several appended, tagged with the list it belongs to. */
 export type ExplorePage =
   | ({ list: 'analyses' } & ObservabilityPage<ObservabilityAnalysisItem>)
-  | ({ list: 'requests' } & ObservabilityPage<ObservabilityRequestItem>)
+  | ({ list: 'requests' } & ObservabilityRequestPage)
   | ({ list: 'suggestions' } & ObservabilitySuggestionPage)
 
 /** What the author asked to open from a row: the analysis, and the words the breadcrumb of its view will carry. */

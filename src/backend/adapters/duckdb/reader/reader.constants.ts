@@ -41,7 +41,13 @@ sug AS (
   LEFT JOIN latest l ON l.suggestion_id = s.id
 )`
 
-/** The filters of the common query parameters on a span `sp`. With a case, only the requests that wrote one: the latest correction request of a part owns its suggestions. */
+/** What a suggestion `ALIAS` must be to match the case, category and severity filters, each left out being no bound. */
+const KIND_FILTER = `
+  AND (CAST($caseName AS VARCHAR) IS NULL OR ALIAS."case" = $caseName)
+  AND (CAST($category AS VARCHAR) IS NULL OR ALIAS.category = $category)
+  AND (CAST($severity AS VARCHAR) IS NULL OR ALIAS.severity = $severity)`
+
+/** The filters of the common query parameters on a span `sp`. With a case, category or severity, only the requests that wrote a suggestion matching all of them: the latest correction request of a part owns its suggestions. */
 const SPAN_FILTER = `
   AND (CAST($from AS TIMESTAMPTZ) IS NULL OR sp.started_at >= CAST($from AS TIMESTAMPTZ))
   AND (CAST($to AS TIMESTAMPTZ) IS NULL OR sp.started_at < CAST($to AS TIMESTAMPTZ))
@@ -49,9 +55,10 @@ const SPAN_FILTER = `
   AND (CAST($model AS VARCHAR) IS NULL OR sp.model = $model)
   AND (CAST($documentKey AS VARCHAR) IS NULL OR sp.document_key = $documentKey)
   AND (CAST($promptVersion AS VARCHAR) IS NULL OR sp.prompt_version = $promptVersion)
-  AND (CAST($caseName AS VARCHAR) IS NULL OR (sp.step = $correctionStep AND EXISTS (
+  AND ((CAST($caseName AS VARCHAR) IS NULL AND CAST($category AS VARCHAR) IS NULL AND CAST($severity AS VARCHAR) IS NULL)
+    OR (sp.step = $correctionStep AND EXISTS (
     SELECT 1 FROM suggestion s WHERE s.analysis_id = sp.analysis_id AND s.chunk_id = sp.chunk_id
-      AND s.part = sp.part AND s."case" = $caseName) AND NOT EXISTS (
+      AND s.part = sp.part ${KIND_FILTER.replaceAll('ALIAS', 's')}) AND NOT EXISTS (
     SELECT 1 FROM span later WHERE later.kind = 'model' AND later.step = $correctionStep
       AND later.analysis_id = sp.analysis_id AND later.chunk_id = sp.chunk_id AND later.part = sp.part
       AND later.ended_at > sp.ended_at)))`
@@ -64,7 +71,7 @@ const SUGGESTION_FILTER = `
   AND (CAST($model AS VARCHAR) IS NULL OR g.model = $model)
   AND (CAST($documentKey AS VARCHAR) IS NULL OR g.document_key = $documentKey)
   AND (CAST($promptVersion AS VARCHAR) IS NULL OR g.prompt_version = $promptVersion)
-  AND (CAST($caseName AS VARCHAR) IS NULL OR g."case" = $caseName)`
+  ${KIND_FILTER.replaceAll('ALIAS', 'g')}`
 
 /** The columns of a request and of a suggestion a breakdown groups by; a request has no case. */
 export const DIMENSION_COLUMNS = {
@@ -72,7 +79,9 @@ export const DIMENSION_COLUMNS = {
   model: { span: 'sp.model', suggestion: 'g.model' },
   document: { span: 'sp.document_key', suggestion: 'g.document_key' },
   promptVersion: { span: 'sp.prompt_version', suggestion: 'g.prompt_version' },
-  case: { span: null, suggestion: 'g."case"' }
+  case: { span: null, suggestion: 'g."case"' },
+  category: { span: null, suggestion: 'g.category' },
+  severity: { span: null, suggestion: 'g.severity' }
 } as const
 
 /** What the model requests of the filters used. */

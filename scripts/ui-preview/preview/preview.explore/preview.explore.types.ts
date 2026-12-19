@@ -1,15 +1,10 @@
-/** One model call of the Explore preview as the mockup writes it: when, document, text received, then the figures (parts are counted from 1, as the mockup writes them). */
-export type CallSample = [
-  when: Date,
-  document: string,
-  part: number,
-  text: string,
-  seconds: number,
-  tokens: number,
-  cost: number,
-  suggested: number,
-  rejected: number
-]
+import type { ObservabilityRequestItem } from '../../../../src/shared/bridge'
+
+/** One model call of the Explore preview: the fields of a request item the mockup gives, plus when it began (parts count from 0, as the record does). */
+export type CallSample = Pick<
+  ObservabilityRequestItem,
+  'documentKey' | 'part' | 'preview' | 'durationMs' | 'tokens' | 'cost' | 'suggestions' | 'rejected'
+> & { when: Date }
 
 /** One suggestion of the Explore preview as the mockup writes it: when, the text it replaces, its replacement, the step, the document and the part. */
 export type SuggestionSample = [

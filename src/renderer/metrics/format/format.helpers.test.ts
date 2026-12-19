@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatMoment,
   formatRowTokens,
+  formatStepTokens,
   formatPointsChange,
   formatTokens
 } from './format.helpers'
@@ -98,5 +99,18 @@ describe('formatRowTokens', () => {
     expect(formatRowTokens(139_000)).toBe('139K')
     expect(formatRowTokens(213_600)).toBe('214K')
     expect(formatRowTokens(5_400_000)).toBe('5.4M')
+  })
+})
+
+describe('formatStepTokens', () => {
+  it('writes every count under 100K in thousands with one decimal, as the analysis mockup does, and a zero as 0', () => {
+    expect(formatStepTokens(0)).toBe('0')
+    expect(formatStepTokens(660)).toBe('0.7K')
+    expect(formatStepTokens(4100)).toBe('4.1K')
+    expect(formatStepTokens(67_500)).toBe('67.5K')
+  })
+
+  it('writes the larger counts as the lists do', () => {
+    expect(formatStepTokens(213_600)).toBe('214K')
   })
 })

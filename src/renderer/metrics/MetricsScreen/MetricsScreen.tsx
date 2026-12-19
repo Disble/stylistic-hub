@@ -1,25 +1,41 @@
 import { useState } from 'react'
 import type { ObservabilityFilter } from '../../../shared/bridge'
+import { AnalysisView } from '../analysis-view'
 import { ExploreView } from '../explore-view'
 import { MetricsView } from '../metrics-view'
-import type { OpenedAnalysis, ScreenView } from './metrics-screen.types'
+import type { ScreenView } from './metrics-screen.types'
 
 /**
- * The Metrics screen: the views of the metrics (Metrics, Explore, and the analysis detail later) and what carries
- * the author from one to the next. Opening a breakdown row opens Explore on that row's filters; Explore's
- * breadcrumb comes back.
+ * The Metrics screen: the views of the metrics (Metrics, Explore and the analysis detail) and what carries the
+ * author from one to the next. Opening a breakdown row opens Explore on that row's filters; opening an analysis
+ * from Explore shows it, and its breadcrumb comes back to Explore, which was kept (hidden) with its list, filters
+ * and search as the author left them, or to the metrics.
  */
 export function MetricsScreen() {
   const [view, setView] = useState<ScreenView>({ name: 'metrics' })
-  // The analysis the author asked to open from Explore. Its view does not exist yet: nothing reads it.
-  const [, setAnalysis] = useState<OpenedAnalysis>()
-  if (view.name === 'explore')
+  if (view.name === 'metrics')
     return (
-      <ExploreView
-        filter={view.filter}
-        onBack={() => setView({ name: 'metrics' })}
-        onOpenAnalysis={(analysisId, label) => setAnalysis({ analysisId, label })}
-      />
+      <MetricsView onOpenExplore={(filter: ObservabilityFilter) => setView({ name: 'explore', filter })} />
     )
-  return <MetricsView onOpenExplore={(filter: ObservabilityFilter) => setView({ name: 'explore', filter })} />
+  const { filter } = view
+  return (
+    <>
+      <div style={{ display: view.name === 'explore' ? 'contents' : 'none' }}>
+        <ExploreView
+          filter={filter}
+          onBack={() => setView({ name: 'metrics' })}
+          onOpenAnalysis={(analysisId, label) => setView({ name: 'analysis', filter, analysisId, label })}
+        />
+      </div>
+      {view.name === 'analysis' && (
+        <AnalysisView
+          key={view.analysisId}
+          analysisId={view.analysisId}
+          label={view.label}
+          onOpenMetrics={() => setView({ name: 'metrics' })}
+          onOpenExplore={() => setView({ name: 'explore', filter })}
+        />
+      )}
+    </>
+  )
 }

@@ -83,5 +83,5 @@ export const STATUSES = {
 export const DECISIONS = {
   accept: { text: 'Accepted', tone: 'success', round: true },
   reject: { text: 'Rejected', tone: 'danger', round: false },
-  none: { text: 'Pending', tone: 'neutral', round: false }
+  none: { text: 'Pending', tone: 'neutral', round: true }
 } as const

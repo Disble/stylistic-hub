@@ -8,7 +8,7 @@ import { NOUNS } from './explore-view.constants'
  * step, model or prompt version is a model call's, and a document or a whole period is seen as analyses.
  */
 export function initialList(filter: ObservabilityFilter): ExploreList {
-  if (filter.case) return 'suggestions'
+  if (filter.case || filter.category || filter.severity) return 'suggestions'
   return filter.step || filter.model || filter.promptVersion ? 'requests' : 'analyses'
 }
 
@@ -26,13 +26,22 @@ export function summaryLine(page: ExplorePage, totals: ObservabilityTotals | und
   const head = `${counted(page.total, noun[0], noun[1])} ${page.total === 1 ? 'matches' : 'match'}`
   if (page.list === 'suggestions')
     return `${head} · from ${counted(page.requests, 'model call', 'model calls')} in ${counted(page.analyses, 'analysis', 'analyses')}`
-  if (!totals) return head
-  const tokens = totals.inputTokens + totals.outputTokens + totals.cacheReadTokens + totals.cacheWriteTokens
-  const suggestions = counted(totals.suggestions, 'suggestion', 'suggestions')
-  const figures = [
-    formatCost(totals.cost),
-    `${formatTokens(tokens)} tokens`,
-    page.list === 'requests' ? `${suggestions}, ${formatCount(totals.rejected)} rejected` : suggestions
-  ]
-  return [head, ...figures].join(' · ')
+  // The model calls carry their own sums, over everything the filters, thresholds and search match.
+  const figures =
+    page.list === 'requests'
+      ? { cost: page.cost, tokens: page.tokens, suggestions: page.suggestions, rejected: page.rejected }
+      : totals && {
+          cost: totals.cost,
+          tokens: totals.inputTokens + totals.outputTokens + totals.cacheReadTokens + totals.cacheWriteTokens,
+          suggestions: totals.suggestions,
+          rejected: totals.rejected
+        }
+  if (!figures) return head
+  const suggestions = counted(figures.suggestions, 'suggestion', 'suggestions')
+  return [
+    head,
+    formatCost(figures.cost),
+    `${formatTokens(figures.tokens)} tokens`,
+    page.list === 'requests' ? `${suggestions}, ${formatCount(figures.rejected)} rejected` : suggestions
+  ].join(' · ')
 }

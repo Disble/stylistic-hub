@@ -6,7 +6,7 @@ export const MCP_TOOL_DESCRIPTIONS = {
   totals:
     'Totals of what the hub asked the models and what came back, over a period: model requests, tokens by kind, cost, suggestions, and how many the author accepted or rejected. Every filter is optional.',
   breakdown:
-    'The same figures grouped by step, model, document, prompt version or suggestion case (the required `by`), one row per value, largest token use first, each with the previous period of equal length to compare.',
+    'The same figures grouped by step, model, document, prompt version or suggestion case, category or severity (the required `by`), one row per value, largest token use first, each with the previous period of equal length to compare.',
   series:
     'Tokens and cost per day (UTC) over a period, oldest day first, with the cost split by kind of token: input, cache read and output.',
   analyses:

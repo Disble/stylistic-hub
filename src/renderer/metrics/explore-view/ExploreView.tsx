@@ -11,6 +11,7 @@ import {
 import { Search16Regular } from '@fluentui/react-icons'
 import { useMemo, useState } from 'react'
 import { ServerWaiting } from '../../ui/server-waiting'
+import { useHeaderStyles } from './header-styles'
 import { ExploreFilters, LIST_FIELDS, chipsFor, chipsFromFilter } from './explore-filters'
 import { LISTS, buildRows, columnsOf, type ExploreList } from './explore-lists'
 import { ExploreTable } from './explore-table'
@@ -25,6 +26,7 @@ import { useDebounced, useExploreList, useFilterOptions, type ExploreSort } from
  */
 export function ExploreView({ filter, onBack, onOpenAnalysis }: ExploreViewProps) {
   const styles = useStyles()
+  const header = useHeaderStyles()
   const [now] = useState(() => new Date())
   const [list, setList] = useState(() => initialList(filter))
   const [chips, setChips] = useState(() => chipsFromFilter(filter, LIST_FIELDS[initialList(filter)]))
@@ -48,16 +50,16 @@ export function ExploreView({ filter, onBack, onOpenAnalysis }: ExploreViewProps
   }
 
   return (
-    <div className={styles.screen}>
-      <header className={styles.band}>
-        <div className={styles.heading}>
-          <div className={styles.crumbs}>
-            <Link as="button" className={styles.crumb} onClick={onBack}>
+    <div className={header.screen}>
+      <header className={header.band}>
+        <div className={header.heading}>
+          <div className={header.crumbs}>
+            <Link as="button" className={header.crumb} onClick={onBack}>
               Metrics
             </Link>{' '}
             <span aria-hidden="true">›</span> Explore
           </div>
-          <h1 className={styles.title}>Explore</h1>
+          <h1 className={header.title}>Explore</h1>
           <p className={styles.description}>{DESCRIPTION}</p>
         </div>
         <div className={styles.control}>

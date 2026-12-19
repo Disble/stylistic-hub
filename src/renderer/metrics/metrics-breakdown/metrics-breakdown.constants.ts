@@ -17,7 +17,9 @@ export const DIMENSIONS: { value: Dimension; label: string }[] = [
   { value: 'model', label: 'Model' },
   { value: 'document', label: 'Document' },
   { value: 'promptVersion', label: 'Prompt version' },
-  { value: 'case', label: 'Case' }
+  { value: 'case', label: 'Case' },
+  { value: 'category', label: 'Category' },
+  { value: 'severity', label: 'Severity' }
 ]
 
 /** The cases a suggestion declares, in the words the screens use. */
@@ -45,7 +47,11 @@ export const NOTES: Record<Exclude<Dimension, 'step'>, string> = {
   document: 'A document the hub has no title for is shown by the start of its key.',
   promptVersion:
     'A prompt gets a new version whenever its text changes, so two versions can be compared on real use.',
-  case: 'One model call returns suggestions of several cases, so calls, tokens and cost cannot be split this way.'
+  case: 'One model call returns suggestions of several cases, so calls, tokens and cost cannot be split this way.',
+  category:
+    'One model call returns suggestions of several categories, so calls, tokens and cost cannot be split this way.',
+  severity:
+    'One model call returns suggestions of several severities, so calls, tokens and cost cannot be split this way.'
 }
 
 /** Griffel classes: the card, the dimension tabs and the table of the mockup. */

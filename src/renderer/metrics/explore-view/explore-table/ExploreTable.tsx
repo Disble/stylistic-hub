@@ -8,6 +8,7 @@ import {
   TableRow,
   mergeClasses
 } from '@fluentui/react-components'
+import { StatusMark } from '../status-mark'
 import { useStyles } from './explore-table.constants'
 import type { Cell, ColumnFlag, ExploreColumn, ExploreTableProps } from './explore-table.types'
 
@@ -33,15 +34,7 @@ export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTa
           <span className={styles.from}>{cell.from}</span> → <span className={styles.to}>{cell.to}</span>
         </>
       )
-    return (
-      <span className={styles.status}>
-        <span
-          aria-hidden="true"
-          className={mergeClasses(styles.mark, cell.round && styles.round, styles[cell.tone])}
-        />
-        {cell.text}
-      </span>
-    )
+    return <StatusMark text={cell.text} tone={cell.tone} round={cell.round} />
   }
   const has = (column: ExploreColumn, flag: ColumnFlag) => column.flags.includes(flag)
   const edges = (index: number) =>

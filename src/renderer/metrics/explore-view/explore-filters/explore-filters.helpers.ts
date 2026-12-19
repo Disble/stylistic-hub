@@ -1,7 +1,15 @@
 import type { ObservabilityFilter } from '../../../../shared/bridge'
 import { periodLabel, periodRange, type Period, type PeriodRange } from '../../period'
 import { rowName } from '../../metrics-breakdown'
-import { CASES, DECISION_CHOICES, FIELDS, OPTION_FIELDS, PERIOD_CHOICES } from './explore-filters.constants'
+import {
+  CASES,
+  CATEGORIES,
+  DECISION_CHOICES,
+  FIELDS,
+  OPTION_FIELDS,
+  PERIOD_CHOICES,
+  SEVERITIES
+} from './explore-filters.constants'
 import type {
   ChipText,
   ChipsQuery,
@@ -27,7 +35,7 @@ export function chipsFromFilter(filter: ObservabilityFilter, fields: FilterField
     }
     chips.push({ field: 'period', range })
   }
-  for (const field of [...OPTION_FIELDS, 'case'] as const) {
+  for (const field of [...OPTION_FIELDS, 'case', 'category', 'severity'] as const) {
     const value = field === 'document' ? filter.documentKey : filter[field]
     if (value) chips.push({ field, value })
   }
@@ -42,11 +50,15 @@ export function makeChip(field: FilterField, value: string, now: Date): FilterCh
     : ({ field, value } as FilterChip)
 }
 
-/** `chips` with `chip` in the place of the one of its field, or after them when there is none. */
-export function withChip(chips: FilterChip[], chip: FilterChip): FilterChip[] {
-  return chips.some((entry) => entry.field === chip.field)
-    ? chips.map((entry) => (entry.field === chip.field ? chip : entry))
-    : [...chips, chip]
+/**
+ * `chips` with `chip` in the place of the one of its field, or else in the place `fields` gives its field: before the
+ * first chip whose field comes later, so a chip the author adds keeps the order of the list.
+ */
+export function withChip(chips: FilterChip[], chip: FilterChip, fields: FilterField[]): FilterChip[] {
+  if (chips.some((entry) => entry.field === chip.field))
+    return chips.map((entry) => (entry.field === chip.field ? chip : entry))
+  const later = chips.findIndex((entry) => fields.indexOf(entry.field) > fields.indexOf(chip.field))
+  return later === -1 ? [...chips, chip] : [...chips.slice(0, later), chip, ...chips.slice(later)]
 }
 
 /** The chips whose field a list can be filtered by. */
@@ -78,6 +90,8 @@ export function choicesFor(field: FilterField, options: FilterOptions): FilterCh
   if (field === 'period') return PERIOD_CHOICES
   if (field === 'decision') return DECISION_CHOICES
   if (field === 'case') return CASES.map((value) => ({ value, label: rowName('case', value) }))
+  if (field === 'category') return CATEGORIES.map((value) => ({ value, label: value }))
+  if (field === 'severity') return SEVERITIES.map((value) => ({ value, label: value }))
   if (!isOption(field)) return []
   return (options[field] ?? []).flatMap((row) =>
     row.key === null ? [] : [{ value: row.key, label: rowName(field, row.key, row.title, row.step) }]

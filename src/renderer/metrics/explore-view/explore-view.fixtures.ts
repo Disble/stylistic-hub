@@ -170,9 +170,13 @@ export function exploreHub(
   const analyses = vi.fn(async (query: Parameters<typeof window.hub.observability.analyses>[0]) =>
     page(ANALYSES, query)
   )
-  const requestsRead = vi.fn(async (query: Parameters<typeof window.hub.observability.requests>[0]) =>
-    page(calls, query)
-  )
+  const requestsRead = vi.fn(async (query: Parameters<typeof window.hub.observability.requests>[0]) => ({
+    ...page(calls, query),
+    cost: TOTALS.cost,
+    tokens: 6_100_000,
+    suggestions: TOTALS.suggestions,
+    rejected: TOTALS.rejected
+  }))
   const suggestions = vi.fn(async (query: Parameters<typeof window.hub.observability.suggestions>[0]) => ({
     ...page(SUGGESTIONS, query),
     requests: 38,

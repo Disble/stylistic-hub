@@ -5,7 +5,8 @@ type ObservabilityCase = 'error' | 'mejora' | 'variante'
 type ObservabilityDecision = 'accept' | 'reject'
 
 /** The dimension a breakdown groups by. */
-type ObservabilityDimension = 'step' | 'model' | 'document' | 'promptVersion' | 'case'
+type ObservabilityDimension =
+  'step' | 'model' | 'document' | 'promptVersion' | 'case' | 'category' | 'severity'
 
 /** The status of an analysis; null in an answer when the hub no longer has it. */
 type ObservabilityStatus = 'running' | 'completed' | 'partial' | 'failed' | 'canceled'
@@ -21,6 +22,10 @@ export interface ObservabilityFilter {
   documentKey?: string | undefined
   promptVersion?: string | undefined
   case?: ObservabilityCase | undefined
+  /** The suggestion's category, such as `gramatica`. */
+  category?: string | undefined
+  /** The suggestion's severity: `high`, `medium` or `low`. */
+  severity?: string | undefined
 }
 
 /** The page of a list: 1 to 200 items, 50 when left out. */

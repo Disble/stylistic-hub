@@ -19,6 +19,8 @@ export function filterValues(filter: ObservabilityFilter): QueryValues {
     documentKey: filter.documentKey ?? null,
     promptVersion: filter.promptVersion ?? null,
     caseName: filter.case ?? null,
+    category: filter.category ?? null,
+    severity: filter.severity ?? null,
     correctionStep: CORRECTION_STEP
   }
 }

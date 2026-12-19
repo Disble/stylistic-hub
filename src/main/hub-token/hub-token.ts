@@ -39,6 +39,10 @@ export function writeAgentToken(file: string, hubToken: string): void {
   } catch {
     // No file yet.
   }
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, token, { mode: 0o600 })
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, token, { mode: 0o600 })
+  } catch {
+    // The file serves agents only: one that cannot be written must not stop the hub from starting.
+  }
 }

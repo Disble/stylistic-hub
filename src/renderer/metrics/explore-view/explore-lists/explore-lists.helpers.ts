@@ -63,14 +63,23 @@ function requestRow(item: ObservabilityRequestItem, open: OpenAnalysis): Explore
 }
 
 /**
- * What a suggestion changes. A replacement keeps the text it replaces in its `anchor` and the new text in its
- * `suggestedText`; a comment has no replacement, so its `justification` says what it is about.
+ * What a suggestion says, read from its body. A replacement keeps the text it replaces in its `anchor` and the new
+ * text in its `suggestedText`; its `justification` is the reason, and a comment has no replacement.
  */
+export function readBody(body: ObservabilitySuggestionItem['body']): {
+  from: string | undefined
+  to: string | undefined
+  why: string | undefined
+} {
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
+  return { from: text(body.anchor), to: text(body.suggestedText), why: text(body.justification) }
+}
+
+/** What a suggestion changes: the replacement, or for a comment the reason it gives. */
 function change(body: ObservabilitySuggestionItem['body']): ChangeCell | string {
-  const { anchor, suggestedText, justification } = body
-  if (typeof anchor === 'string' && typeof suggestedText === 'string')
-    return { kind: 'change', from: anchor, to: suggestedText }
-  return typeof justification === 'string' ? justification : NO_FIGURE
+  const { from, to, why } = readBody(body)
+  if (from !== undefined && to !== undefined) return { kind: 'change', from, to }
+  return why ?? NO_FIGURE
 }
 
 /** A row of the Suggestions list. */
@@ -97,7 +106,7 @@ export function buildRows(page: ExplorePage, open: OpenAnalysis): ExploreRow[] {
 
 /** A page with the items of `next` after its own; `next` is the page that follows it in the same list. */
 export function appendPage(page: ExplorePage, next: ExplorePage): ExplorePage {
-  return { ...page, items: [...page.items, ...next.items], total: next.total } as ExplorePage
+  return { ...next, items: [...page.items, ...next.items] } as ExplorePage
 }
 
 /** The columns of a list as the table draws them. */

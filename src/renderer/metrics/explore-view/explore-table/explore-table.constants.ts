@@ -29,7 +29,8 @@ export const useStyles = makeStyles({
     cursor: 'pointer',
     ':hover': { color: tokens.colorBrandForeground1 }
   },
-  sorted: { fontWeight: tokens.fontWeightSemibold },
+  // The sorted column keeps its dark, bold title under the pointer; the others turn blue.
+  sorted: { fontWeight: tokens.fontWeightSemibold, ':hover': { color: 'inherit' } },
   row: {
     minHeight: 'unset',
     borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
@@ -46,14 +47,6 @@ export const useStyles = makeStyles({
     textOverflow: 'ellipsis',
     color: tokens.colorNeutralForeground2
   },
-  status: { display: 'inline-flex', alignItems: 'center', columnGap: '6px' },
-  mark: { width: '8px', height: '8px', borderRadius: tokens.borderRadiusSmall },
-  round: { borderRadius: tokens.borderRadiusCircular },
-  success: { backgroundColor: tokens.colorPaletteGreenForeground1 },
-  danger: { backgroundColor: tokens.colorStatusDangerBackground3 },
-  warning: { backgroundColor: tokens.colorStatusWarningForeground1 },
-  brand: { backgroundColor: tokens.colorBrandBackground },
-  neutral: { backgroundColor: tokens.colorNeutralForeground3 },
   from: { textDecorationLine: 'line-through', color: tokens.colorNeutralForeground2 },
   to: { fontWeight: tokens.fontWeightSemibold }
 })

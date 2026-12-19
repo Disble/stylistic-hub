@@ -10,6 +10,8 @@ export const FIELDS: Record<FilterField, { label: string; op: string }> = {
   model: { label: 'Model', op: 'is' },
   promptVersion: { label: 'Prompt version', op: 'is' },
   case: { label: 'Case', op: 'is' },
+  category: { label: 'Category', op: 'is' },
+  severity: { label: 'Severity', op: 'is' },
   decision: { label: 'Decision', op: 'is' },
   duration: { label: 'Duration', op: 'over' },
   rejected: { label: 'Rejected suggestions', op: 'at least' }
@@ -22,11 +24,17 @@ export const FIELDS: Record<FilterField, { label: string; op: string }> = {
 export const LIST_FIELDS: Record<ExploreList, FilterField[]> = {
   analyses: ['period', 'document'],
   requests: ['step', 'model', 'promptVersion', 'duration', 'rejected', 'period', 'document'],
-  suggestions: ['case', 'decision', 'period', 'document']
+  suggestions: ['case', 'category', 'severity', 'decision', 'period', 'document']
 }
 
 /** The cases a suggestion declares, as a filter's values. */
 export const CASES = ['error', 'mejora', 'variante']
+
+/** The categories a suggestion can have, as a filter's values: stored as they are, with no label of their own. */
+export const CATEGORIES = ['ortografia', 'gramatica', 'puntuacion', 'tipografia', 'lexico', 'estilo']
+
+/** The severities a suggestion can have, as a filter's values. */
+export const SEVERITIES = ['high', 'medium', 'low']
 
 /** The fields whose values come from a breakdown of the record. */
 export const OPTION_FIELDS: OptionField[] = ['document', 'step', 'model', 'promptVersion']

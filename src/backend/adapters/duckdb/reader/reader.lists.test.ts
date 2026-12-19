@@ -275,12 +275,13 @@ describe('createDuckDbReader requests, summed', () => {
         suggestions: sum('suggestions'),
         rejected: sum('rejected')
       }
-      expect({
-        cost: all.cost,
-        tokens: all.tokens,
-        suggestions: all.suggestions,
-        rejected: all.rejected
-      }).toEqual(expected)
+      // Sums of doubles: the record adds them in its own order.
+      expect(all.cost).toBeCloseTo(expected.cost, 9)
+      expect({ tokens: all.tokens, suggestions: all.suggestions, rejected: all.rejected }).toEqual({
+        tokens: expected.tokens,
+        suggestions: expected.suggestions,
+        rejected: expected.rejected
+      })
       expect({
         cost: paged.cost,
         tokens: paged.tokens,

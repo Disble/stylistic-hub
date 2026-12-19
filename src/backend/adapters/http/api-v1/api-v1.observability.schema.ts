@@ -10,6 +10,9 @@ const CaseSchema = z.enum(['error', 'mejora', 'variante'])
 /** What the author did with a suggestion. */
 const DecisionSchema = z.enum(['accept', 'reject'])
 
+/** A suggestion's category or severity as a filter: bounded text, since it is not a closed set here. */
+const KindSchema = z.string().min(1).max(64).optional()
+
 /** The period and the filters every read of the record takes; each one left out is no bound. */
 const FilterQuerySchema = z.object({
   from: InstantSchema.optional().openapi({ description: 'Start of the period, included.' }),
@@ -18,7 +21,11 @@ const FilterQuerySchema = z.object({
   model: z.string().min(1).optional(),
   documentKey: z.string().min(1).optional(),
   promptVersion: z.string().min(1).optional(),
-  case: CaseSchema.optional()
+  case: CaseSchema.optional(),
+  // Not a closed set here: the model's categories are in the analysis schemas, and a suggestion kept from
+  // before the record may carry another value.
+  category: KindSchema.openapi({ description: "The suggestion's category, such as `gramatica`." }),
+  severity: KindSchema.openapi({ description: "The suggestion's severity: `high`, `medium` or `low`." })
 })
 
 /** The page of a list. */
@@ -29,7 +36,7 @@ const PagingQuerySchema = z.object({
 
 /** The breakdown's one extra parameter: what to group by. */
 const BreakdownQuerySchema = FilterQuerySchema.extend({
-  by: z.enum(['step', 'model', 'document', 'promptVersion', 'case'])
+  by: z.enum(['step', 'model', 'document', 'promptVersion', 'case', 'category', 'severity'])
 })
 
 /** The analyses list's extra parameter. */

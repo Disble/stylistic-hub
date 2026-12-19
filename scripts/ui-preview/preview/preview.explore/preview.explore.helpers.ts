@@ -10,6 +10,7 @@ import {
   CALL_SAMPLES,
   EXPLORE_PREVIEW_PAGE,
   EXPLORE_REPEAT_DAYS,
+  SUGGESTION_KINDS,
   SUGGESTION_SAMPLES
 } from './preview.explore.constants'
 
@@ -44,24 +45,17 @@ export function analysisItems(count: number): ObservabilityAnalysisItem[] {
 /** Every item of the preview's model calls list: `count` of them, built from the mockup's six. */
 export function requestItems(count: number): ObservabilityRequestItem[] {
   return Array.from({ length: count }, (_, index) => {
-    const { sample, when } = cycled(CALL_SAMPLES, index)
-    const [, document, part, text, seconds, tokens, cost, suggested, rejected] = sample
+    const { when, ...sample } = CALL_SAMPLES[index % CALL_SAMPLES.length]!
+    const cycle = Math.floor(index / CALL_SAMPLES.length)
     return {
+      ...sample,
       id: `request-${index}`,
       analysisId: `analysis-${index}`,
-      startedAt: when,
-      documentKey: document,
-      documentTitle: METRICS_TITLES[document] ?? null,
+      startedAt: new Date(when.getTime() - cycle * EXPLORE_REPEAT_DAYS * DAY_MS).toISOString(),
+      documentTitle: METRICS_TITLES[sample.documentKey ?? ''] ?? null,
       step: 'correction',
-      part: part - 1,
       model: 'claude-sonnet-5-5',
-      promptVersion: 'a41c9e2',
-      preview: text,
-      durationMs: seconds * 1000,
-      tokens,
-      cost,
-      suggestions: suggested,
-      rejected
+      promptVersion: 'a41c9e2'
     }
   })
 }
@@ -77,8 +71,8 @@ export function suggestionItems(count: number): ObservabilitySuggestionItem[] {
       suggestedAt: when,
       case: 'variante',
       origin: 'model',
-      category: 'lexico',
-      severity: 'low',
+      category: SUGGESTION_KINDS[index % SUGGESTION_KINDS.length]![0],
+      severity: SUGGESTION_KINDS[index % SUGGESTION_KINDS.length]![1],
       step,
       part: part - 1,
       body: {

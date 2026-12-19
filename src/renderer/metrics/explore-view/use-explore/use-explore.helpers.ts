@@ -26,17 +26,11 @@ export function listQuery(
 }
 
 /**
- * The filter whose totals are the figures of what a list matches, or nothing when the totals cannot say: the
- * suggestions have none, and a search or a duration or rejection threshold narrows what the totals cannot.
+ * The filter whose totals are the figures of what the analyses match, or nothing when the totals cannot say: a
+ * search narrows what the totals cannot. The model calls carry their own sums and the suggestions have none.
  */
 export function totalsFilter(list: ExploreList, query: ListQuery): ObservabilityFilter | undefined {
-  if (
-    list === 'suggestions' ||
-    query.search ||
-    query.minDurationMs !== undefined ||
-    query.minRejected !== undefined
-  )
-    return undefined
+  if (list !== 'analyses' || query.search) return undefined
   return Object.fromEntries(
     COMMON_FILTERS.flatMap((key) => (query[key] === undefined ? [] : [[key, query[key]]]))
   )

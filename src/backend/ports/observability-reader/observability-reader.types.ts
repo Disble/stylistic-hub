@@ -7,7 +7,8 @@ type SuggestionCase = 'error' | 'mejora' | 'variante'
 type DecisionAction = 'accept' | 'reject'
 
 /** The one dimension a breakdown groups by. */
-export type BreakdownDimension = 'step' | 'model' | 'document' | 'promptVersion' | 'case'
+export type BreakdownDimension =
+  'step' | 'model' | 'document' | 'promptVersion' | 'case' | 'category' | 'severity'
 
 /**
  * The filters every operation takes. Each one left out is no bound. A period is half-open: a request or a
@@ -21,6 +22,10 @@ export interface ObservabilityFilter {
   documentKey?: string | undefined
   promptVersion?: string | undefined
   case?: SuggestionCase | undefined
+  /** The suggestion's category as the model gave it (`gramatica`, `estilo`...). */
+  category?: string | undefined
+  /** The suggestion's severity as the model gave it (`high`, `medium`, `low`). */
+  severity?: string | undefined
 }
 
 /** Which slice of a list to read: at most `limit` rows after `offset` rows. */

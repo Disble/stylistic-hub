@@ -61,3 +61,9 @@ export function formatRowTokens(tokens: number): string {
   if (tokens >= 1000 && tokens < 100_000) return `${(tokens / 1000).toFixed(1)}K`
   return formatTokens(tokens)
 }
+
+/** A token count in the analysis detail, where the mockup writes every count under 100K in thousands (`0.7K`, `4.1K`) and a zero as `0`. */
+export function formatStepTokens(tokens: number): string {
+  if (tokens > 0 && tokens < 1000) return `${(tokens / 1000).toFixed(1)}K`
+  return formatRowTokens(tokens)
+}

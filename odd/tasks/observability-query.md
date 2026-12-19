@@ -46,12 +46,12 @@ agreed on 2026-12-18. A "period" is a start and an end instant.
 ### Route contracts (the detail of S2 to S5, read off the canvas)
 
 Common query parameters: `from` and `to` (ISO 8601 instants; both optional, no bound when left out) and the
-filters `step`, `model`, `documentKey`, `promptVersion`, `case`. Lists also take `limit` (1 to 200, default
+filters `step`, `model`, `documentKey`, `promptVersion`, `case`, `category`, `severity` (L8). Lists also take `limit` (1 to 200, default
 50) and `offset`, and answer `{ items, total }`.
 
 - `totals` answers `{ requests, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
   reasoningTokens, cost, suggestions, accepted, rejected }`.
-- `breakdown` takes `by` (`step`, `model`, `document`, `promptVersion`, `case`) and answers one row per
+- `breakdown` takes `by` (`step`, `model`, `document`, `promptVersion`, `case`, `category`, `severity`; L8) and answers one row per
   value: `{ key, title, step, firstSeen, lastSeen, requests, tokens, cost, suggestions, accepted, rejected, previous }`
   (`title` is the document's title when grouping by document, else null; `step` the step most of a
   prompt version's requests ran in, else null; `firstSeen` and `lastSeen` the earliest and the latest request
@@ -206,3 +206,8 @@ of 400; the delivery strategy applies when the user asks to publish.
   pulsarlo": two Fluent date fields beside the selector, compared with the period of equal length before;
   to be shown to the user, since the canvas does not draw it. Chart package: `@fluentui/react-charts`
   9.3.30 adopted (S10 confirmed against its docs and by the first render).
+- L8 2026-12-19. The user, shown that category and severity are stored with each suggestion and are neither a
+  grouping nor a filter, and asked "¿Añado categoría y severidad como dimensiones y filtros antes del release?":
+  "sí, la categoría deberían estar". Both become values of `by` and filters, with the rule `case` follows (a
+  request counts by the suggestions of its final correction). Screens: one more grouping in the Metrics
+  breakdown and one more entry in Explore's "Add filter" for each; the mockup draws neither.

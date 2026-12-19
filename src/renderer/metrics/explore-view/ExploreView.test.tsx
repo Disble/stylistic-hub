@@ -135,6 +135,20 @@ describe('the order of the chips', () => {
 
     expect(chips().map((chip) => chip.split(' is ')[0])).toEqual(['Step', 'Prompt version', 'Period'])
   })
+
+  it('puts a filter the author adds where the list orders it, not after the period it came with', async () => {
+    await open({ ...THIRTY_DAYS, step: 'correction' })
+
+    await addFilter('Duration', '40')
+    await addFilter('Rejected suggestions', '3')
+
+    expect(chips()).toEqual([
+      'Step is Correction',
+      'Duration over 40 s',
+      'Rejected suggestions at least 3',
+      'Period is Last 30 days'
+    ])
+  })
 })
 
 describe('the three lists', () => {
@@ -218,8 +232,9 @@ describe('the line over the table', () => {
     expect(await screen.findByText('3 analyses match · $17.52 · 6.1M tokens · 566 suggestions')).toBeTruthy()
   })
 
-  it('adds how many suggestions were rejected for the model calls', async () => {
-    await open({ step: 'correction' })
+  it('adds how many suggestions were rejected for the model calls, from the sums the page carries, not the totals', async () => {
+    const { hub } = await open({ step: 'correction' })
+    expect(hub.totals).not.toHaveBeenCalled()
 
     expect(
       await screen.findByText('30 model calls match · $17.52 · 6.1M tokens · 566 suggestions, 97 rejected')
@@ -233,12 +248,25 @@ describe('the line over the table', () => {
     expect(hub.totals).not.toHaveBeenCalled()
   })
 
-  it('says only how many match when the totals cannot add them up: a threshold', async () => {
-    await open({ step: 'correction' })
+  it('keeps the figures of the model calls with a threshold or a search, which the page sums with its filters', async () => {
+    const { hub } = await open({ step: 'correction' })
     await screen.findByText(/30 model calls match ·/)
     await addFilter('Duration', '40')
 
-    expect(await screen.findByText('30 model calls match')).toBeTruthy()
+    expect(await screen.findByText(/30 model calls match · \$17.52/)).toBeTruthy()
+    expect(hub.requests).toHaveBeenLastCalledWith(expect.objectContaining({ minDurationMs: 40_000 }))
+  })
+
+  it('says only how many analyses match when the totals cannot add them up: a search', async () => {
+    await open({ ...THIRTY_DAYS })
+    await screen.findByText(/analyses match ·/)
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'razones' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+
+    expect(await screen.findByText(/^\d+ analyses match$/)).toBeTruthy()
   })
 })
 
@@ -303,6 +331,46 @@ describe('the filters', () => {
         expect.objectContaining({ case: 'variante', decision: 'reject' })
       )
     )
+  })
+
+  it('offers category and severity beside the case, with the values the hub knows as stored', async () => {
+    const { hub } = await open({ case: 'variante' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }))
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Field' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(
+      expect.arrayContaining(['Category', 'Severity'])
+    )
+    fireEvent.click(screen.getByRole('option', { name: 'Category' }))
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Value' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'ortografia',
+      'gramatica',
+      'puntuacion',
+      'tipografia',
+      'lexico',
+      'estilo'
+    ])
+    fireEvent.click(screen.getByRole('option', { name: 'gramatica' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByRole('button', { name: 'Remove filter Category is gramatica' })).toBeTruthy()
+    await waitFor(() =>
+      expect(hub.suggestions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ case: 'variante', category: 'gramatica' })
+      )
+    )
+    await addFilter('Severity', 'high')
+    await waitFor(() =>
+      expect(hub.suggestions).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'high' }))
+    )
+  })
+
+  it('opens on the suggestions for a category or a severity', async () => {
+    const { hub } = await open({ severity: 'low' })
+
+    expect(screen.getByRole('button', { name: 'Suggestions', pressed: true })).toBeTruthy()
+    expect(hub.suggestions).toHaveBeenCalledWith({ severity: 'low', limit: 25, offset: 0 })
+    expect(screen.getByRole('button', { name: 'Remove filter Severity is low' })).toBeTruthy()
   })
 
   it('does not add a filter until its field has a value', async () => {

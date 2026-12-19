@@ -142,7 +142,7 @@ export function rowFilter(
 
 /** The column a dimension is sorted by when it is opened: the money, or the suggestions where there is none. */
 export function defaultSort(dimension: Dimension): SortKey {
-  return dimension === 'case' ? 'suggestions' : 'cost'
+  return dimension === 'case' || dimension === 'category' || dimension === 'severity' ? 'suggestions' : 'cost'
 }
 
 /** The note under the table: how to read the dimension, and for steps how many suggestions are still pending. */

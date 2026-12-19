@@ -3,7 +3,17 @@ import type { PeriodRange } from '../../period'
 
 /** What a filter can narrow a list by. */
 export type FilterField =
-  'period' | 'document' | 'step' | 'model' | 'promptVersion' | 'case' | 'decision' | 'duration' | 'rejected'
+  | 'period'
+  | 'document'
+  | 'step'
+  | 'model'
+  | 'promptVersion'
+  | 'case'
+  | 'category'
+  | 'severity'
+  | 'decision'
+  | 'duration'
+  | 'rejected'
 
 /** The fields whose values are the rows of a breakdown. */
 export type OptionField = 'document' | 'step' | 'model' | 'promptVersion'

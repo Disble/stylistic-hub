@@ -8,9 +8,10 @@ import {
   PopoverSurface,
   PopoverTrigger
 } from '@fluentui/react-components'
-import { Add12Regular, Dismiss12Regular } from '@fluentui/react-icons'
+import { Dismiss12Regular } from '@fluentui/react-icons'
 import { useState } from 'react'
 import { FIELDS, NUMBER_FIELDS, NUMBER_UNITS, useStyles } from './explore-filters.constants'
+import { PlusIcon } from './plus-icon'
 import { chipText, choicesFor, makeChip, withChip } from './explore-filters.helpers'
 import type { ExploreFiltersProps, FilterField } from './explore-filters.types'
 
@@ -58,7 +59,7 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
         }}
       >
         <PopoverTrigger disableButtonEnhancement>
-          <Button appearance="outline" className={styles.add} icon={<Add12Regular />}>
+          <Button appearance="outline" className={styles.add} icon={<PlusIcon />}>
             Add filter
           </Button>
         </PopoverTrigger>
@@ -68,7 +69,7 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
             onSubmit={(event) => {
               event.preventDefault()
               if (!field || !ready) return
-              onChange(withChip(chips, makeChip(field, value, now)))
+              onChange(withChip(chips, makeChip(field, value, now), fields))
               setOpen(false)
             }}
           >
