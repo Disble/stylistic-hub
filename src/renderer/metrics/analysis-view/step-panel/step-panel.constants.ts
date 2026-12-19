@@ -24,6 +24,15 @@ export const INSTRUCTIONS_STEP = 'instructions'
 /** The line over the suggestions of the instructions step. */
 export const PASSED_NOTE = 'Passed to the correction; never shown to the author.'
 
+/** The least height of a block of text in pixels, header included; a window too short for them makes the page scroll. */
+export const BLOCK_MIN_HEIGHT = 150
+
+/** What the panel needs besides its blocks, in pixels: the title, the tabs and the card's padding. */
+export const PANEL_CHROME = 150
+
+/** The space between two blocks, in pixels. */
+export const BLOCK_GAP = 12
+
 /** What a step says about where it ran, after its part. */
 export const WHERE = { model: 'model call', local: 'runs on this computer, no model call' }
 
@@ -38,7 +47,14 @@ export const NO_PART = 'Outside the parts'
 
 /** Griffel classes: the selected step's title and the card with its tabs and what each shows. */
 export const useStyles = makeStyles({
-  section: { flex: '2 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', rowGap: '12px' },
+  section: {
+    flex: '2 1 380px',
+    minWidth: 0,
+    height: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: '12px'
+  },
   title: {
     margin: 0,
     fontSize: tokens.fontSizeBase400,
@@ -51,6 +67,8 @@ export const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2
   },
   card: {
+    flex: '1 1 auto',
+    minHeight: 0,
     padding: '4px 20px 16px',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
@@ -122,5 +140,11 @@ export const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2
   },
   none: { margin: 0, color: tokens.colorNeutralForeground2 },
-  content: { display: 'flex', flexDirection: 'column', rowGap: '12px' }
+  content: {
+    flex: '1 1 auto',
+    minHeight: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: `${BLOCK_GAP}px`
+  }
 })

@@ -10,6 +10,7 @@ import {
 } from '@fluentui/react-components'
 import { Dismiss12Regular } from '@fluentui/react-icons'
 import { useState } from 'react'
+import { customRange, type CustomDays } from '../../period'
 import { FIELDS, NUMBER_FIELDS, NUMBER_UNITS, useStyles } from './explore-filters.constants'
 import { PlusIcon } from './plus-icon'
 import { chipText, choicesFor, makeChip, withChip } from './explore-filters.helpers'
@@ -24,8 +25,14 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
   const [open, setOpen] = useState(false)
   const [field, setField] = useState<FilterField>()
   const [value, setValue] = useState('')
+  const [days, setDays] = useState<CustomDays>({ from: '', to: '' })
   const typed = !!field && NUMBER_FIELDS.includes(field)
-  const ready = typed ? /^[1-9]\d*$/.test(value) : value !== ''
+  const custom = field === 'period' && value === 'Custom'
+  const ready = typed
+    ? /^[1-9]\d*$/.test(value)
+    : custom
+      ? customRange(days.from, days.to) !== undefined
+      : value !== ''
   const choices = field ? choicesFor(field, options) : []
 
   return (
@@ -56,6 +63,7 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
           if (data.open) {
             setField(undefined)
             setValue('')
+            setDays({ from: '', to: '' })
           }
         }}
       >
@@ -70,7 +78,7 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
             onSubmit={(event) => {
               event.preventDefault()
               if (!field || !ready) return
-              onChange(withChip(chips, makeChip(field, value, now), fields))
+              onChange(withChip(chips, makeChip(field, value, now, days), fields))
               setOpen(false)
             }}
           >
@@ -115,6 +123,16 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
                 </Dropdown>
               </Field>
             )}
+            {custom &&
+              (['from', 'to'] as const).map((which) => (
+                <Field key={which} label={which === 'from' ? 'From' : 'To'}>
+                  <Input
+                    type="date"
+                    value={days[which]}
+                    onChange={(_event, data) => setDays({ ...days, [which]: data.value })}
+                  />
+                </Field>
+              ))}
             <div className={styles.actions}>
               <Button type="submit" appearance="primary" disabled={!field || !ready}>
                 Add

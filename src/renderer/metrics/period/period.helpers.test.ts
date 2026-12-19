@@ -1,21 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { customRange, periodLabel, periodRange, previousRange, rangeDays } from './period.helpers'
 
-/** An instant in the afternoon of 18 December 2026, UTC. */
-const NOW = new Date('2026-12-18T15:30:00Z')
+/** An instant in the afternoon of 18 December 2026 on this computer's clock. */
+const NOW = new Date(2026, 11, 18, 15, 30)
 
 describe('periodRange', () => {
-  it('covers the last 30 days, today included, from midnight to midnight UTC', () => {
+  it("covers the last 30 days, today included, from the computer's midnight to its midnight", () => {
     expect(periodRange('30 days', NOW)).toEqual({
-      from: '2026-11-19T00:00:00.000Z',
-      to: '2026-12-19T00:00:00.000Z'
+      from: new Date(2026, 10, 19).toISOString(),
+      to: new Date(2026, 11, 19).toISOString()
     })
   })
 
   it('covers the last 7 days', () => {
     expect(periodRange('7 days', NOW)).toEqual({
-      from: '2026-12-12T00:00:00.000Z',
-      to: '2026-12-19T00:00:00.000Z'
+      from: new Date(2026, 11, 12).toISOString(),
+      to: new Date(2026, 11, 19).toISOString()
+    })
+  })
+
+  it("keeps today the computer's day from just after midnight to just before the next", () => {
+    for (const now of [new Date(2026, 11, 18, 0, 1), new Date(2026, 11, 18, 23, 59)])
+      expect(periodRange('7 days', now).to).toBe(new Date(2026, 11, 19).toISOString())
+  })
+
+  it('counts its days across the clock change of a month', () => {
+    expect(periodRange('30 days', new Date(2026, 2, 31, 12))).toEqual({
+      from: new Date(2026, 2, 2).toISOString(),
+      to: new Date(2026, 3, 1).toISOString()
     })
   })
 
@@ -38,14 +50,18 @@ describe('previousRange', () => {
 })
 
 describe('customRange', () => {
-  it('includes the whole of the last day, as the API excludes its end', () => {
+  it("runs from the computer's midnight of the first day to its midnight after the last, whatever the zone", () => {
     expect(customRange('2026-12-01', '2026-12-03')).toEqual({
-      from: '2026-12-01T00:00:00.000Z',
-      to: '2026-12-04T00:00:00.000Z'
+      from: new Date(2026, 11, 1).toISOString(),
+      to: new Date(2026, 11, 4).toISOString()
     })
     expect(customRange('2026-12-03', '2026-12-03')).toEqual({
-      from: '2026-12-03T00:00:00.000Z',
-      to: '2026-12-04T00:00:00.000Z'
+      from: new Date(2026, 11, 3).toISOString(),
+      to: new Date(2026, 11, 4).toISOString()
+    })
+    expect(customRange('2026-12-31', '2026-12-31')).toEqual({
+      from: new Date(2026, 11, 31).toISOString(),
+      to: new Date(2027, 0, 1).toISOString()
     })
   })
 
@@ -53,6 +69,8 @@ describe('customRange', () => {
     expect(customRange('', '2026-12-03')).toBeUndefined()
     expect(customRange('2026-12-01', '')).toBeUndefined()
     expect(customRange('2026-12-05', '2026-12-03')).toBeUndefined()
+    expect(customRange('soon', '2026-12-03')).toBeUndefined()
+    expect(customRange('2026-12-01', '2026-13-45')).toBeUndefined()
   })
 })
 
@@ -70,9 +88,8 @@ describe('periodLabel', () => {
   })
 
   it('writes the first and last day of any other bounded range', () => {
-    expect(periodLabel({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-11T00:00:00.000Z' }, NOW)).toBe(
-      'Dec 1 – Dec 10'
-    )
+    expect(periodLabel(customRange('2026-12-01', '2026-12-10')!, NOW)).toBe('Dec 1 – Dec 10')
+    expect(periodLabel(customRange('2026-12-18', '2026-12-18')!, NOW)).toBe('Dec 18 – Dec 18')
   })
 
   it('says all time for a range with no bounds', () => {

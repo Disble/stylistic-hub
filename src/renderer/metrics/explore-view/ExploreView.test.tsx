@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeHub, RUNNING, serverLifecycle, STARTING } from '../../fake-hub'
+import { periodRange } from '../period'
 import { ExploreView } from './ExploreView'
 import { exploreHub } from './explore-view.fixtures'
 
@@ -9,14 +10,19 @@ beforeAll(() => {
   // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
   Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
 })
-beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-18T15:30:00Z') }))
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
 
-/** The range the last 30 days cover when the clock reads 18 December 2026, UTC. */
-const THIRTY_DAYS = { from: '2026-11-19T00:00:00.000Z', to: '2026-12-19T00:00:00.000Z' }
+/** The clock the tests read: 18 December 2026, 15:30 UTC, which is a different day on some computers. */
+const NOW = new Date('2026-12-18T15:30:00Z')
+
+/** The range the last 30 days cover at `NOW`, in the days of the computer the tests run on. */
+const THIRTY_DAYS = periodRange('30 days', NOW) as { from: string; to: string }
+/** The range the last 7 days cover at `NOW`. */
+const SEVEN_DAYS = periodRange('7 days', NOW) as { from: string; to: string }
 
 /** Shows the view over an invented record, opened on `filter`, and waits for its first rows. */
 async function open(filter = THIRTY_DAYS as Parameters<typeof ExploreView>[0]['filter'], hub = exploreHub()) {
@@ -313,12 +319,46 @@ describe('the filters', () => {
 
     await addFilter('Period', 'Last 7 days')
 
+    await waitFor(() => expect(hub.requests).toHaveBeenLastCalledWith(expect.objectContaining(SEVEN_DAYS)))
+    expect(screen.getByRole('button', { name: 'Remove filter Period is Last 7 days' })).toBeTruthy()
+  })
+
+  it('sets the period to all time, with no bounds', async () => {
+    const { hub } = await open({ step: 'correction', ...THIRTY_DAYS })
+
+    await addFilter('Period', 'All time')
+
     await waitFor(() =>
       expect(hub.requests).toHaveBeenLastCalledWith(
-        expect.objectContaining({ from: '2026-12-12T00:00:00.000Z', to: '2026-12-19T00:00:00.000Z' })
+        expect.not.objectContaining({ from: expect.anything(), to: expect.anything() })
       )
     )
-    expect(screen.getByRole('button', { name: 'Remove filter Period is Last 7 days' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove filter Period is All time' })).toBeTruthy()
+  })
+
+  it("sets the period to two days the author types, from the computer's midnight to the one after the last", async () => {
+    const { hub } = await open({ step: 'correction' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }))
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Field' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Period' }))
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Value' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Custom' }))
+    const add = screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement
+    expect(add.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-10' } })
+    expect(add.disabled).toBe(false)
+    fireEvent.click(add)
+
+    await waitFor(() =>
+      expect(hub.requests).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          from: new Date(2026, 11, 1).toISOString(),
+          to: new Date(2026, 11, 11).toISOString()
+        })
+      )
+    )
+    expect(screen.getByRole('button', { name: 'Remove filter Period is Dec 1 – Dec 10' })).toBeTruthy()
   })
 
   it('offers a suggestion filter by what the author decided', async () => {

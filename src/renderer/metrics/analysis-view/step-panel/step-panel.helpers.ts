@@ -3,7 +3,14 @@ import { DECISIONS, readBody } from '../../explore-view/explore-lists'
 import { rowName } from '../../metrics-breakdown'
 import type { ObservabilityDetailSuggestion, ObservabilitySpan } from '../../../../shared/bridge'
 import type { Step } from '../analysis-view.types'
-import { FAST_TIER_FALLBACK, FAST_TIER_NOTE, INSTRUCTIONS_STEP } from './step-panel.constants'
+import {
+  BLOCK_GAP,
+  BLOCK_MIN_HEIGHT,
+  FAST_TIER_FALLBACK,
+  FAST_TIER_NOTE,
+  INSTRUCTIONS_STEP,
+  PANEL_CHROME
+} from './step-panel.constants'
 import type { Field, SuggestionCard, TextBlock } from './step-panel.types'
 import type { TokenCounter } from './use-token-counter'
 
@@ -131,6 +138,11 @@ export function withEstimates(blocks: TextBlock[], count: TokenCounter | undefin
         }
       : block
   )
+}
+
+/** The least height of the panel with `blocks` text blocks in it, so that none shrinks below its own least height. */
+export function panelMinHeight(blocks: number): number {
+  return blocks === 0 ? 0 : blocks * BLOCK_MIN_HEIGHT + (blocks - 1) * BLOCK_GAP + PANEL_CHROME
 }
 
 /** What a step on this computer came to, in a line, when its recorded output says: findings counted, suggestions stored, a profile read. */

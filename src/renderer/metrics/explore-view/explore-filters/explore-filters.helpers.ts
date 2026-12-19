@@ -1,5 +1,12 @@
 import type { ObservabilityFilter } from '../../../../shared/bridge'
-import { periodLabel, periodRange, type Period, type PeriodRange } from '../../period'
+import {
+  customRange,
+  periodLabel,
+  periodRange,
+  type CustomDays,
+  type Period,
+  type PeriodRange
+} from '../../period'
 import { rowName } from '../../metrics-breakdown'
 import {
   CASES,
@@ -43,11 +50,14 @@ export function chipsFromFilter(filter: ObservabilityFilter, fields: FilterField
   return chips.toSorted((a, b) => place(a) - place(b))
 }
 
-/** The chip a field and a value make; a period is chosen by its name and covers what it does at `now`. */
-export function makeChip(field: FilterField, value: string, now: Date): FilterChip {
-  return field === 'period'
-    ? { field, range: periodRange(value as Period, now) }
-    : ({ field, value } as FilterChip)
+/**
+ * The chip a field and a value make; a period is chosen by its name and covers what it does at `now`, or for Custom
+ * what the two `days` give.
+ */
+export function makeChip(field: FilterField, value: string, now: Date, days?: CustomDays): FilterChip {
+  if (field !== 'period') return { field, value } as FilterChip
+  if (value === 'Custom') return { field, range: (days && customRange(days.from, days.to)) || {} }
+  return { field, range: periodRange(value as Period, now) }
 }
 
 /**

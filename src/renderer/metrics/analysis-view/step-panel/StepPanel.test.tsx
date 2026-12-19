@@ -68,11 +68,20 @@ describe('the suggestions of a step', () => {
 })
 
 describe('the blocks', () => {
-  it('grow to their text: no height of their own and no scroll bar', () => {
+  it('share the height the panel has: each can shrink, down to a least height, and scrolls inside itself', () => {
     const panel = show(CORRECTION, 'Output')
-    const style = getComputedStyle(panel.querySelector('pre')!)
-    expect(style.maxHeight).not.toMatch(/px/)
-    expect(style.overflow).not.toBe('auto')
+    const block = panel.querySelector('pre')!.parentElement!
+    expect(getComputedStyle(block).flexShrink).toBe('1')
+    expect(getComputedStyle(block).flexGrow).toBe('1')
+    expect(getComputedStyle(block).maxHeight).toBe('max-content')
+    expect(getComputedStyle(block).minHeight).toBe('150px')
+    expect(getComputedStyle(panel.querySelector('pre')!).overflow).toBe('auto')
+  })
+
+  it('make the panel at least as tall as its blocks need, so a short window scrolls the page', () => {
+    expect(show(INSTRUCTIONS, 'Input').style.minHeight).toBe('624px')
+    cleanup()
+    expect(show(INSTRUCTIONS, 'Details').style.minHeight).toBe('')
   })
 
   it('shows a JSON text indented by default and as recorded on Raw, and no toggle for other text', () => {

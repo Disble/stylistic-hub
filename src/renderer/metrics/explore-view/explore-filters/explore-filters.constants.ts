@@ -42,7 +42,9 @@ export const OPTION_FIELDS: OptionField[] = ['document', 'step', 'model', 'promp
 /** The periods a filter can be set to; the value is the name `periodRange` knows. */
 export const PERIOD_CHOICES: FilterChoice[] = [
   { value: '7 days', label: 'Last 7 days' },
-  { value: '30 days', label: 'Last 30 days' }
+  { value: '30 days', label: 'Last 30 days' },
+  { value: 'All', label: 'All time' },
+  { value: 'Custom', label: 'Custom' }
 ]
 
 /** What the author did with a suggestion, as a filter's values. */

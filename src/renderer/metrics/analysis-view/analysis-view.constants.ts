@@ -39,10 +39,12 @@ export const useStyles = makeStyles({
   },
   notices: { padding: '16px 32px 0' },
   body: {
-    flex: '0 0 auto',
+    flex: '1 1 0',
+    minHeight: '480px',
     display: 'flex',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
+    alignContent: 'flex-start',
     gap: '24px',
     padding: '24px 32px 32px'
   },

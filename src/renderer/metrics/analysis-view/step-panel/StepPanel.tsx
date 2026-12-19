@@ -13,7 +13,7 @@ import {
   WHERE,
   useStyles
 } from './step-panel.constants'
-import { blocksOf, cardsOf, fieldsOf, noteOf, withEstimates } from './step-panel.helpers'
+import { blocksOf, cardsOf, fieldsOf, noteOf, panelMinHeight, withEstimates } from './step-panel.helpers'
 import type { StepPanelProps, StepTab } from './step-panel.types'
 import { TextBlock } from './text-block'
 import { useFind } from './use-find'
@@ -37,7 +37,11 @@ export function StepPanel({ step, steps }: StepPanelProps) {
   const find = useFind(content)
 
   return (
-    <section aria-label="Selected step" className={styles.section}>
+    <section
+      aria-label="Selected step"
+      className={styles.section}
+      style={{ minHeight: panelMinHeight(blocks.length) || undefined }}
+    >
       <div>
         <h2 className={styles.title}>{step.title}</h2>
         <span className={styles.where}>{where}</span>

@@ -7,6 +7,7 @@ import {
   fieldsOf,
   instructionCardsOf,
   noteOf,
+  panelMinHeight,
   prettyOf,
   resultOf,
   withEstimates
@@ -197,6 +198,14 @@ describe('cardOf', () => {
   it('has no reason when the body gives none', () => {
     const suggestion = { ...analysisDetail().suggestions[3]!, body: {} }
     expect(cardOf(suggestion).why).toBeUndefined()
+  })
+})
+
+describe('panelMinHeight', () => {
+  it('has no minimum for a panel with no blocks, and grows by a block and the space before it', () => {
+    expect(panelMinHeight(0)).toBe(0)
+    expect(panelMinHeight(2) - panelMinHeight(1)).toBe(150 + 12)
+    expect(panelMinHeight(3)).toBe(3 * 150 + 2 * 12 + 150)
   })
 })
 

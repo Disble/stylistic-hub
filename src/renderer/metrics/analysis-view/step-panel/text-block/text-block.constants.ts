@@ -1,4 +1,5 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
+import { BLOCK_MIN_HEIGHT } from '../step-panel.constants'
 import type { TextFormat } from './text-block.types'
 
 /** The choices of the format toggle, in order, with their labels. */
@@ -24,7 +25,15 @@ export const FIND_ATTRIBUTE = 'data-find-text'
 
 /** Griffel classes: a block's header, with its size and tools, over its text. */
 export const useStyles = makeStyles({
-  block: { display: 'flex', flexDirection: 'column', rowGap: '6px' },
+  block: {
+    // Each block asks for an equal share and no more than its text needs, so the room a short block leaves goes to the long ones.
+    flex: '1 1 0',
+    minHeight: `${BLOCK_MIN_HEIGHT}px`,
+    maxHeight: 'max-content',
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: '6px'
+  },
   head: {
     display: 'flex',
     alignItems: 'center',
@@ -59,6 +68,9 @@ export const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     lineHeight: '18px',
     boxSizing: 'content-box',
+    flex: '1 1 auto',
+    minHeight: 0,
+    overflow: 'auto',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere'
   }
