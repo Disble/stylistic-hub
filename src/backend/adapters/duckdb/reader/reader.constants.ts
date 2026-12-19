@@ -1,4 +1,4 @@
-import type { BreakdownFigures, ObservabilityTotals } from '../../../ports/observability-reader'
+import type { BreakdownFigures, ObservabilityTotals, RequestSums } from '../../../ports/observability-reader'
 import { PIPELINE_STEP } from '../../../pipeline/pipeline-catalog'
 
 /** The step whose model request a suggestion belongs to: the request that wrote it. */
@@ -190,6 +190,12 @@ WHERE sp.kind = 'model' ${SPAN_FILTER}
   AND (CAST($search AS VARCHAR) IS NULL
     OR contains(lower(sp.input), lower($search)) OR contains(lower(sp.output), lower($search)))`
 
+/** The sums over the requests the filters leave; wraps the requests query. */
+export const REQUESTS_SUMS = `
+SELECT CAST(coalesce(sum(cost), 0) AS DOUBLE) AS cost, CAST(coalesce(sum(tokens), 0) AS DOUBLE) AS tokens,
+  CAST(coalesce(sum(suggestions), 0) AS INTEGER) AS suggestions, CAST(coalesce(sum(rejected), 0) AS INTEGER) AS rejected
+FROM (QUERY)`
+
 /** How the requests list is ordered, by its `sort`; both put the largest first. */
 export const REQUESTS_ORDER = {
   started: 'startedAt DESC, id',
@@ -259,3 +265,6 @@ export const NO_FIGURES: BreakdownFigures = {
   accepted: 0,
   rejected: 0
 }
+
+/** The sums over no requests. */
+export const NO_REQUEST_SUMS: RequestSums = { cost: 0, tokens: 0, suggestions: 0, rejected: 0 }

@@ -298,7 +298,14 @@ export const observabilityRoutes = {
     path: '/observability/requests',
     summary: 'The requests to the model, newest first unless sorted by duration',
     query: RequestsQuerySchema,
-    schema: pageOf(RequestItemSchema, 'ObservabilityRequests'),
+    schema: pageOf(RequestItemSchema, 'ObservabilityRequests', {
+      cost: z.number().openapi({ description: 'The cost of all the matching requests.' }),
+      tokens: z
+        .number()
+        .openapi({ description: 'Their tokens, input plus output plus cache read and write.' }),
+      suggestions: z.number().int().openapi({ description: 'The suggestions they wrote.' }),
+      rejected: z.number().int().openapi({ description: 'Those the author rejected.' })
+    }),
     description: 'A page of requests'
   }),
   suggestions: readRoute({

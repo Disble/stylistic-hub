@@ -75,17 +75,13 @@ export interface BreakdownRow extends BreakdownFigures {
 }
 
 /** The tokens and cost of one day (UTC) with a model request. */
-export interface SeriesRow {
+export type SeriesRow = {
   /** `YYYY-MM-DD`. */
   day: string
-  inputTokens: number
-  cacheReadTokens: number
-  outputTokens: number
-  cost: number
-  inputCost: number
-  cacheReadCost: number
-  outputCost: number
-}
+} & Record<
+  'inputTokens' | 'cacheReadTokens' | 'outputTokens' | 'cost' | 'inputCost' | 'cacheReadCost' | 'outputCost',
+  number
+>
 
 /** One analysis as the record knows it, before the hub database adds its status and document title. */
 export interface RecordedAnalysis {
@@ -137,6 +133,21 @@ export interface RecordedRequest {
   suggestions: number
   rejected: number
 }
+
+/** The sums over all the model requests that match (not only a page of them). */
+export interface RequestSums {
+  /** Their cost. */
+  cost: number
+  /** Their tokens: input plus output plus cache read and write. */
+  tokens: number
+  /** The suggestions they wrote. */
+  suggestions: number
+  /** Those the author rejected. */
+  rejected: number
+}
+
+/** A page of model requests, and the sums over all the matching ones. */
+type RequestPage = ObservabilityPage<RecordedRequest> & RequestSums
 
 /** A page of suggestions, and where all the matching ones (not only the page) come from. */
 export interface SuggestionPage extends ObservabilityPage<RecordedSuggestion> {
@@ -224,7 +235,7 @@ export interface ObservabilityReader {
     filter: ObservabilityFilter,
     query: RequestQuery,
     paging: ObservabilityPaging
-  ): Promise<ObservabilityPage<RecordedRequest>>
+  ): Promise<RequestPage>
   /** Suggestions, newest first. */
   suggestions(
     filter: ObservabilityFilter,

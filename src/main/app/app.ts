@@ -18,7 +18,7 @@ import {
 } from '../hub-api'
 import { hubPaths } from '../hub-paths'
 import { createLocalModel } from '../local-model'
-import { loadOrCreateHubToken } from '../hub-token'
+import { loadOrCreateHubToken, writeAgentToken } from '../hub-token'
 import { createLanguageTool, LANGUAGETOOL_MANIFEST } from '../languagetool'
 import {
   createLanguageToolHost,
@@ -82,6 +82,7 @@ if (!app.requestSingleInstanceLock()) {
     const userData = app.getPath('userData')
     const paths = hubPaths(userData)
     const token = loadOrCreateHubToken(paths.token)
+    writeAgentToken(paths.agentToken, token)
     const status = createServerStatus({
       version: SERVER_VERSION,
       address: HUB_ORIGIN,

@@ -31,8 +31,8 @@ export function createObservabilityService({
     },
 
     async requests(filter, query, paging) {
-      const { items, total } = await reader.requests(filter, query, paging)
-      return { total, items: items.map((item) => ({ ...item, documentTitle: titleOf(item.documentKey) })) }
+      const { items, ...sums } = await reader.requests(filter, query, paging)
+      return { ...sums, items: items.map((item) => ({ ...item, documentTitle: titleOf(item.documentKey) })) }
     },
 
     async suggestions(filter, query, paging) {

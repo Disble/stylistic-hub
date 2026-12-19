@@ -26,7 +26,14 @@ describe('fakeHub', () => {
     expect(await hub.observability.breakdown({ by: 'step' })).toEqual([])
     expect(await hub.observability.series({})).toEqual([])
     expect(await hub.observability.analyses({})).toEqual({ items: [], total: 0 })
-    expect(await hub.observability.requests({})).toEqual({ items: [], total: 0 })
+    expect(await hub.observability.requests({})).toEqual({
+      items: [],
+      total: 0,
+      cost: 0,
+      tokens: 0,
+      suggestions: 0,
+      rejected: 0
+    })
     expect(await hub.observability.suggestions({})).toEqual({ items: [], total: 0, requests: 0, analyses: 0 })
     await expect(hub.observability.analysis('a1')).rejects.toThrow('This fake hub has no analysis.')
   })

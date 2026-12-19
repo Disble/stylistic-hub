@@ -6,7 +6,7 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
 
 - Base URL: `https://localhost:<port>/api/v1`, served by the hub on the port the add-in manifest names.
 - Every route requires `Authorization: Bearer <token>`. The task pane reads the token from `<meta name="stylistic-hub-token">` in `taskpane.html`, which the hub fills in when it serves the add-in. There are no accounts and no `/auth` routes: one hub serves one Windows user.
-- The add-in served at the root gets the hub token, which reaches every route. A module served at `/m/<id>/` gets its own token, which reaches only the [scopes](#scopes) the module declared.
+- The add-in served at the root gets the hub token, which reaches every route. A module served at `/m/<id>/` gets its own token, which reaches only the [scopes](#scopes) the module declared. Agents get the [agent token](#for-agents-the-mcp-endpoint), which reaches only the `observability` scope.
 - Requests must come from loopback with the host `localhost:<port>` or `127.0.0.1:<port>`; CORS is granted only to `https://localhost:<port>`.
 
 ## Analyzing a document
@@ -91,9 +91,31 @@ Every route takes the same optional filters in its query: `from` and `to` (ISO 8
 - `GET /observability/series` answers `{ rows }`, one per UTC day with a model request, oldest first: `{ day, inputTokens, cacheReadTokens, outputTokens, cost, inputCost, cacheReadCost, outputCost }`; the three costs are the catalog price of each kind of token, summed, and `cost` is the total the provider reported, which can differ from their sum.
 - `GET /observability/analyses`, `/requests` and `/suggestions` answer `{ items, total }`, newest first; `total` is how many rows the filters leave. `limit` (1 to 200, default 50) and `offset` (default 0) page them.
   - An analysis is `{ analysisId, startedAt, status, documentKey, documentTitle, parts, requests, tokens, cost, suggestions, durationMs }`. `status` and `documentTitle` come from the hub database and are `null` when it no longer has the analysis or document. An analysis kept from before the record has suggestions and no steps: its figures are zero, `startedAt` is `null`, and it comes last. Extra parameter: `search`, text in what any step of the analysis received or answered, ignoring case; `%` and `_` are plain characters.
-  - A request (a step that called the model) is `{ id, analysisId, startedAt, documentKey, documentTitle, step, part, model, promptVersion, preview, durationMs, tokens, cost, suggestions, rejected }`, where `preview` is the first 200 characters of what the model received. Extra parameters: `minDurationMs`, `minRejected`, `search` (text in what the model received or answered, ignoring case) and `sort` (`started`, the default, or `duration`; both put the largest first).
+  - A request (a step that called the model) is `{ id, analysisId, startedAt, documentKey, documentTitle, step, part, model, promptVersion, preview, durationMs, tokens, cost, suggestions, rejected }`, where `preview` is the first 200 characters of what the model received. Extra parameters: `minDurationMs`, `minRejected`, `search` (text in what the model received or answered, ignoring case) and `sort` (`started`, the default, or `duration`; both put the largest first). The answer also carries `cost`, `tokens`, `suggestions` and `rejected`, their sums over all the matching requests (not only the page), computed with the same filters, thresholds and search.
   - A suggestion is `{ id, analysisId, suggestedAt, case, origin, category, severity, step, part, body, decision, documentKey, documentTitle }`, with `step` the step of the request that wrote it (`null` for one kept from before the record) and `part` its part number, with `body` the suggestion as the hub stores it, an object, `origin` `model`, `static` or `null`, and `decision` `accept`, `reject` or `null`. Extra parameters: `decision` (`accept`, `reject` or `none`) and `search` (text in the stored suggestion, ignoring case). The answer also carries `requests` and `analyses`, how many distinct model requests and analyses all the matching suggestions (not only the page) come from. The answer also carries `requests` and `analyses`, how many distinct model requests and analyses all the matching suggestions (not only the page) come from.
 - `GET /observability/analyses/{analysisId}` answers `{ analysisId, status, documentKey, documentTitle, spans, suggestions }`: every step of the analysis in time order with every column the record keeps (`system`, `input` and `output` included), and its suggestions, each with `spanId` (the step that produced it, `null` for one kept from before the record), `case`, `origin` and the author's decision. An analysis neither the record nor the hub database knows answers `404` (`not_found`); one only the hub database knows answers with no steps.
+
+### For agents: the MCP endpoint
+
+`/observability/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (streamable HTTP, no sessions: `POST` only, `GET` and `DELETE` answer `405`) over the same record, for an agent such as Claude Code to read what the hub asked the models and what came back. It offers seven read-only tools, one per route above, named `totals`, `breakdown`, `series`, `analyses`, `requests`, `suggestions` and `analysis`; each takes the route's query (or its `analysisId`), is checked by the route's own schema, and answers the route's JSON as text. An argument the schema refuses, or an analysis nothing was recorded for, is a tool error, not an HTTP error. The endpoint is not in `/openapi.json`.
+
+It needs the bearer token like every route. The agent does not use the hub token: the hub derives an **agent token** from it (HMAC-SHA256 of `agent:observability` keyed by the hub token, like a module's token) and writes it to the file `agent-token`, next to `hub-token` in the hub's user-data folder (`%APPDATA%\Stylistic Hub\agent-token`, rewritten at each start). It reaches only the `observability` scope, so with it an agent can read the record and nothing else; a new hub token renews it.
+
+Configuration for Claude Code, in a `.mcp.json` (the configuration holds no secret: the `headersHelper` command reads the token file each time it connects):
+
+```json
+{
+  "mcpServers": {
+    "stylistic-hub": {
+      "type": "http",
+      "url": "https://localhost:41730/api/v1/observability/mcp",
+      "headersHelper": "powershell -NoProfile -Command \"'{\\\"Authorization\\\":\\\"Bearer ' + (Get-Content -Raw (Join-Path $env:APPDATA 'stylistic-hub\\agent-token')).Trim() + '\\\"}'\""
+    }
+  }
+}
+```
+
+Keep the file out of git (a line `.mcp.json` in `.gitignore`, or the user-scoped configuration) even though it holds no secret, since it names this machine's folder. The hub's certificate must be trusted by the agent's runtime, as it is by Windows after the hub's first start.
 
 ## Modules
 
@@ -120,6 +142,8 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `diagnostics` | `POST /diagnostics/apply-failures` |
 | `observability` | `GET /observability/totals`, `/breakdown`, `/series`, `/analyses`, `/requests`, `/suggestions` and `/analyses/{analysisId}` |
 | none (hub token only) | `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
+
+The agent token reaches the `observability` scope only, `/observability/mcp` included.
 
 `GET /openapi.json` is in no scope: only the hub token reads it.
 

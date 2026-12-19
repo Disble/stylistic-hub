@@ -41,7 +41,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       breakdown: async () => [],
       series: async () => [],
       analyses: async () => ({ items: [], total: 0 }),
-      requests: async () => ({ items: [], total: 0 }),
+      requests: async () => ({ items: [], total: 0, cost: 0, tokens: 0, suggestions: 0, rejected: 0 }),
       suggestions: async () => ({ items: [], total: 0, requests: 0, analyses: 0 }),
       analysis: async () => {
         throw new Error('This fake hub has no analysis.')

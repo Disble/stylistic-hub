@@ -271,7 +271,7 @@ describe('observability api', () => {
   })
 
   it('reads a page of requests with its extra parameters, a zero among them', async () => {
-    const page = { items: [REQUEST], total: 1 }
+    const page = { items: [REQUEST], total: 1, cost: 0.14, tokens: 520, suggestions: 2, rejected: 1 }
     const { api, seen } = await setup(ok(page))
 
     await expect(

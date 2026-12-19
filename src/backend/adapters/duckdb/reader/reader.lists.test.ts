@@ -251,6 +251,58 @@ describe('createDuckDbReader analyses, searched', () => {
   })
 })
 
+describe('createDuckDbReader requests, summed', () => {
+  it.each([
+    ['no filter', {}, {}],
+    ['a model', { model: 'm-small' }, {}],
+    ['a rejected threshold', {}, { minRejected: 1 }],
+    ['a duration threshold and a search', {}, { minDurationMs: 3000, search: 'BAYAS' }],
+    ['a search nothing matches', {}, { search: 'zzz' }]
+  ])(
+    'sums the cost, tokens, suggestions and rejected of every match, under %s',
+    async (_name, filter, query) => {
+      const { reader, recorder } = setup()
+      await fill(recorder)
+
+      const all = await reader.requests(filter, query, { limit: 200, offset: 0 })
+      const paged = await reader.requests(filter, query, { limit: 1, offset: 0 })
+
+      const sum = (key: 'cost' | 'tokens' | 'suggestions' | 'rejected') =>
+        all.items.reduce((total, item) => total + item[key], 0)
+      const expected = {
+        cost: sum('cost'),
+        tokens: sum('tokens'),
+        suggestions: sum('suggestions'),
+        rejected: sum('rejected')
+      }
+      expect({
+        cost: all.cost,
+        tokens: all.tokens,
+        suggestions: all.suggestions,
+        rejected: all.rejected
+      }).toEqual(expected)
+      expect({
+        cost: paged.cost,
+        tokens: paged.tokens,
+        suggestions: paged.suggestions,
+        rejected: paged.rejected
+      }).toEqual(expected)
+      expect(paged.items.length).toBe(Math.min(1, all.total))
+    }
+  )
+
+  it('sums something, not zeros, for the unfiltered record', async () => {
+    const { reader, recorder } = setup()
+    await fill(recorder)
+
+    const { cost, tokens, suggestions } = await reader.requests({}, {}, first)
+
+    expect(cost).toBeGreaterThan(0)
+    expect(tokens).toBeGreaterThan(0)
+    expect(suggestions).toBeGreaterThan(0)
+  })
+})
+
 describe('createDuckDbReader suggestions, where they come from', () => {
   it('counts the model requests and the analyses all the matching suggestions come from, not only the page', async () => {
     const { reader, recorder } = setup()

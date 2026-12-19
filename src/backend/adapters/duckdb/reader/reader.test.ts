@@ -33,7 +33,14 @@ describe('createDuckDbReader, when there is no file', () => {
     expect(await reader.breakdown({}, 'model')).toEqual([])
     expect(await reader.series({})).toEqual([])
     expect(await reader.analyses({}, {}, paging)).toEqual({ items: [], total: 0 })
-    expect(await reader.requests({}, {}, paging)).toEqual({ items: [], total: 0 })
+    expect(await reader.requests({}, {}, paging)).toEqual({
+      items: [],
+      total: 0,
+      cost: 0,
+      tokens: 0,
+      suggestions: 0,
+      rejected: 0
+    })
     expect(await reader.suggestions({}, {}, paging)).toEqual({
       items: [],
       total: 0,

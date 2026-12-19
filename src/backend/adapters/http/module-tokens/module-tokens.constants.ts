@@ -9,3 +9,9 @@ export const API_SCOPES = [
   'diagnostics',
   'observability'
 ] as const
+
+/**
+ * What the agent's token is derived from. A module's token is derived from `module:<id>`, so a label that
+ * does not start with `module:` can never equal one, whatever a module is called.
+ */
+export const AGENT_TOKEN_LABEL = 'agent:observability'

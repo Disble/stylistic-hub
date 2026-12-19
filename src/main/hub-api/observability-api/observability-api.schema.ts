@@ -105,7 +105,8 @@ export const RequestsSchema = pageOf(
     durationMs: z.number().int(),
     rejected: z.number().int(),
     ...spend
-  })
+  }),
+  { cost: z.number(), tokens: z.number(), suggestions: z.number().int(), rejected: z.number().int() }
 )
 
 /** A page of suggestions. */

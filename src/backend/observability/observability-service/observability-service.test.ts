@@ -70,7 +70,14 @@ describe('createObservabilityService', () => {
 
   it('adds the document title to requests and suggestions', async () => {
     const reader = readerOf({
-      requests: async () => ({ total: 1, items: [{ id: 's1', documentKey: 'doc-1' } as RecordedRequest] }),
+      requests: async () => ({
+        total: 1,
+        cost: 1.5,
+        tokens: 20,
+        suggestions: 3,
+        rejected: 1,
+        items: [{ id: 's1', documentKey: 'doc-1' } as RecordedRequest]
+      }),
       suggestions: async () => ({
         total: 1,
         requests: 4,
@@ -80,7 +87,9 @@ describe('createObservabilityService', () => {
     })
     const service = createObservabilityService({ reader, ...hub })
 
-    expect((await service.requests({}, {}, paging)).items[0]?.documentTitle).toBe('Mi novela')
+    const requests = await service.requests({}, {}, paging)
+    expect(requests.items[0]?.documentTitle).toBe('Mi novela')
+    expect([requests.cost, requests.tokens, requests.suggestions, requests.rejected]).toEqual([1.5, 20, 3, 1])
     const suggestions = await service.suggestions({}, {}, paging)
     expect(suggestions.items[0]?.documentTitle).toBeNull()
     expect([suggestions.requests, suggestions.analyses]).toEqual([4, 2])
@@ -114,7 +123,14 @@ describe('createObservabilityService', () => {
   })
 
   it('hands the filters, the query and the paging to the reader as they came', async () => {
-    const requests = vi.fn(async () => ({ total: 0, items: [] }))
+    const requests = vi.fn(async () => ({
+      total: 0,
+      cost: 0,
+      tokens: 0,
+      suggestions: 0,
+      rejected: 0,
+      items: []
+    }))
     const totals = vi.fn(async () => ({}) as never)
     const service = createObservabilityService({ reader: readerOf({ requests, totals }), ...hub })
 

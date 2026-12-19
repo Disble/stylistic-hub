@@ -108,7 +108,7 @@ vi.mock('electron', () => ({
   shell: {},
   utilityProcess: { fork: vi.fn() }
 }))
-vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token' }))
+vi.mock('../hub-token', () => ({ loadOrCreateHubToken: () => 'isolated-token', writeAgentToken: vi.fn() }))
 vi.mock('../backend-host', () => ({ BUILT_IN_ENTRY: 'entry.js', createBackend: hub.createBackend }))
 vi.mock('../server-status', () => ({ createServerStatus: () => ({ setReason: vi.fn() }) }))
 vi.mock('../server-switch', () => ({ createServerSwitch: hub.createServer, serverDirFlag: vi.fn() }))

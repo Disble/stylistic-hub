@@ -71,7 +71,8 @@ filters `step`, `model`, `documentKey`, `promptVersion`, `case`. Lists also take
   the model spans, `{ id, analysisId, startedAt, documentKey, documentTitle, step, part, model,
   promptVersion, preview, durationMs, tokens, cost, suggestions, rejected }`. `preview` is the first 200 characters of
   `input`. Extra parameters: `minDurationMs`, `minRejected`, `search`, and `sort` (`started`, the default,
-  or `duration`), both descending.
+  or `duration`), both descending. The answer carries `cost`, `tokens`, `suggestions` and `rejected` beside
+  `items` and `total`: their sums over all the matching requests, with the same filters.
 - `suggestions` (canvas columns Suggested, Case, Change, Decision, Step, Document): `{ id, analysisId,
   suggestedAt, case, origin, category, severity, step, part, body, decision, documentKey, documentTitle }`, newest
   first, with `requests` and `analyses` beside `items` and `total`: how many distinct model requests and

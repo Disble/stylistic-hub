@@ -64,6 +64,17 @@ export interface ObservabilityPage<T> {
   total: number
 }
 
+/** A page of model requests, and the sums over all the matching ones (not only the page). */
+export interface ObservabilityRequestPage extends ObservabilityPage<ObservabilityRequestItem> {
+  cost: number
+  /** Input plus output plus cache read and write. */
+  tokens: number
+  /** The suggestions they wrote. */
+  suggestions: number
+  /** Those the author rejected. */
+  rejected: number
+}
+
 /** A page of suggestions, and where all the matching ones (not only the page) come from. */
 export interface ObservabilitySuggestionPage extends ObservabilityPage<ObservabilitySuggestionItem> {
   /** How many model requests they come from. */
@@ -220,7 +231,7 @@ type SpanNumbers = Record<
 >
 
 /** One step of an analysis, with every column the record keeps. */
-interface ObservabilitySpan extends SpanTexts, SpanNumbers {
+export interface ObservabilitySpan extends SpanTexts, SpanNumbers {
   id: string
   kind: 'model' | 'local'
   startedAt: string
@@ -229,7 +240,7 @@ interface ObservabilitySpan extends SpanTexts, SpanNumbers {
 }
 
 /** A suggestion of one analysis, with the step that produced it. */
-interface ObservabilityDetailSuggestion {
+export interface ObservabilityDetailSuggestion {
   id: string
   /** The step that produced it, if the record has it. */
   spanId: string | null

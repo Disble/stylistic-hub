@@ -7,10 +7,11 @@ import { ipRestriction } from 'hono/ip-restriction'
 import { secureHeaders } from 'hono/secure-headers'
 import { addinRoutes } from '../addin-routes'
 import { apiV1 } from '../api-v1'
+import { createObservabilityMcp } from '../../mcp'
 import { hostAllowlist } from '../host-allowlist'
 import { moduleToken, tokenVerifier } from '../module-tokens'
 import { problem } from '../problem'
-import { LOOPBACK } from './app.constants'
+import { LOOPBACK, MCP_PATH } from './app.constants'
 import type { HttpAppOptions } from './app.types'
 
 /**
@@ -27,9 +28,12 @@ export function createHttpApp({ token, port, addinDir, modules, ...api }: HttpAp
   // No HSTS: it is per host, not per port, so it would force HTTPS on the user's other localhost servers.
   app.use(secureHeaders({ strictTransportSecurity: false }))
   app.use('/api/*', cors({ origin: `https://localhost:${port}` }))
+  const mcp = createObservabilityMcp(api.observability)
   const verify = tokenVerifier(token, modules)
   app.use('/api/*', bearerAuth({ verifyToken: (sent, c) => verify(sent, c.req.path) }))
 
+  // The agents' MCP endpoint, inside the bearer check above: its first path segment gives it the `observability` scope.
+  app.all(MCP_PATH, (c) => mcp(c.req.raw))
   app.route('/api/v1', apiV1({ ...api, modules }))
   app.notFound((c) =>
     c.req.path.startsWith('/api/') || c.req.path.startsWith('/m/')

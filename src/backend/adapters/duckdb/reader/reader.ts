@@ -11,6 +11,7 @@ import type {
   RecordedAnalysisDetail,
   RecordedAnalysisSuggestion,
   RecordedRequest,
+  RequestSums,
   RecordedSpan,
   RecordedSuggestion,
   RequestQuery,
@@ -23,9 +24,11 @@ import {
   ANALYSIS_SPANS,
   ANALYSIS_SUGGESTIONS,
   NO_FIGURES,
+  NO_REQUEST_SUMS,
   NO_TOTALS,
   REQUESTS,
   REQUESTS_ORDER,
+  REQUESTS_SUMS,
   SERIES,
   SUGGESTIONS,
   SUGGESTIONS_ORDER,
@@ -120,14 +123,24 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
     },
 
     async requests(filter, query: RequestQuery, paging) {
-      if (!existsSync(path)) return { items: [], total: 0 }
+      if (!existsSync(path)) return { items: [], total: 0, ...NO_REQUEST_SUMS }
       const values = {
         ...filterValues(filter),
         minDurationMs: query.minDurationMs ?? null,
         minRejected: query.minRejected ?? null,
         search: query.search ?? null
       }
-      return page<RecordedRequest>(REQUESTS, REQUESTS_ORDER[query.sort ?? 'started'], values, paging)
+      const result = await page<RecordedRequest>(
+        REQUESTS,
+        REQUESTS_ORDER[query.sort ?? 'started'],
+        values,
+        paging
+      )
+      const [sums] = await rows<RequestSums>(
+        REQUESTS_SUMS.replace('QUERY', () => REQUESTS),
+        values
+      )
+      return { ...NO_REQUEST_SUMS, ...sums, ...result }
     },
 
     async suggestions(filter, query: SuggestionQuery, paging) {

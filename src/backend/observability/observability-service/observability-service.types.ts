@@ -14,6 +14,7 @@ import type {
   RecordedRequest,
   RecordedSuggestion,
   RequestQuery,
+  RequestSums,
   SuggestionPage,
   SuggestionQuery
 } from '../../ports/observability-reader'
@@ -64,7 +65,7 @@ export interface ObservabilityService extends Pick<ObservabilityReader, 'totals'
     filter: ObservabilityFilter,
     query: RequestQuery,
     paging: ObservabilityPaging
-  ): Promise<ObservabilityPage<RequestSummary>>
+  ): Promise<ObservabilityPage<RequestSummary> & RequestSums>
   suggestions(
     filter: ObservabilityFilter,
     query: SuggestionQuery,

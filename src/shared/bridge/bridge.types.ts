@@ -7,7 +7,7 @@ import type {
   ObservabilityBreakdownRow,
   ObservabilityFilter,
   ObservabilityPage,
-  ObservabilityRequestItem,
+  ObservabilityRequestPage,
   ObservabilityRequestsQuery,
   ObservabilitySeriesRow,
   ObservabilitySuggestionPage,
@@ -399,7 +399,7 @@ export interface HubBridge {
     /** The analyses, newest first. */
     analyses(query: ObservabilityAnalysesQuery): Promise<ObservabilityPage<ObservabilityAnalysisItem>>
     /** The requests to the model, newest first unless sorted by duration. */
-    requests(query: ObservabilityRequestsQuery): Promise<ObservabilityPage<ObservabilityRequestItem>>
+    requests(query: ObservabilityRequestsQuery): Promise<ObservabilityRequestPage>
     /** The suggestions, newest first, with the author's latest decision. */
     suggestions(query: ObservabilitySuggestionsQuery): Promise<ObservabilitySuggestionPage>
     /** One analysis with its steps and suggestions; rejects when neither the record nor the hub knows it. */

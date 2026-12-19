@@ -249,6 +249,7 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
       ['s1', 'La casa del río']
     ])
     expect(all.items.map((item) => item.part)).toEqual([0, 0])
+    expect(all).toMatchObject({ cost: 0.6, tokens: 200, suggestions: 2, rejected: 1 })
     expect(all.items[1]?.preview).toBe('Ñandú come bayas')
     expect((searched as { items: { id: string }[] }).items.map((item) => item.id)).toEqual(['s1'])
     expect(slowest).toMatchObject({ items: [{ id: 's2' }], total: 2 })
@@ -384,6 +385,9 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
     expect(Object.keys(suggestions ?? {})).toEqual(expect.arrayContaining(['requests', 'analyses']))
     expect(Object.keys(suggestions?.['items']?.items?.properties ?? {})).toEqual(
       expect.arrayContaining(['step', 'part'])
+    )
+    expect(Object.keys(requests ?? {})).toEqual(
+      expect.arrayContaining(['cost', 'tokens', 'suggestions', 'rejected'])
     )
     expect(Object.keys(requests?.['items']?.items?.properties ?? {})).toContain('part')
     expect(paths['/observability/analyses']?.get.parameters.map((parameter) => parameter.name)).toContain(
