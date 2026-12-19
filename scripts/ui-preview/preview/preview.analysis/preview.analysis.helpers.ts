@@ -154,7 +154,7 @@ function suggestionsOf(spans: ObservabilitySpan[]): ObservabilityAnalysisDetail[
 
 /** The analysis the mockup draws, with invented text, whatever its id. */
 export function previewAnalysis(): ObservabilityAnalysisDetail {
-  const spans = STEP_SAMPLES.map(spanOf)
+  const spans = STEP_SAMPLES.map((sample, index) => spanOf(sample, index))
   return {
     analysisId: 'an-preview',
     status: 'completed',
