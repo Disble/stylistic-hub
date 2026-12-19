@@ -75,6 +75,12 @@ describe('the blocks', () => {
       expect(getComputedStyle(content).overflowY).toBe('auto')
       expect(getComputedStyle(content).minHeight).toBe('0')
       expect(getComputedStyle(content).flexShrink).toBe('1')
+      // Its scroll bar sits in the card's padding, at the edge, with the same room kept on the left, so the text
+      // keeps the same margin on both sides: 5 px of padding and 15 px of scroll bar room, the card's 20 px.
+      const style = getComputedStyle(content)
+      expect([style.marginLeft, style.marginRight]).toEqual(['-20px', '-20px'])
+      expect([style.paddingLeft, style.paddingRight]).toEqual(['5px', '5px'])
+      expect(style.getPropertyValue('scrollbar-gutter')).toBe('stable both-edges')
     }
   )
 

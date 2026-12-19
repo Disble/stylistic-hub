@@ -33,6 +33,15 @@ export const PANEL_CHROME = 150
 /** The space between two blocks, in pixels. */
 export const BLOCK_GAP = 12
 
+/** The card's side padding, in pixels; the tab panel's scroll reaches over it to the card's edges. */
+const CARD_PADDING_X = 20
+
+/** The card's bottom padding, in pixels; the tab panel's scroll reaches over it to the card's bottom. */
+const CARD_PADDING_BOTTOM = 16
+
+/** A Windows Chromium scroll bar's width, in pixels (measured in Electron's engine: 15). */
+const SCROLLBAR_WIDTH = 15
+
 /** What a step says about where it ran, after its part. */
 export const WHERE = { model: 'model call', local: 'runs on this computer, no model call' }
 
@@ -69,7 +78,7 @@ export const useStyles = makeStyles({
   card: {
     flex: '1 1 auto',
     minHeight: 0,
-    padding: '4px 20px 16px',
+    padding: `4px ${CARD_PADDING_X}px ${CARD_PADDING_BOTTOM}px`,
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
@@ -144,6 +153,12 @@ export const useStyles = makeStyles({
     flex: '1 1 auto',
     minHeight: 0,
     overflowY: 'auto',
+    // The scroll runs to the card's edges and keeps a scroll bar's room on both sides, scrolling or not: the bar
+    // sits at the card's edge, inside its padding, and the text keeps the same margin on both sides, in line
+    // with the tabs.
+    margin: `0 -${CARD_PADDING_X}px -${CARD_PADDING_BOTTOM}px`,
+    padding: `0 ${CARD_PADDING_X - SCROLLBAR_WIDTH}px ${CARD_PADDING_BOTTOM}px`,
+    scrollbarGutter: 'stable both-edges',
     display: 'flex',
     flexDirection: 'column',
     rowGap: `${BLOCK_GAP}px`
