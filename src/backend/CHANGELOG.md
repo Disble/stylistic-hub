@@ -1,5 +1,30 @@
 # Local server changelog
 
+## [server-v1.8.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.7.0...server-v1.8.0-beta.1) (2026-12-19)
+
+### Features
+
+* **metrics:** open Explore from Metrics and narrow it to the latest run ([69500ef](https://github.com/Disble/stylistic-hub/commit/69500efb3bfce5715a0ff58bc839d4006a224360))
+* **observability:** answer the author's figures per week, analysis and category ([91de7ac](https://github.com/Disble/stylistic-hub/commit/91de7acb428c5f14f3994f3bc011de7b77ec7582))
+* **observability:** explore the record inside the Metrics screen ([286624c](https://github.com/Disble/stylistic-hub/commit/286624c4135b2364627a80dd70615dc68a80c582))
+* **observability:** let the window read the record ([8c24b8d](https://github.com/Disble/stylistic-hub/commit/8c24b8d9c9cdb2d8600de5e6b165adfa713e5065))
+* **observability:** load the suggestions and decisions the hub already had ([e387203](https://github.com/Disble/stylistic-hub/commit/e387203684aede6c1c20db151710521a3a5d6b50))
+* **observability:** name a prompt version by its step and say when it changed ([f65d33a](https://github.com/Disble/stylistic-hub/commit/f65d33aa3bc3ebe687162967dd8726f7ef148fbb))
+* **observability:** open one analysis, group and filter by category and severity ([4d203ae](https://github.com/Disble/stylistic-hub/commit/4d203ae537251ea74fe85c98c692e553d157986c))
+* **observability:** read the record through the API ([43bcd50](https://github.com/Disble/stylistic-hub/commit/43bcd5047fe02b4d2dd4dbf708fdfa8806055946))
+* **observability:** record every model request in a DuckDB file ([32315a7](https://github.com/Disble/stylistic-hub/commit/32315a73e72dafae1ad7317c7cabf6ba728fb795))
+* **observability:** record suggestions with their case, and the author's decisions ([24f3e89](https://github.com/Disble/stylistic-hub/commit/24f3e893dedb3093a96345203c5523fe379c8c08))
+* **observability:** record the local steps of a part and the context of each call ([b87cd46](https://github.com/Disble/stylistic-hub/commit/b87cd460101c63d94b405d08c4aa8ffd18bc589e))
+* **observability:** serve the record to agents over MCP ([69c69a4](https://github.com/Disble/stylistic-hub/commit/69c69a4fdbeae39a53b4f56fae82156d15b24e05))
+* **observability:** show the Metrics screen ([83ec9ca](https://github.com/Disble/stylistic-hub/commit/83ec9cac39a9cf20fece7a5e96965d8d46c02f8b))
+
+### Bug Fixes
+
+* **mcp:** answer an analysis an agent can read, and its texts one at a time ([32d8b68](https://github.com/Disble/stylistic-hub/commit/32d8b68ebb774bb92a53d634e0d1c93e2e4bb1ca))
+* **observability:** count a day of the series in the computer's time zone ([6b9d47d](https://github.com/Disble/stylistic-hub/commit/6b9d47df4d91d3587b5a5cb985d9fbb7be0e4ff0))
+* **observability:** list long analyses and refuse numbers the record cannot hold ([20db99d](https://github.com/Disble/stylistic-hub/commit/20db99d7d672e6375b5d20fd4832c8e48bfe2dce))
+* **observability:** load DuckDB with the first row, not with the backend ([d5b52d9](https://github.com/Disble/stylistic-hub/commit/d5b52d9b3704747a212f8c0f3f99a46a482b57e3))
+
 ## [server-v1.7.0](https://github.com/Disble/stylistic-hub/compare/server-v1.6.1...server-v1.7.0) (2026-12-18)
 
 ### Features
