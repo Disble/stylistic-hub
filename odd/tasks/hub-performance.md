@@ -16,8 +16,7 @@ Delivery: ask-on-risk. Runner: vitest (`bun run test`), measurements with a timi
 
 ## Tasks
 
-- [~] T1 (S1, S2) Measure, name the causes, fix them, measure again. Delegated (obs-perf, context backstop). The
-  measured 2 s gap is fixed (running = the port accepts); the user's 7-10 s is not reproduced here, pending their check.
+- [x] T1 (S1, S2) Measure, name the causes, fix them, measure again. Delegated (obs-perf, context backstop) [944057e].
   Status: fixed for the 2 s gap (L4); the user's 7-10 s not reproduced here.
 
 ## Log
@@ -87,3 +86,4 @@ Delivery: ask-on-risk. Runner: vitest (`bun run test`), measurements with a timi
   - Still unexplained: the user's 7-10 s. With a server start of 1 s here nothing measured reaches it; their
     start is slower (hub boot, LanguageTool, antivirus), and the old 2 s steps multiplied it. Their log's gap
     between the `running` change and the "listening" line would show it.
+- L5 2026-12-19. The user after 944057e: "Ahora sí ya va bien, ya va más rápido."
