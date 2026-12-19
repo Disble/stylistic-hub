@@ -2,11 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { fromPeer, moduleToken, port, services, token } from './__tests__/harness'
-import { createHttpApp } from './app'
+import { fromPeer, moduleToken, shell, token, trusted } from './__tests__/shells'
 
+/** Port the app under test serves on. */
+const port = trusted.port
 /** The app under test. */
-const app = createHttpApp({ token, port, ...services() })
+const app = shell(trusted)
 
 /** A request from the task pane: right host, origin and token, from loopback. */
 function health(headers: Record<string, string> = {}, peer = '127.0.0.1') {
@@ -58,7 +59,7 @@ describe('createHttpApp', () => {
     const dir = mkdtempSync(join(tmpdir(), 'hub-app-'))
     const path = join(dir, 'observability.duckdb')
     writeFileSync(path, 'this is not a DuckDB file, and it is long enough to be read as a header '.repeat(40))
-    const failing = createHttpApp({ token, port, ...services(path) })
+    const failing = shell(trusted, { observabilityPath: path })
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await failing.request(
@@ -235,7 +236,7 @@ describe('createHttpApp', () => {
   it('serves the task pane without a token but only to our Host', async () => {
     const addinDir = mkdtempSync(join(tmpdir(), 'hub-app-addin-'))
     writeFileSync(join(addinDir, 'taskpane.html'), '<html><head></head></html>')
-    const withAddin = createHttpApp({ token, port, ...services(), addinDir })
+    const withAddin = shell(trusted, { addinDir })
 
     const page = await withAddin.request(
       '/taskpane.html',
@@ -268,10 +269,7 @@ describe('createHttpApp', () => {
     mkdirSync(moduleDir)
     writeFileSync(join(addinDir, 'taskpane.html'), '<html><head><title>root</title></head></html>')
     writeFileSync(join(moduleDir, 'taskpane.html'), '<html><head><title>module</title></head></html>')
-    const withModules = createHttpApp({
-      token,
-      port,
-      ...services(),
+    const withModules = shell(trusted, {
       addinDir,
       modules: [{ id: 'stylistic-addon', dir: moduleDir, version: '1.2.3.0', scopes: ['modules'] }]
     })
@@ -306,10 +304,7 @@ describe('createHttpApp', () => {
 
   describe('module tokens', () => {
     /** Two modules: one may read the status and run analyses, the other may list modules and report diagnostics. */
-    const scoped = createHttpApp({
-      token,
-      port,
-      ...services(),
+    const scoped = shell(trusted, {
       modules: [
         { id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status', 'analyses'] },
         { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules', 'diagnostics'] },
@@ -451,5 +446,67 @@ describe('createHttpApp', () => {
         expect((await call(path, token)).status).toBe(200)
       }
     })
+  })
+})
+
+describe('createHttpApp with an obsidian-plugin module', () => {
+  /** An Office module and an Obsidian plugin side by side; the plugin declared only the status scope. */
+  const root = mkdtempSync(join(tmpdir(), 'hub-plugin-app-'))
+  const addinDir = join(root, 'addin')
+  const pluginDir = join(root, 'plugin')
+  mkdirSync(addinDir)
+  mkdirSync(pluginDir)
+  writeFileSync(join(addinDir, 'taskpane.html'), '<html><head></head></html>')
+  writeFileSync(join(pluginDir, 'manifest.json'), '{"version":"0.1.0"}')
+  writeFileSync(join(pluginDir, 'main.js'), 'module.exports = {}')
+  writeFileSync(join(pluginDir, 'taskpane.html'), '<html><head></head></html>')
+  const plugin = shell(trusted, {
+    modules: [
+      { id: 'word-module', dir: addinDir, version: '1.0.0.0', scopes: ['modules'] },
+      {
+        id: 'stylistic-obsidian',
+        kind: 'obsidian-plugin',
+        dir: pluginDir,
+        version: '0.1.0',
+        scopes: ['status']
+      }
+    ]
+  })
+  const get = (path: string, bearer?: string) =>
+    plugin.request(
+      path,
+      {
+        headers: {
+          host: `localhost:${port}`,
+          origin: `https://localhost:${port}`,
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {})
+        }
+      },
+      fromPeer('127.0.0.1')
+    )
+
+  it('serves a plugin module nowhere and lists it nowhere, and refuses its token on this HTTPS access', async () => {
+    const own = moduleToken('stylistic-obsidian')
+
+    // The plugin's token reaches the local access only; here the scope it declared does not help.
+    expect((await get('/api/v1/status', own)).status).toBe(401)
+    expect((await get('/api/v1/status', token)).status).toBe(200)
+    // Not served under /m/, even though its directory holds a task pane page, and not listed as served.
+    const page = await get('/m/stylistic-obsidian/taskpane.html')
+    expect(page.status).toBe(404)
+    expect(await page.json()).toMatchObject({ code: 'not_found' })
+    expect((await get('/m/word-module/taskpane.html')).status).toBe(200)
+    expect(await (await get('/api/v1/modules', token)).json()).toEqual({
+      modules: [{ id: 'word-module', version: '1.0.0.0' }]
+    })
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('refuses a plugin that declared no scope on every route, while the hub token still passes', async () => {
+    const quiet = moduleToken('quiet-plugin')
+
+    for (const path of ['/api/v1/status', '/api/v1/modules', '/api/v1/documents'])
+      expect((await get(path, quiet)).status).toBe(401)
+    expect((await get('/api/v1/status', token)).status).toBe(200)
   })
 })

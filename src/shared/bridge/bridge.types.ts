@@ -45,6 +45,15 @@ export interface LocalModel {
   models: string[]
 }
 
+/** A vault of Obsidian's own list and whether an Obsidian plugin module is installed in it. */
+export interface ObsidianVault {
+  /** The vault's absolute path, as Obsidian lists it. */
+  path: string
+  installed: boolean
+  /** The hub installed the module here, but the vault's folder no longer exists: it can only be removed (forgotten). */
+  missing?: true
+}
+
 /** Where Word stands with this hub. */
 export interface WordStatus {
   /**
@@ -479,6 +488,18 @@ export interface HubBridge {
     /** Trusts the hub certificate (Windows asks the user) and adds Stylistic to Word. */
     connect(): Promise<void>
     disconnect(): Promise<void>
+  }
+  /**
+   * Obsidian plugin modules (an `obsidian-plugin` component such as `stylistic-obsidian`), installed into the vaults
+   * of Obsidian's own list. The main process checks every vault path against that list, so only a listed vault is written to.
+   */
+  obsidian: {
+    /** Obsidian's vaults, each with whether module `moduleId` is installed there. */
+    vaults(moduleId: string): Promise<ObsidianVault[]>
+    /** Copies the module into the vault and gives it its token; rejects for a path that is not a listed vault. */
+    install(moduleId: string, vaultPath: string): Promise<void>
+    /** Removes the module from the vault, leaving the plugin's own saved files. */
+    remove(moduleId: string, vaultPath: string): Promise<void>
   }
 }
 

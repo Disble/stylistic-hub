@@ -3,7 +3,8 @@ import type { Channel } from '../../../shared/bridge'
 import { Details, Surface } from '../../ui/layout'
 import { HubUpdate } from '../hub-update'
 import { historyText } from '../history-text'
-import { CHANNELS, useStyles } from './library-card.constants'
+import { ObsidianVaults } from '../obsidian-vaults'
+import { CHANNELS, OBSIDIAN_MODULE_ID, useStyles } from './library-card.constants'
 import { installedText, nameOf } from './library-card.helpers'
 import type { LibraryCardProps } from './library-card.types'
 
@@ -65,6 +66,7 @@ export function LibraryCard({ component, catalog, run }: LibraryCardProps) {
           )}
         </div>
       )}
+      {id === OBSIDIAN_MODULE_ID && component.installed && <ObsidianVaults moduleId={id} />}
       {history.length > 0 && (
         <ul className={styles.history} aria-label={`${title} history`}>
           {history.map((line) => (

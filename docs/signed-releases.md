@@ -18,7 +18,7 @@ The envelope names its signer, so a verifier can tell an unknown key from a know
 { "keyId": "<first 16 hex characters of the sha256 of the raw public key>", "signature": "<base64>" }
 ```
 
-For the server, `provides` is `{ "api": ["v1"], "schemaVersion": <n>, "minReaderSchema": <n> }`; both numbers are the database schema version the server migrates to (M4 gives `minReaderSchema` its own value), and `requires` is `{}`.
+For the server, `provides` is `{ "api": ["v1", "local-v1"], "schemaVersion": <n>, "minReaderSchema": <n> }`; both numbers are the database schema version the server migrates to (M4 gives `minReaderSchema` its own value), and `requires` is `{}`. `local-v1` is the same API over the local access (docs/api.md): a module that needs it names it in `requires.api`, and a server without it refuses the module.
 
 A catalog entry may also carry `provides` and `requires`, copied from the component's `component.json` when it declares `provides.role` (`scripts/catalog/catalog-entry.ts`), so the hub can choose between modules (for Word, `requires.word`: [add-in contract](addin-contract.md#modules)) before anything is installed; an entry without them is unchanged.
 

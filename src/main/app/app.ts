@@ -3,7 +3,11 @@ import { existsSync } from 'node:fs'
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, Notification, Tray, utilityProcess } from 'electron'
-import { isApplyFailureMessage, isLanguageToolWantedMessage } from '../../shared/backend-messages'
+import {
+  isApplyFailureMessage,
+  isLanguageToolWantedMessage,
+  isLocalAccessUnavailableMessage
+} from '../../shared/backend-messages'
 import { HUB_ORIGIN, HUB_PORT } from '../../shared/hub-origin'
 import { SERVER_VERSION } from '../../shared/versions'
 import { BUILT_IN_ENTRY, createBackend } from '../backend-host'
@@ -28,6 +32,8 @@ import {
   type LanguageToolHost
 } from '../languagetool-host'
 import { createLibrary } from '../library'
+import { createObsidianPlugin } from '../obsidian-plugin'
+import { obsidianConfigFile, readVaultList } from '../obsidian-vault-list'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
@@ -110,6 +116,8 @@ if (!app.requestSingleInstanceLock()) {
           languageToolHost.current
             ?.want()
             .catch((error: unknown) => log(`languagetool could not start: ${String(error)}`))
+        // The local access lost an address: the hub keeps working, and only the log says so for now.
+        if (isLocalAccessUnavailableMessage(message)) log(`local access unavailable: ${message.message}`)
         if (isApplyFailureMessage(message))
           applyFailureLog
             .write(message.line)
@@ -259,9 +267,26 @@ if (!app.requestSingleInstanceLock()) {
     }
     const hubRequest = (path: string) =>
       hubStatusRequest({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert, path })
+    // Obsidian plugin modules are copied into the vaults the user picks from Obsidian's own list; the hub keeps
+    // its record of them beside its component state. `moduleSwitch` is read only once the hub runs.
+    const obsidian = createObsidianPlugin({
+      recordFile: join(userData, 'components', 'obsidian-vaults.json'),
+      token,
+      vaultList: () => readVaultList(obsidianConfigFile(app.getPath('appData'))),
+      current: (id) => moduleSwitch.plugin(id),
+      log
+    })
+    const reportVaults = (what: string, id: string, { skipped }: { skipped: string[] }) => {
+      if (skipped.length > 0)
+        log(`${what} ${id}: left alone, not found or not writable: ${skipped.join(', ')}`)
+    }
     const moduleSwitch = createModuleSwitch({
       engine: updates.engine,
       componentsRoot: join(userData, 'components'),
+      plugins: {
+        sync: async (id) => reportVaults('obsidian plugin update', id, await obsidian.sync(id)),
+        remove: async (id) => reportVaults('obsidian plugin removal', id, await obsidian.removeAll(id))
+      },
       wordTrigger: { template: join(WORD_DIR, 'Stylistic.docx') },
       // `--module <id>=<dir>` serves a development build of a module (unpackaged hub only).
       devModules: moduleDirFlags(process.argv, app.isPackaged),
@@ -389,7 +414,8 @@ if (!app.requestSingleInstanceLock()) {
       },
       library,
       createProfilesApi({ port: HUB_PORT, token, caFile: paths.caCert, leafFile: paths.leafCert }),
-      serverSwitch.restartAllowed
+      serverSwitch.restartAllowed,
+      obsidian
     )
 
     tray = new Tray(trayIcon('icon.png'))

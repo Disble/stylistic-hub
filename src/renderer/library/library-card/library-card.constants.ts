@@ -14,6 +14,9 @@ export const useStyles = makeStyles({
   }
 })
 
+/** The catalog id of the Obsidian plugin module, whose card lists the user's vaults. */
+export const OBSIDIAN_MODULE_ID = 'stylistic-obsidian'
+
 /** What a Word module is, on its card. */
 export const WORD_PANE = 'The Stylistic pane in Word.'
 
@@ -24,7 +27,8 @@ export const NAMES: Record<string, { title: string; description: string }> = {
     title: 'Stylistic Hub',
     description: 'This app. It installs the other components and keeps them up to date.'
   },
-  [WORD_MODULE_ID]: { title: 'Stylistic for Word', description: WORD_PANE }
+  [WORD_MODULE_ID]: { title: 'Stylistic for Word', description: WORD_PANE },
+  [OBSIDIAN_MODULE_ID]: { title: 'Stylistic for Obsidian', description: 'The Stylistic pane in Obsidian.' }
 }
 
 /** The channels a card lists, with their labels. */

@@ -5,37 +5,36 @@ import { createAnalysisService } from '../../../../analysis/analysis-service'
 import { createFeedbackService } from '../../../../feedback/feedback-service'
 import { createObservabilityService } from '../../../../observability/observability-service'
 import type { WorkflowEngine } from '../../../../ports/workflow-engine'
+import { createPipelineService } from '../../../../pipeline/pipeline-service'
+import { createProfileUpdater } from '../../../../profile/profile-updater'
 import { createDuckDbFile } from '../../../duckdb/file'
 import { createDuckDbReader } from '../../../duckdb/reader'
+import { createObservabilityMcp } from '../../../mcp'
 import { SqliteAnalysisRepository } from '../../../sqlite/analysis-repository'
 import { openDatabase } from '../../../sqlite/database'
 import { SqliteDocumentRepository } from '../../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
-import { createPipelineService } from '../../../../pipeline/pipeline-service'
-import { createProfileUpdater } from '../../../../profile/profile-updater'
+import { apiV1 } from '../../api-v1'
+import { createHttpApp } from '../app'
+import { servedModules } from '../app.helpers'
+import type { AccessPolicy, HttpAppOptions } from '../app.types'
 
 /** Token the app under test expects. */
 export const token = 'a'.repeat(64)
 /** A module's token as the hub derives it: HMAC-SHA256 of "module:<id>" keyed by the hub token. */
 export const moduleToken = (id: string) => createHmac('sha256', token).update(`module:${id}`).digest('hex')
-/** Port the app under test serves on. */
-export const port = 3000
-/** The observability service over the file at `path`, which a test leaves absent unless it writes one. */
-function observabilityAt(
-  path: string,
-  documents: SqliteDocumentRepository,
-  analyses: SqliteAnalysisRepository
-) {
-  const file = createDuckDbFile({ path })
-  return createObservabilityService({ reader: createDuckDbReader({ path, file }), analyses, documents })
-}
+/** The proof of a module token for a nonce, written out apart from the hub's own function (src/shared/signing/hub-proof). */
+export const proofOf = (key: string, nonce: string) =>
+  createHmac('sha256', key).update(`hub-proof:${nonce}`).digest('hex')
+/** The trusted HTTPS access of the tests, on a port nothing listens on. */
+export const trusted: AccessPolicy = { scheme: 'https', port: 3000, trusted: true }
+/** The untrusted local access of the tests. */
+export const local: AccessPolicy = { scheme: 'http', port: 3001, trusted: false }
 
-/** The API's dependencies over an in-memory database and an engine that runs nothing. */
-export function services(
-  observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folder', 'observability.duckdb')
-) {
+/** The API's dependencies over an in-memory database and an engine that runs nothing; the observability record is the file at `observabilityPath`, absent unless a test writes one. */
+function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folder', 'observability.duckdb')) {
   const db = openDatabase(':memory:')
   const documents = new SqliteDocumentRepository(db)
   const analyses = new SqliteAnalysisRepository(db)
@@ -70,8 +69,14 @@ export function services(
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
-    modules: [],
-    observability: observabilityAt(observabilityPath, documents, analyses)
+    observability: createObservabilityService({
+      reader: createDuckDbReader({
+        path: observabilityPath,
+        file: createDuckDbFile({ path: observabilityPath })
+      }),
+      analyses,
+      documents
+    })
   }
 }
 
@@ -86,4 +91,30 @@ export function fromPeer(remoteAddress: string) {
       }
     }
   }
+}
+
+/** The `/api/v1` router, built once over the modules a shell serves. */
+export function routerOf(modules: HttpAppOptions['modules'] = []) {
+  return apiV1({ ...services(), modules: servedModules(modules) })
+}
+
+/** One shell of the hub: `access` fixes its policy; the router is the one given, or a new one. */
+export function shell(
+  access: AccessPolicy,
+  extra: Partial<Pick<HttpAppOptions, 'addinDir' | 'modules' | 'router'>> & {
+    observabilityPath?: string
+  } = {}
+) {
+  const modules = extra.modules ?? []
+  const api = services(extra.observabilityPath)
+  return createHttpApp({
+    access,
+    token,
+    moduleToken,
+    hubProof: proofOf,
+    router: extra.router ?? apiV1({ ...api, modules: servedModules(modules) }),
+    mcp: createObservabilityMcp(api.observability),
+    modules,
+    ...(extra.addinDir !== undefined && { addinDir: extra.addinDir })
+  })
 }

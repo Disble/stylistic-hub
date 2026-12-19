@@ -357,6 +357,31 @@ describe('LanguageTool server', () => {
   })
 })
 
+describe('the local access', () => {
+  it('logs the report of an address the backend could not listen on, and nothing else', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await boot()
+    error.mockClear()
+    const [{ onMessage }] = hub.createBackend.mock.calls[0] as unknown as [
+      { onMessage: (m: unknown) => void }
+    ]
+
+    onMessage({ type: 'other' })
+    expect(error).not.toHaveBeenCalled()
+    onMessage({
+      type: 'local-access-unavailable',
+      address: '127.0.0.1',
+      port: 41732,
+      code: 'EADDRINUSE',
+      message: 'cannot listen on http://127.0.0.1:41732: address in use'
+    })
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      'local access unavailable: cannot listen on http://127.0.0.1:41732: address in use'
+    )
+  })
+})
+
 describe('the Word trigger document', () => {
   /** The trigger the module switch writes for module `id`, beside its stable manifest. */
   const triggerOf = (id: string) => join('isolated-hub', 'components', id, 'Stylistic.docx')

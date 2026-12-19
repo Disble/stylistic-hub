@@ -114,6 +114,11 @@ export function createHubBridge(): HubBridge {
       status: () => ipcRenderer.invoke('hub:word:status'),
       connect: () => ipcRenderer.invoke('hub:word:connect'),
       disconnect: () => ipcRenderer.invoke('hub:word:disconnect')
+    },
+    obsidian: {
+      vaults: (moduleId) => ipcRenderer.invoke('hub:obsidian:vaults', moduleId),
+      install: (moduleId, vaultPath) => ipcRenderer.invoke('hub:obsidian:install', moduleId, vaultPath),
+      remove: (moduleId, vaultPath) => ipcRenderer.invoke('hub:obsidian:remove', moduleId, vaultPath)
     }
   }
 }

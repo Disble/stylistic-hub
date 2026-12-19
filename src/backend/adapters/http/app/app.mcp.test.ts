@@ -1,8 +1,10 @@
 import { createHmac } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
-import { fromPeer, moduleToken, port, services, token } from './__tests__/harness'
-import { createHttpApp } from './app'
+import { fromPeer, local, moduleToken, shell, token, trusted } from './__tests__/shells'
+
+/** Port the trusted app under test serves on. */
+const port = trusted.port
 
 /** What an MCP answer's `result` holds, as far as these tests read it. */
 interface McpResult {
@@ -19,10 +21,7 @@ describe('createHttpApp', () => {
     /** The MCP endpoint's path. */
     const MCP = '/api/v1/observability/mcp'
     /** An app with a module that may only read the status. */
-    const withModule = createHttpApp({
-      token,
-      port,
-      ...services(),
+    const withModule = shell(trusted, {
       modules: [{ id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status'] }]
     })
     /** A request to `path` with `bearer` (none when undefined), from the task pane. */
@@ -112,6 +111,25 @@ describe('createHttpApp', () => {
       )
 
       expect(response.status).toBe(403)
+    })
+
+    it('refuses the agent token and the MCP endpoint on the local access', async () => {
+      const response = await shell(local).request(
+        MCP,
+        {
+          method: 'POST',
+          headers: {
+            host: `127.0.0.1:${local.port}`,
+            authorization: `Bearer ${agent}`,
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream'
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+        },
+        fromPeer('127.0.0.1')
+      )
+
+      expect(response.status).toBe(401)
     })
   })
 })
