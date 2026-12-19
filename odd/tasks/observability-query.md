@@ -172,8 +172,8 @@ review status, JSON download from the screen, a CLI, prompt evaluation (step 3).
   for the hub's five groups. Delegated (writer obs-feedback-1, context backstop).
 - [x] T11 [commit 1e44753; Copy fixed in fab8500, panel height in c804421] (S15b, S15c, S15e, S15g, S15h, S15i) The detail panel and the breakdown
   order. Delegated (writer obs-feedback-1, context backstop).
-- [ ] T12 (S15d) Direct entry to Explore, option D. Delegated (obs-author-charts, context backstop).
-- [ ] T13 (S17) "Latest" analysis filter and Accepted/Rejected per analysis. Delegated (obs-author-charts).
+- [x] T12 (S15d) Direct entry to Explore, option D. Delegated (obs-author-charts, context backstop) [69500ef].
+- [x] T13 (S17) "Latest" analysis filter and Accepted/Rejected per analysis. Delegated (obs-author-charts) [69500ef].
 - [x] T14 (S16) Author charts on Metrics [backend 91de7ac, screen 885680a]. Delegated (writer obs-author-charts, context backstop): backend query, API
   route, bridge, then the renderer.
 
