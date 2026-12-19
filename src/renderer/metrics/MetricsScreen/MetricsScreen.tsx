@@ -4,7 +4,7 @@ import { AnalysisView } from '../analysis-view'
 import { ExploreView } from '../explore-view'
 import type { ExploreList } from '../explore-view/explore-lists'
 import { MetricsView } from '../metrics-view'
-import type { ScreenView } from './metrics-screen.types'
+import type { MetricsScreenProps, ScreenView } from './metrics-screen.types'
 
 /**
  * The Metrics screen: the views of the metrics (Metrics, Explore and the analysis detail) and what carries the
@@ -12,7 +12,7 @@ import type { ScreenView } from './metrics-screen.types'
  * from Explore shows it, and its breadcrumb comes back to Explore, which was kept (hidden) with its list, filters
  * and search as the author left them, or to the metrics.
  */
-export function MetricsScreen() {
+export function MetricsScreen({ onOpenProgress }: MetricsScreenProps) {
   const [view, setView] = useState<ScreenView>({ name: 'metrics' })
   if (view.name === 'metrics')
     return (
@@ -20,6 +20,7 @@ export function MetricsScreen() {
         onOpenExplore={(filter: ObservabilityFilter, list?: ExploreList) =>
           setView({ name: 'explore', filter, ...(list && { list }) })
         }
+        onOpenProgress={onOpenProgress}
       />
     )
   const { filter, list } = view

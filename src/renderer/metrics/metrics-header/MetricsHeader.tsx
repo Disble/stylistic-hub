@@ -1,25 +1,18 @@
 import { Dropdown, Field, Input, Option } from '@fluentui/react-components'
 import { rowName } from '../metrics-breakdown'
 import { ButtonGroup } from '../../ui/button-group'
-import { DESCRIPTION, PERIOD_OPTIONS, useStyles } from './metrics-header.constants'
+import { PERIOD_OPTIONS, useStyles } from './metrics-header.constants'
 import type { MetricsHeaderProps } from './metrics-header.types'
 
-/** The band over the Metrics view: its title and purpose, the period buttons and the document filter. */
-export function MetricsHeader({
-  period,
-  onPeriod,
-  days,
-  onDay,
-  documents,
-  documentKey,
-  onDocument
-}: MetricsHeaderProps) {
+/** The band over Metrics or Progress: its title and purpose, the period buttons and the document filter. */
+export function MetricsHeader({ title, description, documents, ...filter }: MetricsHeaderProps) {
+  const { period, onPeriod, days, onDay, documentKey, onDocument } = filter
   const styles = useStyles()
   return (
     <header className={styles.band}>
       <div className={styles.heading}>
-        <h1 className={styles.title}>Metrics</h1>
-        <p className={styles.description}>{DESCRIPTION}</p>
+        <h1 className={styles.title}>{title}</h1>
+        <p className={styles.description}>{description}</p>
       </div>
       <div className={styles.controls}>
         <div className={styles.control}>

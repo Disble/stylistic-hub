@@ -1,4 +1,4 @@
-import { Link } from '@fluentui/react-components'
+import { ScreenLink } from '../../ui/screen-link'
 import { formatCount } from '../format'
 import { CARDS, useStyles } from './explore-cards.constants'
 import type { ExploreCardsProps } from './explore-cards.types'
@@ -19,9 +19,9 @@ export function ExploreCards({ counts, filter, onOpen }: ExploreCardsProps) {
               <span className={styles.figure}>{formatCount(counts[list])}</span>
               <span className={styles.noun}>{noun}</span>
             </div>
-            <Link as="button" className={styles.link} onClick={() => onOpen(filter, list)}>
-              {link} <span aria-hidden="true">›</span>
-            </Link>
+            <ScreenLink className={styles.link} onClick={() => onOpen(filter, list)}>
+              {link}
+            </ScreenLink>
           </div>
         )
       })}

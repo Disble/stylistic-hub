@@ -25,9 +25,9 @@ const THIRTY_DAYS = periodRange('30 days', NOW) as { from: string; to: string }
 const SEVEN_DAYS = periodRange('7 days', NOW) as { from: string; to: string }
 
 /** Shows the view over an invented record and waits for its data. */
-async function open(onOpenExplore = vi.fn()) {
+async function open(onOpenExplore = vi.fn(), onOpenProgress = vi.fn()) {
   const reads = recordHub()
-  render(<MetricsView onOpenExplore={onOpenExplore} />)
+  render(<MetricsView onOpenExplore={onOpenExplore} onOpenProgress={onOpenProgress} />)
   await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
   return { reads, onOpenExplore }
 }
@@ -323,7 +323,7 @@ describe('the cards that open Explore', () => {
 describe('what the screen shows instead of data', () => {
   it('says nothing was recorded for a period with no analysis', async () => {
     recordHub({ totals: async () => EMPTY_TOTALS, series: async () => [], breakdown: async () => [] })
-    render(<MetricsView onOpenExplore={vi.fn()} />)
+    render(<MetricsView onOpenExplore={vi.fn()} onOpenProgress={vi.fn()} />)
 
     expect(await screen.findByText('Nothing recorded in this period')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Breakdown' })).toBeNull()
@@ -337,8 +337,20 @@ describe('what the screen shows instead of data', () => {
         throw new Error('The hub server answered 500.')
       }
     })
-    render(<MetricsView onOpenExplore={vi.fn()} />)
+    render(<MetricsView onOpenExplore={vi.fn()} onOpenProgress={vi.fn()} />)
 
     expect(await screen.findByText('The hub server answered 500.')).toBeTruthy()
+  })
+})
+
+describe('Progress', () => {
+  it('is where the author charts are: Metrics shows none of them, and links there', async () => {
+    const onOpenProgress = vi.fn()
+    await open(vi.fn(), onOpenProgress)
+
+    expect(screen.queryByRole('heading', { level: 2, name: 'Accepted per week' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'How your suggestions land is in Progress' }))
+
+    expect(onOpenProgress).toHaveBeenCalledTimes(1)
   })
 })

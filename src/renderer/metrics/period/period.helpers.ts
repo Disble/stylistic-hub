@@ -25,6 +25,12 @@ export function rangeDays({ from, to }: PeriodRange): number | undefined {
   return from && to ? Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) : undefined
 }
 
+/** What a range is compared with, in words: the day before, or as many days before; nothing for the whole record. */
+export function comparedWith(range: PeriodRange): string | undefined {
+  const length = rangeDays(range)
+  return length ? (length === 1 ? 'day before' : `${length} days before`) : undefined
+}
+
 /** The computer's midnight that starts a day written `YYYY-MM-DD`; nothing for any other text or a day that does not exist. */
 function startOfDay(day: string): Date | undefined {
   const [, year, month, date] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) ?? []

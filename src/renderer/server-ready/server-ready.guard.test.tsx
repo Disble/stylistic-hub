@@ -2,8 +2,17 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { EMPTY_TOTALS, fakeHub, RUNNING, serverLifecycle, STARTING, UNREACHABLE_MESSAGE } from '../fake-hub'
+import {
+  EMPTY_AUTHOR,
+  EMPTY_TOTALS,
+  fakeHub,
+  RUNNING,
+  serverLifecycle,
+  STARTING,
+  UNREACHABLE_MESSAGE
+} from '../fake-hub'
 import { MetricsScreen } from '../metrics/MetricsScreen'
+import { ProgressScreen } from '../progress/ProgressScreen'
 import { ProfilesScreen } from '../profiles/ProfilesScreen'
 
 afterEach(cleanup)
@@ -42,7 +51,7 @@ const BACKEND_SCREENS: Array<{
   },
   {
     name: 'Metrics',
-    screen: <MetricsScreen />,
+    screen: <MetricsScreen onOpenProgress={() => undefined} />,
     hub: (up) => {
       const read = async <T,>(answer: T): Promise<T> => {
         if (!up()) throw new Error(UNREACHABLE_MESSAGE)
@@ -57,6 +66,18 @@ const BACKEND_SCREENS: Array<{
       }
     },
     loaded: () => screen.findByRole('heading', { level: 1, name: 'Metrics' })
+  },
+  {
+    name: 'Progress',
+    screen: <ProgressScreen onOpenMetrics={() => undefined} />,
+    hub: (up) => {
+      const read = async <T,>(answer: T): Promise<T> => {
+        if (!up()) throw new Error(UNREACHABLE_MESSAGE)
+        return answer
+      }
+      return { observability: { author: () => read(EMPTY_AUTHOR), breakdown: () => read([]) } }
+    },
+    loaded: () => screen.findByRole('heading', { level: 1, name: 'Progress' })
   }
 ]
 

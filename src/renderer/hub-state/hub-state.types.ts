@@ -1,7 +1,8 @@
 import type { ModelSummary, ProviderSummary } from '../../shared/bridge'
 
 /** The hub's screens, in navigation order. */
-export type Screen = 'home' | 'word' | 'server' | 'provider' | 'library' | 'profiles' | 'workflow' | 'metrics'
+export type Screen =
+  'home' | 'word' | 'profiles' | 'progress' | 'server' | 'provider' | 'library' | 'workflow' | 'metrics'
 
 /** The signed-in providers and the model the corrections use. */
 export interface ProviderState {

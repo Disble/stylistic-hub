@@ -8,4 +8,6 @@ export interface MetricsViewProps {
    * list Explore picks, or a card, which names the list.
    */
   onOpenExplore: (filter: ObservabilityFilter, list?: ExploreList) => void
+  /** The author asked for Progress, where the author charts are. */
+  onOpenProgress: () => void
 }

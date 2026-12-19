@@ -1,8 +1,11 @@
 import type { ObservabilityBreakdownRow } from '../../../shared/bridge'
 import type { CustomDays, Period } from '../period'
 
-/** What the header of the Metrics view needs from the view. */
+/** What the header of Metrics or Progress needs from its screen. */
 export interface MetricsHeaderProps {
+  title: string
+  /** What the screen is for, under its title. */
+  description: string
   period: Period
   onPeriod: (period: Period) => void
   /** One row per document of the period: the options of the document filter. */

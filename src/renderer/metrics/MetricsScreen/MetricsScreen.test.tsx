@@ -18,7 +18,7 @@ afterEach(() => {
 describe('the way into Explore and back', () => {
   it('opens Explore on the period and the row of the breakdown the author opened', async () => {
     const reads = recordHub()
-    render(<MetricsScreen />)
+    render(<MetricsScreen onOpenProgress={vi.fn()} />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Step' }))
@@ -33,7 +33,7 @@ describe('the way into Explore and back', () => {
 
   it('opens Explore on the list of a card, with the period of the header', async () => {
     recordHub()
-    render(<MetricsScreen />)
+    render(<MetricsScreen onOpenProgress={vi.fn()} />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Explore suggestions' }))
@@ -45,7 +45,7 @@ describe('the way into Explore and back', () => {
 
   it('goes back to the metrics when the author follows the Metrics link of the breadcrumb', async () => {
     recordHub()
-    render(<MetricsScreen />)
+    render(<MetricsScreen onOpenProgress={vi.fn()} />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
     fireEvent.click(await screen.findByRole('tab', { name: 'Step' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))
@@ -88,7 +88,7 @@ describe('the way into Explore and back', () => {
         rejected: 6
       })
     })
-    render(<MetricsScreen />)
+    render(<MetricsScreen onOpenProgress={vi.fn()} />)
     await screen.findByRole('heading', { level: 2, name: 'Tokens per day' })
     fireEvent.click(await screen.findByRole('tab', { name: 'Step' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Correction' }))

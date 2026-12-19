@@ -9,3 +9,9 @@ export type ScreenView =
   | { name: 'metrics' }
   | { name: 'explore'; filter: ObservabilityFilter; list?: ExploreList }
   | { name: 'analysis'; filter: ObservabilityFilter; list?: ExploreList; analysisId: string; label: string }
+
+/** What the Metrics screen needs from the app. */
+export interface MetricsScreenProps {
+  /** The author asked for Progress, where the author charts are. */
+  onOpenProgress: () => void
+}

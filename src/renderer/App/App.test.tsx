@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { HubUpdateStatus, Library } from '../../shared/bridge'
 import { fakeHub } from '../fake-hub'
+import { recordHub } from '../metrics/metrics-view/metrics-view.fixtures'
 
 describe('App', () => {
   beforeEach(() => {
@@ -19,19 +20,49 @@ describe('App', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main' })
     expect(within(navigation).getByRole('img', { name: 'Stylistic' })).toBeTruthy()
     const tabs = within(navigation).getAllByRole('tab')
-    expect(tabs).toHaveLength(8)
+    expect(tabs).toHaveLength(9)
     for (const [index, name] of [
       'Home',
       'Word',
-      'Server',
-      'Provider',
-      'Library',
       'Profiles',
+      'Progress',
+      'Metrics',
       'Workflow',
-      'Metrics'
+      'Provider',
+      'Server',
+      'Library'
     ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
+  })
+
+  it("splits the navigation in two: the writer's screens at the top, the setup and the record below a separator", () => {
+    render(<App />)
+
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    const separator = within(navigation).getByRole('separator')
+    const before = (name: string) =>
+      !!(
+        within(navigation).getByRole('tab', { name }).compareDocumentPosition(separator) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    expect(['Home', 'Word', 'Profiles', 'Progress'].every(before)).toBe(true)
+    expect(['Metrics', 'Workflow', 'Provider', 'Server', 'Library'].some(before)).toBe(false)
+  })
+
+  it('goes from Progress to Metrics and back by their links', async () => {
+    // A record with analyses: an empty period shows no charts in Metrics, and no link with them.
+    recordHub()
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
+    fireEvent.click(await screen.findByRole('button', { name: /is in Metrics/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Metrics' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Metrics', selected: true })).toBeTruthy()
+
+    fireEvent.click(await screen.findByRole('button', { name: /is in Progress/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Progress' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Progress', selected: true })).toBeTruthy()
   })
 
   /** A Library whose hub card carries the given update status. */
@@ -79,6 +110,7 @@ describe('App', () => {
     ['Library', 'Library'],
     ['Profiles', 'Profiles'],
     ['Workflow', 'Workflow'],
+    ['Progress', 'Progress'],
     ['Metrics', 'Metrics']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
     render(<App />)

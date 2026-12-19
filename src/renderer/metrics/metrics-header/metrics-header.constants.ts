@@ -8,10 +8,6 @@ export const PERIOD_OPTIONS: { value: Period; label: string }[] = PERIODS.map((e
   label: entry
 }))
 
-/** What the screen is for, under its title. */
-export const DESCRIPTION =
-  'What your analyses cost and what became of their suggestions. Kept on this computer; nothing is sent anywhere.'
-
 /** Griffel classes: the header band of the approved mockup, with the period and document controls on its right. */
 export const useStyles = makeStyles({
   band: {
