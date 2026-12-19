@@ -33,7 +33,7 @@ import {
 } from '../languagetool-host'
 import { createLibrary } from '../library'
 import { createObsidianPlugin } from '../obsidian-plugin'
-import { obsidianConfigFile, readVaultList } from '../obsidian-vault-list'
+import { obsidianConfigFile, obsidianFound, readVaultList } from '../obsidian-vault-list'
 import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
@@ -203,7 +203,8 @@ if (!app.requestSingleInstanceLock()) {
       check: updates.check,
       hubVersion: app.getVersion(),
       hubUpdate: selfUpdate,
-      wordBuild: () => word.build()
+      wordBuild: () => word.build(),
+      obsidianFound: () => obsidianFound(obsidianConfigFile(app.getPath('appData')))
     })
     const serverSwitch = createServerSwitch({
       engine: updates.engine,

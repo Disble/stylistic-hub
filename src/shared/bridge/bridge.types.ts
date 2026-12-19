@@ -158,6 +158,8 @@ export interface LibraryComponent {
   buildRange?: string
   /** A Word module that does not work with the Word installed on this computer; absent when it does or the build is unknown. */
   notForThisWord?: true
+  /** The Obsidian plugin, when Obsidian is not on this computer; absent when it is or that is unknown. */
+  obsidianMissing?: true
   /** Hub card only: where the hub's own update stands, once a catalog check verified. */
   update?: HubUpdateStatus
   /** The newest history lines first. */

@@ -1,7 +1,15 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { isFolder } from './obsidian-vault-list.helpers'
 import { obsidianConfigSchema } from './obsidian-vault-list.schema'
+
+/**
+ * Whether Obsidian is on this computer: it keeps its own list of vaults (`file`, its `obsidian.json`) once it has
+ * run. With no list there is no vault for its plugin to go in either.
+ */
+export async function obsidianFound(file: string): Promise<boolean> {
+  return (await stat(file).catch(() => undefined))?.isFile() ?? false
+}
 
 /**
  * The vaults in Obsidian's own list (`file`, its `obsidian.json`) that still exist with a `.obsidian` folder.

@@ -8,7 +8,7 @@ import type { SelfUpdate } from '../updates/self-update'
 import type { UpdateState } from '../updates/state'
 import type { WordCandidate } from '../word-integration/word-integration.types'
 import { HISTORY_LINES } from './library.constants'
-import { hubReplaces, kindOf, wordFacts } from './library.helpers'
+import { hubReplaces, kindOf, obsidianFacts, wordFacts } from './library.helpers'
 import type { Verified } from './library.types'
 
 /**
@@ -16,14 +16,15 @@ import type { Verified } from './library.types'
  * each channel would leave installed, by the engine's own rules: its newest offer, or the installed version when that
  * channel would not replace it (a beta never goes back); `available` is the offer of the channel the component follows;
  * `hubUpdate`, where the hub's own update stands; a Word module that does not fit `wordBuild` (when it is known) is
- * marked `notForThisWord`.
+ * marked `notForThisWord`, and the Obsidian plugin `obsidianMissing` when `obsidianFound` is false.
  */
 export function buildLibrary(
   state: UpdateState,
   verified: Verified | undefined,
   hubVersion: string,
   hubUpdate?: HubUpdateStatus,
-  wordBuild?: string
+  wordBuild?: string,
+  obsidianFound?: boolean
 ): Library {
   const entries = verified?.catalog.components ?? []
   const modules = [...new Set([...Object.keys(state.components), ...entries.map((entry) => entry.id)])]
@@ -53,6 +54,7 @@ export function buildLibrary(
       available: offers[channel],
       offers,
       ...wordFacts(declared, wordBuild),
+      ...obsidianFacts(declared, obsidianFound),
       ...(id === HUB_ID && hubUpdate && { update: hubUpdate }),
       history: state.history
         .filter((line) => line.component === id)
@@ -75,6 +77,7 @@ export function createLibrary({
   hubVersion,
   hubUpdate = { status: () => undefined, restart: () => undefined },
   wordBuild = async () => undefined,
+  obsidianFound = async () => undefined,
   now = () => new Date()
 }: {
   engine: Pick<UpdateEngine, 'readState' | 'requestInstall' | 'uninstall'>
@@ -83,6 +86,8 @@ export function createLibrary({
   hubUpdate?: Pick<SelfUpdate, 'status' | 'restart'>
   /** The build of the installed Word, which the cards of Word modules are judged by; undefined when unknown. */
   wordBuild?: () => Promise<string | undefined>
+  /** Whether Obsidian is on this computer, which the Obsidian plugin's card is judged by; undefined when unknown. */
+  obsidianFound?: () => Promise<boolean | undefined>
   now?: () => Date
 }) {
   let verified: Verified | undefined
@@ -104,7 +109,8 @@ export function createLibrary({
         verified,
         hubVersion,
         hubUpdate.status(),
-        await wordBuild()
+        await wordBuild(),
+        await obsidianFound()
       )
       return { ...library, checking, ...(lastCheck && { lastCheck }) }
     },

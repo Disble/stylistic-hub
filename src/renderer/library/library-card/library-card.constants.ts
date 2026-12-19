@@ -17,6 +17,12 @@ export const useStyles = makeStyles({
 /** The catalog id of the Obsidian plugin module, whose card lists the user's vaults. */
 export const OBSIDIAN_MODULE_ID = 'stylistic-obsidian'
 
+/** What the Obsidian plugin's card says when Obsidian is not on this computer, and what to do about it. */
+export const OBSIDIAN_MISSING = {
+  status: 'Obsidian is not on this computer',
+  hint: 'Install Obsidian and open a vault, then come back here.'
+}
+
 /** What a Word module is, on its card. */
 export const WORD_PANE = 'The Stylistic pane in Word.'
 

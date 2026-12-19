@@ -388,6 +388,31 @@ describe('createLibrary', () => {
     expect(await seen(undefined)).toEqual([])
   })
 
+  it('marks the Obsidian plugin when Obsidian is not on this computer, and no other card', async () => {
+    const seen = async (found: boolean | undefined) => {
+      const library = createLibrary({
+        engine: fakeEngine(state()),
+        check: vi.fn(),
+        hubVersion: '1.0.0',
+        ...(found !== undefined && { obsidianFound: async () => found })
+      })
+      library.observe({
+        catalog: 'ok',
+        installs: [],
+        verified: verified([
+          entry('stylistic-obsidian', '1.0.0', { kind: 'obsidian-plugin' }),
+          entry('plain', '1.0.0', { kind: 'office-addin' })
+        ])
+      } as unknown as CheckReport)
+      const { components } = await library.list()
+      return components.filter((c) => 'obsidianMissing' in c).map((c) => c.id)
+    }
+
+    expect(await seen(false)).toEqual(['stylistic-obsidian'])
+    expect(await seen(true)).toEqual([])
+    expect(await seen(undefined)).toEqual([])
+  })
+
   it('requests a module and then runs a catalog check, which installs it', async () => {
     const engine = fakeEngine(state())
     const check = vi.fn()

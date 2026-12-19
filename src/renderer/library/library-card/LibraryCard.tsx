@@ -4,7 +4,7 @@ import { Details, Surface } from '../../ui/layout'
 import { HubUpdate } from '../hub-update'
 import { historyText } from '../history-text'
 import { ObsidianVaults } from '../obsidian-vaults'
-import { CHANNELS, OBSIDIAN_MODULE_ID, useStyles } from './library-card.constants'
+import { CHANNELS, OBSIDIAN_MISSING, OBSIDIAN_MODULE_ID, useStyles } from './library-card.constants'
 import { installedText, nameOf } from './library-card.helpers'
 import type { LibraryCardProps } from './library-card.types'
 
@@ -15,13 +15,15 @@ export function LibraryCard({ component, catalog, run }: LibraryCardProps) {
   const inState = kind !== 'module' || Boolean(component.installed) || component.requested
   const offerText = (on: Channel) => (catalog ? (offers[on] ?? 'None offered') : 'Not checked yet')
   const { title, description } = nameOf(component)
-  const unfit = component.notForThisWord === true
+  const unfit = component.notForThisWord === true || component.obsidianMissing === true
   return (
     <Surface as="article" label={title}>
       <h3 className={styles.cardTitle}>{title}</h3>
       {description && <p className={styles.status}>{description}</p>}
-      {unfit && <p className={styles.status}>Not for the Word on this computer</p>}
+      {component.notForThisWord && <p className={styles.status}>Not for the Word on this computer</p>}
       {unfit && component.worksWith && <p className={styles.status}>{`Works with ${component.worksWith}`}</p>}
+      {component.obsidianMissing && <p className={styles.status}>{OBSIDIAN_MISSING.status}</p>}
+      {component.obsidianMissing && <p className={styles.status}>{OBSIDIAN_MISSING.hint}</p>}
       <Details
         items={[
           { term: 'Installed', value: installedText(component), mono: true },

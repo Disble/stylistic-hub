@@ -117,6 +117,28 @@ describe('LibraryScreen', () => {
     expect(install).not.toHaveBeenCalled()
   })
 
+  it('shows the Obsidian plugin disabled, with what to do, when Obsidian is not on this computer', async () => {
+    const install = vi.fn(async () => undefined)
+    const obsidian = card('stylistic-obsidian', 'module', {
+      available: '1.0.0',
+      offers: { stable: '1.0.0', beta: '1.0.0' },
+      obsidianMissing: true
+    })
+    await renderLibrary(
+      { ...LIBRARY, components: [...LIBRARY.components, obsidian] },
+      { library: { install } }
+    )
+
+    const article = await screen.findByRole('article', { name: 'Stylistic for Obsidian' })
+    expect(within(article).getByText('Obsidian is not on this computer')).toBeTruthy()
+    expect(within(article).getByText('Install Obsidian and open a vault, then come back here.')).toBeTruthy()
+    expect(article.textContent).not.toContain('Not for the Word')
+    const button = within(article).getByRole('button', { name: 'Install' })
+    expect(button.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(button)
+    expect(install).not.toHaveBeenCalled()
+  })
+
   it('shows the Word build range of a Word module as a detail, and none on other cards', async () => {
     const old = card('word-old', 'module', {
       worksWith: 'Word before 2024',
