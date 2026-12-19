@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
-import { CONTROLS, FIELD_ROLES, IGNORED_CONSOLE, POPUPS, PROBE_POINTS } from './review.constants'
+import { CONTROLS, FIELD_ROLES, IGNORED_CONSOLE, POPUPS, PROBE_POINTS, SURFACES } from './review.constants'
 
 /** A visible control, marked in the page with `data-ui-review=<key>` so a locator can click it. */
 export interface Control {
@@ -78,6 +78,35 @@ export function coveredAt(page: Page): Promise<string[]> {
   )
 }
 
+/**
+ * Describes every open popup surface that is broken: outside the Fluent theme (it would show bare serif text with no
+ * box), with no background of its own, cut off by the window, or holding a scrollbar of its own.
+ */
+export function brokenPopups(page: Page): Promise<string[]> {
+  return page.evaluate(
+    ({ SURFACES }) => {
+      const bad: string[] = []
+      for (const el of document.querySelectorAll(SURFACES)) {
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue
+        const name = `<${el.tagName.toLowerCase()} class="${String(el.className).split(' ')[0]}">`
+        const style = getComputedStyle(el)
+        if (!el.closest('.fui-FluentProvider')) bad.push(`${name} is outside the Fluent theme`)
+        if (/times/i.test(style.fontFamily))
+          bad.push(`${name} is set in ${style.fontFamily}, the browser default`)
+        if (/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor))
+          bad.push(`${name} has no background of its own`)
+        if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
+          bad.push(`${name} is cut off by the window`)
+        const scrolls = /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1
+        if (scrolls) bad.push(`${name} holds a scrollbar of its own`)
+      }
+      return bad
+    },
+    { SURFACES }
+  )
+}
+
 /** The length of the screen's text, or -1 when there is no `main` at all. */
 export function mainTextLength(page: Page): Promise<number> {
   return page.evaluate(() => document.querySelector('main')?.innerText.trim().length ?? -1)
@@ -125,7 +154,11 @@ export async function runReview(): Promise<void> {
   let step = 0
   const check = async (name: string): Promise<void> => {
     await page.waitForTimeout(450)
-    const found = [...(await coveredAt(page)).map((c) => `covering layer: ${c}`), ...raised.splice(0)]
+    const found = [
+      ...(await coveredAt(page)).map((c) => `covering layer: ${c}`),
+      ...(await brokenPopups(page)).map((p) => `broken popup: ${p}`),
+      ...raised.splice(0)
+    ]
     if ((await mainTextLength(page)) <= 0) found.push('the screen content disappeared')
     for (const f of found) problems.push(`after "${name}": ${f}`)
     await page.screenshot({ path: join(out, `${String(step++).padStart(2, '0')}-${slug(name)}.png`) })
@@ -135,6 +168,20 @@ export async function runReview(): Promise<void> {
   await page.waitForSelector('main')
   const home = await selectedTab()
   await check('initial')
+
+  // A chart's tooltip shows only under a pointer: hover the middle of a bar and look at what opens.
+  const bars = page.locator('svg rect[fill]')
+  if ((await bars.count()) > 0) {
+    const box = await bars.nth(Math.floor((await bars.count()) / 3)).boundingBox()
+    if (box) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.waitForTimeout(500)
+      if ((await page.locator('.fui-cart__calloutContainer .fui-PopoverSurface').count()) === 0)
+        problems.push('hovering a bar of the chart opened no tooltip')
+      await check('hover on a bar')
+      await page.mouse.move(2, 2)
+    }
+  }
 
   const visited = new Set<string>()
   let parent = ''

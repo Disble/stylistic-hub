@@ -1,5 +1,6 @@
 import { VerticalStackedBarChart } from '@fluentui/react-charts'
 import { useMemo } from 'react'
+import { ChartTooltip } from './chart-tooltip'
 import { formatCost, formatTokens } from '../format'
 import { AXIS_INTERVALS, CHART_HEIGHT, LEGEND, MARGINS, useStyles } from './metrics-chart.constants'
 import { axisLabels, axisTop, chartBars, daysOf, tallest } from './metrics-chart.helpers'
@@ -39,6 +40,8 @@ export function MetricsChart({ series, range, measure }: MetricsChartProps) {
             value === 0 ? (measure === 'cost' ? '$0' : '0') : format(value)
           }
           barGapMax={2}
+          isCalloutForStack
+          onRenderCalloutPerStack={(bar) => (bar ? <ChartTooltip bar={bar} measure={measure} /> : null)}
         />
       </div>
     </div>

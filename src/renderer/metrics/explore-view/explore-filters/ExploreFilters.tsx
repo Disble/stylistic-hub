@@ -50,6 +50,7 @@ export function ExploreFilters({ fields, chips, options, now, onChange }: Explor
       })}
       <Popover
         open={open}
+        positioning="below-start"
         onOpenChange={(_event, data) => {
           setOpen(data.open)
           if (data.open) {

@@ -40,7 +40,12 @@ export const useStyles = makeStyles({
     // The plot starts 1px higher than the chart's own margin puts it, as the mockup's does; the card keeps its height.
     marginTop: `-${MARGINS.top + 1}px`,
     marginBottom: '1px',
-    '& .fui-PopoverSurface': { pointerEvents: 'none' },
+    // The chart sizes the tooltip to the room it finds above the bar, and a tall one would scroll inside itself.
+    '& .fui-PopoverSurface': {
+      pointerEvents: 'none',
+      maxHeight: 'none !important',
+      overflow: 'visible !important'
+    },
     // The axis labels are plain text, not the chart's semibold, as the mockup writes them.
     '& .tick text': {
       fontSize: '11px',

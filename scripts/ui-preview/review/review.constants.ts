@@ -5,6 +5,13 @@ export const CONTROLS =
 /** Surfaces Fluent renders into a portal outside the app root. */
 export const POPUPS = '[role=listbox], [role=menu], [role=dialog], [role=alertdialog], [role=tooltip]'
 
+/**
+ * The surfaces of Fluent's popups, wherever they render, the chart's own callout included. A popup that lost its
+ * theme still matches: it is the one the review must look at.
+ */
+export const SURFACES =
+  '.fui-PopoverSurface, .fui-MenuPopover, .fui-Listbox, .fui-DialogSurface, .fui-Tooltip__content'
+
 /** Fluent warns about its own focus tracker being disposed twice under StrictMode; it is not a defect of ours. */
 export const IGNORED_CONSOLE = /Keyborg instance .* disposed incorrectly/
 
