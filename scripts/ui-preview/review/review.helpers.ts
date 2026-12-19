@@ -61,20 +61,23 @@ export function scanControls(page: Page, parent: string): Promise<{ list: Contro
 /** Describes every probe point whose topmost element is neither the app nor a popup surface: a layer covers the app. */
 export function coveredAt(page: Page): Promise<string[]> {
   return page.evaluate(
-    ({ POPUPS, PROBE_POINTS }) => {
+    ({ POPUPS, SURFACES, PROBE_POINTS }) => {
       const bad: string[] = []
       for (const [fx, fy] of PROBE_POINTS) {
         const x = Math.round(innerWidth * fx)
         const y = Math.round(innerHeight * fy)
         const hit = document.elementFromPoint(x, y)
-        if (hit && !document.getElementById('root')!.contains(hit) && !hit.closest(POPUPS))
+        const app = document.getElementById('root')!
+        // A modal dialog's backdrop covers the app on purpose.
+        const modal = hit?.closest('.fui-DialogSurface__backdrop')
+        if (hit && !app.contains(hit) && !hit.closest(POPUPS) && !hit.closest(SURFACES) && !modal)
           bad.push(
             `(${x},${y}) hits <${hit.tagName.toLowerCase()} class="${String(hit.className).slice(0, 60)}">, outside the app`
           )
       }
       return bad
     },
-    { POPUPS, PROBE_POINTS }
+    { POPUPS, SURFACES, PROBE_POINTS }
   )
 }
 
@@ -98,8 +101,24 @@ export function brokenPopups(page: Page): Promise<string[]> {
           bad.push(`${name} has no background of its own`)
         if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
           bad.push(`${name} is cut off by the window`)
-        const scrolls = /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1
-        if (scrolls) bad.push(`${name} holds a scrollbar of its own`)
+        // A popup rendered inside the screen is cut by any box around it that hides what overflows.
+        for (let box = el.parentElement; box; box = box.parentElement) {
+          const clip = getComputedStyle(box)
+          if (clip.overflowX === 'visible' && clip.overflowY === 'visible') continue
+          const b = box.getBoundingClientRect()
+          if (r.left < b.left - 1 || r.top < b.top - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1) {
+            bad.push(
+              `${name} is cut off by <${box.tagName.toLowerCase()} class="${String(box.className).split(' ')[0]}">`
+            )
+            break
+          }
+        }
+        // A list of options may scroll; any other popup must fit its content, scrolling or spilling out of its box.
+        const taller = el.scrollHeight > el.clientHeight + 1
+        if (taller && /auto|scroll/.test(style.overflowY) && !el.matches('.fui-Listbox'))
+          bad.push(`${name} holds a scrollbar of its own`)
+        if (taller && /visible/.test(style.overflowY))
+          bad.push(`${name} is shorter than its content, which spills out`)
       }
       return bad
     },

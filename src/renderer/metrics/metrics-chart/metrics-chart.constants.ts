@@ -40,9 +40,13 @@ export const useStyles = makeStyles({
     // The plot starts 1px higher than the chart's own margin puts it, as the mockup's does; the card keeps its height.
     marginTop: `-${MARGINS.top + 1}px`,
     marginBottom: '1px',
-    // The chart sizes the tooltip to the room it finds above the bar, and a tall one would scroll inside itself.
+    // The chart sizes the tooltip to the room it finds above the bar: cut to it, a tall one would scroll inside
+    // itself or spill out of its box, so the tooltip keeps the height of its content.
+    // The chart's root hides what overflows it, and the tooltip opens inside it: let a tooltip near the axis show whole.
+    '& .fui-cart__root': { overflow: 'visible' },
     '& .fui-PopoverSurface': {
       pointerEvents: 'none',
+      height: 'auto !important',
       maxHeight: 'none !important',
       overflow: 'visible !important'
     },
