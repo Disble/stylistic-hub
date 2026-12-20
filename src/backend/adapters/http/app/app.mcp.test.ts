@@ -97,6 +97,19 @@ describe('createHttpApp', () => {
       expect((await call('/api/v1/openapi.json', agent)).status).toBe(401)
     })
 
+    it('starts a test for the hub token only, never for the agent or for a module', async () => {
+      const start = '/api/v1/experiments/tests/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b/start'
+
+      const [asAgent, asModule, asHub] = await Promise.all(
+        [agent, moduleToken('module-a'), token].map((bearer) => call(start, bearer, { method: 'POST' }))
+      )
+
+      expect(asAgent?.status).toBe(401)
+      expect(asModule?.status).toBe(401)
+      // The hub token passes the guard and reaches the service, which has no such test.
+      expect(asHub?.status).toBe(404)
+    })
+
     it('keeps the endpoint out of the OpenAPI document', async () => {
       const spec = (await (await call('/api/v1/openapi.json', token)).json()) as { paths: object }
 

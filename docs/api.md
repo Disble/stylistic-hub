@@ -111,16 +111,17 @@ Every route takes the same optional filters in its query: `from` and `to` (ISO 8
 
 `/observability/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (streamable HTTP, no sessions: `POST` only, `GET` and `DELETE` answer `405`) over the same record, for an agent such as Claude Code to read what the hub asked the models and what came back. It offers eight read-only tools. Seven are one per route above except `author`, named `totals`, `breakdown`, `series`, `analyses`, `requests`, `suggestions` and `analysis`; each takes the route's query (or its `analysisId`), is checked by the route's own schema, and answers the route's JSON as text. `analysis` gives each step's `system`, `input` and `output` as their length in characters (`textLengths`) instead of the text: in full, one analysis of one part came to some 260,000 characters, more than Claude Code takes from a tool. The eighth, `text`, takes an `analysisId`, a step's `spanId` (its `id` in `analysis`) and which `text` (`system`, `input` or `output`), and answers that text as it was, plain. An argument the schema refuses, or an analysis nothing was recorded for, is a tool error, not an HTTP error. The endpoint is not in `/openapi.json`.
 
-Six more tools carry experiments: replays of recorded parts with a change, compared with what the author accepted and rejected. They are offered only while the `experiments` [developer switch](#developer-switches) is on, off by default: the endpoint builds its server for each request and reads the switch each time, so turning it on or off changes the tools the agent's next `tools/list` returns, and a call to one while it is off is refused as an unknown tool. Four of them carry no read-only hint, so the agent's client asks its user before calling them:
+Five more tools carry experiments: replays of recorded parts with a change, compared with what the author accepted and rejected. They are offered only while the `experiments` [developer switch](#developer-switches) is on, off by default: the endpoint builds its server for each request and reads the switch each time, so turning it on or off changes the tools the agent's next `tools/list` returns, and a call to one while it is off is refused as an unknown tool. Three of them carry no read-only hint, so the agent's client asks its user before calling them:
 
 - `experiments` (read-only): the experiments, the one changed last first.
-- `experiment` (read-only): one experiment with its tests, the newest last, each with its state, estimate and, once done, its result.
+- `experiment` (read-only): one experiment with its tests, the newest last, each with its state, estimate and, once done, its result. The agent reads it again to see a test it planned running, done or failed.
 - `experiment_open`: opens an experiment, from a suggestion of the hub when `suggestionId` is given.
-- `test_plan`: stores a test as `planned` with the cost the record holds for the model requests of the parts chosen; it launches nothing.
-- `test_run`: runs a planned test, which spends model tokens; it returns at once and the test ends `done` or `failed`, with no retry. The agent must show the user the plan's cost and get a yes first.
-- `test_repeat`: plans a new test with the definition of an earlier one and a fresh estimate.
+- `test_plan`: stores a test as `planned` with the cost the record holds for the model requests of the parts chosen; it launches nothing and spends nothing. The agent tells the user to open the test in the hub.
+- `test_repeat`: plans a new test with the definition of an earlier one and a fresh estimate; it too only plans.
 
-A test writes to `experiments.duckdb` beside the hub database, never to the author's record or the analyses. Because of these tools, the agent token can start a test, and so spend model tokens, not only read, while the switch is on.
+There is no tool that runs a test: the user confirms the spend in the hub, which starts a planned test through `POST /experiments/tests/{testId}/start` (see [the hub's experiment routes](#the-experiment-routes)).
+
+A test writes to `experiments.duckdb` beside the hub database, never to the author's record or the analyses. The agent token cannot start a test: it reaches only the `observability` scope, and the start route is in no scope.
 
 The hub remembers, in memory only, when the latest authenticated request reached the endpoint since the backend started (a request with no token or a wrong one does not count), because the endpoint keeps no sessions and this is all it can say about an agent. `GET /observability/agent` answers `{ lastRequestAt }`, an ISO 8601 instant, or `null` when there was none since the backend started. The Settings screen reads it while it is open and shows "Agent connected" with the time of that request, or "No agent yet".
 
@@ -166,9 +167,17 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |
 | `observability` | `GET /observability/totals`, `/breakdown`, `/series`, `/author`, `/analyses`, `/requests`, `/suggestions`, `/analyses/{analysisId}` and `/agent` |
-| none (hub token only) | `GET /developer/switches`, `PUT /developer/switches`, `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
+| none (hub token only) | `GET /developer/switches`, `PUT /developer/switches`, `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models`, `GET /experiments`, `GET /experiments/{experimentId}`, `POST /experiments/tests/{testId}/start` |
 
-The agent token reaches the `observability` scope only, `/observability/mcp` included, so while the `experiments` switch is on it can start a test through the experiment tools there.
+The agent token reaches the `observability` scope only, `/observability/mcp` included. It can plan a test there but never start one: starting spends model tokens, and only the hub token reaches that route.
+
+### The experiment routes
+
+The Experiments screen reads the experiments the agent opened and starts the tests the agent planned. Only the hub token reaches these routes; a module's or the agent's token gets `401`.
+
+- `GET /experiments` answers `200` with `{ experiments }`, the one changed last first, each `{ id, name, state, problem, createdAt, updatedAt, testsRun, planned, cost }`: `testsRun` counts the tests that are not `planned`, `planned` those still waiting for the user, `cost` what the finished tests spent.
+- `GET /experiments/{experimentId}` answers `200` with the experiment and its `tests`, the newest last, each with its `state` (`planned`, `running`, `done` or `failed`), `estimate`, `result` (the counts of the comparison per part and what was spent) and `error`. `404 not_found` for an unknown id.
+- `POST /experiments/tests/{testId}/start` starts a `planned` test and answers `200` with it `running`; it ends `done` or `failed`, with no retry, and the screen reads it again until then. `404 not_found` for an unknown test and `409 conflict` for one already run: a test never runs twice, the agent plans a repeat instead.
 
 `GET /openapi.json` is in no scope: only the hub token reads it.
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { messageOf } from '../../analysis/errors'
+import { messageOf, Problem } from '../../analysis/errors'
 import type { ExperimentTest, PartResult, TestResult } from '../../ports/experiment-repository'
 import { compare } from '../comparison'
 import { recordedPart } from '../replay/replay.helpers'
@@ -74,12 +74,12 @@ export function createExperimentsService({
 
     async get(id) {
       const experiment = repository.get(id)
-      if (!experiment) throw new Error(`No experiment ${id}.`)
+      if (!experiment) throw new Problem('not_found', `No experiment ${id}.`)
       return { ...experiment, tests: repository.tests(id) }
     },
 
     async plan({ experimentId, analysisId, parts, edits = [], watchedSuggestionId }) {
-      if (!repository.get(experimentId)) throw new Error(`No experiment ${experimentId}.`)
+      if (!repository.get(experimentId)) throw new Problem('not_found', `No experiment ${experimentId}.`)
       const detail = await reader.analysis(analysisId)
       if (!detail) throw new Error(`The record has no analysis ${analysisId}.`)
       const held = recordedParts(detail)
@@ -115,8 +115,9 @@ export function createExperimentsService({
     },
 
     async run(testId) {
-      if (!repository.test(testId)) throw new Error(`No test ${testId}.`)
-      if (!repository.start(testId)) throw new Error(`Test ${testId} was already run. Repeat it instead.`)
+      if (!repository.test(testId)) throw new Problem('not_found', `No test ${testId}.`)
+      if (!repository.start(testId))
+        throw new Problem('conflict', `Test ${testId} was already run. Repeat it instead.`)
       const running = repository.test(testId) as ExperimentTest
       // In the background: the caller has its answer. A store that fails here has nobody left to tell.
       void execute(running).catch(() => undefined)
@@ -125,7 +126,7 @@ export function createExperimentsService({
 
     async repeat(testId) {
       const test = repository.test(testId)
-      if (!test) throw new Error(`No test ${testId}.`)
+      if (!test) throw new Problem('not_found', `No test ${testId}.`)
       return service.plan({
         experimentId: test.experimentId,
         analysisId: test.analysisId,

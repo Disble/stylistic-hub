@@ -12,7 +12,7 @@ import { answered, registerExperimentTools, textOf, withTextLengths } from './mc
  * texts of its steps out, and `text` answers one of them. Stateless: every
  * request gets its own server, so there are no sessions to keep; authentication is the app's, in front of it.
  * Given the experiments service, it also offers the experiment tools while its `enabled` switch is on: two that read
- * and four that change or spend something. The switch is read for each request, as each builds its own server.
+ * and three that open or plan something. None starts a test: that is the hub's own route. The switch is read for each request, as each builds its own server.
  */
 export function createObservabilityMcp(
   observability: ObservabilityService,

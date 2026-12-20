@@ -17,6 +17,7 @@ import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
 import { apiV1, createAgentActivity } from '../../api-v1'
+import { experimentsOver } from '../../api-v1/__tests__/experiments'
 import { createHttpApp } from '../app'
 import { servedModules } from '../app.helpers'
 import type { AccessPolicy, HttpAppOptions } from '../app.types'
@@ -67,6 +68,7 @@ function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folde
       effectiveModel: async () => null
     }),
     agent: createAgentActivity(),
+    experiments: experimentsOver(db).service,
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},

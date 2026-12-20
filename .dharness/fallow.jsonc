@@ -45,7 +45,7 @@
       { "from": "integration", "allow": ["domain", "ports", "adapters"] },
       { "from": "domain", "allow": ["ports"] },
       { "from": "ports", "allow": [], "allowTypeOnly": ["domain"] },
-      { "from": "adapters", "allow": ["ports", "domain", "stylistic-lint"] },
+      { "from": "adapters", "allow": ["ports", "domain", "shared", "stylistic-lint"] },
       { "from": "backend", "allow": ["domain", "ports", "adapters", "shared"] },
       { "from": "shared", "allow": [] },
       { "from": "shell", "allow": ["shared"] },

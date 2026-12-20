@@ -31,15 +31,13 @@ export const EXPERIMENT_TOOL_DESCRIPTIONS = {
   experiments:
     'The experiments of the hub, the one changed last first, each with its name, state and the suggestion it started from, if any. Read-only.',
   experiment:
-    'One experiment with its tests, the newest last: each test with its parts, the prompt edits, its state (`planned`, `running`, `done` or `failed`), its estimate, and once done its result: for each part the counts against what the author accepted and rejected, and what the test spent. Fails when there is no such experiment. Read-only.',
+    'One experiment with its tests, the newest last: each test with its parts, the prompt edits, its state (`planned`, `running`, `done` or `failed`), its estimate, and once done its result: for each part the counts against what the author accepted and rejected, and what the test spent. A planned test starts when the user confirms it in the hub: read this again later to see it `running`, then `done` or `failed`. Fails when there is no such experiment. Read-only.',
   experiment_open:
     'Opens a new experiment with a name. Give `suggestionId` (a suggestion of the hub) to start it from that suggestion: the hub then reads where it was made. Fails when the hub has no such suggestion.',
   test_plan:
-    "Plans a test of an experiment: a replay of parts of a recorded analysis, with the prompt edits to try. It launches nothing: it stores the test as `planned` and returns the cost the record holds for the model requests of those parts (`estimate`: cost, tokens, requests). Take `parts` from `analysis` (`chunkId` and `part`), or pass 'all' for every part the record holds. Each edit replaces text in the system text or prompt of one pass and must match something.",
-  test_run:
-    'Runs a planned test: it spends model tokens, as much as the estimate of its plan says. It needs a test in state `planned`, and returns at once with the test `running`; read `experiment` later to see it `done` or `failed`. Before calling it, the agent must show the user the cost of the plan and get a yes. A test that was run is not run again: use `test_repeat`.',
+    "Plans a test of an experiment: a replay of parts of a recorded analysis, with the prompt edits to try. It launches nothing and spends nothing: it stores the test as `planned` and returns the cost the record holds for the model requests of those parts (`estimate`: cost, tokens, requests). The user confirms in the hub, seeing that estimate, and only then does the test start; tell the user to open it there, then read its outcome with `experiment`. Take `parts` from `analysis` (`chunkId` and `part`), or pass 'all' for every part the record holds. Each edit replaces text in the system text or prompt of one pass and must match something.",
   test_repeat:
-    'Plans a new test with the same definition as an earlier one, and a fresh estimate. It launches nothing; run it with `test_run` after the user agrees to its cost.'
+    'Plans a new test with the same definition as an earlier one, and a fresh estimate. It launches nothing and spends nothing: the user confirms in the hub, seeing the estimate, and only then does it start. Read its outcome with `experiment`. Use it again for a test that already ran: a test is never run twice.'
 } as const
 
 /** The passes of the correction of a part whose prompt a test may edit. */

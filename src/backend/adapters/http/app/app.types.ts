@@ -24,7 +24,7 @@ export interface HttpAppOptions {
   token: string
   /** stylistic-addon's build, served at the root of a trusted access when given. */
   addinDir?: string | undefined
-  /** A module's own token, derived from the hub token (src/shared/signing/module-token); passed in because adapters cannot import shared. */
+  /** A module's own token, derived from the hub token (src/shared/signing/module-token), passed in by the entry. */
   moduleToken: (id: string) => string
   /** The proof of a module token for a nonce (src/shared/signing/hub-proof), answered on an access that is not trusted. */
   hubProof: (moduleToken: string, nonce: string) => string

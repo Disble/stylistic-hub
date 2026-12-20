@@ -46,10 +46,13 @@ export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: Lon
 
 /**
  * The tools of the experiments, each calling the operation of the service of the same name. The two that only
- * read say so; the four that open, plan, run or repeat carry no read-only hint, so an agent's client asks its
- * user before calling them.
+ * read say so; the three that open, plan or repeat carry no read-only hint, so an agent's client asks its user
+ * before calling them. None starts a test: only the user does, in the hub, so only the hub can spend.
  */
-export function registerExperimentTools(server: McpServer, experiments: ExperimentsService): void {
+export function registerExperimentTools(
+  server: McpServer,
+  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'plan' | 'repeat'>
+): void {
   const readOnly = { readOnlyHint: true } as const
   const described = EXPERIMENT_TOOL_DESCRIPTIONS
   server.registerTool('experiments', { description: described.experiments, annotations: readOnly }, () =>
@@ -69,11 +72,6 @@ export function registerExperimentTools(server: McpServer, experiments: Experime
     'test_plan',
     { description: described.test_plan, inputSchema: EXPERIMENT_INPUTS.plan },
     (input) => answered(experiments.plan(input))
-  )
-  server.registerTool(
-    'test_run',
-    { description: described.test_run, inputSchema: EXPERIMENT_INPUTS.test },
-    ({ testId }) => answered(experiments.run(testId))
   )
   server.registerTool(
     'test_repeat',

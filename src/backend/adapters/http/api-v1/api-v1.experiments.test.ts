@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { useApiV1 } from './__tests__/harness'
+
+/** A suggestion's place, invented. */
+const PROBLEM = { suggestionId: 's-1', analysisId: 'a-1', chunkId: 'c-1', part: 0 }
+
+/** The estimate a plan stores. */
+const ESTIMATE = { cost: 0.2, tokens: 900, requests: 3 }
+
+/** The result of a finished test: one part, no loss, and what it spent. */
+const RESULT = {
+  cost: 0.05,
+  tokens: 400,
+  requests: 2,
+  parts: [
+    {
+      chunkId: 'c-1',
+      part: 0,
+      fromCurrent: [] as ('genre' | 'instructions')[],
+      comparison: {
+        watched: { repeated: false, sameReplacement: false },
+        accepted: 3,
+        acceptedLost: 0,
+        sameReplacement: 3,
+        rejected: 1,
+        rejectedBack: 0,
+        totalBefore: 4,
+        totalNow: 3,
+        added: [],
+        label: null
+      }
+    }
+  ]
+}
+
+describe('API v1 experiments', { timeout: 30_000 }, () => {
+  const setup = useApiV1()
+
+  /** One experiment with a planned test. */
+  async function planned() {
+    const context = await setup()
+    const experiment = context.experimentRepository.create({
+      id: randomUUID(),
+      name: 'Dialogue dash',
+      problem: PROBLEM
+    })
+    const test = context.experimentRepository.addTest({
+      id: randomUUID(),
+      experimentId: experiment.id,
+      analysisId: 'a-1',
+      parts: [{ chunkId: 'c-1', part: 0 }],
+      edits: [],
+      watchedSuggestionId: null,
+      estimate: ESTIMATE
+    })
+    return { ...context, experiment, test }
+  }
+
+  describe('GET /experiments', () => {
+    it('lists none before the agent opens one', async () => {
+      const { send } = await setup()
+
+      const response = await send('GET', '/experiments')
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ experiments: [] })
+    })
+
+    it('lists each experiment with its tests started, those waiting and what the finished ones spent', async () => {
+      const { send, experimentRepository, experiment, test } = await planned()
+      const second = experimentRepository.addTest({ ...test, id: randomUUID() })
+      const third = experimentRepository.addTest({ ...test, id: randomUUID() })
+      experimentRepository.start(second.id)
+      experimentRepository.finish(second.id, RESULT)
+      experimentRepository.start(third.id)
+      experimentRepository.fail(third.id, 'The model refused.')
+
+      const body = (await (await send('GET', '/experiments')).json()) as {
+        experiments: Record<string, unknown>[]
+      }
+
+      expect(body.experiments).toHaveLength(1)
+      expect(body.experiments[0]).toMatchObject({
+        id: experiment.id,
+        name: 'Dialogue dash',
+        state: 'open',
+        problem: PROBLEM,
+        testsRun: 2,
+        planned: 1,
+        cost: RESULT.cost
+      })
+      expect(body.experiments[0]).not.toHaveProperty('tests')
+    })
+  })
+
+  describe('GET /experiments/{experimentId}', () => {
+    it('answers the experiment with its tests, a planned one with its estimate', async () => {
+      const { send, experiment, test } = await planned()
+
+      const response = await send('GET', `/experiments/${experiment.id}`)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        id: experiment.id,
+        tests: [{ id: test.id, state: 'planned', estimate: ESTIMATE, result: null, error: null }]
+      })
+    })
+
+    it('answers 404 for an experiment that is not there', async () => {
+      const { send } = await setup()
+
+      const response = await send('GET', `/experiments/${randomUUID()}`)
+
+      expect(response.status).toBe(404)
+    })
+  })
+
+  describe('POST /experiments/tests/{testId}/start', () => {
+    it('starts a planned test and answers it running, at once', async () => {
+      const { send, test } = await planned()
+
+      const response = await send('POST', `/experiments/tests/${test.id}/start`)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ id: test.id, state: 'running', estimate: ESTIMATE })
+    })
+
+    it('leaves the test to end by itself, here failed because the record has no such analysis', async () => {
+      const { send, experiment, test } = await planned()
+      await send('POST', `/experiments/tests/${test.id}/start`)
+
+      let state = 'running'
+      for (let i = 0; i < 100 && state === 'running'; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        const read = (await (await send('GET', `/experiments/${experiment.id}`)).json()) as {
+          tests: { state: string; error: string | null }[]
+        }
+        state = read.tests[0]!.state
+      }
+
+      expect(state).toBe('failed')
+    })
+
+    it('answers 409 for a test that already started, and does not start it again', async () => {
+      const { send, test } = await planned()
+      await send('POST', `/experiments/tests/${test.id}/start`)
+
+      const response = await send('POST', `/experiments/tests/${test.id}/start`)
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ code: 'conflict' })
+    })
+
+    it('answers 404 for a test that is not there', async () => {
+      const { send } = await setup()
+
+      const response = await send('POST', `/experiments/tests/${randomUUID()}/start`)
+
+      expect(response.status).toBe(404)
+    })
+
+    it('answers 400 for a test id that is not an id', async () => {
+      const { send } = await setup()
+
+      const response = await send('POST', '/experiments/tests/not-an-id/start')
+
+      expect(response.status).toBe(400)
+    })
+  })
+})

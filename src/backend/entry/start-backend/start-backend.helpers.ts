@@ -313,6 +313,7 @@ export function createHub(
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
+    experiments,
     analyses: analysisService,
     feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
