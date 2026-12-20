@@ -159,6 +159,19 @@ describe('SqliteExperimentRepository', () => {
     expect(repo.tests('nope')).toEqual([])
   })
 
+  it('closes an open experiment once, keeps it across a restart and says no for any other', () => {
+    const repository = open()
+    repository.create({ id: 'e1', name: 'x', problem: null })
+
+    expect(repository.close('e1')).toBe(true)
+    expect(repository.close('e1')).toBe(false)
+    expect(repository.close('nope')).toBe(false)
+
+    expect(repository.get('e1')?.state).toBe('closed')
+    opened.forEach((db) => db.close())
+    expect(open().get('e1')?.state).toBe('closed')
+  })
+
   it('starts a planned test once, and no other', () => {
     const repo = open()
     repo.create({ id: 'e1', name: 'Voseo', problem: null })

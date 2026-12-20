@@ -131,6 +131,8 @@ export interface ExperimentRepository {
   test(id: string): ExperimentTest | undefined
   /** An experiment's tests, oldest first. */
   tests(experimentId: string): ExperimentTest[]
+  /** Moves an `open` experiment to `closed`; false, changing nothing, for one already closed or not there. */
+  close(id: string): boolean
   /** Moves a `planned` test to `running`; false, changing nothing, for a test in any other state. */
   start(id: string): boolean
   /** Stores the result of a `running` test and marks it `done`. */

@@ -25,7 +25,11 @@ const ExperimentSchema = z.object({
 export const ExperimentSummarySchema = ExperimentSchema.extend({
   testsRun: z.number().int().describe('The tests started: running, done or failed.'),
   planned: z.number().int().describe('The tests waiting for the user to start them.'),
-  cost: z.number().describe('What the finished tests spent.')
+  cost: z.number().describe('What the finished tests spent.'),
+  kept: z
+    .string()
+    .nullable()
+    .describe('What a closed experiment kept: the headline of its newest Conclusion card; null when none.')
 })
 
 /** What a replayed part came to, in counts, set against what the author did with the recorded one. */

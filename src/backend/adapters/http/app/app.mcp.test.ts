@@ -110,6 +110,19 @@ describe('createHttpApp', () => {
       expect(asHub?.status).toBe(404)
     })
 
+    it('closes an experiment for the hub token only, never for the agent or for a module', async () => {
+      const close = '/api/v1/experiments/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b/close'
+
+      const [asAgent, asModule, asHub] = await Promise.all(
+        [agent, moduleToken('module-a'), token].map((bearer) => call(close, bearer, { method: 'POST' }))
+      )
+
+      expect(asAgent?.status).toBe(401)
+      expect(asModule?.status).toBe(401)
+      // The hub token passes the guard and reaches the service, which has no such experiment.
+      expect(asHub?.status).toBe(404)
+    })
+
     it('stores a comment on a card for the hub token only, never for the agent or for a module', async () => {
       const comment = '/api/v1/experiments/cards/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b/comment'
 

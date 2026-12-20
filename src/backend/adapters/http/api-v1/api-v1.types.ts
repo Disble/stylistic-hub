@@ -29,7 +29,7 @@ export interface ApiV1Options {
   /** What the backend recorded of its work, joined with the hub database's statuses and titles. */
   observability: ObservabilityService
   /** The experiments the hub lists and starts the tests of; the agent's tools plan them, only the hub starts. */
-  experiments: Pick<ExperimentsService, 'list' | 'get' | 'run'>
+  experiments: Pick<ExperimentsService, 'list' | 'get' | 'run' | 'close' | 'record'>
   /** The cards on an experiment's canvas, which the hub reads, and the choice the user makes on one. */
   canvas: Pick<CanvasService, 'cards' | 'choose' | 'comment'>
   /** When an agent last called the MCP endpoint, which the Settings screen shows. */

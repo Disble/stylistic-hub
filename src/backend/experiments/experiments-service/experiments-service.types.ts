@@ -5,7 +5,7 @@ import type {
   ExperimentTest,
   PartRef
 } from '../../ports/experiment-repository'
-import type { ObservabilityReader } from '../../ports/observability-reader'
+import type { ObservabilityReader, RecordedAnalysisDetail } from '../../ports/observability-reader'
 import type { Replay, PromptEdit } from '../replay'
 
 /** What the service needs. Its two readers are two records: the author's, and the one the tests write to. */
@@ -66,4 +66,16 @@ export interface ExperimentsService {
   run(testId: string): Promise<ExperimentTest>
   /** Plans a new test with the definition of an earlier one and a fresh estimate. */
   repeat(testId: string): Promise<ExperimentTest>
+  /**
+   * Finishes an experiment: the user ends the session. Rejects with `not_found` for an experiment that is not there and
+   * with `conflict` for one already closed. A closed experiment is still read as before, and still takes tests: closing
+   * only marks it done.
+   */
+  close(id: string): Promise<ExperimentWithTests>
+  /**
+   * What the tests' record kept of one test, with the shape of any recorded analysis: the replayed steps and
+   * suggestions, which no recorded analysis holds. Empty for a test that has not run. Rejects with `not_found` for a
+   * test that is not there.
+   */
+  record(testId: string): Promise<RecordedAnalysisDetail>
 }

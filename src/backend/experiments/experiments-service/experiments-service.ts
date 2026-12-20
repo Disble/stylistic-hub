@@ -124,6 +124,24 @@ export function createExperimentsService({
       return running
     },
 
+    async close(id) {
+      if (!repository.get(id)) throw new Problem('not_found', `No experiment ${id}.`)
+      if (!repository.close(id)) throw new Problem('conflict', `Experiment ${id} is already closed.`)
+      return service.get(id)
+    },
+
+    async record(testId) {
+      if (!repository.test(testId)) throw new Problem('not_found', `No test ${testId}.`)
+      return (
+        (await testsReader.analysis(testId)) ?? {
+          analysisId: testId,
+          documentKey: null,
+          spans: [],
+          suggestions: []
+        }
+      )
+    },
+
     async repeat(testId) {
       const test = repository.test(testId)
       if (!test) throw new Problem('not_found', `No test ${testId}.`)

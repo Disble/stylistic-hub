@@ -178,7 +178,6 @@ async function finished(
   })
   return (await service.get(experimentId)).tests.find((test) => test.id === id)
 }
-
 describe('experiments service', () => {
   describe('open, list and get', () => {
     it('opens an experiment with no problem, stores it and lists and reads it back', async () => {
@@ -527,6 +526,43 @@ describe('experiments service', () => {
       const { service } = await arrange()
 
       await expect(service.repeat('nope')).rejects.toThrow('No test nope.')
+    })
+  })
+
+  describe('record', () => {
+    it("gives what the tests' record kept of a finished test, under the test's id", async () => {
+      const context = await arrange()
+      const { id: experimentId } = await context.service.open({ name: 'e' })
+      const test = await context.service.plan({
+        experimentId,
+        analysisId: 'a1',
+        parts: [{ chunkId: 'c1', part: 0 }]
+      })
+      await context.service.run(test.id)
+      await finished(context.service, experimentId, test.id)
+
+      const record = await context.service.record(test.id)
+
+      expect(record.analysisId).toBe(test.id)
+      expect(record.spans.length).toBeGreaterThan(0)
+      expect(record.spans.every((span) => span.analysisId === test.id)).toBe(true)
+    })
+  })
+
+  describe('close', () => {
+    it('still takes a new test once closed: closing marks the experiment done, it is not a lock', async () => {
+      const { service } = await arrange()
+      const { id } = await service.open({ name: 'e' })
+      await service.close(id)
+
+      const test = await service.plan({
+        experimentId: id,
+        analysisId: 'a1',
+        parts: [{ chunkId: 'c1', part: 0 }]
+      })
+
+      expect(test).toMatchObject({ experimentId: id, state: 'planned' })
+      expect((await service.get(id)).state).toBe('closed')
     })
   })
 })

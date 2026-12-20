@@ -58,6 +58,16 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     return row && experimentOf(row)
   }
 
+  close(id: string): boolean {
+    return (
+      this.run(
+        `UPDATE experiment SET state = 'closed', updated_at = ? WHERE id = ? AND state = 'open'`,
+        new Date().toISOString(),
+        id
+      ) > 0
+    )
+  }
+
   addTest({
     id,
     experimentId,

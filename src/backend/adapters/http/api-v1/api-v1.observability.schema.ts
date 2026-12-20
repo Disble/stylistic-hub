@@ -306,7 +306,7 @@ const SpanSchema = z.object({
 })
 
 /** One analysis with its steps in time order and the suggestions it produced. */
-const AnalysisDetailSchema = z
+export const AnalysisDetailSchema = z
   .object({
     analysisId: z.string(),
     status: AnalysisStatusSchema.nullable(),

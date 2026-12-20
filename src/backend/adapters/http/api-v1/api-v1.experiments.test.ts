@@ -116,6 +116,88 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
     })
   })
 
+  describe('POST /experiments/{experimentId}/close', () => {
+    it('closes the experiment and answers it closed, with its tests', async () => {
+      const { send, experiment, test } = await planned()
+
+      const response = await send('POST', `/experiments/${experiment.id}/close`)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        id: experiment.id,
+        state: 'closed',
+        tests: [{ id: test.id }]
+      })
+      const read = await send('GET', `/experiments/${experiment.id}`)
+      expect(await read.json()).toMatchObject({ state: 'closed' })
+    })
+
+    it('answers 409 the second time, 404 for an experiment that is not there and 400 for one that is not an id', async () => {
+      const { send, experiment } = await planned()
+      await send('POST', `/experiments/${experiment.id}/close`)
+
+      const twice = await send('POST', `/experiments/${experiment.id}/close`)
+      const missing = await send('POST', `/experiments/${randomUUID()}/close`)
+      const odd = await send('POST', '/experiments/not-an-id/close')
+
+      expect([twice.status, missing.status, odd.status]).toEqual([409, 404, 400])
+      expect(await twice.json()).toMatchObject({ code: 'conflict' })
+    })
+
+    it('leaves a closed experiment readable, with its canvas, and its tests startable as before', async () => {
+      const { send, experiment, test } = await planned()
+      await send('POST', `/experiments/${experiment.id}/close`)
+
+      const canvas = await send('GET', `/experiments/${experiment.id}/canvas`)
+      const start = await send('POST', `/experiments/tests/${test.id}/start`)
+
+      expect(canvas.status).toBe(200)
+      expect(start.status).toBe(200)
+    })
+
+    it('lists what a closed experiment kept: the headline of its newest Conclusion card, and nothing while open', async () => {
+      const { send, canvas, experiment, test } = await planned()
+      const place = (headline: string) =>
+        canvas.place({
+          experimentId: experiment.id,
+          content: { kind: 'conclusion', data: { headline, text: 'Why.', testIds: [test.id] } }
+        })
+      await place('Kept: the old prompt')
+      await place('Kept: today’s prompt')
+      const listed = async () =>
+        ((await (await send('GET', '/experiments')).json()) as { experiments: { kept: string | null }[] })
+          .experiments[0]!.kept
+
+      expect(await listed()).toBeNull()
+      await send('POST', `/experiments/${experiment.id}/close`)
+      expect(await listed()).toBe('Kept: today’s prompt')
+    })
+  })
+
+  describe('GET /experiments/tests/{testId}/record', () => {
+    it("answers the test's record in the shape of a recorded analysis: empty before it runs", async () => {
+      const { send, test } = await planned()
+
+      const response = await send('GET', `/experiments/tests/${test.id}/record`)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        analysisId: test.id,
+        status: null,
+        documentKey: null,
+        documentTitle: null,
+        spans: [],
+        suggestions: []
+      })
+    })
+
+    it('answers 404 for a test that is not there', async () => {
+      const { send } = await setup()
+
+      expect((await send('GET', `/experiments/tests/${randomUUID()}/record`)).status).toBe(404)
+    })
+  })
+
   describe('POST /experiments/tests/{testId}/start', () => {
     it('starts a planned test and answers it running, at once', async () => {
       const { send, test } = await planned()

@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/experiments'
 import { conflictResponse, problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
+import { AnalysisDetailSchema } from './api-v1.observability.schema'
 import { cardRoute, json, resourceRoute } from './api-v1.helpers'
 
 /** One test of an experiment. */
@@ -46,6 +47,29 @@ export const experimentRoutes = {
     schema: ExperimentDetailSchema,
     description: 'The experiment',
     missing: 'No such experiment'
+  }),
+  close: createRoute({
+    method: 'post',
+    path: '/experiments/{experimentId}/close',
+    security,
+    summary: 'Finish an experiment: the user ends the session, and the experiment is closed',
+    request: { params: z.object({ experimentId: z.uuid() }) },
+    responses: {
+      200: json(ExperimentDetailSchema, 'The experiment, now closed'),
+      ...refused,
+      404: problemResponse('No such experiment'),
+      409: conflictResponse('The experiment is already closed')
+    }
+  }),
+  testRecord: resourceRoute({
+    method: 'get',
+    path: '/experiments/tests/{testId}/record',
+    param: 'testId',
+    summary:
+      "What the tests' record kept of one test: its replayed steps and suggestions, in the shape of a recorded analysis",
+    schema: AnalysisDetailSchema,
+    description: "The test's record; empty for a test that has not run",
+    missing: 'No such test'
   }),
   startTest: createRoute({
     method: 'post',
