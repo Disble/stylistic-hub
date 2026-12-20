@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { WorkflowSuggestion } from '../../../analysis/schemas'
+import type { RecordedAnalysisSuggestion } from '../../../ports/observability-reader'
+import { clearRecord, lendRecord } from './__tests__/experiments'
 import { useApiV1 } from './__tests__/harness'
 
 /** A suggestion's place, invented. */
@@ -36,6 +39,53 @@ const RESULT = {
 
 describe('API v1 experiments', { timeout: 30_000 }, () => {
   const setup = useApiV1()
+  afterEach(clearRecord)
+
+  /** A suggestion as the model writes it, stored in the hub database under an analysis of the test. */
+  const FIX: WorkflowSuggestion = {
+    type: 'track-change',
+    context: 'At the moment when she reached the door',
+    anchor: 'At the moment when',
+    suggestedText: 'When',
+    justification: 'A shorter form.',
+    category: 'estilo',
+    severity: 'low'
+  }
+
+  /** Stores an analysis with one suggestion in part 1 of chunk c-1, and answers the suggestion's id. */
+  function storedSuggestion({
+    analyses,
+    documents
+  }: Pick<Awaited<ReturnType<typeof setup>>, 'analyses' | 'documents'>): string {
+    documents.resolve({ documentKey: 'doc-1' })
+    analyses.create({ id: 'a-1', documentId: 'doc-1', chunks: [{ id: 'c-1', parts: 2 }] })
+    return analyses.completePart('a-1', 'c-1', 1, [FIX], 0)[0] as string
+  }
+
+  /** A record that holds the suggestion `suggestionId` in part 1 of chunk c-1 of analysis a-1. */
+  function recordWith(suggestionId: string) {
+    const suggestion: RecordedAnalysisSuggestion = {
+      id: suggestionId,
+      spanId: null,
+      chunkId: 'c-1',
+      part: 1,
+      position: 0,
+      category: 'estilo',
+      severity: 'low',
+      case: null,
+      origin: 'model',
+      body: { ...FIX },
+      decision: 'reject'
+    }
+    return {
+      analysis: async (analysisId: string) => ({
+        analysisId,
+        documentKey: 'doc-1',
+        spans: [],
+        suggestions: [suggestion]
+      })
+    }
+  }
 
   /** One experiment with a planned test. */
   async function planned() {
@@ -347,6 +397,146 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
       const response = await send('POST', `/experiments/cards/${card.id}/choice`, {})
 
       expect(response.status).toBe(400)
+    })
+  })
+
+  describe('POST /experiments', () => {
+    it('starts an experiment from a stored suggestion at the part the record keeps, answering 201 with its id', async () => {
+      const context = await setup()
+      const { send, experimentRepository } = context
+      const suggestionId = storedSuggestion(context)
+      lendRecord(recordWith(suggestionId))
+
+      const response = await send('POST', '/experiments', { name: 'Dialogue dash', suggestionId })
+
+      expect(response.status).toBe(201)
+      const created = (await response.json()) as { id: string }
+      expect(Object.keys(created)).toEqual(['id'])
+      expect(await (await send('GET', `/experiments/${created.id}`)).json()).toMatchObject({
+        id: created.id,
+        name: 'Dialogue dash',
+        state: 'open',
+        problem: { suggestionId, analysisId: 'a-1', chunkId: 'c-1', part: 1 },
+        tests: []
+      })
+      expect(experimentRepository.list()).toHaveLength(1)
+    })
+
+    it.each([
+      ['no name', { suggestionId: 's-1' }],
+      ['a blank name', { name: '   ', suggestionId: 's-1' }],
+      ['no suggestion', { name: 'Dialogue dash' }],
+      ['an empty suggestion', { name: 'Dialogue dash', suggestionId: '' }],
+      ['an unknown field', { name: 'Dialogue dash', suggestionId: 's-1', extra: true }]
+    ])('refuses %s with a validation problem and stores nothing', async (_, body) => {
+      const { send } = await setup()
+
+      const response = await send('POST', '/experiments', body)
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'validation_failed' })
+      expect(await (await send('GET', '/experiments')).json()).toEqual({ experiments: [] })
+    })
+
+    it('answers 404 not_found for a suggestion the hub does not have, storing nothing', async () => {
+      const { send } = await setup()
+
+      const response = await send('POST', '/experiments', {
+        name: 'Dialogue dash',
+        suggestionId: 's-unknown'
+      })
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toMatchObject({
+        status: 404,
+        code: 'not_found',
+        detail: 'The hub has no suggestion s-unknown.'
+      })
+      expect(await (await send('GET', '/experiments')).json()).toEqual({ experiments: [] })
+    })
+
+    it('answers 404 not_found when the record cannot place the suggestion in a part, storing nothing', async () => {
+      const context = await setup()
+      const { send } = context
+      const suggestionId = storedSuggestion(context)
+      lendRecord({
+        analysis: async (analysisId) => ({
+          analysisId,
+          documentKey: 'doc-1',
+          spans: [],
+          suggestions: []
+        })
+      })
+
+      const response = await send('POST', '/experiments', { name: 'Dialogue dash', suggestionId })
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toMatchObject({
+        code: 'not_found',
+        detail: `The record has no part for suggestion ${suggestionId}.`
+      })
+      expect(await (await send('GET', '/experiments')).json()).toEqual({ experiments: [] })
+    })
+
+    it('does not mask an unexpected failure of the record as not_found, and stores nothing', async () => {
+      const context = await setup()
+      const { send } = context
+      const suggestionId = storedSuggestion(context)
+      lendRecord({
+        analysis: async () => {
+          throw new Error('The record is locked.')
+        }
+      })
+
+      await expect(send('POST', '/experiments', { name: 'Dialogue dash', suggestionId })).rejects.toThrow(
+        'The record is locked.'
+      )
+      expect(await (await send('GET', '/experiments')).json()).toEqual({ experiments: [] })
+    })
+  })
+
+  it('publishes POST /experiments with its body, its 201 id and its refusals in the OpenAPI document', async () => {
+    const { send } = await setup()
+
+    const doc = (await (await send('GET', '/openapi.json')).json()) as {
+      paths: Record<
+        string,
+        Record<string, { security?: unknown; requestBody?: unknown; responses?: Record<string, unknown> }>
+      >
+      components: { schemas: Record<string, unknown> }
+    }
+    const post = doc.paths['/experiments']?.post
+
+    expect(Object.keys(doc.paths['/experiments'] ?? {}).sort()).toEqual(['get', 'post'])
+    expect(post?.security).toEqual([{ Bearer: [] }])
+    expect(post?.requestBody).toEqual({
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', minLength: 1, description: 'The experiment’s name.' },
+              suggestionId: {
+                type: 'string',
+                minLength: 1,
+                description: 'The suggestion of the hub the experiment starts from.'
+              }
+            },
+            required: ['name', 'suggestionId'],
+            additionalProperties: false
+          }
+        }
+      }
+    })
+    expect(Object.keys(post?.responses ?? {}).sort()).toEqual(['201', '400', '401', '404'])
+    expect(post?.responses?.['201']).toMatchObject({
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/ExperimentCreated' } } }
+    })
+    expect(doc.components.schemas['ExperimentCreated']).toMatchObject({
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id']
     })
   })
 })

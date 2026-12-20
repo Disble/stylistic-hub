@@ -169,14 +169,15 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |
 | `observability` | `GET /observability/totals`, `/breakdown`, `/series`, `/author`, `/analyses`, `/requests`, `/suggestions`, `/analyses/{analysisId}` and `/agent` |
-| none (hub token only) | `GET /developer/switches`, `PUT /developer/switches`, `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models`, `GET /experiments`, `GET /experiments/{experimentId}`, `GET /experiments/{experimentId}/canvas`, `POST /experiments/{experimentId}/close`, `GET /experiments/tests/{testId}/record`, `POST /experiments/cards/{cardId}/choice`, `POST /experiments/cards/{cardId}/comment`, `POST /experiments/tests/{testId}/start` |
+| none (hub token only) | `GET /developer/switches`, `PUT /developer/switches`, `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models`, `POST /experiments`, `GET /experiments`, `GET /experiments/{experimentId}`, `GET /experiments/{experimentId}/canvas`, `POST /experiments/{experimentId}/close`, `GET /experiments/tests/{testId}/record`, `POST /experiments/cards/{cardId}/choice`, `POST /experiments/cards/{cardId}/comment`, `POST /experiments/tests/{testId}/start` |
 
 The agent token reaches the `observability` scope only, `/observability/mcp` included. It can plan a test there but never start one: starting spends model tokens, and only the hub token reaches that route.
 
 ### The experiment routes
 
-The Experiments screen reads the experiments the agent opened and starts the tests the agent planned. Only the hub token reaches these routes; a module's or the agent's token gets `401`.
+The Experiments screen reads the experiments the agent opened and starts the tests the agent planned, and the Datasets screen opens an experiment from a recorded suggestion. Only the hub token reaches these routes; a module's or the agent's token gets `401`.
 
+- `POST /experiments` with `{ name, suggestionId }` (a non-empty name and the id of a suggestion of the hub; unknown fields are refused) starts an experiment from that suggestion and answers `201` with `{ id }`, the new experiment's id, which is what the hub's window needs to open its page. The hub reads the analysis and chunk the suggestion was stored with and the part from the record; `404 not_found` for a suggestion the hub does not have or the record does not place in a part, with nothing stored. This is the same opening as the agent's `experiment_open` tool, reached with the hub token alone.
 - `GET /experiments` answers `200` with `{ experiments }`, the one changed last first, each `{ id, name, state, problem, createdAt, updatedAt, kept, testsRun, planned, cost }`: `kept` is the headline of the newest Conclusion card on the canvas once the experiment is closed, `null` before or when there is none; `testsRun` counts the tests that are not `planned`, `planned` those still waiting for the user, `cost` what the finished tests spent.
 - `GET /experiments/{experimentId}` answers `200` with the experiment and its `tests`, the newest last, each with its `state` (`planned`, `running`, `done` or `failed`), `estimate`, `result` (the counts of the comparison per part and what was spent) and `error`. `404 not_found` for an unknown id.
 - `GET /experiments/{experimentId}/canvas` answers `200` with `{ cards }`, oldest first, each `{ id, experimentId, kind, data, x, y, w, h, choice, comment, createdAt, updatedAt }`. `404 not_found` for an unknown experiment.
@@ -196,7 +197,7 @@ Every error is `application/problem+json` (RFC 9457): `{ type, title, status, de
 |---|---|---|
 | `unauthorized` | 401 | The token is missing, empty or wrong, the header is not `Bearer`, or a module's token is outside the module's scopes |
 | `validation_failed` | 400, 415, 422 | The body or a path parameter does not match the contract, or the body is malformed JSON (400) or not JSON (415); a pipeline option refused its value (422); `detail` names what is wrong. The analysis request and its chunks refuse fields the contract does not name |
-| `not_found` | 404 | No such analysis, document, feedback or suggestion, or no such route |
+| `not_found` | 404 | No such analysis, document, feedback or suggestion (or the record does not place the suggestion in a part), no such experiment, test or card, or no such route |
 | `no_model` | 409 | An analysis or a profile proposal was requested before a model was chosen in the hub |
 | `conflict` | 409 | A profile save used an `expectedUpdatedAt` that is no longer current: the profile changed since the editor loaded it |
 | `payload_too_large` | 413 | The body is over 10 MB |

@@ -198,22 +198,26 @@ describe('experiments service', () => {
       expect(opened.problem).toEqual({ suggestionId: hubId, analysisId: 'a1', chunkId: 'c1', part: 0 })
     })
 
-    it('rejects a suggestion the hub does not have, and keeps nothing', async () => {
+    it('rejects a suggestion the hub does not have as not_found, and keeps nothing', async () => {
       const { service } = await arrange()
 
-      await expect(service.open({ name: 'x', suggestionId: 'nope' })).rejects.toThrow(
-        'The hub has no suggestion nope.'
-      )
+      await expect(service.open({ name: 'x', suggestionId: 'nope' })).rejects.toMatchObject({
+        name: 'Problem',
+        code: 'not_found',
+        message: 'The hub has no suggestion nope.'
+      })
       expect(await service.list()).toEqual([])
     })
 
-    it('rejects a suggestion the record cannot place in a part', async () => {
+    it('rejects a suggestion the record cannot place in a part as not_found', async () => {
       const { service, hubId, detail } = await arrange()
       detail.suggestions.length = 0
 
-      await expect(service.open({ name: 'x', suggestionId: hubId })).rejects.toThrow(
-        `The record has no part for suggestion ${hubId}.`
-      )
+      await expect(service.open({ name: 'x', suggestionId: hubId })).rejects.toMatchObject({
+        name: 'Problem',
+        code: 'not_found',
+        message: `The record has no part for suggestion ${hubId}.`
+      })
       expect(await service.list()).toEqual([])
     })
 

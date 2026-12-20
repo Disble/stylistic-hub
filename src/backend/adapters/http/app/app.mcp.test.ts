@@ -1,7 +1,18 @@
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { OpenAPIHono } from '@hono/zod-openapi'
 import { describe, expect, it } from 'vitest'
-import { fromPeer, local, moduleToken, shell, token, trusted } from './__tests__/shells'
+import { createObservabilityService } from '../../../observability/observability-service'
+import { createDuckDbFile } from '../../duckdb/file'
+import { createDuckDbReader } from '../../duckdb/reader'
+import { createObservabilityMcp } from '../../mcp'
+import { SqliteAnalysisRepository } from '../../sqlite/analysis-repository'
+import { openDatabase } from '../../sqlite/database'
+import { SqliteDocumentRepository } from '../../sqlite/document-repository'
+import { experimentsOver } from '../api-v1/__tests__/experiments'
+import { createHttpApp } from './app'
+import { fromPeer, local, moduleToken, proofOf, shell, token, trusted } from './__tests__/shells'
 
 /** Port the trusted app under test serves on. */
 const port = trusted.port
@@ -140,6 +151,82 @@ describe('createHttpApp', () => {
       expect(asModule?.status).toBe(401)
       // The hub token passes the guard and reaches the service, which has no such card.
       expect(asHub?.status).toBe(404)
+    })
+
+    it('starts an experiment for the hub token only, never for the agent, a module or no token', async () => {
+      const create = '/api/v1/experiments'
+      const body = JSON.stringify({ name: 'Dialogue dash', suggestionId: 's-1' })
+
+      const [asAgent, asModule, unsigned, asHub] = await Promise.all(
+        [agent, moduleToken('module-a'), undefined, token].map((bearer) =>
+          call(create, bearer, { method: 'POST', body })
+        )
+      )
+
+      expect(asAgent?.status).toBe(401)
+      expect(asModule?.status).toBe(401)
+      expect(unsigned?.status).toBe(401)
+      // The hub token passes the guard and reaches the service, which has no such suggestion.
+      expect(asHub?.status).toBe(404)
+      expect(await asHub?.json()).toMatchObject({
+        code: 'not_found',
+        detail: 'The hub has no suggestion s-1.'
+      })
+    })
+
+    it('keeps the MCP tool that opens an experiment answering its own tool error for an unknown suggestion', async () => {
+      // The real experiments service over a hub database, behind the real MCP endpoint: the agent asks it to open
+      // an experiment from a suggestion the hub does not have.
+      const db = openDatabase(':memory:')
+      const path = join(tmpdir(), `hub-mcp-test-${randomUUID()}`, 'observability.duckdb')
+      const observability = createObservabilityService({
+        reader: createDuckDbReader({ path, file: createDuckDbFile({ path }) }),
+        analyses: new SqliteAnalysisRepository(db),
+        documents: new SqliteDocumentRepository(db)
+      })
+      const experiments = experimentsOver(db)
+      const fresh = createHttpApp({
+        access: trusted,
+        token,
+        moduleToken,
+        hubProof: proofOf,
+        router: new OpenAPIHono(),
+        modules: [],
+        mcp: createObservabilityMcp(observability, {
+          service: experiments.service,
+          canvas: experiments.canvas,
+          enabled: () => true
+        })
+      })
+
+      const opened = await messageOf(
+        await fresh.request(
+          MCP,
+          {
+            method: 'POST',
+            headers: {
+              host: `localhost:${port}`,
+              'content-type': 'application/json',
+              accept: 'application/json, text/event-stream',
+              authorization: `Bearer ${agent}`
+            },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: {
+                name: 'experiment_open',
+                arguments: { name: 'Dialogue dash', suggestionId: 's-1' }
+              }
+            })
+          },
+          fromPeer('127.0.0.1')
+        )
+      )
+
+      expect(opened.result.isError).toBe(true)
+      expect(opened.result.content[0]?.text).toBe('The hub has no suggestion s-1.')
+      db.close()
     })
 
     it('keeps the endpoint out of the OpenAPI document', async () => {

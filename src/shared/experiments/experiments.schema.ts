@@ -73,3 +73,14 @@ export const TestSchema = z.object({
 
 /** One experiment with its tests, the newest last. */
 export const ExperimentDetailSchema = ExperimentSchema.extend({ tests: z.array(TestSchema) })
+
+/** What opening an experiment from the hub sends: a name and the suggestion of the hub it starts from; unknown fields are refused. */
+export const OpenExperimentBodySchema = z
+  .object({
+    name: z.string().trim().min(1).describe('The experiment’s name.'),
+    suggestionId: z.string().min(1).describe('The suggestion of the hub the experiment starts from.')
+  })
+  .strict()
+
+/** What opening an experiment answers: its id, which is what the hub needs to open its page. */
+export const ExperimentCreatedSchema = z.object({ id: z.string() })

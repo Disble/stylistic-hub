@@ -58,12 +58,13 @@ export function createExperimentsService({
       const id = randomUUID()
       if (suggestionId === undefined) return repository.create({ id, name, problem: null })
       const stored = analyses.suggestion(suggestionId)
-      if (!stored) throw new Error(`The hub has no suggestion ${suggestionId}.`)
+      if (!stored) throw new Problem('not_found', `The hub has no suggestion ${suggestionId}.`)
       // The hub database does not keep the part of a suggestion; the record does.
       const part = (await reader.analysis(stored.analysisId))?.suggestions.find(
         (suggestion) => suggestion.id === suggestionId
       )?.part
-      if (part === undefined) throw new Error(`The record has no part for suggestion ${suggestionId}.`)
+      if (part === undefined)
+        throw new Problem('not_found', `The record has no part for suggestion ${suggestionId}.`)
       const { analysisId, chunkId } = stored
       return repository.create({ id, name, problem: { suggestionId, analysisId, chunkId, part } })
     },

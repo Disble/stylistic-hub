@@ -4,8 +4,10 @@ import {
   CanvasSchema as CanvasBase,
   ChoiceBodySchema,
   CommentBodySchema,
+  ExperimentCreatedSchema as CreatedBase,
   ExperimentDetailSchema as DetailSchema,
   ExperimentSummarySchema,
+  OpenExperimentBodySchema,
   TestSchema as TestBase
 } from '../../../../shared/experiments'
 import { conflictResponse, problemResponse } from '../problem'
@@ -30,6 +32,21 @@ const CardSchema = CardBase.openapi('CanvasCard')
 /** The cards of an experiment's canvas, oldest first. */
 const CanvasSchema = CanvasBase.openapi('Canvas')
 
+/** The id of a new experiment, the only thing the hub needs to open its page. */
+const CreatedSchema = CreatedBase.openapi('ExperimentCreated')
+
+/** The body of the request that starts an experiment from a suggestion: a name and the suggestion's id. */
+const OpenExperimentRequest = {
+  body: { required: true, content: { 'application/json': { schema: OpenExperimentBodySchema } } }
+}
+
+/** What starting an experiment answers: the new experiment's id, or why it was refused. */
+const OpenExperimentResponses = {
+  201: json(CreatedSchema, 'The new experiment’s id'),
+  ...refused,
+  404: problemResponse('No such suggestion, or the record does not place it in a part')
+}
+
 /** The routes of the experiments, in no module scope: only the hub token reaches them, never the agent's. */
 export const experimentRoutes = {
   experiments: createRoute({
@@ -38,6 +55,14 @@ export const experimentRoutes = {
     summary: 'The experiments, the one changed last first, with what their tests add up to',
     security,
     responses: { 200: json(ExperimentListSchema, 'The experiments'), 401: refused[401] }
+  }),
+  open: createRoute({
+    method: 'post',
+    path: '/experiments',
+    security,
+    summary: 'Start an experiment from a suggestion of the hub: the user names it, and the hub opens it',
+    request: OpenExperimentRequest,
+    responses: OpenExperimentResponses
   }),
   experiment: resourceRoute({
     method: 'get',

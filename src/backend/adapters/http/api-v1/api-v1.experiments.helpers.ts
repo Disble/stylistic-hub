@@ -30,14 +30,19 @@ function cardAnswer(card: CanvasCard): z.infer<typeof CanvasCardSchema> {
 }
 
 /**
- * The experiments for the hub's own screens: the list, one experiment with its tests, its canvas, and the choice and
- * the comment the user makes on a card, the start of a planned test, and the end of the session. Starting is the only way a test spends: the agent's tools
- * plan, and the user starts here.
+ * The experiments for the hub's own screens: the start from a suggestion, the list, one experiment with its tests, its
+ * canvas, and the choice and the comment the user makes on a card, the start of a planned test, and the end of the
+ * session. Starting is the only way a test spends: the agent's tools plan, and the user starts here.
  */
 export function registerExperimentRoutes(
   api: OpenAPIHono,
   { experiments, canvas }: Pick<ApiV1Options, 'experiments' | 'canvas'>
 ): void {
+  api.openapi(routes.open, async (c) => {
+    const { name, suggestionId } = c.req.valid('json')
+    const { id } = await experiments.open({ name, suggestionId })
+    return c.json({ id }, 201)
+  })
   api.openapi(routes.experiments, async (c) => {
     const all = await experiments.list()
     const summaries = await Promise.all(
