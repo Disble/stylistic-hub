@@ -4,6 +4,7 @@ import { DatasetHeader } from '../../datasets/dataset-header'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { CanvasCardView } from '../canvas-card'
+import { CanvasLinks } from '../canvas-links'
 import { boundsOf, CanvasSurface } from '../canvas-surface'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
@@ -80,6 +81,7 @@ export function CanvasScreen({ id, onList, onBack, onFinished }: CanvasScreenPro
         </div>
       )}
       <CanvasSurface bounds={bounds} empty={cards.length === 0 && <EmptyCanvas />}>
+        <CanvasLinks cards={cards} />
         {labels.map(({ testId, x, y, text }) => (
           <div key={testId} className={styles.rowLabel} style={{ left: x, top: y }}>
             {text}

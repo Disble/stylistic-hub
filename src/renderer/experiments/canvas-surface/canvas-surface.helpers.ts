@@ -1,5 +1,11 @@
 import type { CanvasCard } from '../../../shared/bridge'
-import { FIT_PADDING, WHEEL_SENSITIVITY, ZOOM_RANGE } from './canvas-surface.constants'
+import {
+  FIT_PADDING,
+  START_INSET,
+  START_ZOOM,
+  WHEEL_SENSITIVITY,
+  ZOOM_RANGE
+} from './canvas-surface.constants'
 import type { Bounds, Size, View } from './canvas-surface.types'
 
 /** The zoom held inside what the canvas can show. */
@@ -23,6 +29,15 @@ export function fitView(bounds: Bounds, size: Size): View {
     zoom,
     x: (size.w - bounds.w * zoom) / 2 - bounds.x * zoom,
     y: (size.h - bounds.h * zoom) / 2 - bounds.y * zoom
+  }
+}
+
+/** The view a canvas opens at: the start zoom, with the area of the cards at the corner of the surface, not fitted. */
+export function startViewOf(bounds: Bounds): View {
+  return {
+    zoom: START_ZOOM,
+    x: START_INSET.x - bounds.x * START_ZOOM,
+    y: START_INSET.y - bounds.y * START_ZOOM
   }
 }
 

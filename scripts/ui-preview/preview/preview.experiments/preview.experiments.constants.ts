@@ -32,6 +32,8 @@ export const CLOSED_SCENES: readonly ExperimentsScene[] = [
 
 /** The clicks, after the experiment is open, that reach each scene's screen: a selector and the text of what is clicked. */
 export const SCENE_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [string, string])[]>> = {
+  canvas: [['button', 'Open canvas']],
+  'canvas-empty': [['button', 'Open canvas']],
   report: [['button', 'Open report']],
   tests: [['button', 'All tests of this experiment']],
   result: [

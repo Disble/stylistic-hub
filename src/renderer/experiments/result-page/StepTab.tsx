@@ -52,7 +52,9 @@ export function StepTab({ view, result }: PartTabProps) {
           <DatasetCard key={name} label={name} title={name} subtitle={when}>
             {step ? (
               <>
-                <FactList gap={8} facts={factsOf(step)} />
+                <div className={styles.facts}>
+                  <FactList gap={8} facts={factsOf(step)} />
+                </div>
                 {step.span.kind === 'model' && <pre className={styles.output}>{shown(step.span.output)}</pre>}
               </>
             ) : (

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { CanvasCard, CanvasCardOf, ExperimentTest } from '../../../shared/bridge'
+import type { CanvasCard, CanvasCardOf, ExperimentPartResult, ExperimentTest } from '../../../shared/bridge'
 import type { StartTest } from '../use-start-test'
 
 /** What a card draws beyond its own data: the experiment's tests, the way to start one and to pick an option. */
@@ -54,4 +54,11 @@ export interface WithTestProps {
 /** What the body of a card that draws one stored test needs. */
 export interface TestBodyProps {
   test: ExperimentTest
+}
+
+/** What the figures of one replayed part need. */
+export interface PartFiguresProps {
+  result: ExperimentPartResult
+  /** Whether the part is named above its figures, as it is when the test replayed more than one. */
+  named: boolean
 }

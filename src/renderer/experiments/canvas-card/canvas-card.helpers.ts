@@ -25,3 +25,8 @@ export function titleOf(card: CanvasCard): string {
 export function tagOf({ kind }: CanvasCard): string {
   return kind === 'built' ? BUILT_TAG : CARD_TAG
 }
+
+/** The test a card is about, when it is one of the cards a test's row is made of. */
+export function testOfCard(card: CanvasCard): string | undefined {
+  return 'testId' in card.data ? card.data.testId : undefined
+}

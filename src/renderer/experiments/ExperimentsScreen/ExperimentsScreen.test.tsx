@@ -122,7 +122,7 @@ describe('ExperimentsScreen: one experiment', () => {
     ).toBeTruthy()
     const results = screen.getByRole('region', { name: 'Step 3: Results' })
     expect(within(results).getByText('Pending')).toBeTruthy()
-    expect(within(results).getByText(/Filled when you finish the experiment/)).toBeTruthy()
+    expect(within(results).getByText(/Filled when you finish the session on the canvas/)).toBeTruthy()
   })
 
   it('shows a planned test with what it replays, changes and costs, and the button that starts it', async () => {

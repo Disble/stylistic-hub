@@ -13,7 +13,7 @@ describe('rowLabelsOf', () => {
       {
         testId: 't-1',
         x: 330,
-        y: 310,
+        y: 302,
         text: expect.stringMatching(/^Dec 19 · part \d+ · .+ prompt, 1 edit$/)
       }
     ])

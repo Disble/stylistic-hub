@@ -1,11 +1,11 @@
 import { tokens } from '@fluentui/react-components'
-import { CheckmarkCircle32Filled, DismissCircle32Filled, Warning16Regular } from '@fluentui/react-icons'
+import { Checkmark16Filled, Dismiss16Filled, Warning16Regular } from '@fluentui/react-icons'
 import { MarkedText } from '../../datasets/marked-text'
 import { ExploreTable } from '../../metrics/explore-view/explore-table'
 import { StatePill } from '../../ui/state-pill'
 import { findProblem } from '../problem-step/problem-step.helpers'
 import { FROM_CURRENT } from '../test-card'
-import { verdictOf } from '../test-verdict'
+import { readingToneOf, verdictOf } from '../test-verdict'
 import { CannotTell } from './CannotTell'
 import { VerdictBox } from './VerdictBox'
 import { LEGEND, MOVED_COLUMNS, useStyles } from './result-page.constants'
@@ -59,8 +59,7 @@ export function ResultTab({ view, result }: PartTabProps) {
             <div className={styles.tile}>
               <span className={styles.small}>Before</span>
               <span className={styles.tileValue}>
-                <DismissCircle32Filled fontSize={16} color={tokens.colorPaletteRedForeground1} /> A suggestion
-                touched it
+                <Dismiss16Filled color={tokens.colorPaletteRedForeground1} /> A suggestion touched it
               </span>
               <span className={styles.small}>Recorded analysis</span>
             </div>
@@ -68,9 +67,9 @@ export function ResultTab({ view, result }: PartTabProps) {
               <span className={styles.small}>Now</span>
               <span className={styles.tileValue}>
                 {watched.repeated ? (
-                  <DismissCircle32Filled fontSize={16} color={tokens.colorPaletteRedForeground1} />
+                  <Dismiss16Filled color={tokens.colorPaletteRedForeground1} />
                 ) : (
-                  <CheckmarkCircle32Filled fontSize={16} color={tokens.colorPaletteGreenForeground1} />
+                  <Checkmark16Filled color={tokens.colorPaletteGreenForeground1} />
                 )}
                 {watched.repeated ? 'A suggestion touched it' : 'No suggestion'}
               </span>
@@ -101,10 +100,7 @@ export function ResultTab({ view, result }: PartTabProps) {
         <div className={styles.legend}>
           {LEGEND.map(([label, text, meaning]) => (
             <span key={label} className={styles.legendItem}>
-              <StatePill
-                text={text}
-                tone={label === 'normal' ? 'neutral' : label === 'doubtful' ? 'brand' : 'danger'}
-              />
+              <StatePill text={text} tone={readingToneOf(label)} />
               <span className={styles.small}>{meaning}</span>
             </span>
           ))}

@@ -1,4 +1,4 @@
-import { Button } from '@fluentui/react-components'
+import { Button, mergeClasses } from '@fluentui/react-components'
 import { useStyles } from './canvas-surface.constants'
 import type { ZoomControlsProps } from './canvas-surface.types'
 
@@ -28,7 +28,12 @@ export function ZoomControls({ zoom, onZoomIn, onZoomOut, onFit }: ZoomControlsP
       >
         +
       </Button>
-      <Button appearance="subtle" size="small" className={styles.control} onClick={onFit}>
+      <Button
+        appearance="subtle"
+        size="small"
+        className={mergeClasses(styles.control, styles.last)}
+        onClick={onFit}
+      >
         Fit
       </Button>
     </div>

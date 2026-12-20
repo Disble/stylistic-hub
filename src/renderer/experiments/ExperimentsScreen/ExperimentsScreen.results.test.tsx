@@ -93,7 +93,7 @@ describe('the results step of a closed experiment', () => {
   it('keeps saying the results are filled at the end while the experiment is open', async () => {
     await openClosed([{ ...CLOSED, state: 'open' }])
 
-    expect(screen.getByText(/Filled when you finish the experiment/)).toBeTruthy()
+    expect(screen.getByText(/Filled when you finish the session on the canvas/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Open report' })).toBeNull()
   })
 })
@@ -203,6 +203,34 @@ describe('the result of one part', () => {
     expect(screen.getByRole('heading', { name: 'New suggestions, 1' })).toBeTruthy()
     expect(screen.getByText(/The record did not keep your correction instructions/)).toBeTruthy()
     expect(screen.getByRole('region', { name: 'What this test cannot tell you' })).toBeTruthy()
+  })
+
+  it('says when the failure came back, warns on a count too small to read, and has no warning for a full record', async () => {
+    const test = doneTest('t-1')
+    const part = test.result!.parts[0]!
+    part.fromCurrent = []
+    part.comparison.watched = { repeated: true, sameReplacement: false }
+    part.comparison.label = null
+    await openClosed([experimentOf([test], { state: 'closed' })])
+    await openResult()
+
+    const verdict = within(screen.getByRole('region', { name: 'Verdict' }))
+    expect(verdict.getAllByText('A suggestion touched it')).toHaveLength(2)
+    expect(verdict.getByText('Now does not match what you expect')).toBeTruthy()
+    expect(
+      screen.getByText('This part has too few accepted suggestions for a reading of its count.')
+    ).toBeTruthy()
+    expect(screen.queryByText(/The record did not keep/)).toBeNull()
+  })
+
+  it('leaves out the watched point when the test watched no suggestion', async () => {
+    const test = doneTest('t-1')
+    test.result!.parts[0]!.comparison.watched = null
+    await openClosed([experimentOf([test], { state: 'closed' })])
+    await openResult()
+
+    expect(screen.queryByText('Now matches what you expect')).toBeNull()
+    expect(screen.queryByText('This replay')).toBeNull()
   })
 
   it('shows the text before, with the decisions, and now, with the replay’s own suggestions', async () => {

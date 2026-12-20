@@ -18,7 +18,7 @@ export const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     rowGap: '6px',
-    paddingTop: '18px'
+    paddingTop: '14px'
   },
   circle: {
     flex: 'none',
@@ -46,14 +46,14 @@ export const useStyles = makeStyles({
     flex: '1 1 0',
     minWidth: 0,
     marginBottom: '24px',
-    padding: '20px 24px 24px',
+    padding: '12px 20px 18px',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     boxShadow: tokens.shadow2,
     display: 'flex',
     flexDirection: 'column',
-    rowGap: '16px'
+    rowGap: '6px'
   },
   cardLast: { marginBottom: 0 },
   cardCurrent: { border: `1px solid ${tokens.colorBrandStroke1}` },

@@ -88,6 +88,8 @@ export interface ExploreTableProps {
   sorted: string
   /** The author picked a sortable column; absent when no column of this table can be sorted. */
   onSort?: ((key: string) => void) | undefined
+  /** The table sits inside a card of its own, so it draws no card around itself. */
+  inCard?: boolean
 }
 
 /** What one cell needs: its content. */

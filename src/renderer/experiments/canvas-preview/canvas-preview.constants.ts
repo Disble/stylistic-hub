@@ -30,6 +30,8 @@ export const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1
   },
+  links: { position: 'absolute', inset: 0, width: '100%', height: '100%' },
+  link: { stroke: tokens.colorNeutralForeground3, strokeWidth: 1 },
   line: { height: '3px', borderRadius: '1px', backgroundColor: tokens.colorNeutralStroke2 },
   title: { width: '55%', backgroundColor: tokens.colorNeutralForeground3 }
 })

@@ -17,6 +17,10 @@ export const REQUIREMENTS_NOTE = 'A requirement can end as Met, Not met or Not m
 /** Said under the tests. */
 export const TESTS_NOTE = 'Each test opens its own result screen. Totals leave out the watched suggestion.'
 
+/** What the report says no test tells, in one line under the tests. */
+export const CANNOT_TELL_NOTE =
+  'small worsening; whether new suggestions are good; the effect on other parts or documents; whether the change is what removed the failure, since each test was one run and the model varies.'
+
 /** The columns of the requirements. */
 export const REQUIREMENT_COLUMNS = columnsOf([
   ['requirement', 'Requirement', '75%'],
@@ -39,11 +43,21 @@ export const useStyles = makeStyles({
   notices: { padding: '16px 32px 0' },
   headline: {
     margin: 0,
-    fontSize: tokens.fontSizeHero700,
-    lineHeight: tokens.lineHeightHero700,
+    fontSize: '22px',
+    lineHeight: '30px',
     fontWeight: tokens.fontWeightSemibold
   },
   text: { margin: 0 },
   small: { margin: 0, fontSize: tokens.fontSizeBase200, color: tokens.colorNeutralForeground2 },
+  cannot: {
+    margin: 0,
+    padding: '10px 16px',
+    borderRadius: tokens.borderRadiusMedium,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    backgroundColor: tokens.colorNeutralBackground2,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground2
+  },
   actions: { display: 'flex', columnGap: '12px' }
 })

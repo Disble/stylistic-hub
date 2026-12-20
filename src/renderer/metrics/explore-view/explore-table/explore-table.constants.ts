@@ -10,6 +10,8 @@ export const useStyles = makeStyles({
     boxShadow: tokens.shadow2,
     overflowX: 'auto'
   },
+  // Inside another card the table has no border, shadow or padding of its own: one frame, not two.
+  bare: { padding: 0, border: 'none', boxShadow: 'none', backgroundColor: 'transparent' },
   table: { minWidth: '900px', fontVariantNumeric: 'tabular-nums' },
   head: { minHeight: 'unset', borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
   headCell: {

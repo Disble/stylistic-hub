@@ -6,10 +6,10 @@ import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { formatCost, formatLocalDay } from '../../metrics/format'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { conclusionOf, outcomeOf, requirementsOf, spentOf, startedOf, testsOf } from '../experiment-figures'
-import { CannotTell } from '../result-page/CannotTell'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
 import {
+  CANNOT_TELL_NOTE,
   NO_CONCLUSION,
   OUTCOME_NOTE,
   REQUIREMENTS_NOTE,
@@ -74,6 +74,7 @@ export function ReportPage({ experimentId, nav }: ReportPageProps) {
                 columns={REQUIREMENT_COLUMNS}
                 rows={requirementRows(requirements)}
                 sorted=""
+                inCard
               />
               <p className={styles.small}>{REQUIREMENTS_NOTE}</p>
             </DatasetCard>
@@ -84,10 +85,13 @@ export function ReportPage({ experimentId, nav }: ReportPageProps) {
               columns={TEST_COLUMNS}
               rows={testRows(detail.tests, (testId, part) => nav.result(experimentId, testId, part))}
               sorted=""
+              inCard
             />
             <p className={styles.small}>{TESTS_NOTE}</p>
           </DatasetCard>
-          <CannotTell />
+          <p role="note" className={styles.cannot}>
+            <strong>What these tests cannot tell you:</strong> {CANNOT_TELL_NOTE}
+          </p>
           <div className={styles.actions}>
             <Button onClick={() => nav.tests(experimentId)}>All tests of this experiment</Button>
           </div>

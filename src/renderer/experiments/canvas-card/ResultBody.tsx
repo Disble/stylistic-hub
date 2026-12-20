@@ -1,9 +1,14 @@
 import { StatePill } from '../../ui/state-pill'
-import { PartCounts, TEST_PILLS, usageLine } from '../test-card'
-import { NOT_FINISHED, useStyles } from './canvas-card.constants'
+import { TEST_PILLS } from '../test-card'
+import { testVerdict } from '../test-verdict'
+import { CANNOT_TELL_SHORT, NOT_FINISHED, useStyles } from './canvas-card.constants'
 import type { TestBodyProps } from './canvas-card.types'
+import { PartFigures } from './PartFigures'
 
-/** The counts of a finished test, part by part, and what it spent; a test that is not done says so. */
+/**
+ * A finished test in short, as the mockup's Result card draws it: the verdict, then for each part the watched point
+ * before and now, the accepted suggestions lost with how that reads, and the totals. A test that is not done says so.
+ */
 export function ResultBody({ test }: TestBodyProps) {
   const styles = useStyles()
   const { result } = test
@@ -20,10 +25,11 @@ export function ResultBody({ test }: TestBodyProps) {
   }
   return (
     <>
+      <div className={styles.strong}>{testVerdict(test).sentence}</div>
       {result.parts.map((part) => (
-        <PartCounts key={`${part.chunkId}|${part.part}`} result={part} named={result.parts.length > 1} />
+        <PartFigures key={`${part.chunkId}|${part.part}`} result={part} named={result.parts.length > 1} />
       ))}
-      <p className={styles.quiet}>Spent {usageLine(result)}</p>
+      <p className={styles.note}>{CANNOT_TELL_SHORT}</p>
     </>
   )
 }

@@ -32,12 +32,14 @@ export function CanvasSurface({ bounds, children, empty }: CanvasSurfaceProps) {
         {children}
       </div>
       {empty && <div className={styles.empty}>{empty}</div>}
-      <ZoomControls
-        zoom={view.zoom}
-        onZoomIn={() => zoomBy(ZOOM_STEP)}
-        onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
-        onFit={fit}
-      />
+      {!empty && (
+        <ZoomControls
+          zoom={view.zoom}
+          onZoomIn={() => zoomBy(ZOOM_STEP)}
+          onZoomOut={() => zoomBy(1 / ZOOM_STEP)}
+          onFit={fit}
+        />
+      )}
     </div>
   )
 }

@@ -6,7 +6,7 @@ export function EmptyCanvas() {
   const styles = useStyles()
   return (
     <div className={styles.empty}>
-      <Desktop24Regular aria-hidden="true" className={styles.emptyIcon} fontSize={32} />
+      <Desktop24Regular aria-hidden="true" className={styles.emptyIcon} fontSize={48} />
       <div className={styles.emptyTitle}>{EMPTY_TITLE}</div>
       <div className={styles.emptyText}>{EMPTY_TEXT}</div>
     </div>

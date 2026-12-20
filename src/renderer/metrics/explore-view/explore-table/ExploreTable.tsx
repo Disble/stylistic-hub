@@ -15,14 +15,14 @@ import type { ColumnFlag, ExploreColumn, ExploreTableProps } from './explore-tab
  * The table of one Explore list, inside the card of the mockup: a header whose sorted column is marked, and the rows
  * with their cells. What a cell holds is drawn here, so the three lists share one table.
  */
-export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTableProps) {
+export function ExploreTable({ label, columns, rows, sorted, onSort, inCard }: ExploreTableProps) {
   const styles = useStyles()
   const has = (column: ExploreColumn, flag: ColumnFlag) => column.flags.includes(flag)
   const edges = (index: number) =>
     mergeClasses(index === 0 && styles.first, index === columns.length - 1 && styles.last)
 
   return (
-    <div className={styles.card}>
+    <div className={mergeClasses(styles.card, inCard && styles.bare)}>
       <Table aria-label={label} className={styles.table}>
         <TableHeader>
           <TableRow className={styles.head}>

@@ -17,7 +17,7 @@ import { fieldsOf, stepsOf, type Step } from '../../metrics/analysis-view'
 import { rowName } from '../../metrics/metrics-breakdown'
 import { formatCost } from '../../metrics/format'
 import type { ExploreRow } from '../../metrics/explore-view/explore-table'
-import { READING_WORDS, totalsOf } from '../test-verdict'
+import { READING_WORDS, readingToneOf, totalsOf } from '../test-verdict'
 import { MOVED_ROWS, OUTPUT_LIMIT, STEP_FACTS, STEP_STATES, TABS } from './result-page.constants'
 import type { StepEntry, TestView, TrailInput, TrailStep } from './result-page.types'
 
@@ -215,7 +215,7 @@ function readingCell(label: ExperimentComparison['label']): ExploreRow['cells'][
   return {
     kind: 'pill',
     text: READING_WORDS[label],
-    tone: label === 'normal' ? 'neutral' : label === 'doubtful' ? 'brand' : 'danger'
+    tone: readingToneOf(label)
   }
 }
 

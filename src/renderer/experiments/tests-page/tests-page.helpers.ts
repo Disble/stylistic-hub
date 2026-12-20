@@ -21,7 +21,8 @@ function scopeCell(test: ExperimentTest, sources: Sources): Cell {
   const [first] = test.parts
   const source = sources[test.analysisId]
   if (test.parts.length !== 1 || !first) return { kind: 'note', text: `${test.parts.length} parts`, note }
-  return { kind: 'note', text: source ? partLabel(source, first) : `Part ${first.part + 1}`, note }
+  const text = source ? partLabel(source, first) : `Part ${first.part + 1}`
+  return { kind: 'note', text: text.charAt(0).toUpperCase() + text.slice(1), note }
 }
 
 /** The rows of the table of an experiment's tests, newest first; a done test has the button that opens its result. */

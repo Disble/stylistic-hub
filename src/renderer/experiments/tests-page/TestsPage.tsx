@@ -6,7 +6,7 @@ import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { formatCost } from '../../metrics/format'
 import { useServerLoad } from '../../server-ready'
 import { ServerWaiting } from '../../ui/server-waiting'
-import { spentOf, testsOf } from '../experiment-figures'
+import { spentOf } from '../experiment-figures'
 import { useExperiment } from '../use-experiment'
 import { COLUMNS, DESCRIPTION, FOOT, WAITING, useStyles } from './tests-page.constants'
 import { rowsOf } from './tests-page.helpers'
@@ -60,7 +60,8 @@ export function TestsPage({ experimentId, nav }: TestsPageProps) {
       {detail && current && (
         <div className={styles.body}>
           <p className={styles.small}>
-            {testsOf(detail.tests.length)} stored · {formatCost(spentOf(detail.tests))} spent in total
+            {detail.tests.length} stored {detail.tests.length === 1 ? 'test' : 'tests'} ·{' '}
+            {formatCost(spentOf(detail.tests))} spent in total
           </p>
           <ExploreTable
             label="Tests"

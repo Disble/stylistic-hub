@@ -1,4 +1,5 @@
-import type { ExperimentPartResult, ExperimentTest } from '../../../shared/bridge'
+import type { ExperimentComparison, ExperimentPartResult, ExperimentTest } from '../../../shared/bridge'
+import type { StateTone } from '../../ui/state-pill'
 import { NO_NUMBERS, REST_WORDS } from './test-verdict.constants'
 import type { PartTotals, Verdict } from './test-verdict.types'
 
@@ -55,4 +56,9 @@ export function testVerdict(test: ExperimentTest): Verdict {
   if (labels.includes('doubtful'))
     return { sentence: 'Some parts lost somewhat more than normal.', tone: 'doubtful' }
   return { sentence: 'No clear damage shows in any part.', tone: 'good' }
+}
+
+/** The tone of the pill that reads a part's loss: a normal one is quiet, a doubtful one is marked, a worse one is red. */
+export function readingToneOf(label: NonNullable<ExperimentComparison['label']>): StateTone {
+  return label === 'normal' ? 'neutral' : label === 'doubtful' ? 'brand' : 'danger'
 }

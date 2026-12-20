@@ -250,7 +250,7 @@ function cardOf(
     experimentId: FIRST.id,
     x,
     y,
-    w: 290,
+    w: 288,
     h: 295,
     choice: null,
     comment: null,
@@ -267,17 +267,17 @@ function cardOf(
  * number on them comes from the tests, so a scene with other tests shows other numbers.
  */
 export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
-  if (scene === 'list' || scene === 'canvas-empty') return []
+  if (scene === 'canvas-empty') return []
   const rows = testsOf(scene).map((test, row) => {
-    const y = row * 340
+    const y = row * 388
     return [
-      cardOf(`plan-${row}`, { kind: 'replay_plan', data: { testId: test.id } }, 330, y),
-      cardOf(`progress-${row}`, { kind: 'progress', data: { testId: test.id } }, 650, y),
-      cardOf(`result-${row}`, { kind: 'result', data: { testId: test.id } }, 970, y),
+      cardOf(`plan-${row}`, { kind: 'replay_plan', data: { testId: test.id } }, 305, y),
+      cardOf(`progress-${row}`, { kind: 'progress', data: { testId: test.id } }, 612, y),
+      cardOf(`result-${row}`, { kind: 'result', data: { testId: test.id } }, 920, y),
       cardOf(
         `text-${row}`,
         { kind: 'text_before_now', data: { testId: test.id, chunkId: PROBLEM.chunkId, part: PROBLEM.part } },
-        1290,
+        1228,
         y
       )
     ]
@@ -297,11 +297,11 @@ export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
       },
       0,
       0,
-      { h: 250 }
+      { w: 275, h: 250 }
     ),
     ...rows.flat(),
-    cardOf('built', { kind: 'built', data: { title: 'Accepted lost', html: BUILT_HTML } }, 1620, 0, {
-      h: 190
+    cardOf('built', { kind: 'built', data: { title: 'Accepted lost', html: BUILT_HTML } }, 1560, -12, {
+      h: 188
     }),
     cardOf(
       'choice',
@@ -312,9 +312,9 @@ export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
           options: ['Keep today’s prompt', 'Go back to yesterday’s']
         }
       },
-      1620,
-      210,
-      { h: 230 }
+      1560,
+      225,
+      { h: 206 }
     ),
     cardOf(
       'conclusion',
@@ -326,15 +326,16 @@ export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
           testIds: testsOf(scene).map(({ id }) => id)
         }
       },
-      1620,
-      470,
-      { h: 230 }
+      1560,
+      462,
+      { h: 220 }
     )
   ]
 }
 
 /** The tests the first experiment holds in a scene; the mockup's two finished tests spent $0.18 together. */
 function testsOf(scene: ExperimentsScene): ExperimentTest[] {
+  if (scene === 'canvas-empty') return []
   const first = doneOf('t-1', 0.08)
   if (scene === 'result-all') return [wholeOf(first), doneOf('t-2', 0.1)]
   if (scene === 'planned') return [first, testOf('t-2')]

@@ -1,6 +1,7 @@
 import type { CanvasCard, ExperimentDetail } from '../../../shared/bridge'
 import { formatCost, formatDay, formatMoment } from '../../metrics/format'
 import { spentOf, startedOf, testsOf } from '../experiment-figures'
+import { testOfCard } from '../canvas-card'
 import { changeLine } from '../test-card'
 import { HOW_TO_MOVE, ROW_LABEL_GAP } from './canvas-screen.constants'
 import type { RowLabel } from './canvas-screen.types'
@@ -18,11 +19,6 @@ export function canvasMetaOf({ state, updatedAt, tests }: ExperimentDetail, card
   ]
     .join(' · ')
     .concat(`. ${HOW_TO_MOVE}`)
-}
-
-/** The test a card is about, when it is one of the cards a test's row is made of. */
-function testOfCard(card: CanvasCard): string | undefined {
-  return 'testId' in card.data ? card.data.testId : undefined
 }
 
 /**

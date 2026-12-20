@@ -247,6 +247,8 @@ export const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1
   },
   stepOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2 },
+  // The values of a step's facts sit against the right edge, as the mockup sets them.
+  facts: { '& dd': { textAlign: 'right' } },
   sides: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', alignItems: 'start' },
   output: {
     margin: 0,

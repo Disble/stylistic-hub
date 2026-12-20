@@ -8,7 +8,7 @@ export const LIST_CRUMB = 'Experiments'
 
 /** Said under the results while the experiment is open: what the step will hold. */
 export const RESULTS_PENDING =
-  'Filled when you finish the experiment: what was kept, each requirement with its result and every test with its numbers.'
+  'Filled when you finish the session on the canvas: what was kept, each requirement with its result and every test with its numbers.'
 
 /** Said under the results of a closed experiment whose canvas holds no Conclusion card. */
 export const RESULTS_CLOSED = 'Closed. Nothing is recorded as kept: your agent placed no Conclusion card.'

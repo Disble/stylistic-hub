@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { START_VIEW } from '../canvas-surface/canvas-surface.constants'
-import { fitView, wheelFactor, zoomAt } from '../canvas-surface/canvas-surface.helpers'
+import { fitView, startViewOf, wheelFactor, zoomAt } from '../canvas-surface/canvas-surface.helpers'
 import type { Bounds, Size, View } from '../canvas-surface/canvas-surface.types'
 import { OWN_CONTROLS } from './use-canvas-view.constants'
 import type { CanvasView } from './use-canvas-view.types'
 
 /**
  * Where the canvas is seen from: dragging the surface pans it, the wheel zooms around the pointer, and `zoomBy` and
- * `fit` are for the buttons. The first time cards appear the view fits them; after that it only moves when the user
+ * `fit` are for the buttons. The first time cards appear the view opens at 80% with them at the corner; after that it only moves when the user
  * moves it, so a card the agent places while the user looks elsewhere never pulls the view away.
  */
 export function useCanvasView(bounds: Bounds | undefined): CanvasView {
@@ -24,7 +24,7 @@ export function useCanvasView(bounds: Bounds | undefined): CanvasView {
     if (box && box.width > 0 && box.height > 0) setSize({ w: box.width, h: box.height })
   }, [])
 
-  if (!placed && bounds && size) setPlaced(fitView(bounds, size))
+  if (!placed && bounds && size) setPlaced(startViewOf(bounds))
   const view = placed ?? START_VIEW
 
   // A wheel listener that may cancel the page's own scroll cannot be React's, which registers it as passive.

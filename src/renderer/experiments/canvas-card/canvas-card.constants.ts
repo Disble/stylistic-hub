@@ -24,11 +24,21 @@ export const NO_TEST = 'This card shows a test that is not in this experiment.'
 /** Said by a card that draws a test's outcome before the test is done. */
 export const NOT_FINISHED = 'The test has not finished yet.'
 
+/** What a Result card says under its figures about what no test tells, in short. */
+export const CANNOT_TELL_SHORT =
+  'Cannot tell: small worsening; whether new ones are good; other parts; one run.'
+
 /** Said by the progress card of a test the user has not started. */
 export const NOT_STARTED = 'Waiting for you to start it.'
 
 /** Said by a "Text before and now" card whose test no longer holds the part it shows. */
 export const NO_PART = 'The test holds no such part.'
+
+/**
+ * The size of a card's text in canvas pixels. The canvas opens at 80%, where this reads as the 12px the mockup sets in
+ * its cards: the cards, their text and their spacing are drawn at 1.25 times the mockup's own numbers.
+ */
+const CARD_TEXT = '15px'
 
 /** Griffel classes: the card's frame as the mockup draws it, and what its bodies share. */
 export const useStyles = makeStyles({
@@ -39,9 +49,10 @@ export const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',
-    borderRadius: tokens.borderRadiusLarge,
+    borderRadius: '8px',
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1,
+    boxShadow: tokens.shadow2,
     cursor: 'default'
   },
   // The card the user is commenting on, outlined as the mockup draws it.
@@ -55,20 +66,20 @@ export const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '8px',
-    padding: '5px 12px',
+    padding: '6px 10px',
     backgroundColor: tokens.colorNeutralBackground2,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`
   },
-  title: { fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold },
+  title: { fontSize: CARD_TEXT, fontWeight: tokens.fontWeightSemibold },
   tools: { display: 'flex', alignItems: 'center', columnGap: '6px' },
   tag: {
-    height: '18px',
-    paddingInline: '7px',
+    height: '19px',
+    paddingInline: '8px',
     borderRadius: '10px',
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1,
-    fontSize: tokens.fontSizeBase100,
-    lineHeight: '16px',
+    fontSize: '12px',
+    lineHeight: '17px',
     color: tokens.colorNeutralForeground2,
     whiteSpace: 'nowrap'
   },
@@ -77,14 +88,15 @@ export const useStyles = makeStyles({
     flexDirection: 'column',
     flex: '1 1 auto',
     rowGap: '8px',
-    padding: '10px 12px',
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
+    padding: '10px',
+    fontSize: CARD_TEXT,
+    lineHeight: '20px',
     // The values of a fact list sit against the right edge, as the mockup's cards set them.
     '& dd': { textAlign: 'right' }
   },
   strong: { fontWeight: tokens.fontWeightSemibold },
   quiet: { margin: 0, color: tokens.colorNeutralForeground2 },
+  note: { margin: 0, color: tokens.colorNeutralForeground2, fontSize: '14px', lineHeight: '19px' },
   text: { margin: 0 },
   row: { display: 'flex', justifyContent: 'space-between', columnGap: '8px' },
   requirement: { display: 'flex', alignItems: 'flex-start', columnGap: '8px' },

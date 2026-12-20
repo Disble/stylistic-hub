@@ -180,8 +180,21 @@ describe('the canvas', () => {
       .getAllByRole('region', { name: 'Result' })
       .map((region) => within(region))
     expect(finished!.getByText('1 of 3')).toBeTruthy()
-    expect(finished!.getByText('Normal: no more lost than the unchanged prompt loses by itself')).toBeTruthy()
+    expect(finished!.getByText('Within normal')).toBeTruthy()
     expect(waiting!.getByText('The test has not finished yet.')).toBeTruthy()
+  })
+
+  it('names each part on the result card of a test of several parts, and says when the failure came back', async () => {
+    const test = doneTest('t-1')
+    const first = test.result!.parts[0]!
+    first.comparison.watched = { repeated: true, sameReplacement: true }
+    test.result!.parts.push({ ...first, part: 1, comparison: { ...first.comparison, watched: null } })
+    await openCanvas([experimentOf([test])], [cardOf('c-1', { kind: 'result', data: { testId: 't-1' } })])
+
+    const card = within(screen.getByRole('region', { name: 'Result' }))
+    expect(card.getAllByText(/^part \d of chunk/)).toHaveLength(2)
+    expect(card.getAllByText('A suggestion')).toHaveLength(2)
+    expect(card.queryByText('No suggestion')).toBeNull()
   })
 
   it('draws what changed in one part on the text card: lost, back and new, with the new suggestions', async () => {
@@ -322,7 +335,10 @@ describe('moving around the canvas', () => {
   const layer = () => screen.getByTestId('canvas-layer').style.transform
 
   it('pans when the surface is dragged, and not when a button is pressed', async () => {
-    await openCanvas([experimentOf([])], [])
+    await openCanvas(
+      [experimentOf([])],
+      [cardOf('c-1', { kind: 'conclusion', data: { headline: 'h', text: 't', testIds: [] } })]
+    )
     const surface = screen.getByRole('region', { name: 'Canvas' })
     const before = layer()
 
@@ -331,7 +347,7 @@ describe('moving around the canvas', () => {
     fireEvent.pointerUp(surface, { pointerId: 1 })
 
     expect(layer()).not.toBe(before)
-    expect(layer()).toBe('translate(100px, 70px) scale(1)')
+    expect(layer()).toBe('translate(100px, 70px) scale(0.8)')
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Zoom in' }), {
       clientX: 0,
       clientY: 0,
@@ -339,21 +355,24 @@ describe('moving around the canvas', () => {
       pointerId: 1
     })
     fireEvent.pointerMove(surface, { clientX: 500, clientY: 500, pointerId: 1 })
-    expect(layer()).toBe('translate(100px, 70px) scale(1)')
+    expect(layer()).toBe('translate(100px, 70px) scale(0.8)')
   })
 
   it('zooms with the wheel and with the strip, which says the zoom as a percentage', async () => {
-    await openCanvas([experimentOf([])], [])
+    await openCanvas(
+      [experimentOf([])],
+      [cardOf('c-1', { kind: 'conclusion', data: { headline: 'h', text: 't', testIds: [] } })]
+    )
     const surface = screen.getByRole('region', { name: 'Canvas' })
-    expect(zoom()).toBe('100%')
+    expect(zoom()).toBe('80%')
 
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-    expect(zoom()).toBe('125%')
+    expect(zoom()).toBe('100%')
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
-    expect(zoom()).toBe('80%')
+    expect(zoom()).toBe('64%')
     fireEvent.wheel(surface, { deltaY: -200 })
-    expect(Number.parseInt(zoom() ?? '0')).toBeGreaterThan(80)
+    expect(Number.parseInt(zoom() ?? '0')).toBeGreaterThan(64)
     for (let i = 0; i < 12; i += 1) fireEvent.wheel(surface, { deltaY: 400 })
     expect(zoom()).toBe('25%')
   })
@@ -428,13 +447,15 @@ describe('the small canvas and the line under the title', () => {
   it('draws no cards when it is given none yet', () => {
     render(<CanvasPreview cards={undefined} />)
 
-    expect(screen.getByRole('img', { name: 'The canvas in small' }).children).toHaveLength(0)
+    expect(screen.getByRole('img', { name: 'The canvas in small' }).querySelectorAll('div')).toHaveLength(0)
   })
 
   it('says a closed experiment’s canvas without its step, and an empty one that nothing is placed', () => {
     const closed = experimentOf([doneTest('t-1')], { state: 'closed' })
 
-    expect(canvasMetaOf(closed, 1)).toMatch(/^Saved · .* · 1 test run · \$0\.05 in total\. Drag/)
+    expect(canvasMetaOf(closed, 1)).toMatch(
+      /^Saved · .* · 1 test run · \$0\.05 in total\. Each test is a row of cards/
+    )
     expect(canvasMetaOf(experimentOf([]), 0)).toMatch(/^Step 2 of 3 · no tests yet/)
   })
 })
@@ -468,17 +489,19 @@ describe('more ways around the canvas', () => {
       [experimentOf([])],
       [cardOf('c-1', { kind: 'conclusion', data: { headline: 'h', text: 't', testIds: [] } })]
     )
-    const fitted = layer()
+    // The canvas opens at 80% with its cards at the corner, not fitted.
+    expect(layer()).toBe('translate(16px, 40px) scale(0.8)')
+    const opened = layer()
     fireEvent.wheel(screen.getByRole('region', { name: 'Canvas' }), {
       deltaY: -300,
       clientX: 100,
       clientY: 100
     })
-    expect(layer()).not.toBe(fitted)
+    expect(layer()).not.toBe(opened)
 
     fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
 
-    expect(layer()).toBe(fitted)
+    expect(layer()).toBe('translate(255px, 200px) scale(1)')
     vi.restoreAllMocks()
   })
 
