@@ -53,6 +53,7 @@ import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
 import type { ObservabilityService } from '../../observability/observability-service'
+import { createCanvas, type CanvasService } from '../../experiments/canvas'
 import { createExperimentsService, type ExperimentsService } from '../../experiments/experiments-service'
 import { createReplay } from '../../experiments/replay'
 import type { LlmPort } from '../../ports/llm'
@@ -246,7 +247,7 @@ export function createExperiments(
   authorReader: ObservabilityReader,
   modelRecordingTo: (recorder: Recorder) => LlmPort,
   path: string
-): ExperimentsService {
+): { service: ExperimentsService; canvas: CanvasService } {
   const file = createDuckDbFile({ path })
   const recorder = createDuckDbRecorder({
     path,
@@ -254,8 +255,9 @@ export function createExperiments(
     file
   })
   const { documents, preferences, analyses } = repositories
-  return createExperimentsService({
-    repository: new SqliteExperimentRepository(db),
+  const repository = new SqliteExperimentRepository(db)
+  const service = createExperimentsService({
+    repository,
     analyses,
     reader: authorReader,
     testsReader: createDuckDbReader({ path, file }),
@@ -269,6 +271,7 @@ export function createExperiments(
       }
     })
   })
+  return { service, canvas: createCanvas({ repository }) }
 }
 
 /**
@@ -294,7 +297,7 @@ export function createHub(
     engine: WorkflowRuntime
     recorder: Recorder
     observability: ObservabilityService
-    experiments: ExperimentsService
+    experiments: { service: ExperimentsService; canvas: CanvasService }
   }
 ): { https: HubApp; local: HubApp } {
   const { documents, analyses, feedback, profile, preferences } = repositories
@@ -313,7 +316,8 @@ export function createHub(
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
-    experiments,
+    experiments: experiments.service,
+    canvas: experiments.canvas,
     analyses: analysisService,
     feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
@@ -330,7 +334,8 @@ export function createHub(
   })
   // The experiment tools exist only while the user's switch is on, read for each request.
   const mcp = createObservabilityMcp(observability, {
-    service: experiments,
+    service: experiments.service,
+    canvas: experiments.canvas,
     enabled: () => preferences.getDeveloperSwitches().experiments
   })
   const shell = (access: AccessPolicy) =>

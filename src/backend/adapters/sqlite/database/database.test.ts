@@ -96,7 +96,7 @@ describe('openDatabase', () => {
     })
     expect(db.prepare('SELECT count(*) AS n FROM analysis').get()).toEqual({ n: 0 })
     db.close()
-    expect(userVersion(file)).toBe(9)
+    expect(userVersion(file)).toBe(10)
   })
 
   it('refuses a database written by a newer hub', () => {
@@ -131,12 +131,12 @@ describe('openDatabase', () => {
     expect(() => openDatabase(file)).toThrow(`this hub reads schema ${SCHEMA_VERSION}`)
   })
 
-  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title, fast_mode, step_settings, experiments and developer switches expands', () => {
+  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title, fast_mode, step_settings, experiments, developer switches and canvas cards expands', () => {
     const file = join(dir, 'stylistic.db')
 
     openDatabase(file).close()
 
-    expect(SCHEMA_VERSION).toBe(9)
+    expect(SCHEMA_VERSION).toBe(10)
     expect(MIGRATIONS.map((m) => m.kind)).toEqual([
       'contract',
       'contract',
@@ -146,9 +146,10 @@ describe('openDatabase', () => {
       'expand',
       'expand',
       'expand',
+      'expand',
       'expand'
     ])
-    expect(readSchemaState(file)).toEqual({ userVersion: 9, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 10, minReaderSchema: 3 })
   })
 
   it('takes no backup of a brand-new database or of one with no migration pending', () => {
@@ -181,7 +182,7 @@ describe('openDatabase', () => {
     ])
     expect(backup.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
     backup.close()
-    expect(readSchemaState(file)).toEqual({ userVersion: 9, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 10, minReaderSchema: 3 })
   })
 
   it('opens a 0.0.1 database, backs it up, keeps every row and reports minReaderSchema 3', () => {
@@ -204,7 +205,7 @@ describe('openDatabase', () => {
     db.close()
 
     expect(counts).toEqual([1, 1, 1, 1, 1, 1])
-    expect(readSchemaState(file)).toEqual({ userVersion: 9, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 10, minReaderSchema: 3 })
     expect(existsSync(join(dir, 'backups'))).toBe(true)
   })
 
@@ -232,7 +233,7 @@ describe('openDatabase', () => {
       profile_updated_at: '2026-01-01T00:00:00.000Z',
       custom_title: null
     })
-    expect(readSchemaState(file)).toEqual({ userVersion: 9, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 10, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema4-\d{14}\.db$/)
@@ -260,7 +261,7 @@ describe('openDatabase', () => {
       developer_metrics: 0,
       developer_experiments: 0
     })
-    expect(readSchemaState(file)).toEqual({ userVersion: 9, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 10, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema5-\d{14}\.db$/)
@@ -300,7 +301,7 @@ describe('openDatabase', () => {
       developer_experiments: 0
     })
     expect(settings).toEqual([])
-    expect(readSchemaState(file)).toEqual({ userVersion: 9, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 10, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema6-\d{14}\.db$/)
@@ -358,6 +359,25 @@ describe('openDatabase', () => {
     expect(() => db.exec(test('t2', 'nope', 'planned'))).toThrow()
     expect(() => db.exec(test('t3', 'e1', 'paused'))).toThrow()
     db.close()
+  })
+
+  it('keeps a schema-9 server able to open a database with the canvas table, and stores a card only for an experiment', () => {
+    const file = join(dir, 'stylistic.db')
+    const db = openDatabase(file)
+    const card = (id: string, experiment: string) =>
+      `INSERT INTO canvas_card (id, experiment_id, kind, x, y, w, h, data, created_at, updated_at)
+       VALUES ('${id}', '${experiment}', 'requirements', 0, 0, 200, 100, '{}', 't', 't')`
+    db.exec("INSERT INTO experiment VALUES ('e1', 'n', 'open', NULL, NULL, NULL, NULL, 't', 't')")
+
+    db.exec(card('c1', 'e1'))
+
+    expect(() => db.exec(card('c2', 'nope'))).toThrow()
+    db.exec('PRAGMA user_version = 9')
+    db.close()
+    const older = new DatabaseSync(file)
+    older.exec("INSERT INTO preferences (id, correction_instructions) VALUES (1, 'x')")
+    older.close()
+    expect(readSchemaState(file).minReaderSchema).toBe(3)
   })
 
   it('uses WAL', () => {

@@ -1,5 +1,8 @@
 import type { OpenAPIHono } from '@hono/zod-openapi'
 import type { ExperimentsService } from '../../../experiments/experiments-service'
+import type { z } from '@hono/zod-openapi'
+import { CanvasCardSchema } from '../../../../shared/experiments'
+import type { CanvasCard } from '../../../ports/experiment-repository'
 import { experimentRoutes as routes } from './api-v1.experiments.schema'
 import type { ApiV1Options } from './api-v1.types'
 
@@ -14,12 +17,21 @@ function summaryOf({ tests, ...experiment }: Awaited<ReturnType<ExperimentsServi
 }
 
 /**
- * The experiments for the hub's own screens: the list, one experiment with its tests, and the start of a planned
- * test. Starting is the only way a test spends: the agent's tools plan, and the user starts here.
+ * A stored card as the route answers it. The adapters that wrote it checked its data against the schema of its
+ * kind, so the stored card has the shape the route promises.
+ */
+function cardAnswer(card: CanvasCard): z.infer<typeof CanvasCardSchema> {
+  return card as z.infer<typeof CanvasCardSchema>
+}
+
+/**
+ * The experiments for the hub's own screens: the list, one experiment with its tests, its canvas and the choice the
+ * user makes on a card, and the start of a planned test. Starting is the only way a test spends: the agent's tools
+ * plan, and the user starts here.
  */
 export function registerExperimentRoutes(
   api: OpenAPIHono,
-  { experiments }: Pick<ApiV1Options, 'experiments'>
+  { experiments, canvas }: Pick<ApiV1Options, 'experiments' | 'canvas'>
 ): void {
   api.openapi(routes.experiments, async (c) => {
     const all = await experiments.list()
@@ -28,8 +40,20 @@ export function registerExperimentRoutes(
       200
     )
   })
-  api.openapi(routes.experiment, async (c) =>
-    c.json(await experiments.get(c.req.valid('param').experimentId), 200)
-  )
-  api.openapi(routes.startTest, async (c) => c.json(await experiments.run(c.req.valid('param').testId), 200))
+  api.openapi(routes.experiment, async (c) => {
+    const { experimentId } = c.req.valid('param')
+    return c.json(await experiments.get(experimentId), 200)
+  })
+  api.openapi(routes.canvas, async (c) => {
+    const { experimentId } = c.req.valid('param')
+    return c.json({ cards: (await canvas.cards(experimentId)).map(cardAnswer) }, 200)
+  })
+  api.openapi(routes.choose, async (c) => {
+    const { cardId } = c.req.valid('param')
+    return c.json(cardAnswer(await canvas.choose(cardId, c.req.valid('json').choice)), 200)
+  })
+  api.openapi(routes.startTest, async (c) => {
+    const { testId } = c.req.valid('param')
+    return c.json(await experiments.run(testId), 200)
+  })
 }

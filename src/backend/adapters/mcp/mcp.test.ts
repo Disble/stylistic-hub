@@ -1,86 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { ExperimentsService } from '../../experiments/experiments-service'
-import type { ObservabilityService } from '../../observability/observability-service'
-import { createObservabilityMcp } from './mcp'
-
-/** An analysis the stub knows. */
-const KNOWN = '9b34d854-0136-4120-bfe3-300a8ecbcc0e'
-/** An analysis it does not. */
-const UNKNOWN = '0f5c1c2e-7a1d-4a55-8d0f-6f1b2f8e9a10'
-
-/** The tools the endpoint offers, one per operation of the service. */
-const TOOLS = ['totals', 'breakdown', 'series', 'analyses', 'requests', 'suggestions', 'analysis', 'text']
-
-/** A step of the known analysis, with the three long texts the record keeps. */
-const STEP = {
-  id: 'span-1',
-  step: 'correction',
-  system: 'You correct.',
-  input: 'Había muchas razones.',
-  output: '[]'
-}
-
-/** A step that calls no model: it keeps no system prompt, and this one nothing else either. */
-const LOCAL = { id: 'span-2', step: 'save', system: null, input: null, output: null }
-
-/** A service that answers a fixed value to each operation, and remembers what it was asked. */
-function stubService() {
-  const page = { items: [], total: 0 }
-  const service = {
-    totals: vi.fn(async () => ({ requests: 3 })),
-    breakdown: vi.fn(async () => [{ key: 'm-big' }]),
-    series: vi.fn(async () => [{ day: '2026-12-10' }]),
-    analyses: vi.fn(async () => page),
-    requests: vi.fn(async () => page),
-    suggestions: vi.fn(async () => ({ ...page, requests: 0, analyses: 0 })),
-    analysis: vi.fn(async (id: string) =>
-      id === KNOWN ? { analysisId: KNOWN, spans: [STEP, LOCAL], suggestions: [{ id: 's-1' }] } : undefined
-    )
-  }
-  return { service, mcp: createObservabilityMcp(service as unknown as ObservabilityService) }
-}
-
-/** What an answer's message holds, as far as these tests read it. */
-interface McpMessage {
-  error?: unknown
-  result: {
-    serverInfo: { name: string }
-    capabilities: object
-    tools: {
-      name: string
-      description: string
-      annotations: { readOnlyHint: boolean }
-      inputSchema: { properties?: Record<string, unknown> }
-    }[]
-    isError?: boolean
-    content: { text: string }[]
-  }
-}
-
-/** Sends one JSON-RPC message to the endpoint, as an MCP client does, and returns the answer's message. */
-async function rpc(
-  mcp: (request: Request) => Promise<Response>,
-  method: string,
-  params: unknown = {}
-): Promise<{ status: number; message: McpMessage }> {
-  const response = await mcp(
-    new Request('https://localhost:3000/api/v1/observability/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-    })
-  )
-  const text = await response.text()
-  const data = text.split('\n').find((line) => line.startsWith('data:'))
-  return { status: response.status, message: JSON.parse(data ? data.slice(5) : text) }
-}
-
-/** What `initialize` sends. */
-const INITIALIZE = {
-  protocolVersion: '2025-06-18',
-  capabilities: {},
-  clientInfo: { name: 'test-agent', version: '1' }
-}
+import { describe, expect, it } from 'vitest'
+import {
+  answer,
+  EXPERIMENT_READS,
+  EXPERIMENT_WRITES,
+  INITIALIZE,
+  KNOWN,
+  rpc,
+  STEP,
+  stubExperiments,
+  stubService,
+  TOOLS,
+  UNKNOWN
+} from './__tests__/mcp-harness'
 
 describe('createObservabilityMcp', () => {
   it('initializes with no session', async () => {
@@ -268,41 +199,6 @@ describe('createObservabilityMcp', () => {
   })
 })
 
-/** The tools that open or plan something; none spends: the user starts a test in the hub. */
-const EXPERIMENT_WRITES = ['experiment_open', 'test_plan', 'test_repeat']
-
-/** The tools that only read experiments. */
-const EXPERIMENT_READS = ['experiments', 'experiment']
-
-/** A service for experiments that answers a fixed value to each operation, and remembers what it was asked. */
-function stubExperiments(enabled: () => boolean = () => true) {
-  const service = {
-    open: vi.fn(async () => ({ id: 'e1', name: 'Voseo' })),
-    list: vi.fn(async () => [{ id: 'e1', name: 'Voseo' }]),
-    get: vi.fn(async (id: string) => {
-      if (id !== 'e1') throw new Error(`No experiment ${id}.`)
-      return { id: 'e1', name: 'Voseo', tests: [{ id: 't1', state: 'planned' }] }
-    }),
-    plan: vi.fn(async () => ({
-      id: 't1',
-      state: 'planned',
-      estimate: { cost: 0.4, tokens: 900, requests: 3 }
-    })),
-    run: vi.fn(async () => ({ id: 't1', state: 'running' })),
-    repeat: vi.fn(async () => ({ id: 't2', state: 'planned' }))
-  }
-  const mcp = createObservabilityMcp(stubService().service as unknown as ObservabilityService, {
-    service: service as unknown as ExperimentsService,
-    enabled
-  })
-  return { service, mcp }
-}
-
-/** The text a tool answered, parsed. */
-function answer(result: McpMessage['result']): unknown {
-  return JSON.parse(result.content[0]?.text ?? '')
-}
-
 describe('createObservabilityMcp with experiments', () => {
   it('offers only the eight tools of the record while the experiments switch is off', async () => {
     const { mcp } = stubExperiments(() => false)
@@ -312,7 +208,7 @@ describe('createObservabilityMcp with experiments', () => {
     expect(message.result.tools.map((tool) => tool.name).sort()).toEqual([...TOOLS].sort())
   })
 
-  it('reads the switch for each request, so turning it on adds the five tools and off takes them away', async () => {
+  it('reads the switch for each request, so turning it on adds the nine tools and off takes them away', async () => {
     let on = false
     const { mcp } = stubExperiments(() => on)
     const names = async () =>
@@ -341,7 +237,7 @@ describe('createObservabilityMcp with experiments', () => {
     expect(service.plan).not.toHaveBeenCalled()
   })
 
-  it('offers the experiment tools beside the eight of the record, the three that change something with no read-only hint', async () => {
+  it('offers the experiment tools beside the eight of the record, the six that change something with no read-only hint', async () => {
     const { mcp } = stubExperiments()
 
     const { message } = await rpc(mcp, 'tools/list')

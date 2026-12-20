@@ -1,5 +1,6 @@
 import type { z } from '@hono/zod-openapi'
 import type { AnalysisService } from '../../../analysis/analysis-service'
+import type { CanvasService } from '../../../experiments/canvas'
 import type { ExperimentsService } from '../../../experiments/experiments-service'
 import type { FeedbackService } from '../../../feedback/feedback-service'
 import type { AnalysisRepository, StoredSuggestion } from '../../../ports/analysis-repository'
@@ -29,6 +30,8 @@ export interface ApiV1Options {
   observability: ObservabilityService
   /** The experiments the hub lists and starts the tests of; the agent's tools plan them, only the hub starts. */
   experiments: Pick<ExperimentsService, 'list' | 'get' | 'run'>
+  /** The cards on an experiment's canvas, which the hub reads, and the choice the user makes on one. */
+  canvas: Pick<CanvasService, 'cards' | 'choose'>
   /** When an agent last called the MCP endpoint, which the Settings screen shows. */
   agent: Pick<AgentActivity, 'lastRequestAt'>
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */

@@ -1,4 +1,4 @@
-import type { ExperimentState, TestState } from '../../../ports/experiment-repository'
+import type { CardKind, ExperimentState, TestState } from '../../../ports/experiment-repository'
 
 /** A row of the `experiment` table. */
 export interface ExperimentRow {
@@ -27,4 +27,19 @@ export interface ExperimentTestRow {
   error: string | null
   created_at: string
   finished_at: string | null
+}
+
+/** A row of the `canvas_card` table; its data is JSON text. */
+export interface CanvasCardRow {
+  id: string
+  experiment_id: string
+  kind: CardKind
+  x: number
+  y: number
+  w: number
+  h: number
+  data: string
+  choice: string | null
+  created_at: string
+  updated_at: string
 }

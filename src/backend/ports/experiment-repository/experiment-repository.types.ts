@@ -84,6 +84,33 @@ export type NewTest = Pick<
   'id' | 'experimentId' | 'analysisId' | 'parts' | 'edits' | 'watchedSuggestionId' | 'estimate'
 >
 
+/** What a card of the canvas draws: the prebuilt cards the agent asks for by name. */
+export type CardKind =
+  'requirements' | 'replay_plan' | 'progress' | 'result' | 'text_before_now' | 'choose_one' | 'conclusion'
+
+/** A card on an experiment's canvas: where it is, how big, and the data its kind draws. */
+export interface CanvasCard {
+  id: string
+  experimentId: string
+  kind: CardKind
+  x: number
+  y: number
+  w: number
+  h: number
+  /** What the agent gave for this kind; a card that shows a test names it here and draws from the test. */
+  data: Record<string, unknown>
+  /** What the user picked on a "Choose one" card; null before, and for every other kind. */
+  choice: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** A new card, before it is stored. */
+export type NewCard = Pick<CanvasCard, 'id' | 'experimentId' | 'kind' | 'x' | 'y' | 'w' | 'h' | 'data'>
+
+/** What a change to a card may set; new `data` clears the choice, since the options may have changed. */
+export type CardChange = Partial<Pick<CanvasCard, 'x' | 'y' | 'w' | 'h' | 'data'>>
+
 /** The hub's record of experiments and their tests. */
 export interface ExperimentRepository {
   create(experiment: NewExperiment): Experiment
@@ -101,4 +128,15 @@ export interface ExperimentRepository {
   finish(id: string, result: TestResult): void
   /** Marks a `running` test `failed` with the reason. */
   fail(id: string, error: string): void
+  /** An experiment's cards, oldest first. */
+  cards(experimentId: string): CanvasCard[]
+  card(id: string): CanvasCard | undefined
+  /** Stores a card; throws when its experiment does not exist. */
+  addCard(card: NewCard): CanvasCard
+  /** Applies a change and answers the card; undefined, changing nothing, when there is none. */
+  changeCard(id: string, change: CardChange): CanvasCard | undefined
+  /** False when there was no such card. */
+  removeCard(id: string): boolean
+  /** Stores what the user picked on a card. */
+  choose(id: string, choice: string): void
 }

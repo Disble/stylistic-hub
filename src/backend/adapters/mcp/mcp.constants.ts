@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi'
 import type { AnalysisPass } from '../../analysis/analysis'
+import { CardContentSchema, PlacementSchema } from '../../../shared/experiments'
 
 /** Who the endpoint says it is when a client initializes. */
 export const MCP_SERVER_INFO = { name: 'stylistic-hub-observability', version: '1' } as const
@@ -37,7 +38,14 @@ export const EXPERIMENT_TOOL_DESCRIPTIONS = {
   test_plan:
     "Plans a test of an experiment: a replay of parts of a recorded analysis, with the prompt edits to try. It launches nothing and spends nothing: it stores the test as `planned` and returns the cost the record holds for the model requests of those parts (`estimate`: cost, tokens, requests). The user confirms in the hub, seeing that estimate, and only then does the test start; tell the user to open it there, then read its outcome with `experiment`. Take `parts` from `analysis` (`chunkId` and `part`), or pass 'all' for every part the record holds. Each edit replaces text in the system text or prompt of one pass and must match something.",
   test_repeat:
-    'Plans a new test with the same definition as an earlier one, and a fresh estimate. It launches nothing and spends nothing: the user confirms in the hub, seeing the estimate, and only then does it start. Read its outcome with `experiment`. Use it again for a test that already ran: a test is never run twice.'
+    'Plans a new test with the same definition as an earlier one, and a fresh estimate. It launches nothing and spends nothing: the user confirms in the hub, seeing the estimate, and only then does it start. Read its outcome with `experiment`. Use it again for a test that already ran: a test is never run twice.',
+  canvas:
+    "The cards on an experiment's canvas, oldest first, each with its id, kind, place and size, its data and, on a `choose_one` card, the `choice` the user made in the hub (null until they do). Read this again to see what the user picked. Read-only.",
+  canvas_place:
+    "Places a card on the experiment's canvas, which the user sees in the hub and which is saved with the experiment. `content` is the card's `kind` and its `data`: `requirements` (`items`: lines, each with `met` once measured), `replay_plan` (`testId`: the plan of a planned test, with its estimate and the button that starts it, which only the user presses), `progress` (`testId`: how the test goes), `result` (`testId`: the counts of a finished test), `text_before_now` (`testId`, `chunkId`, `part`: what changed in one replayed part), `choose_one` (`question` and `options`: the user picks one in the hub), `conclusion` (`headline`, `text` and the `testIds` it rests on). A card that shows a test draws every number from the stored test, never from anything given here. `x`, `y`, `w` and `h` are in canvas pixels and optional: left out, the card goes in the next free place of a grid. Fails for a test that is not in this experiment.",
+  canvas_change:
+    "Changes a card: move or resize it (`x`, `y`, `w`, `h`), or replace its `content` with new data of the same kind. Changing the data of a `choose_one` card clears the user's choice. Last write wins: read `canvas` first if the user may have changed something. Fails for a card that is not there or content of another kind.",
+  canvas_remove: 'Removes a card from the canvas. Fails when there is no such card.'
 } as const
 
 /** The passes of the correction of a part whose prompt a test may edit. */
@@ -59,5 +67,9 @@ export const EXPERIMENT_INPUTS = {
       .optional(),
     watchedSuggestionId: z.string().min(1).optional()
   }),
-  test: z.object({ testId: z.string().min(1) })
+  test: z.object({ testId: z.string().min(1) }),
+  canvas: z.object({ experimentId: z.string().min(1) }),
+  place: PlacementSchema.extend({ experimentId: z.string().min(1), content: CardContentSchema }),
+  change: PlacementSchema.extend({ cardId: z.string().min(1), content: CardContentSchema.optional() }),
+  card: z.object({ cardId: z.string().min(1) })
 } as const

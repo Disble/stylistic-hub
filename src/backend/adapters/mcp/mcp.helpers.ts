@@ -1,4 +1,5 @@
 import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
+import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService } from '../../experiments/experiments-service'
 import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
 import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS } from './mcp.constants'
@@ -47,11 +48,12 @@ export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: Lon
 /**
  * The tools of the experiments, each calling the operation of the service of the same name. The two that only
  * read say so; the three that open, plan or repeat carry no read-only hint, so an agent's client asks its user
- * before calling them. None starts a test: only the user does, in the hub, so only the hub can spend.
+ * before calling them. The canvas adds one read and three that place, change and remove a card. None starts a test: only the user does, in the hub, so only the hub can spend.
  */
 export function registerExperimentTools(
   server: McpServer,
-  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'plan' | 'repeat'>
+  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'plan' | 'repeat'>,
+  canvas: Pick<CanvasService, 'cards' | 'place' | 'change' | 'remove'>
 ): void {
   const readOnly = { readOnlyHint: true } as const
   const described = EXPERIMENT_TOOL_DESCRIPTIONS
@@ -77,5 +79,25 @@ export function registerExperimentTools(
     'test_repeat',
     { description: described.test_repeat, inputSchema: EXPERIMENT_INPUTS.test },
     ({ testId }) => answered(experiments.repeat(testId))
+  )
+  server.registerTool(
+    'canvas',
+    { description: described.canvas, inputSchema: EXPERIMENT_INPUTS.canvas, annotations: readOnly },
+    ({ experimentId }) => answered(canvas.cards(experimentId))
+  )
+  server.registerTool(
+    'canvas_place',
+    { description: described.canvas_place, inputSchema: EXPERIMENT_INPUTS.place },
+    (input) => answered(canvas.place(input))
+  )
+  server.registerTool(
+    'canvas_change',
+    { description: described.canvas_change, inputSchema: EXPERIMENT_INPUTS.change },
+    (input) => answered(canvas.change(input))
+  )
+  server.registerTool(
+    'canvas_remove',
+    { description: described.canvas_remove, inputSchema: EXPERIMENT_INPUTS.card },
+    ({ cardId }) => answered(canvas.remove(cardId).then(() => ({ removed: cardId })))
   )
 }

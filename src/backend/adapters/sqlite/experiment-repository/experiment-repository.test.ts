@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { NewTest, TestResult } from '../../../ports/experiment-repository'
+import type { NewCard, NewTest, TestResult } from '../../../ports/experiment-repository'
 import { openDatabase } from '../database'
 import { SqliteExperimentRepository } from './experiment-repository'
 
@@ -54,6 +54,18 @@ const RESULT = {
   tokens: 900,
   requests: 2
 } as unknown as TestResult
+
+/** A card of the canvas, invented. */
+const CARD: NewCard = {
+  id: 'c1',
+  experimentId: 'e1',
+  kind: 'choose_one',
+  x: 10,
+  y: 20,
+  w: 240,
+  h: 180,
+  data: { question: 'Which prompt?', options: ['Today', 'Yesterday'] }
+}
 
 describe('SqliteExperimentRepository', () => {
   it('stores an experiment that starts from a suggestion, open, and reads it back', () => {
@@ -200,5 +212,66 @@ describe('SqliteExperimentRepository', () => {
     repo.fail('t1', 'late')
 
     expect(repo.test('t1')).toMatchObject({ state: 'planned', result: null, error: null, finishedAt: null })
+  })
+
+  describe('canvas cards', () => {
+    it('stores a card with its place, size and data, and keeps it across a restart', () => {
+      const first = openDatabase(file())
+      const before = new SqliteExperimentRepository(first)
+      before.create({ id: 'e1', name: 'Voseo', problem: null })
+      before.addCard(CARD)
+      first.close()
+
+      const repo = open()
+
+      expect(repo.cards('e1')).toEqual([expect.objectContaining({ ...CARD, choice: null })])
+      expect(repo.card('c1')?.data).toEqual(CARD.data)
+    })
+
+    it('refuses a card of an experiment that does not exist, and keeps the cards apart by experiment', () => {
+      const repo = open()
+      repo.create({ id: 'e1', name: 'Voseo', problem: null })
+      repo.create({ id: 'e2', name: 'Other', problem: null })
+      repo.addCard(CARD)
+
+      expect(() => repo.addCard({ ...CARD, id: 'c2', experimentId: 'nope' })).toThrow()
+      expect(repo.cards('e2')).toEqual([])
+    })
+
+    it('changes the place and the data, leaving what was not given, and marks the experiment changed', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-19T10:00:00Z') })
+      const repo = open()
+      repo.create({ id: 'e1', name: 'Voseo', problem: null })
+      repo.addCard(CARD)
+      vi.setSystemTime(new Date('2026-12-19T11:00:00Z'))
+
+      const moved = repo.changeCard('c1', { x: 300, y: 40 })
+
+      expect(moved).toMatchObject({ x: 300, y: 40, w: 240, h: 180, data: CARD.data })
+      expect(repo.get('e1')?.updatedAt).toBe('2026-12-19T11:00:00.000Z')
+      expect(repo.changeCard('nope', { x: 1 })).toBeUndefined()
+    })
+
+    it('stores the user’s choice, and clears it when the agent changes the data', () => {
+      const repo = open()
+      repo.create({ id: 'e1', name: 'Voseo', problem: null })
+      repo.addCard(CARD)
+
+      repo.choose('c1', 'Today')
+      const kept = repo.changeCard('c1', { x: 5 })
+      const cleared = repo.changeCard('c1', { data: { question: 'Again?', options: ['A', 'B'] } })
+
+      expect(kept?.choice).toBe('Today')
+      expect(cleared?.choice).toBeNull()
+    })
+
+    it('removes a card and says whether there was one', () => {
+      const repo = open()
+      repo.create({ id: 'e1', name: 'Voseo', problem: null })
+      repo.addCard(CARD)
+
+      expect([repo.removeCard('c1'), repo.removeCard('c1')]).toEqual([true, false])
+      expect(repo.cards('e1')).toEqual([])
+    })
   })
 })

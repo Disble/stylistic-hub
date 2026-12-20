@@ -1,12 +1,15 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import {
+  CanvasCardSchema as CardBase,
+  CanvasSchema as CanvasBase,
+  ChoiceBodySchema,
   ExperimentDetailSchema as DetailSchema,
   ExperimentSummarySchema,
   TestSchema as TestBase
 } from '../../../../shared/experiments'
 import { conflictResponse, problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
-import { json, resourceRoute } from './api-v1.helpers'
+import { json, jsonBody, resourceRoute } from './api-v1.helpers'
 
 /** One test of an experiment. */
 const TestSchema = TestBase.openapi('ExperimentTest')
@@ -18,6 +21,12 @@ const ExperimentDetailSchema = DetailSchema.openapi('Experiment')
 const ExperimentListSchema = z
   .object({ experiments: z.array(ExperimentSummarySchema.openapi('ExperimentSummary')) })
   .openapi('Experiments')
+
+/** One card of the canvas. */
+const CardSchema = CardBase.openapi('CanvasCard')
+
+/** The cards of an experiment's canvas, oldest first. */
+const CanvasSchema = CanvasBase.openapi('Canvas')
 
 /** The routes of the experiments, in no module scope: only the hub token reaches them, never the agent's. */
 export const experimentRoutes = {
@@ -50,5 +59,30 @@ export const experimentRoutes = {
       404: problemResponse('No such test'),
       409: conflictResponse('The test is not planned: it already ran, so repeat it instead')
     }
+  }),
+  choose: createRoute({
+    method: 'post',
+    path: '/experiments/cards/{cardId}/choice',
+    security,
+    summary: 'Store the option the user picked on a "Choose one" card, for the agent to read',
+    request: {
+      params: z.object({ cardId: z.uuid() }),
+      body: jsonBody(ChoiceBodySchema)
+    },
+    responses: {
+      200: json(CardSchema, 'The card, with the choice'),
+      ...refused,
+      404: problemResponse('No such card'),
+      409: conflictResponse('The card is not a choice, or the choice is not one of its options')
+    }
+  }),
+  canvas: resourceRoute({
+    method: 'get',
+    path: '/experiments/{experimentId}/canvas',
+    param: 'experimentId',
+    summary: "The cards on an experiment's canvas, oldest first, with the choices the user made",
+    schema: CanvasSchema,
+    description: 'The canvas',
+    missing: 'No such experiment'
   })
 }

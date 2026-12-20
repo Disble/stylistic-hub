@@ -146,6 +146,26 @@ export const MIGRATIONS: readonly Migration[] = [
     kind: 'expand',
     sql: `ALTER TABLE preferences ADD COLUMN developer_metrics INTEGER NOT NULL DEFAULT 0 CHECK (developer_metrics IN (0, 1));
   ALTER TABLE preferences ADD COLUMN developer_experiments INTEGER NOT NULL DEFAULT 0 CHECK (developer_experiments IN (0, 1))`
+  },
+  // The cards of an experiment's canvas (odd/tasks/experiments.md S9, S10): a kind, a place and size, and the data the
+  // kind draws, as JSON; `choice` is what the user picked on a "Choose one" card. Expand: a new table that schema-9
+  // servers never read, so they can still open the database (minReaderSchema stays 3).
+  {
+    kind: 'expand',
+    sql: `CREATE TABLE canvas_card (
+    id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL REFERENCES experiment (id),
+    kind TEXT NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    w REAL NOT NULL,
+    h REAL NOT NULL,
+    data TEXT NOT NULL CHECK (json_valid(data)),
+    choice TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX canvas_card_by_experiment ON canvas_card (experiment_id, created_at)`
   }
 ]
 

@@ -74,6 +74,11 @@ export function settingRoutes<T extends z.ZodType, B extends z.ZodType>(
   }
 }
 
+/** A required JSON request body of the given shape. */
+export function jsonBody<T extends z.ZodType>(schema: T) {
+  return { required: true as const, content: { 'application/json': { schema } } }
+}
+
 /** A route on one resource named by a UUID, answering it or a `not_found` problem. */
 export function resourceRoute<K extends string, T extends z.ZodType>(route: {
   method: 'get' | 'post'

@@ -69,6 +69,7 @@ function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folde
     }),
     agent: createAgentActivity(),
     experiments: experimentsOver(db).service,
+    canvas: experimentsOver(db).canvas,
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},

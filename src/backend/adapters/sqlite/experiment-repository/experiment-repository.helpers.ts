@@ -1,4 +1,5 @@
 import type {
+  CanvasCard,
   Experiment,
   ExperimentTest,
   PartRef,
@@ -6,7 +7,7 @@ import type {
   Usage
 } from '../../../ports/experiment-repository'
 import type { PromptEdit } from '../../../experiments/replay'
-import type { ExperimentRow, ExperimentTestRow } from './experiment-repository.types'
+import type { CanvasCardRow, ExperimentRow, ExperimentTestRow } from './experiment-repository.types'
 
 /** The experiment a row holds; its problem is there only when the row names all four places of it. */
 export function experimentOf(row: ExperimentRow): Experiment {
@@ -39,5 +40,22 @@ export function testOf(row: ExperimentTestRow): ExperimentTest {
     error: row.error,
     createdAt: row.created_at,
     finishedAt: row.finished_at
+  }
+}
+
+/** The card a row holds, its data parsed. */
+export function cardOf(row: CanvasCardRow): CanvasCard {
+  return {
+    id: row.id,
+    experimentId: row.experiment_id,
+    kind: row.kind,
+    x: row.x,
+    y: row.y,
+    w: row.w,
+    h: row.h,
+    data: JSON.parse(row.data) as Record<string, unknown>,
+    choice: row.choice,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
   }
 }

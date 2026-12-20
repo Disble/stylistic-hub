@@ -168,4 +168,78 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
       expect(response.status).toBe(400)
     })
   })
+
+  describe('the canvas', () => {
+    /** An experiment with a "Choose one" card on its canvas. */
+    async function withChoice() {
+      const context = await planned()
+      const card = await context.canvas.place({
+        experimentId: context.experiment.id,
+        content: { kind: 'choose_one', data: { question: 'Which prompt?', options: ['Today', 'Yesterday'] } }
+      })
+      return { ...context, card }
+    }
+
+    it('answers the cards of an experiment with their data, place and choice', async () => {
+      const { send, experiment, card } = await withChoice()
+
+      const response = await send('GET', `/experiments/${experiment.id}/canvas`)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        cards: [
+          {
+            id: card.id,
+            kind: 'choose_one',
+            data: { question: 'Which prompt?', options: ['Today', 'Yesterday'] },
+            choice: null,
+            x: card.x,
+            w: card.w
+          }
+        ]
+      })
+    })
+
+    it('answers an empty canvas for an experiment with no cards, and 404 for one that is not there', async () => {
+      const { send, experiment } = await planned()
+
+      const empty = await send('GET', `/experiments/${experiment.id}/canvas`)
+      const missing = await send('GET', `/experiments/${randomUUID()}/canvas`)
+
+      expect(await empty.json()).toEqual({ cards: [] })
+      expect(missing.status).toBe(404)
+    })
+
+    it('stores the choice the user makes, which the next read of the canvas shows', async () => {
+      const { send, experiment, card } = await withChoice()
+
+      const response = await send('POST', `/experiments/cards/${card.id}/choice`, { choice: 'Yesterday' })
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ id: card.id, choice: 'Yesterday' })
+      const read = (await (await send('GET', `/experiments/${experiment.id}/canvas`)).json()) as {
+        cards: { choice: string }[]
+      }
+      expect(read.cards[0]?.choice).toBe('Yesterday')
+    })
+
+    it('answers 409 for a choice that is not an option, and 404 for a card that is not there', async () => {
+      const { send, card } = await withChoice()
+
+      const wrong = await send('POST', `/experiments/cards/${card.id}/choice`, { choice: 'Tomorrow' })
+      const missing = await send('POST', `/experiments/cards/${randomUUID()}/choice`, { choice: 'Today' })
+
+      expect(wrong.status).toBe(409)
+      expect(await wrong.json()).toMatchObject({ code: 'conflict' })
+      expect(missing.status).toBe(404)
+    })
+
+    it('answers 400 for a body with no choice', async () => {
+      const { send, card } = await withChoice()
+
+      const response = await send('POST', `/experiments/cards/${card.id}/choice`, {})
+
+      expect(response.status).toBe(400)
+    })
+  })
 })

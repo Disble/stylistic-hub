@@ -1,18 +1,31 @@
-import type { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type {
+  CanvasCard,
+  CardChange,
   Experiment,
   ExperimentRepository,
   ExperimentTest,
+  NewCard,
   NewExperiment,
   NewTest,
   TestResult
 } from '../../../ports/experiment-repository'
-import { experimentOf, testOf } from './experiment-repository.helpers'
-import type { ExperimentRow, ExperimentTestRow } from './experiment-repository.types'
+import { cardOf, experimentOf, testOf } from './experiment-repository.helpers'
+import type { CanvasCardRow, ExperimentRow, ExperimentTestRow } from './experiment-repository.types'
 
 /** Experiments and their tests kept in the hub's SQLite database. */
 export class SqliteExperimentRepository implements ExperimentRepository {
   constructor(private readonly db: DatabaseSync) {}
+
+  /** The first row a query answers, or nothing. */
+  private row<R>(sql: string, ...params: string[]): R | undefined {
+    return this.db.prepare(sql).get(...params) as unknown as R | undefined
+  }
+
+  /** Every row a query answers. */
+  private rows<R>(sql: string, ...params: string[]): R[] {
+    return this.db.prepare(sql).all(...params) as unknown as R[]
+  }
 
   create({ id, name, problem }: NewExperiment): Experiment {
     const now = new Date().toISOString()
@@ -35,15 +48,13 @@ export class SqliteExperimentRepository implements ExperimentRepository {
   }
 
   list(): Experiment[] {
-    const rows = this.db
-      .prepare('SELECT * FROM experiment ORDER BY updated_at DESC, rowid DESC')
-      .all() as unknown as ExperimentRow[]
-    return rows.map(experimentOf)
+    return this.rows<ExperimentRow>('SELECT * FROM experiment ORDER BY updated_at DESC, rowid DESC').map(
+      experimentOf
+    )
   }
 
   get(id: string): Experiment | undefined {
-    const row = this.db.prepare('SELECT * FROM experiment WHERE id = ?').get(id) as unknown as
-      ExperimentRow | undefined
+    const row = this.row<ExperimentRow>('SELECT * FROM experiment WHERE id = ?', id)
     return row && experimentOf(row)
   }
 
@@ -57,66 +68,139 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     estimate
   }: NewTest): ExperimentTest {
     const now = new Date().toISOString()
+    this.touching(
+      experimentId,
+      now,
+      `INSERT INTO experiment_test (id, experiment_id, analysis_id, parts, edits, watched_suggestion_id,
+         state, estimate, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+      [
+        id,
+        experimentId,
+        analysisId,
+        JSON.stringify(parts),
+        JSON.stringify(edits),
+        watchedSuggestionId,
+        JSON.stringify(estimate),
+        now
+      ]
+    )
+    return this.test(id) as ExperimentTest
+  }
+
+  test(id: string): ExperimentTest | undefined {
+    const row = this.row<ExperimentTestRow>('SELECT * FROM experiment_test WHERE id = ?', id)
+    return row && testOf(row)
+  }
+
+  tests(experimentId: string): ExperimentTest[] {
+    return this.rows<ExperimentTestRow>(
+      'SELECT * FROM experiment_test WHERE experiment_id = ? ORDER BY created_at, rowid',
+      experimentId
+    ).map(testOf)
+  }
+
+  start(id: string): boolean {
+    return this.run(`UPDATE experiment_test SET state = 'running' WHERE id = ? AND state = 'planned'`, id) > 0
+  }
+
+  finish(id: string, result: TestResult): void {
+    this.run(
+      `UPDATE experiment_test SET state = 'done', result = ?, finished_at = ? WHERE id = ? AND state = 'running'`,
+      JSON.stringify(result),
+      new Date().toISOString(),
+      id
+    )
+  }
+
+  fail(id: string, error: string): void {
+    this.run(
+      `UPDATE experiment_test SET state = 'failed', error = ?, finished_at = ? WHERE id = ? AND state = 'running'`,
+      error,
+      new Date().toISOString(),
+      id
+    )
+  }
+
+  cards(experimentId: string): CanvasCard[] {
+    return this.rows<CanvasCardRow>(
+      'SELECT * FROM canvas_card WHERE experiment_id = ? ORDER BY created_at, rowid',
+      experimentId
+    ).map(cardOf)
+  }
+
+  card(id: string): CanvasCard | undefined {
+    const row = this.row<CanvasCardRow>('SELECT * FROM canvas_card WHERE id = ?', id)
+    return row && cardOf(row)
+  }
+
+  addCard({ id, experimentId, kind, x, y, w, h, data }: NewCard): CanvasCard {
+    const now = new Date().toISOString()
+    this.touching(
+      experimentId,
+      now,
+      `INSERT INTO canvas_card (id, experiment_id, kind, x, y, w, h, data, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, experimentId, kind, x, y, w, h, JSON.stringify(data), now, now]
+    )
+    return this.card(id) as CanvasCard
+  }
+
+  changeCard(id: string, { x, y, w, h, data }: CardChange): CanvasCard | undefined {
+    const card = this.card(id)
+    if (!card) return undefined
+    const now = new Date().toISOString()
+    this.touching(
+      card.experimentId,
+      now,
+      `UPDATE canvas_card SET x = ?, y = ?, w = ?, h = ?, data = ?, choice = ?, updated_at = ? WHERE id = ?`,
+      [
+        x ?? card.x,
+        y ?? card.y,
+        w ?? card.w,
+        h ?? card.h,
+        JSON.stringify(data ?? card.data),
+        data === undefined ? card.choice : null,
+        now,
+        id
+      ]
+    )
+    return this.card(id)
+  }
+
+  removeCard(id: string): boolean {
+    const card = this.card(id)
+    if (!card) return false
+    this.touching(card.experimentId, new Date().toISOString(), 'DELETE FROM canvas_card WHERE id = ?', [id])
+    return true
+  }
+
+  choose(id: string, choice: string): void {
+    const card = this.card(id)
+    if (!card) return
+    this.touching(
+      card.experimentId,
+      new Date().toISOString(),
+      'UPDATE canvas_card SET choice = ? WHERE id = ?',
+      [choice, id]
+    )
+  }
+
+  /** Runs one write and says how many rows it changed. */
+  private run(sql: string, ...params: SQLInputValue[]): number {
+    return Number(this.db.prepare(sql).run(...params).changes)
+  }
+
+  /** Runs a write on one experiment's tests or canvas and marks the experiment changed, together or not at all. */
+  private touching(experimentId: string, now: string, sql: string, params: SQLInputValue[]): void {
     this.db.exec('BEGIN')
     try {
-      this.db
-        .prepare(
-          `INSERT INTO experiment_test (id, experiment_id, analysis_id, parts, edits, watched_suggestion_id,
-             state, estimate, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?)`
-        )
-        .run(
-          id,
-          experimentId,
-          analysisId,
-          JSON.stringify(parts),
-          JSON.stringify(edits),
-          watchedSuggestionId,
-          JSON.stringify(estimate),
-          now
-        )
-      this.db.prepare('UPDATE experiment SET updated_at = ? WHERE id = ?').run(now, experimentId)
+      this.run(sql, ...params)
+      this.run('UPDATE experiment SET updated_at = ? WHERE id = ?', now, experimentId)
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.exec('ROLLBACK')
       throw error
     }
-    return this.test(id) as ExperimentTest
-  }
-
-  test(id: string): ExperimentTest | undefined {
-    const row = this.db.prepare('SELECT * FROM experiment_test WHERE id = ?').get(id) as unknown as
-      ExperimentTestRow | undefined
-    return row && testOf(row)
-  }
-
-  tests(experimentId: string): ExperimentTest[] {
-    const rows = this.db
-      .prepare('SELECT * FROM experiment_test WHERE experiment_id = ? ORDER BY created_at, rowid')
-      .all(experimentId) as unknown as ExperimentTestRow[]
-    return rows.map(testOf)
-  }
-
-  start(id: string): boolean {
-    const { changes } = this.db
-      .prepare(`UPDATE experiment_test SET state = 'running' WHERE id = ? AND state = 'planned'`)
-      .run(id)
-    return changes > 0
-  }
-
-  finish(id: string, result: TestResult): void {
-    this.db
-      .prepare(
-        `UPDATE experiment_test SET state = 'done', result = ?, finished_at = ? WHERE id = ? AND state = 'running'`
-      )
-      .run(JSON.stringify(result), new Date().toISOString(), id)
-  }
-
-  fail(id: string, error: string): void {
-    this.db
-      .prepare(
-        `UPDATE experiment_test SET state = 'failed', error = ?, finished_at = ? WHERE id = ? AND state = 'running'`
-      )
-      .run(error, new Date().toISOString(), id)
   }
 }

@@ -191,7 +191,7 @@ export function useApiV1() {
     stop = () => engine.stop()
     /** What the API reported as apply failures, in order. */
     const reported: unknown[] = []
-    const { repository: experimentRepository, service: experiments } = experimentsOver(db)
+    const { repository: experimentRepository, service: experiments, canvas } = experimentsOver(db)
     const analysisService = createAnalysisService({
       documents,
       analyses,
@@ -217,6 +217,7 @@ export function useApiV1() {
       serverVersion: '0.0.1',
       agent,
       experiments,
+      canvas,
       analyses: analysisService,
       feedback: createFeedbackService({ analyses, feedback, engine }),
       documents,
@@ -283,7 +284,8 @@ export function useApiV1() {
       recorder,
       observabilityPath,
       agent,
-      experimentRepository
+      experimentRepository,
+      canvas
     }
   }
 

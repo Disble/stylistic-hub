@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { createCanvas } from '../../../../experiments/canvas'
 import { createExperimentsService } from '../../../../experiments/experiments-service'
 import { SqliteAnalysisRepository } from '../../../sqlite/analysis-repository'
 import { SqliteExperimentRepository } from '../../../sqlite/experiment-repository'
@@ -21,5 +22,5 @@ export function experimentsOver(db: DatabaseSync) {
       }
     }
   })
-  return { repository, service }
+  return { repository, service, canvas: createCanvas({ repository }) }
 }
