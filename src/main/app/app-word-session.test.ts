@@ -135,6 +135,7 @@ vi.mock('../ipc-provider', () => ({ registerProviderIpc: vi.fn() }))
 vi.mock('../ipc-analyses', () => ({ registerAnalysesIpc: vi.fn() }))
 vi.mock('../ipc-languagetool', () => ({ registerLanguageToolIpc: vi.fn() }))
 vi.mock('../ipc-observability', () => ({ registerObservabilityIpc: vi.fn() }))
+vi.mock('../ipc-preferences', () => ({ registerPreferencesIpc: vi.fn() }))
 vi.mock('../ipc-pipeline', () => ({ registerPipelineIpc: vi.fn() }))
 vi.mock('../ipc-screens', () => ({ registerScreenIpc: hub.registerScreens }))
 vi.mock('../library', () => ({

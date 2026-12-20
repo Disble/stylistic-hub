@@ -15,6 +15,7 @@ import { waitUntilHealthy } from '../health-check'
 import { hubStatusRequest } from '../health-request'
 import {
   createAnalysesApi,
+  createDeveloperApi,
   createFastModeApi,
   createObservabilityApi,
   createPipelineApi,
@@ -38,6 +39,7 @@ import { createApplyFailureLog } from '../apply-failure-log'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
 import { registerObservabilityIpc } from '../ipc-observability'
+import { registerPreferencesIpc } from '../ipc-preferences'
 import { registerPipelineIpc } from '../ipc-pipeline'
 import { registerProviderIpc } from '../ipc-provider'
 import { registerScreenIpc } from '../ipc-screens'
@@ -353,6 +355,7 @@ if (!app.requestSingleInstanceLock()) {
     registerPipelineIpc(createPipelineApi(hubConnection), piProvider)
     registerAnalysesIpc(createAnalysesApi(hubConnection))
     registerObservabilityIpc(createObservabilityApi(hubConnection))
+    registerPreferencesIpc(createDeveloperApi(hubConnection, paths.agentToken))
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.
     const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: PARAKEET_MANIFEST, fetch })

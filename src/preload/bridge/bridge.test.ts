@@ -145,6 +145,21 @@ describe('preload bridge', () => {
     ])
   })
 
+  it('exposes the developer switches and the agent connection on their own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.developer.get()
+    await hub.developer.set({ metrics: true })
+    await hub.developer.agent()
+
+    expect(electron.invoked).toEqual([
+      ['hub:developer:get'],
+      ['hub:developer:set', { metrics: true }],
+      ['hub:developer:agent']
+    ])
+  })
+
   it('exposes the running analyses on their own channel', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -224,6 +239,7 @@ describe('preload bridge', () => {
 
     expect(Object.keys(hub).sort()).toEqual([
       'analyses',
+      'developer',
       'languageTool',
       'library',
       'observability',

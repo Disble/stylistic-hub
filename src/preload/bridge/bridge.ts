@@ -42,6 +42,11 @@ export function createHubBridge(): HubBridge {
       useModelEverywhere: (provider, modelId) =>
         ipcRenderer.invoke('hub:pipeline:use-model-everywhere', provider, modelId)
     },
+    developer: {
+      get: () => ipcRenderer.invoke('hub:developer:get'),
+      set: (change) => ipcRenderer.invoke('hub:developer:set', change),
+      agent: () => ipcRenderer.invoke('hub:developer:agent')
+    },
     analyses: {
       running: () => ipcRenderer.invoke('hub:analyses:running')
     },
