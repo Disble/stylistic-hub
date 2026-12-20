@@ -30,7 +30,8 @@ export function createHttpApp({
   moduleToken,
   hubProof,
   router,
-  mcp
+  mcp,
+  onMcpRequest
 }: HttpAppOptions): Hono {
   const app = new Hono()
   const { scheme, port, trusted } = access
@@ -48,8 +49,13 @@ export function createHttpApp({
   }
 
   // The agents' MCP endpoint, inside the bearer check above: its first path segment gives it the
-  // `observability` scope, and only a trusted access takes the agent's token.
-  if (trusted && mcp) app.all(MCP_PATH, (c) => mcp(c.req.raw))
+  // `observability` scope, and only a trusted access takes the agent's token. A request that got this far is
+  // authenticated, which is what the Settings screen's agent status counts.
+  if (trusted && mcp)
+    app.all(MCP_PATH, (c) => {
+      onMcpRequest?.()
+      return mcp(c.req.raw)
+    })
   const served = servedModules(modules)
   app.route('/api/v1', router)
   app.notFound((c) =>

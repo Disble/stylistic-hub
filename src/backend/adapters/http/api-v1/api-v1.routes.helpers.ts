@@ -125,6 +125,12 @@ export function registerPreferenceRoutes(
     c.json({ enabled: preferences.setFastMode(c.req.valid('json').enabled), ...(await fastSupport()) }, 200)
   )
 
+  api.openapi(routes.developerSwitches, (c) => c.json(preferences.getDeveloperSwitches(), 200))
+
+  api.openapi(routes.saveDeveloperSwitches, (c) =>
+    c.json(preferences.setDeveloperSwitches(c.req.valid('json')), 200)
+  )
+
   api.openapi(routes.reportApplyFailure, (c) => {
     const { appliedBefore, ...failure } = c.req.valid('json')
     reportApplyFailure({

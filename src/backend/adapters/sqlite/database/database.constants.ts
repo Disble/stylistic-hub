@@ -138,6 +138,14 @@ export const MIGRATIONS: readonly Migration[] = [
     finished_at TEXT
   ) STRICT;
   CREATE INDEX experiment_test_by_experiment ON experiment_test (experiment_id, created_at)`
+  },
+  // The developer switches of the Settings screen (odd/tasks/experiments.md S6): the Metrics screen, and the datasets and
+  // experiments with their MCP tools. Off by default, also for the row that already exists. Expand: new columns with a
+  // default that schema-8 servers never read, and whose inserts (id and another column only) still succeed.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE preferences ADD COLUMN developer_metrics INTEGER NOT NULL DEFAULT 0 CHECK (developer_metrics IN (0, 1));
+  ALTER TABLE preferences ADD COLUMN developer_experiments INTEGER NOT NULL DEFAULT 0 CHECK (developer_experiments IN (0, 1))`
   }
 ]
 

@@ -44,6 +44,36 @@ export function readRoute<T extends z.ZodType, Q extends z.ZodObject>(read: {
   })
 }
 
+/**
+ * The two routes of one stored setting at `path`: `read` answers it, and `save` stores it from a JSON `body` and
+ * answers what was stored.
+ */
+export function settingRoutes<T extends z.ZodType, B extends z.ZodType>(
+  path: string,
+  schema: T,
+  body: B,
+  words: { read: string; save: string; answer: string }
+) {
+  const request = { body: { required: true, content: { 'application/json': { schema: body } } } }
+  return {
+    read: createRoute({
+      method: 'get',
+      path,
+      security,
+      summary: words.read,
+      responses: { 200: json(schema, words.answer), 401: refused[401] }
+    }),
+    save: createRoute({
+      method: 'put',
+      path,
+      security,
+      summary: words.save,
+      request,
+      responses: { 200: json(schema, 'What was stored'), ...refused }
+    })
+  }
+}
+
 /** A route on one resource named by a UUID, answering it or a `not_found` problem. */
 export function resourceRoute<K extends string, T extends z.ZodType>(route: {
   method: 'get' | 'post'

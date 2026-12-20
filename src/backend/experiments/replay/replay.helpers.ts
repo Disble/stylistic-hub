@@ -67,7 +67,7 @@ function edited(text: string, edits: PromptEdit[], matched: Set<PromptEdit>): st
   return edits.reduce((current, edit) => {
     if (!current.includes(edit.old)) return current
     matched.add(edit)
-    return current.replaceAll(edit.old, edit.new)
+    return current.replaceAll(edit.old, () => edit.new)
   }, text)
 }
 

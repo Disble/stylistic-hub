@@ -32,6 +32,8 @@ export interface HttpAppOptions {
   router: ReturnType<typeof apiV1>
   /** The agents' MCP endpoint over the observability record, served on a trusted access when given. */
   mcp?: ((request: Request) => Response | Promise<Response>) | undefined
+  /** Called for each authenticated request that reaches the MCP endpoint, before it is answered. */
+  onMcpRequest?: (() => void) | undefined
   /** Modules, each served at `/m/<id>/` like the add-in at the root, with the API scopes it declared. */
   modules: readonly {
     id: string

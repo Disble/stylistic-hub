@@ -275,7 +275,7 @@ const EXPERIMENT_WRITES = ['experiment_open', 'test_plan', 'test_run', 'test_rep
 const EXPERIMENT_READS = ['experiments', 'experiment']
 
 /** A service for experiments that answers a fixed value to each operation, and remembers what it was asked. */
-function stubExperiments() {
+function stubExperiments(enabled: () => boolean = () => true) {
   const service = {
     open: vi.fn(async () => ({ id: 'e1', name: 'Voseo' })),
     list: vi.fn(async () => [{ id: 'e1', name: 'Voseo' }]),
@@ -291,10 +291,10 @@ function stubExperiments() {
     run: vi.fn(async () => ({ id: 't1', state: 'running' })),
     repeat: vi.fn(async () => ({ id: 't2', state: 'planned' }))
   }
-  const mcp = createObservabilityMcp(
-    stubService().service as unknown as ObservabilityService,
-    service as unknown as ExperimentsService
-  )
+  const mcp = createObservabilityMcp(stubService().service as unknown as ObservabilityService, {
+    service: service as unknown as ExperimentsService,
+    enabled
+  })
   return { service, mcp }
 }
 
@@ -304,6 +304,43 @@ function answer(result: McpMessage['result']): unknown {
 }
 
 describe('createObservabilityMcp with experiments', () => {
+  it('offers only the eight tools of the record while the experiments switch is off', async () => {
+    const { mcp } = stubExperiments(() => false)
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    expect(message.result.tools.map((tool) => tool.name).sort()).toEqual([...TOOLS].sort())
+  })
+
+  it('reads the switch for each request, so turning it on adds the six tools and off takes them away', async () => {
+    let on = false
+    const { mcp } = stubExperiments(() => on)
+    const names = async () =>
+      (await rpc(mcp, 'tools/list')).message.result.tools.map((tool) => tool.name).sort()
+
+    const before = await names()
+    on = true
+    const during = await names()
+    on = false
+    const after = await names()
+
+    expect(before).toEqual([...TOOLS].sort())
+    expect(during).toEqual([...TOOLS, ...EXPERIMENT_READS, ...EXPERIMENT_WRITES].sort())
+    expect(after).toEqual(before)
+  })
+
+  it('refuses a call to a write tool while the switch is off, and runs nothing', async () => {
+    const { mcp, service } = stubExperiments(() => false)
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'test_run',
+      arguments: { testId: 't1' }
+    })
+
+    expect(JSON.stringify(message)).toMatch(/not found|unknown|error/i)
+    expect(service.run).not.toHaveBeenCalled()
+  })
+
   it('offers the experiment tools beside the eight of the record, the four that change something with no read-only hint', async () => {
     const { mcp } = stubExperiments()
 

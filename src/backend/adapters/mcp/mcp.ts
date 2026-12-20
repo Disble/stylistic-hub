@@ -11,11 +11,12 @@ import { answered, registerExperimentTools, textOf, withTextLengths } from './mc
  * route of the same name (its schema, imported) and answering the route's JSON as text; `analysis` leaves the long
  * texts of its steps out, and `text` answers one of them. Stateless: every
  * request gets its own server, so there are no sessions to keep; authentication is the app's, in front of it.
- * Given the experiments service, it also offers the experiment tools: two that read and four that change or spend something.
+ * Given the experiments service, it also offers the experiment tools while its `enabled` switch is on: two that read
+ * and four that change or spend something. The switch is read for each request, as each builds its own server.
  */
 export function createObservabilityMcp(
   observability: ObservabilityService,
-  experiments?: ExperimentsService
+  experiments?: { service: ExperimentsService; enabled: () => boolean }
 ): (request: Request) => Promise<Response> {
   const reads = observabilityReads({ observability })
   const readOnly = { readOnlyHint: true } as const
@@ -98,7 +99,7 @@ export function createObservabilityMcp(
       ({ analysisId, spanId, text }) =>
         answered(reads.analysis(analysisId), (detail) => textOf(detail, spanId, text))
     )
-    if (experiments) registerExperimentTools(server, experiments)
+    if (experiments?.enabled()) registerExperimentTools(server, experiments.service)
     return server
   })
 

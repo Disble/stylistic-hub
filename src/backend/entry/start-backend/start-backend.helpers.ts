@@ -24,7 +24,7 @@ import {
 } from '../../analysis/analysis-workflow'
 import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
-import { apiV1 } from '../../adapters/http/api-v1'
+import { apiV1, createAgentActivity } from '../../adapters/http/api-v1'
 import { createHttpApp, servedModules, type AccessPolicy } from '../../adapters/http/app'
 import { createDuckDbFile } from '../../adapters/duckdb/file'
 import { createDuckDbReader } from '../../adapters/duckdb/reader'
@@ -308,8 +308,11 @@ export function createHub(
       return model && { provider: model.provider, id: model.id, name: model.name }
     }
   })
+  /** When an agent last called the MCP endpoint: counted by the app, read by the route the Settings screen polls. */
+  const agent = createAgentActivity()
   const router = apiV1({
     serverVersion: SERVER_VERSION,
+    agent,
     analyses: analysisService,
     feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
@@ -324,7 +327,11 @@ export function createHub(
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),
     modules: servedModules(options.modules)
   })
-  const mcp = createObservabilityMcp(observability, experiments)
+  // The experiment tools exist only while the user's switch is on, read for each request.
+  const mcp = createObservabilityMcp(observability, {
+    service: experiments,
+    enabled: () => preferences.getDeveloperSwitches().experiments
+  })
   const shell = (access: AccessPolicy) =>
     createHttpApp({
       access,
@@ -334,7 +341,8 @@ export function createHub(
       moduleToken: (id) => moduleToken(options.token, id),
       hubProof,
       router,
-      mcp
+      mcp,
+      onMcpRequest: agent.record
     })
   // The launch decides the HTTPS port; the local access has a port of its own.
   return { https: shell({ ...HUB_ACCESS, port: options.port }), local: shell(LOCAL_ACCESS) }

@@ -493,6 +493,7 @@ describe('API v1 observability', { timeout: 30_000 }, () => {
         .filter((path) => path.startsWith('/observability'))
         .sort()
     ).toEqual([
+      '/observability/agent',
       '/observability/analyses',
       '/observability/analyses/{analysisId}',
       '/observability/author',

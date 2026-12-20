@@ -36,6 +36,7 @@ import { SqliteDocumentRepository } from '../../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
+import { createAgentActivity } from '../agent-activity'
 import { apiV1 } from '../api-v1'
 
 /** A document id as the add-in stores it. */
@@ -208,8 +209,11 @@ export function useApiV1() {
     const observabilityFile = createDuckDbFile({ path: observabilityPath })
     closeFile = () => observabilityFile.close()
     const recorder = createDuckDbRecorder({ path: observabilityPath, log: () => {}, file: observabilityFile })
+    /** What the API reports of the agents' MCP calls; a test records one as the app would. */
+    const agent = createAgentActivity()
     const api = apiV1({
       serverVersion: '0.0.1',
+      agent,
       analyses: analysisService,
       feedback: createFeedbackService({ analyses, feedback, engine }),
       documents,
@@ -274,7 +278,8 @@ export function useApiV1() {
       documentRows,
       analyses,
       recorder,
-      observabilityPath
+      observabilityPath,
+      agent
     }
   }
 

@@ -8,6 +8,7 @@ import type { PipelineService } from '../../../pipeline/pipeline-service'
 import type { ProfileProposer } from '../../../profile/profile-proposal'
 import type { ProfileUpdater } from '../../../profile/profile-updater'
 import type { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
+import type { AgentActivity } from './agent-activity'
 import type { ApplyFailureSchema } from './api-v1.schema'
 
 /** What the API needs from the composition root. */
@@ -25,6 +26,8 @@ export interface ApiV1Options {
   pipeline: PipelineService
   /** What the backend recorded of its work, joined with the hub database's statuses and titles. */
   observability: ObservabilityService
+  /** When an agent last called the MCP endpoint, which the Settings screen shows. */
+  agent: Pick<AgentActivity, 'lastRequestAt'>
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */
   fastSupport: () => Promise<{ supported: boolean; model: string | null }>
   /** The stored suggestions an apply failure is joined with, and the running analyses the hub lists. */

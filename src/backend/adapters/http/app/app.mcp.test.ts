@@ -132,4 +132,52 @@ describe('createHttpApp', () => {
       expect(response.status).toBe(401)
     })
   })
+
+  describe('the agent activity', () => {
+    /** The agent's token, as above. */
+    const agent = createHmac('sha256', token).update('agent:observability').digest('hex')
+    /** One MCP `tools/list` request with `bearer` (none when undefined), counting into `calls`. */
+    const listTools = (bearer: string | undefined) => {
+      const calls: number[] = []
+      const app = shell(trusted, { onMcpRequest: () => calls.push(1) })
+      return {
+        calls,
+        send: () =>
+          app.request(
+            '/api/v1/observability/mcp',
+            {
+              method: 'POST',
+              headers: {
+                host: `localhost:${port}`,
+                'content-type': 'application/json',
+                accept: 'application/json, text/event-stream',
+                ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` })
+              },
+              body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+            },
+            fromPeer('127.0.0.1')
+          )
+      }
+    }
+
+    it('counts an authenticated MCP request, with the agent token or the hub token', async () => {
+      for (const bearer of [agent, token]) {
+        const { calls, send } = listTools(bearer)
+
+        expect((await send()).status).toBe(200)
+
+        expect(calls).toHaveLength(1)
+      }
+    })
+
+    it('does not count a request with no token or a wrong one', async () => {
+      for (const bearer of [undefined, 'f'.repeat(64)]) {
+        const { calls, send } = listTools(bearer)
+
+        expect((await send()).status).toBe(401)
+
+        expect(calls).toHaveLength(0)
+      }
+    })
+  })
 })
