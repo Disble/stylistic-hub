@@ -2,7 +2,8 @@ import { FluentProvider, mergeClasses, Tab, TabList } from '@fluentui/react-comp
 import { Fragment, useState } from 'react'
 import logo from '../assets/logo.png'
 import { HomeScreen } from '../home/HomeScreen'
-import { useLibrary, type Screen } from '../hub-state'
+import { DatasetsScreen } from '../datasets/DatasetsScreen'
+import { type Screen, useLibrary } from '../hub-state'
 import { LibraryScreen } from '../library/LibraryScreen'
 import { MetricsScreen } from '../metrics/MetricsScreen'
 import { ProviderScreen } from '../provider/ProviderScreen'
@@ -15,7 +16,7 @@ import { useDeveloperSwitches } from '../settings/use-developer-switches'
 import { WordScreen } from '../word/WordScreen'
 import { WorkflowScreen } from '../workflow/WorkflowScreen'
 import { ObsidianScreen } from '../obsidian/ObsidianScreen'
-import { SCREEN_GROUPS, useStyles } from './app.constants'
+import { FLUSH_SCREENS, SCREEN_GROUPS, useStyles } from './app.constants'
 import { installed } from './app.helpers'
 
 /**
@@ -39,8 +40,7 @@ export function App() {
         (!entry.switch || developer.switches[entry.switch])
     )
   }))
-  const flush =
-    screen === 'profiles' || screen === 'progress' || screen === 'workflow' || screen === 'metrics'
+  const flush = FLUSH_SCREENS.has(screen)
 
   return (
     <FluentProvider theme={stylisticTheme}>
@@ -92,6 +92,7 @@ export function App() {
               />
             )}
             {screen === 'metrics' && <MetricsScreen onOpenProgress={() => setScreen('progress')} />}
+            {screen === 'datasets' && <DatasetsScreen />}
             {screen === 'settings' && <SettingsScreen developer={developer} />}
           </div>
         </main>

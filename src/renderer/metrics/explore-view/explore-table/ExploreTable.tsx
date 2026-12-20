@@ -1,4 +1,5 @@
 import {
+  Button,
   Link,
   Table,
   TableBody,
@@ -34,7 +35,25 @@ export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTa
           <span className={styles.from}>{cell.from}</span> → <span className={styles.to}>{cell.to}</span>
         </>
       )
-    return <StatusMark text={cell.text} tone={cell.tone} round={cell.round} />
+    if (cell.kind === 'action')
+      return (
+        <Button className={styles.action} onClick={cell.onOpen}>
+          {cell.text}
+        </Button>
+      )
+    if (cell.kind === 'muted') return <span className={styles.muted}>{cell.text}</span>
+    const mark = <StatusMark text={cell.text} tone={cell.tone} round={cell.round} />
+    if (!cell.strong && !cell.notes) return mark
+    return (
+      <div>
+        <span className={cell.strong ? styles.strong : undefined}>{mark}</span>
+        {cell.notes?.map((note) => (
+          <div key={note} className={styles.note}>
+            {note}
+          </div>
+        ))}
+      </div>
+    )
   }
   const has = (column: ExploreColumn, flag: ColumnFlag) => column.flags.includes(flag)
   const edges = (index: number) =>
@@ -66,7 +85,9 @@ export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTa
                       {title}
                     </button>
                   ) : (
-                    <span className={on ? styles.sorted : undefined}>{title}</span>
+                    <span className={has(column, 'hidden') ? styles.hidden : on ? styles.sorted : undefined}>
+                      {title}
+                    </span>
                   )}
                 </TableHeaderCell>
               )

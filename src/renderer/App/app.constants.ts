@@ -4,6 +4,8 @@ import {
   ArrowTrendingLines24Regular,
   DataBarVertical24Filled,
   DataBarVertical24Regular,
+  Database24Filled,
+  Database24Regular,
   Flowchart24Filled,
   Flowchart24Regular,
   Home24Filled,
@@ -21,6 +23,7 @@ import {
 } from '@fluentui/react-icons'
 import { ObsidianMark, WordMark } from '../ui/brand-marks'
 import { screenEntry } from './app.helpers'
+import type { Screen } from '../hub-state'
 import type { ScreenEntry } from './app.types'
 
 /**
@@ -49,6 +52,10 @@ export const SCREEN_GROUPS: {
         ...screenEntry('metrics', 'Metrics', DataBarVertical24Filled, DataBarVertical24Regular),
         switch: 'metrics'
       },
+      {
+        ...screenEntry('datasets', 'Datasets', Database24Filled, Database24Regular),
+        switch: 'experiments'
+      },
       screenEntry('workflow', 'Workflow', Flowchart24Filled, Flowchart24Regular),
       screenEntry('provider', 'Provider', Sparkle24Filled, Sparkle24Regular),
       screenEntry('server', 'Server', Server24Filled, Server24Regular),
@@ -57,6 +64,15 @@ export const SCREEN_GROUPS: {
     ]
   }
 ]
+
+/** The screens that fill the surface edge to edge, with their own header band. */
+export const FLUSH_SCREENS: ReadonlySet<Screen> = new Set([
+  'profiles',
+  'progress',
+  'workflow',
+  'metrics',
+  'datasets'
+])
 
 /** Griffel classes from the Stylistic theme tokens. */
 export const useStyles = makeStyles({

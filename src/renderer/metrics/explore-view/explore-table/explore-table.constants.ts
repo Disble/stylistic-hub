@@ -48,5 +48,15 @@ export const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2
   },
   from: { textDecorationLine: 'line-through', color: tokens.colorNeutralForeground2 },
-  to: { fontWeight: tokens.fontWeightSemibold }
+  to: { fontWeight: tokens.fontWeightSemibold },
+  strong: { fontWeight: tokens.fontWeightSemibold },
+  note: {
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground2
+  },
+  hidden: { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden' },
+  muted: { color: tokens.colorNeutralForeground2 },
+  // Fluent's button is 96px wide at least; the mockup's is as wide as its word and its padding.
+  action: { minWidth: 'unset', fontWeight: tokens.fontWeightSemibold }
 })

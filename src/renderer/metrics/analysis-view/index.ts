@@ -1,1 +1,5 @@
 export * from './AnalysisView'
+export { stepsOf } from './analysis-view.helpers'
+export type { Step } from './analysis-view.types'
+export { blocksOf } from './step-panel/step-panel.helpers'
+export { TextBlock } from './step-panel/text-block'

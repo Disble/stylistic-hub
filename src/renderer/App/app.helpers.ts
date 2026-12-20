@@ -1,7 +1,7 @@
 import { bundleIcon, type FluentIcon } from '@fluentui/react-icons'
 import type { Library } from '../../shared/bridge'
 import { OBSIDIAN_MODULE_ID } from '../library/library-card/library-card.constants'
-import { WORD_MODULE_ID, type Screen } from '../hub-state'
+import { type Screen, WORD_MODULE_ID } from '../hub-state'
 import type { ComponentWithScreen, ScreenEntry } from './app.types'
 
 /** An entry of the rail: the screen it opens, its label, and its icon, filled while selected. */

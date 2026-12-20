@@ -5,6 +5,7 @@ import { App } from './App'
 import type { HubUpdateStatus, Library, LibraryComponent } from '../../shared/bridge'
 import { fakeHub } from '../fake-hub'
 import { recordHub } from '../metrics/metrics-view/metrics-view.fixtures'
+import { datasetsHub } from '../datasets/recorded-parts/recorded-parts.fixtures'
 
 /** A module installed at `installed`, or absent. */
 const module = (
@@ -107,6 +108,28 @@ describe('App', () => {
     const tabs = within(navigation).getAllByRole('tab')
     expect(tabs[tabs.indexOf(metrics) - 1]).toBe(within(navigation).getByRole('tab', { name: 'Progress' }))
     expect(tabs[tabs.indexOf(metrics) + 1]).toBe(within(navigation).getByRole('tab', { name: 'Workflow' }))
+  })
+
+  it('keeps Datasets out of the navigation until its switch is on, then puts it right after Metrics and opens it', async () => {
+    datasetsHub()
+    window.hub.library.list = async () => BOTH
+    render(<App />)
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    expect(within(navigation).queryByRole('tab', { name: 'Datasets' })).toBeNull()
+
+    cleanup()
+    window.hub.developer.get = async () => ({ metrics: true, experiments: true })
+    render(<App />)
+    const rail = within(screen.getByRole('navigation', { name: 'Main' }))
+    const datasets = await rail.findByRole('tab', { name: 'Datasets' })
+    const tabs = rail.getAllByRole('tab')
+    expect(tabs[tabs.indexOf(datasets) - 1]).toBe(rail.getByRole('tab', { name: 'Metrics' }))
+    expect(tabs[tabs.indexOf(datasets) + 1]).toBe(rail.getByRole('tab', { name: 'Workflow' }))
+    fireEvent.click(datasets)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Datasets' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Datasets', selected: true })).toBeTruthy()
   })
 
   it('follows the Metrics switch of the Settings screen at once, in both directions', async () => {

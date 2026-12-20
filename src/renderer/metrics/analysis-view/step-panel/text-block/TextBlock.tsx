@@ -1,4 +1,4 @@
-import { Button, Tooltip } from '@fluentui/react-components'
+import { Button, Tooltip, mergeClasses } from '@fluentui/react-components'
 import { Checkmark16Regular, Copy16Regular } from '@fluentui/react-icons'
 import { useState } from 'react'
 import { ButtonGroup } from '../../../../ui/button-group'
@@ -11,7 +11,7 @@ import type { TextBlockProps, TextFormat } from './text-block.types'
  * A text a step received or returned, under its title and size: it grows to its whole height, a JSON text can be
  * shown indented or as recorded (indented to start), and the text as shown can be copied.
  */
-export function TextBlock({ title, size, text }: TextBlockProps) {
+export function TextBlock({ title, size, text, className }: TextBlockProps) {
   const styles = useStyles()
   const [format, setFormat] = useState<TextFormat>('pretty')
   const pretty = prettyOf(text)
@@ -20,7 +20,7 @@ export function TextBlock({ title, size, text }: TextBlockProps) {
   const { copied, copy } = useCopy(shown)
 
   return (
-    <div className={styles.block}>
+    <div className={mergeClasses(styles.block, className)}>
       <div className={styles.head}>
         <span className={styles.title}>{title}</span>
         <span className={styles.size} title={size || undefined}>
