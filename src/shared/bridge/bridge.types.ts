@@ -439,6 +439,13 @@ export interface HubBridge {
      * once with the test running; rejects when it is not planned.
      */
     startTest(testId: string): Promise<ExperimentTest>
+    /** Finishes an experiment, as the user ends the session; answers it closed. Rejects when it is already closed. */
+    close(experimentId: string): Promise<ExperimentDetail>
+    /**
+     * What the tests' record kept of a test: its replayed steps and suggestions, in the shape of a recorded analysis
+     * (its `analysisId` is the test's); empty for a test that has not run. Rejects when there is no such test.
+     */
+    testRecord(testId: string): Promise<ObservabilityAnalysisDetail>
     /** The cards on an experiment's canvas, oldest first; rejects when there is no such experiment. */
     canvas(experimentId: string): Promise<CanvasCard[]>
     /** Stores the option the user picked on a "Choose one" card, for the agent to read; answers the card. */

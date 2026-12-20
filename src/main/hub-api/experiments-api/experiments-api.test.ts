@@ -50,7 +50,7 @@ async function setup(answer: (request: SeenRequest) => Answer) {
 
 describe('experiments api', () => {
   it('reads the list with the hub token', async () => {
-    const summary = { ...EXPERIMENT, testsRun: 1, planned: 2, cost: 0.1 }
+    const summary = { ...EXPERIMENT, testsRun: 1, planned: 2, cost: 0.1, kept: null }
     const { api, seen } = await setup(() => ({ status: 200, body: { experiments: [summary] } }))
 
     await expect(api.list()).resolves.toEqual([summary])
@@ -104,6 +104,31 @@ describe('experiments api', () => {
     await expect(api.startTest('t1')).resolves.toEqual(running)
 
     expect(seen.map((r) => [r.method, r.url])).toEqual([['POST', '/api/v1/experiments/tests/t1/start']])
+  })
+
+  it('closes an experiment with a POST on its own path and answers it closed', async () => {
+    const closed = { ...EXPERIMENT, state: 'closed', tests: [] }
+    const { api, seen } = await setup(() => ({ status: 200, body: closed }))
+
+    await expect(api.close('e 1')).resolves.toMatchObject({ id: 'e1', state: 'closed' })
+
+    expect(seen.map((r) => [r.method, r.url])).toEqual([['POST', '/api/v1/experiments/e%201/close']])
+  })
+
+  it("reads what the tests' record kept of a test as a recorded analysis", async () => {
+    const record = {
+      analysisId: 't1',
+      status: null,
+      documentKey: null,
+      documentTitle: null,
+      spans: [],
+      suggestions: []
+    }
+    const { api, seen } = await setup(() => ({ status: 200, body: record }))
+
+    await expect(api.testRecord('t1')).resolves.toEqual(record)
+
+    expect(seen.map((r) => [r.method, r.url])).toEqual([['GET', '/api/v1/experiments/tests/t1/record']])
   })
 
   it('rejects a refusal with the API detail, and an answer that is not an experiment', async () => {

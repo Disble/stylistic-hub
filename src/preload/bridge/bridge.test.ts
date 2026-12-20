@@ -167,6 +167,8 @@ describe('preload bridge', () => {
     await hub.experiments.list()
     await hub.experiments.get('e1')
     await hub.experiments.startTest('t1')
+    await hub.experiments.close('e1')
+    await hub.experiments.testRecord('t1')
     await hub.experiments.canvas('e1')
     await hub.experiments.choose('c1', 'Today')
     await hub.experiments.comment('c1', 'Why?')
@@ -175,6 +177,8 @@ describe('preload bridge', () => {
       ['hub:experiments:list'],
       ['hub:experiments:get', 'e1'],
       ['hub:experiments:start-test', 't1'],
+      ['hub:experiments:close', 'e1'],
+      ['hub:experiments:test-record', 't1'],
       ['hub:experiments:canvas', 'e1'],
       ['hub:experiments:choose', 'c1', 'Today'],
       ['hub:experiments:comment', 'c1', 'Why?']
