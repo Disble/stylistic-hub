@@ -4,6 +4,7 @@ import { createDuckDbReader } from '../../adapters/duckdb/reader'
 import { createDuckDbRecorder } from '../../adapters/duckdb/recorder'
 import { createPiLlm } from '../../adapters/pi/pi-llm'
 import { readHistory } from '../../adapters/sqlite/observability-history'
+import type { Recorder } from '../../ports/recorder'
 import { createChosenModel } from '../../adapters/pi/pi-runtime'
 import { openDatabase } from '../../adapters/sqlite/database'
 import { ensureCertificates } from '../../adapters/tls/certificates'
@@ -11,6 +12,7 @@ import { createObservabilityService } from '../../observability/observability-se
 import { LOCAL_ACCESS } from '../../../shared/hub-origin'
 import { SERVER_VERSION } from '../../../shared/versions'
 import {
+  createExperiments,
   createHub,
   createPipeline,
   createRepositories,
@@ -39,19 +41,30 @@ export async function startBackend(): Promise<void> {
     file: observabilityFile
   })
   /** The record read back, over the one open file, with the hub database's statuses and titles. */
+  const authorReader = createDuckDbReader({ path: observabilityPath, file: observabilityFile })
   const observability = createObservabilityService({
-    reader: createDuckDbReader({ path: observabilityPath, file: observabilityFile }),
+    reader: authorReader,
     analyses: repositories.analyses,
     documents: repositories.documents
   })
   /** Structured calls to the model of their pipeline step, or the one chosen on the Provider screen, at its faster tier while the user's switch is on. */
-  const llm = createPiLlm({
-    stream: (m, c, o) => pi.runtime.stream(m, c, o),
-    getModel: pi.getModel,
-    modelFor: (step) => pi.modelFor(pipeline.chosenModel(step)),
-    fastMode: () => repositories.preferences.getFastMode(),
-    recorder
-  })
+  const piLlm = (into: Recorder) =>
+    createPiLlm({
+      stream: (m, c, o) => pi.runtime.stream(m, c, o),
+      getModel: pi.getModel,
+      modelFor: (step) => pi.modelFor(pipeline.chosenModel(step)),
+      fastMode: () => repositories.preferences.getFastMode(),
+      recorder: into
+    })
+  const llm = piLlm(recorder)
+  /** Tests replay recorded parts, and their model records into `experiments.duckdb`, never into the author's file. */
+  const experiments = createExperiments(
+    repositories,
+    db,
+    authorReader,
+    piLlm,
+    join(dirname(options.db), 'experiments.duckdb')
+  )
   const tls = await ensureCertificates(options.certs)
   const engine = await createWorkflowRuntime(
     options.db,
@@ -68,7 +81,8 @@ export async function startBackend(): Promise<void> {
     pipeline,
     engine,
     recorder,
-    observability
+    observability,
+    experiments
   })
   listenOnLoopback(https, options.port, tls)
   listenOnLocal(local, LOCAL_ACCESS.port, reportLocalAccess)

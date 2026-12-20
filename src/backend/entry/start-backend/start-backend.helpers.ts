@@ -26,11 +26,15 @@ import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { apiV1 } from '../../adapters/http/api-v1'
 import { createHttpApp, servedModules, type AccessPolicy } from '../../adapters/http/app'
+import { createDuckDbFile } from '../../adapters/duckdb/file'
+import { createDuckDbReader } from '../../adapters/duckdb/reader'
+import { createDuckDbRecorder } from '../../adapters/duckdb/recorder'
 import { createObservabilityMcp } from '../../adapters/mcp'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
+import { SqliteExperimentRepository } from '../../adapters/sqlite/experiment-repository'
 import { SqliteFeedbackRepository } from '../../adapters/sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../adapters/sqlite/preferences-repository'
 import { SqliteStepSettingsRepository } from '../../adapters/sqlite/step-settings-repository'
@@ -49,6 +53,10 @@ import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
 import type { ObservabilityService } from '../../observability/observability-service'
+import { createExperimentsService, type ExperimentsService } from '../../experiments/experiments-service'
+import { createReplay } from '../../experiments/replay'
+import type { LlmPort } from '../../ports/llm'
+import type { ObservabilityReader } from '../../ports/observability-reader'
 import type { Recorder } from '../../ports/recorder'
 import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
@@ -228,6 +236,42 @@ export function createWorkflowRuntime(
 }
 
 /**
+ * The experiments: tests replay parts of the author's record, read only, and write to a record of their own
+ * (`experiments.duckdb` beside the hub database) through a model that records there. The author's record and its
+ * recorder are never given to anything that runs a test.
+ */
+export function createExperiments(
+  repositories: Repositories,
+  db: DatabaseSync,
+  authorReader: ObservabilityReader,
+  modelRecordingTo: (recorder: Recorder) => LlmPort,
+  path: string
+): ExperimentsService {
+  const file = createDuckDbFile({ path })
+  const recorder = createDuckDbRecorder({
+    path,
+    log: (message) => console.error(`backend: ${message}`),
+    file
+  })
+  const { documents, preferences, analyses } = repositories
+  return createExperimentsService({
+    repository: new SqliteExperimentRepository(db),
+    analyses,
+    reader: authorReader,
+    testsReader: createDuckDbReader({ path, file }),
+    replay: createReplay({
+      reader: authorReader,
+      llm: modelRecordingTo(recorder),
+      recorder,
+      current: {
+        genre: (documentKey) => (documentKey === null ? undefined : documents.get(documentKey)?.genre),
+        instructions: async () => preferences.getCorrectionInstructions() ?? undefined
+      }
+    })
+  })
+}
+
+/**
  * The hub's two shells over one API: the `/api/v1` router and its services are built once and mounted in the
  * trusted HTTPS shell and in the local plain-HTTP one, whose policies come from `HUB_ACCESS` and `LOCAL_ACCESS`.
  */
@@ -240,7 +284,8 @@ export function createHub(
     pipeline,
     engine,
     recorder,
-    observability
+    observability,
+    experiments
   }: {
     pi: ChosenPi
     llm: PiLlm
@@ -249,6 +294,7 @@ export function createHub(
     engine: WorkflowRuntime
     recorder: Recorder
     observability: ObservabilityService
+    experiments: ExperimentsService
   }
 ): { https: HubApp; local: HubApp } {
   const { documents, analyses, feedback, profile, preferences } = repositories
@@ -278,7 +324,7 @@ export function createHub(
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),
     modules: servedModules(options.modules)
   })
-  const mcp = createObservabilityMcp(observability)
+  const mcp = createObservabilityMcp(observability, experiments)
   const shell = (access: AccessPolicy) =>
     createHttpApp({
       access,

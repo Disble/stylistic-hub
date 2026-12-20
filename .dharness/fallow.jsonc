@@ -15,7 +15,7 @@
   // Hexagonal layout (docs/architecture.md) across Electron's processes:
   // - integration: domain tests that run workflows and services over the real SQLite adapters,
   //   because rules such as how an analysis settles live in the repository's SQL.
-  // - domain: analysis, feedback, observability and profile rules, prompts and schemas; sees only ports.
+  // - domain: analysis, experiments, feedback, observability and profile rules, prompts and schemas; sees only ports.
   // - ports: the interfaces the domain needs (LlmPort, WorkflowEngine, repositories, ProviderAuth).
   // - adapters: one per adopted tool (Pi, OpenWorkflow, node:sqlite, Hono) implementing ports.
   // - backend: composition root of the backend utilityProcess.
@@ -30,7 +30,7 @@
   "boundaries": {
     "zones": [
       { "name": "integration", "patterns": ["src/backend/**/*.integration.test.ts"] },
-      { "name": "domain", "patterns": ["src/backend/analysis/**", "src/backend/feedback/**", "src/backend/observability/**", "src/backend/pipeline/**", "src/backend/profile/**"] },
+      { "name": "domain", "patterns": ["src/backend/analysis/**", "src/backend/experiments/**", "src/backend/feedback/**", "src/backend/observability/**", "src/backend/pipeline/**", "src/backend/profile/**"] },
       { "name": "ports", "patterns": ["src/backend/ports/**"] },
       { "name": "adapters", "patterns": ["src/backend/adapters/**"] },
       { "name": "backend", "patterns": ["src/backend/*.ts", "src/backend/entry/**", "src/backend/check-providers/**", "src/backend/modules/**"] },

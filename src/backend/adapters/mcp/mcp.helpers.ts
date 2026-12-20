@@ -1,5 +1,7 @@
-import type { CallToolResult } from '@modelcontextprotocol/server'
+import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
+import type { ExperimentsService } from '../../experiments/experiments-service'
 import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
+import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS } from './mcp.constants'
 import type { LongText, ShortAnalysis } from './mcp.types'
 
 /**
@@ -40,4 +42,42 @@ export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: Lon
   const step = detail.spans.find((span) => span.id === spanId)
   if (!step) throw new Error(`No step ${spanId} in this analysis.`)
   return step[text] ?? ''
+}
+
+/**
+ * The tools of the experiments, each calling the operation of the service of the same name. The two that only
+ * read say so; the four that open, plan, run or repeat carry no read-only hint, so an agent's client asks its
+ * user before calling them.
+ */
+export function registerExperimentTools(server: McpServer, experiments: ExperimentsService): void {
+  const readOnly = { readOnlyHint: true } as const
+  const described = EXPERIMENT_TOOL_DESCRIPTIONS
+  server.registerTool('experiments', { description: described.experiments, annotations: readOnly }, () =>
+    answered(experiments.list())
+  )
+  server.registerTool(
+    'experiment',
+    { description: described.experiment, inputSchema: EXPERIMENT_INPUTS.experiment, annotations: readOnly },
+    ({ id }) => answered(experiments.get(id))
+  )
+  server.registerTool(
+    'experiment_open',
+    { description: described.experiment_open, inputSchema: EXPERIMENT_INPUTS.open },
+    (input) => answered(experiments.open(input))
+  )
+  server.registerTool(
+    'test_plan',
+    { description: described.test_plan, inputSchema: EXPERIMENT_INPUTS.plan },
+    (input) => answered(experiments.plan(input))
+  )
+  server.registerTool(
+    'test_run',
+    { description: described.test_run, inputSchema: EXPERIMENT_INPUTS.test },
+    ({ testId }) => answered(experiments.run(testId))
+  )
+  server.registerTool(
+    'test_repeat',
+    { description: described.test_repeat, inputSchema: EXPERIMENT_INPUTS.test },
+    ({ testId }) => answered(experiments.repeat(testId))
+  )
 }

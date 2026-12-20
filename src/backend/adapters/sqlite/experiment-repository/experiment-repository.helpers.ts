@@ -1,0 +1,43 @@
+import type {
+  Experiment,
+  ExperimentTest,
+  PartRef,
+  TestResult,
+  Usage
+} from '../../../ports/experiment-repository'
+import type { PromptEdit } from '../../../experiments/replay'
+import type { ExperimentRow, ExperimentTestRow } from './experiment-repository.types'
+
+/** The experiment a row holds; its problem is there only when the row names all four places of it. */
+export function experimentOf(row: ExperimentRow): Experiment {
+  const { suggestion_id: suggestionId, analysis_id: analysisId, chunk_id: chunkId, part } = row
+  return {
+    id: row.id,
+    name: row.name,
+    state: row.state,
+    problem:
+      suggestionId !== null && analysisId !== null && chunkId !== null && part !== null
+        ? { suggestionId, analysisId, chunkId, part }
+        : null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }
+}
+
+/** The test a row holds, its JSON columns parsed. */
+export function testOf(row: ExperimentTestRow): ExperimentTest {
+  return {
+    id: row.id,
+    experimentId: row.experiment_id,
+    analysisId: row.analysis_id,
+    parts: JSON.parse(row.parts) as PartRef[],
+    edits: JSON.parse(row.edits) as PromptEdit[],
+    watchedSuggestionId: row.watched_suggestion_id,
+    state: row.state,
+    estimate: JSON.parse(row.estimate) as Usage,
+    result: row.result === null ? null : (JSON.parse(row.result) as TestResult),
+    error: row.error,
+    createdAt: row.created_at,
+    finishedAt: row.finished_at
+  }
+}

@@ -106,6 +106,38 @@ export const MIGRATIONS: readonly Migration[] = [
     value TEXT NOT NULL,
     PRIMARY KEY (step, option)
   ) STRICT`
+  },
+  // Experiments and their tests (odd/tasks/experiments.md S10): a test keeps its definition, its estimate and its
+  // result as JSON, so it can be run later and repeated. Expand: new tables that schema-7 servers never read, so they
+  // can still open the database (minReaderSchema stays 3).
+  {
+    kind: 'expand',
+    sql: `CREATE TABLE experiment (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+    suggestion_id TEXT,
+    analysis_id TEXT,
+    chunk_id TEXT,
+    part INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE experiment_test (
+    id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL REFERENCES experiment (id),
+    analysis_id TEXT NOT NULL,
+    parts TEXT NOT NULL CHECK (json_valid(parts)),
+    edits TEXT NOT NULL CHECK (json_valid(edits)),
+    watched_suggestion_id TEXT,
+    state TEXT NOT NULL CHECK (state IN ('planned', 'running', 'done', 'failed')),
+    estimate TEXT NOT NULL CHECK (json_valid(estimate)),
+    result TEXT CHECK (result IS NULL OR json_valid(result)),
+    error TEXT,
+    created_at TEXT NOT NULL,
+    finished_at TEXT
+  ) STRICT;
+  CREATE INDEX experiment_test_by_experiment ON experiment_test (experiment_id, created_at)`
   }
 ]
 

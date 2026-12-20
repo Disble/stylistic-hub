@@ -115,7 +115,8 @@ export function analyzePartWorkflow({
       local(
         input,
         'load-profile',
-        { documentKey: input.documentId },
+        // The genre is what the add-in sent with the analysis: kept here so the part can be replayed.
+        { documentKey: input.documentId, genre: input.genre },
         () => documents.resolve({ documentKey: input.documentId }).profileMarkdown
       )
     )
@@ -150,8 +151,11 @@ export function analyzePartWorkflow({
 
     // The instructions are read again here, not returned by the preference step: a run persisted
     // before this change replays that step's stored output, whose shape must stay the same.
+    /** The instructions the correction read, null for none; undefined when OpenWorkflow answered the step from its store. */
+    let instructionsRead: string | null | undefined
     const output = await step.run('correct-text', async () => {
       const instructions = await correctionInstructions()
+      instructionsRead = instructions ?? null
       return correct(
         input,
         'correction',
@@ -160,7 +164,13 @@ export function analyzePartWorkflow({
       )
     })
 
-    const given = { suggestions: output.suggestions, passThrough: output.passThrough, findings }
+    // The instructions are kept with the last step, so a replay corrects under the same ones.
+    const given = {
+      suggestions: output.suggestions,
+      passThrough: output.passThrough,
+      findings,
+      instructions: instructionsRead
+    }
     return step.run('save', () =>
       local(input, 'save', given, async () => {
         // The passed findings come after the model's suggestions, so `placeable` keeps the model's

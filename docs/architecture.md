@@ -216,6 +216,7 @@ Add a port only when a swap is plausible or tests need it. Do not wrap everythin
 | `StaticChecker` (`check(text): StaticFinding[]`) | LanguageTool over HTTP, and `stylistic-lint` (echoes) | The `static-check` step must run without Java or the network in tests, and a checker can fail or be absent (S9): the port's contract is that it never rejects. Two adapters already sit behind it, with one finding shape (UTF-16 `start`/`end`, rule, category, replacements) |
 | `Recorder` (`recordSpan(span): Promise<void>`) | DuckDB (`@duckdb/node-api`), and an adapter that keeps nothing | The file that holds what the backend did may change store, and tests need a fake that writes nothing (S8): the port's contract is that it never rejects, so a broken file never changes an analysis |
 | `ObservabilityReader` (`totals`, `breakdown`, `series`, `analyses`, `requests`, `suggestions`, `analysis`) | DuckDB (`@duckdb/node-api`), over the same open file as the recorder | What the record answers (period totals, breakdowns, lists, one analysis) must not depend on the store, so the service and the routes are tested over a real file or a stub; the contract is that a file that does not exist answers empty results and a read that fails rejects |
+| `ExperimentRepository` (`create`, `list`, `get`, `addTest`, `test`, `tests`, `start`, `finish`, `fail`) | SQLite (`node:sqlite`) | Experiments and their tests are the hub's own data, kept with the rest in `stylistic.db`; the service is tested over a real file |
 | `PiProvider` (`src/main/pi-provider/pi-provider.ts`) | Pi `ModelRuntime` + `SettingsManager` | Pi breaks its API between releases; the IPC layer and the Provider screen only see this interface |
 
 The pipeline adds no port. `PipelineService` (`src/backend/pipeline/pipeline-service/`) is a plain domain service over the step catalog and the `step_settings` table, used by the HTTP routes and the composition root; its tests run on an in-memory database, so no fake is needed. The model by step rides the existing `LlmPort`: `structuredCall` takes an optional `step`, and the Pi adapter resolves it.
@@ -235,6 +236,14 @@ The backend leaves a record of its work in `observability.duckdb`, next to `styl
 - **Agents:** `createObservabilityMcp(service)` (`src/backend/adapters/mcp/`) is an MCP server with one read-only tool per read of `ObservabilityService`, mounted by the HTTP app at `/api/v1/observability/mcp` inside the bearer check, so it has the `observability` scope. The shell writes the agent's token to `agent-token` beside `hub-token` ([API](api.md#for-agents-the-mcp-endpoint)).
 - **Packaging:** `@duckdb/node-api` is pinned to an exact version, left external by the server bundle (`scripts/build-config/vite-server/`, installed beside it by `build:server`) and unpacked from the asar with its native bindings (`electron-builder.yml`).
 - **Schema changes:** the file has no migrations; it holds a copy of the record and can be deleted.
+
+### Experiments file
+
+A test of an experiment (odd/tasks/experiments.md) corrects a recorded part again and must leave the author's data as it was. Its model requests, steps and suggestions go to a second file, `experiments.duckdb`, next to `observability.duckdb`, with the same tables and its own `createDuckDbFile`, recorder and reader. The test's id stands where an analysis id would.
+
+- **Replay:** `createReplay` (`src/backend/experiments/replay/`) runs the part workflow outside the durable engine. What the part read from outside on the day of its analysis comes from the author's record, through the dependencies the workflow already takes; its analyses repository keeps nothing, and its model adapter is a second `createPiLlm` that records into the experiments file.
+- **Comparison:** `compare` (`src/backend/experiments/comparison/`) counts what changed against the author's decisions. The numbers come from this code, never from the agent.
+- **Service and store:** `createExperimentsService` (`src/backend/experiments/experiments-service/`) plans, runs and repeats tests; experiments and tests live in `stylistic.db` through `ExperimentRepository`. The MCP endpoint exposes it to the agent (docs/api.md).
 
 ### Rules
 

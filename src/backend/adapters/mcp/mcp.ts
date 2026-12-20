@@ -1,18 +1,21 @@
 import { z } from '@hono/zod-openapi'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import type { ExperimentsService } from '../../experiments/experiments-service'
 import type { ObservabilityService } from '../../observability/observability-service'
 import { observabilityReads, observabilityRoutes as routes } from '../http/api-v1'
 import { LONG_TEXTS, MCP_SERVER_INFO, MCP_TOOL_DESCRIPTIONS } from './mcp.constants'
-import { answered, textOf, withTextLengths } from './mcp.helpers'
+import { answered, registerExperimentTools, textOf, withTextLengths } from './mcp.helpers'
 
 /**
  * The MCP endpoint of the record: one read-only tool per read of `observability`, each taking the query of the
  * route of the same name (its schema, imported) and answering the route's JSON as text; `analysis` leaves the long
  * texts of its steps out, and `text` answers one of them. Stateless: every
  * request gets its own server, so there are no sessions to keep; authentication is the app's, in front of it.
+ * Given the experiments service, it also offers the experiment tools: two that read and four that change or spend something.
  */
 export function createObservabilityMcp(
-  observability: ObservabilityService
+  observability: ObservabilityService,
+  experiments?: ExperimentsService
 ): (request: Request) => Promise<Response> {
   const reads = observabilityReads({ observability })
   const readOnly = { readOnlyHint: true } as const
@@ -95,6 +98,7 @@ export function createObservabilityMcp(
       ({ analysisId, spanId, text }) =>
         answered(reads.analysis(analysisId), (detail) => textOf(detail, spanId, text))
     )
+    if (experiments) registerExperimentTools(server, experiments)
     return server
   })
 

@@ -1,3 +1,6 @@
+import { z } from '@hono/zod-openapi'
+import type { AnalysisPass } from '../../analysis/analysis'
+
 /** Who the endpoint says it is when a client initializes. */
 export const MCP_SERVER_INFO = { name: 'stylistic-hub-observability', version: '1' } as const
 
@@ -22,3 +25,41 @@ export const MCP_TOOL_DESCRIPTIONS = {
 
 /** The long texts of a step that `analysis` gives as lengths and `text` answers one at a time. */
 export const LONG_TEXTS = ['system', 'input', 'output'] as const
+
+/** The tools of the experiments, by name, described for the agent that picks among them and for the user it must ask. */
+export const EXPERIMENT_TOOL_DESCRIPTIONS = {
+  experiments:
+    'The experiments of the hub, the one changed last first, each with its name, state and the suggestion it started from, if any. Read-only.',
+  experiment:
+    'One experiment with its tests, the newest last: each test with its parts, the prompt edits, its state (`planned`, `running`, `done` or `failed`), its estimate, and once done its result: for each part the counts against what the author accepted and rejected, and what the test spent. Fails when there is no such experiment. Read-only.',
+  experiment_open:
+    'Opens a new experiment with a name. Give `suggestionId` (a suggestion of the hub) to start it from that suggestion: the hub then reads where it was made. Fails when the hub has no such suggestion.',
+  test_plan:
+    "Plans a test of an experiment: a replay of parts of a recorded analysis, with the prompt edits to try. It launches nothing: it stores the test as `planned` and returns the cost the record holds for the model requests of those parts (`estimate`: cost, tokens, requests). Take `parts` from `analysis` (`chunkId` and `part`), or pass 'all' for every part the record holds. Each edit replaces text in the system text or prompt of one pass and must match something.",
+  test_run:
+    'Runs a planned test: it spends model tokens, as much as the estimate of its plan says. It needs a test in state `planned`, and returns at once with the test `running`; read `experiment` later to see it `done` or `failed`. Before calling it, the agent must show the user the cost of the plan and get a yes. A test that was run is not run again: use `test_repeat`.',
+  test_repeat:
+    'Plans a new test with the same definition as an earlier one, and a fresh estimate. It launches nothing; run it with `test_run` after the user agrees to its cost.'
+} as const
+
+/** The passes of the correction of a part whose prompt a test may edit. */
+const EDITABLE_PASSES = ['instructions', 'correction'] as const satisfies readonly AnalysisPass[]
+
+/** The arguments of the experiment tools. */
+export const EXPERIMENT_INPUTS = {
+  experiment: z.object({ id: z.string().min(1) }),
+  open: z.object({ name: z.string().min(1), suggestionId: z.string().min(1).optional() }),
+  plan: z.object({
+    experimentId: z.string().min(1),
+    analysisId: z.string().min(1),
+    parts: z.union([
+      z.literal('all'),
+      z.array(z.object({ chunkId: z.string().min(1), part: z.number().int().min(0) })).min(1)
+    ]),
+    edits: z
+      .array(z.object({ pass: z.enum(EDITABLE_PASSES), old: z.string().min(1), new: z.string() }))
+      .optional(),
+    watchedSuggestionId: z.string().min(1).optional()
+  }),
+  test: z.object({ testId: z.string().min(1) })
+} as const

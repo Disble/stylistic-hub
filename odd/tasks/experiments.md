@@ -1,0 +1,77 @@
+# Experiments
+
+Objective: replay a recorded analysis with a change and compare the result with what the author accepted and rejected, driven by an external agent over MCP, with a canvas in the hub. Step 3 of the observability plan.
+Branch: `feature/experiments`, in its own worktree, based on `origin/dev` (observability is merged there; see Log L6). Delivery strategy: `ask-on-risk`. Forecast: about 4,500 authored lines, so several pull requests.
+Test runner: `bun run test` (vitest); gate `bun run check`. Mockups: https://claude.ai/artifact/Qd6aLAYAkq1PsBRPG5Eu3b (21 artboards, approved as "suficiente por ahorita").
+
+## Specs
+
+S1. Replay. «la evaluación debe poder ser la reproducción de ese workflow guardado con los cambios. No desde Word ni desde el add-in». «El perfil es parte del workflow guardado, así que se reutiliza». Everything the flow read from outside on the analysis day (text, profile, static findings, correction instructions) comes from the record. A replay writes nothing to the hub's operational database and never touches the author's real analysis.
+
+S2. Scope is flexible. «no hay solo un tipo de evaluación. ¿O acaso una librería de testing solo tiene un tipo de test?» A replay takes one part, several parts or the whole analysis, and a change that is either a prompt text given as data or the code the hub is running.
+
+S3. Comparison. Counts, never an average: accepted lost, rejected repeated, same replacement, total and new suggestions, tokens and cost, plus the watched point (the failing suggestion: repeated or not). Shown beside the measured no-change loss (same prompt, 3 runs: 9, 10, 9 lost of 53 accepted). Numbers come from hub code, never from the model.
+
+S4. Cost. «2 lanzamientos por prueba aceptable, 6 no». Nothing is launched without stating its cost and a confirmation given in the hub. No automatic retry.
+
+S5. Agent over MCP. «La gente vive fuera conectado por MCP definitivamente. No vamos a usar la ruta de pi dentro del hub». «no te limites a Claude Code». The hub has no chat.
+
+S6. Developer switches. «tener un settings y dentro del settings dos switches que simplemente digan activar métricas, activar datasets y el otro». «La nueva sección de settings debería llamarse desarrollador o modo desarrollo». Off by default; the screens below appear only when on.
+
+S7. Connection indicator. «un pequeño indicador en el hub que demuestre que el MCP está conectado efectivamente».
+
+S8. An experiment has three steps: the problem (fixed screens), tests (canvas), results (fixed screens). «que la sesión simplemente sea un tramo dentro del proceso». «¿cuál es la parte del workflow que estamos reemplazando? Esas partes que estaban demasiado rígidas». The section is named Experiments («no me gusta nada el nombre nuevo de la sección improvements»).
+
+S9. Canvas. The agent places cards on the experiment's canvas in the hub: prebuilt cards it asks for by name, and views it builds itself, in one frame. «El punto es que las dos puedan funcionar dentro de la misma interfaz de forma limpia. Nada de transiciones raras». A card can be a test, a comparison, requirements, a choice among options or a reinterpretation of data.
+
+S10. Saved and resumable. «tal vez una prueba no se pueda completar en una sola sesión, tal vez toque regresar en otro momento». «Una prueba está atada a una sesión. Sea lo que sea que contenga». An experiment, its canvas and its tests are stored; a test can be repeated from its saved definition.
+
+S11. Finish. «dónde está mi pantalla de finalización. De decir, estos son los resultados finales de todas las pruebas que hemos hecho». A final report per experiment that leads into the result screens of each test.
+
+S12. UI matches the approved mockups, checked side by side at the same size before showing.
+
+## Tasks
+
+Order: T1 to T3 give a usable test from the agent with no new screen; the UI follows.
+
+- [x] T1 · S1, S2 · inline · Replay core: run the part workflow outside the durable engine with recorded inputs through its existing dependencies (`documents`, `staticChecks`, `correctionInstructions`, `analyses`, `recorder`), an in-memory `analyses`, an optional prompt text override per pass, and results written to a separate record file. Record the correction instructions as a local span so they can be replayed (see L4).
+- [x] T2 · S3 · inline · Comparison: pure function over recorded and replayed suggestions and decisions; counts, watched point, no-change reference.
+- [x] T3 · S4, S5, S10 · inline · Risk: item 2 (new write scope on the agent token) · Experiment store (experiments, tests with definition, canvas index and cards, in SQLite) and MCP tools: open, list and read an experiment; plan a replay (returns cost, waits for confirmation); run; compare; repeat.
+- [ ] T4 · S6, S7 · inline · Settings screen with the Developer section and two switches; rail entries gated by them; indicator from the time of the agent's last request.
+- [ ] T5 · S8 · inline · Datasets: recorded analyses, one analysis with its suggestions and decisions, suggestion detail. Reuse the Metrics `analysis-view` and `record-page`.
+- [ ] T6 · S8, S10 · inline · Experiments list and experiment page with its three steps; plan confirmation in the hub.
+- [ ] T7 · S9, S10 · inline · Canvas: pan and zoom surface, card frame, MCP tools to place, change and remove cards with a version check, prebuilt cards Requirements, Replay plan, Progress, Result, Text before and now, Choose one, Conclusion.
+- [ ] T8 · S9 · inline · Risk: item 2 (agent-written HTML shown in the hub) · Cards built by the agent, in a sandboxed frame with the shared style.
+- [ ] T9 · S11 · inline · Final report and the result screens (one part, text, step detail, whole analysis).
+
+Deferred, with no task: comments on a card sent to the agent (no standard way for the hub to reach the agent; the agent would read them on request); prebuilt cards Step detail, Whole analysis and Two tests compared (the agent can build them until they repeat); labels for sizes other than 18 accepted; detecting a model-step change outside the prompt text.
+
+## Log
+
+L1. User, 2026-12-19: «Ya está. Creo que es suficiente por ahorita. Me parece que extender más esto ya no nos va a ser más productivo. Asumamos que hemos superado el 20% de la ley de Pareto. Bajo esa premisa, empieza a planificar el ODD para iniciar el desarrollo.»
+
+L2. Design source: `reports/Evaluación de prompts del hub (propuesta).md` (version 6, judged APPROVED) for replay, comparison and isolation; the mockup canvas for screens. Where they differ, the mockups and the specs above win: the report still describes fixed screens for the middle step.
+
+L3. Map of `feature/observability-query` (103 commits above `dev`, all its tasks done, owned by another session). It provides: DuckDB record with `span`, `suggestion`, `decision`; local spans for `load-profile`, `static-check` and `save` with input and output; a read-only MCP server at `/api/v1/observability/mcp` with a scoped bearer token; the Metrics screen; `analysis-workflow-harness.ts`, which already runs the workflow body with an inline step. It lacks: any write tool, any test marker, a Settings screen, a notion of a connected client, and a canvas with pan and zoom (`pipeline-canvas` only fits to size).
+
+L4. Decisions from the map, mine:
+- Test results go to a separate record file with the same schema, so no existing table changes and no consumer has to exclude tests.
+- No change to the flow's code for replay: recorded inputs enter through the dependencies it already takes.
+- The correction instructions are not stored on their own (only merged into the prompt), so a replay cannot feed them back today. T1 adds a local span for them; analyses recorded before that replay with the instructions read from the recorded prompt, or not at all (to verify in T1).
+- `prompt_version` leaves out the profile and instructions; the comparison does not rely on it.
+- The indicator shows the agent's last request, since the server keeps no sessions.
+
+L6. Correction, 2026-12-19: L3 called the observability branch unmerged. Wrong: it went to `dev` as PR #138 (merge fe8e857, 22:36 UTC) and shipped in hub 1.15.0-beta.1 and server 1.8.0-beta.1. I had compared against the local `dev` of the shared checkout, which was 106 commits behind `origin/dev`. The map in L3 still holds: the merged code is the same commit that was read (d06a3fd).
+
+L7. T1 and T2, 2026-12-20, inline (no writer reason). Decisions, mine:
+- No new local step for the instructions: the `save` span's input gains `instructions` (null for none, absent when OpenWorkflow answered the correction from its store) and the `load-profile` span's input gains `genre`. A new step would have added a row to the released Metrics timeline that nobody asked for.
+- A part recorded before this keeps neither: the replay uses today's genre and instructions and names them in `fromCurrent`.
+- The prompt change given as data is a list of text edits (`old` to `new`) per pass, applied to its system text, prompt and fixed prompt; an edit that matches nothing rejects the call.
+- Labels for any number of accepted from 15 on, in proportion to the measured 5 of 18 (it was deferred; a label only for exactly 18 would never show). Provisional, as the report says.
+- Evidence: `replay.integration.test.ts` (5), `comparison.test.ts` (5), recording tests updated; RED seen on the recording change (`load-profile` input). The full gate stops at `format:check` on untracked local folders (`.archify`, `.impeccable`, `design`) that are not part of this change; lint, typecheck and the coverage gate were run on their own.
+
+L8. T3 interim, mine: until the plan confirmation screen exists (T6), `run` is confirmed in the agent's own client, which asks before a tool that is not read-only. The write tools must not ship in a release before the Developer switch gates them (T4).
+
+L9. T3, 2026-12-20, delegated to one writer (trigger: long-session context backstop) and checked by an independent verifier (Risk item 2). Verifier verdicts: S1, S2, S3, S5, S10 met; S4 partly (in-hub confirmation is T6, see L8). No blocker. Fixed from its findings, each with a test seen failing first: a part named twice in a plan ran twice and spent more than the estimate; the comparison paired in order and could miss a pair, now the pair sharing the most text goes first. Not fixed, on purpose: a test left `running` when the backend dies stays so (`repeat` still works); an unknown watched suggestion id is ignored; no cap on the number of parts. `src/backend/experiments/**` joined the `domain` zone of the architecture rules. T1 and T2 could not be committed alone: the gate refuses code nothing uses, so the three tasks share one commit.
+
+L5. Scope check (anti-overengineering): 9 pieces kept, 0 cut, 4 deferred (listed above).

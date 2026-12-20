@@ -111,6 +111,17 @@ Every route takes the same optional filters in its query: `from` and `to` (ISO 8
 
 `/observability/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (streamable HTTP, no sessions: `POST` only, `GET` and `DELETE` answer `405`) over the same record, for an agent such as Claude Code to read what the hub asked the models and what came back. It offers eight read-only tools. Seven are one per route above except `author`, named `totals`, `breakdown`, `series`, `analyses`, `requests`, `suggestions` and `analysis`; each takes the route's query (or its `analysisId`), is checked by the route's own schema, and answers the route's JSON as text. `analysis` gives each step's `system`, `input` and `output` as their length in characters (`textLengths`) instead of the text: in full, one analysis of one part came to some 260,000 characters, more than Claude Code takes from a tool. The eighth, `text`, takes an `analysisId`, a step's `spanId` (its `id` in `analysis`) and which `text` (`system`, `input` or `output`), and answers that text as it was, plain. An argument the schema refuses, or an analysis nothing was recorded for, is a tool error, not an HTTP error. The endpoint is not in `/openapi.json`.
 
+Six more tools carry experiments: replays of recorded parts with a change, compared with what the author accepted and rejected. They are offered whenever the hub runs, and four of them carry no read-only hint, so the agent's client asks its user before calling them:
+
+- `experiments` (read-only): the experiments, the one changed last first.
+- `experiment` (read-only): one experiment with its tests, the newest last, each with its state, estimate and, once done, its result.
+- `experiment_open`: opens an experiment, from a suggestion of the hub when `suggestionId` is given.
+- `test_plan`: stores a test as `planned` with the cost the record holds for the model requests of the parts chosen; it launches nothing.
+- `test_run`: runs a planned test, which spends model tokens; it returns at once and the test ends `done` or `failed`, with no retry. The agent must show the user the plan's cost and get a yes first.
+- `test_repeat`: plans a new test with the definition of an earlier one and a fresh estimate.
+
+A test writes to `experiments.duckdb` beside the hub database, never to the author's record or the analyses. Because of these tools, the agent token can now start a test, and so spend model tokens, not only read.
+
 It needs the bearer token like every route. The agent does not use the hub token: the hub derives an **agent token** from it (HMAC-SHA256 of `agent:observability` keyed by the hub token, like a module's token) and writes it to the file `agent-token`, next to `hub-token` in the hub's user-data folder (`%APPDATA%\stylistic-hub\agent-token`, checked at each start and rewritten when the hub token changed). It reaches only the `observability` scope, so with it an agent can read the record and nothing else; a new hub token renews it. It counts only on the HTTPS access: the local plain-HTTP access for plugins refuses it, as it refuses the hub token.
 
 Configuration for Claude Code, in a `.mcp.json` (the configuration holds no secret: the `headersHelper` command reads the token file each time it connects):
@@ -155,7 +166,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `observability` | `GET /observability/totals`, `/breakdown`, `/series`, `/author`, `/analyses`, `/requests`, `/suggestions` and `/analyses/{analysisId}` |
 | none (hub token only) | `GET /analyses?status=running`, `GET /profile/proposal/capabilities`, `GET /pipeline`, `PUT /pipeline/steps/{step}/options/{option}`, `DELETE /pipeline/models` |
 
-The agent token reaches the `observability` scope only, `/observability/mcp` included.
+The agent token reaches the `observability` scope only, `/observability/mcp` included, so it can start a test through the experiment tools there.
 
 `GET /openapi.json` is in no scope: only the hub token reads it.
 
