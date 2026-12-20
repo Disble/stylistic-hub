@@ -1,8 +1,9 @@
-import { MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { DatasetHeader } from '../../datasets/dataset-header'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { StatePill } from '../../ui/state-pill'
 import { ServerWaiting } from '../../ui/server-waiting'
+import { conclusionOf, outcomeOf } from '../experiment-figures'
 import { ExperimentStep } from '../experiment-step'
 import { ProblemStep } from '../problem-step'
 import { TestsStep } from '../tests-step'
@@ -18,7 +19,14 @@ import type { ExperimentPageProps } from './experiment-page.types'
  * where the author starts each planned test) and its results. Everything is read from the server, and read again while a test runs, so leaving and coming back finds
  * the experiment as it was.
  */
-export function ExperimentPage({ id, onBack, onOpenCanvas }: ExperimentPageProps) {
+export function ExperimentPage({
+  id,
+  onBack,
+  onOpenCanvas,
+  onOpenAnalysis,
+  onOpenReport,
+  onOpenTests
+}: ExperimentPageProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const { detail, load } = useExperiment(id)
@@ -38,6 +46,7 @@ export function ExperimentPage({ id, onBack, onOpenCanvas }: ExperimentPageProps
     )
 
   const closed = detail.state === 'closed'
+  const conclusion = conclusionOf(cards)
   return (
     <div className={header.screen}>
       <DatasetHeader
@@ -52,7 +61,7 @@ export function ExperimentPage({ id, onBack, onOpenCanvas }: ExperimentPageProps
       />
       <div className={styles.steps}>
         <ExperimentStep number={1} title="The problem" status="done">
-          <ProblemStep problem={detail.problem} />
+          <ProblemStep problem={detail.problem} onOpenAnalysis={onOpenAnalysis} />
         </ExperimentStep>
         <ExperimentStep number={2} title="Tests" status={closed ? 'done' : 'current'}>
           <TestsStep
@@ -64,7 +73,19 @@ export function ExperimentPage({ id, onBack, onOpenCanvas }: ExperimentPageProps
           />
         </ExperimentStep>
         <ExperimentStep number={3} title="Results" status={closed ? 'done' : 'pending'} last>
-          <p className={styles.quiet}>{closed ? RESULTS_CLOSED : RESULTS_PENDING}</p>
+          {closed ? (
+            <>
+              <p className={styles.kept}>{conclusion ? outcomeOf(conclusion) : RESULTS_CLOSED}</p>
+              <div className={styles.buttons}>
+                <Button appearance="primary" onClick={onOpenReport}>
+                  Open report
+                </Button>
+                <Button onClick={onOpenTests}>All tests of this experiment</Button>
+              </div>
+            </>
+          ) : (
+            <p className={styles.quiet}>{RESULTS_PENDING}</p>
+          )}
         </ExperimentStep>
       </div>
     </div>

@@ -6,4 +6,10 @@ export interface ExperimentPageProps {
   onBack: () => void
   /** The author asked for the experiment's canvas. */
   onOpenCanvas: () => void
+  /** The author wants the recorded analysis the problem is in, or, with `true`, the screen of its suggestion. */
+  onOpenAnalysis: (suggestion: boolean) => void
+  /** The author opened the final report. */
+  onOpenReport: () => void
+  /** The author asked for every test of the experiment. */
+  onOpenTests: () => void
 }

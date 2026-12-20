@@ -16,13 +16,13 @@ import type { RecordedAnalysisProps } from './recorded-analysis.types'
  * One recorded analysis, read once: its parts and suggestions, and the screen of the suggestion the author opens from
  * them. Going back from the suggestion finds the analysis as it was, with the same part and suggestion selected.
  */
-export function RecordedAnalysis({ opened, onBack }: RecordedAnalysisProps) {
+export function RecordedAnalysis({ opened, from = 'Datasets', initial, onBack }: RecordedAnalysisProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const [detail, setDetail] = useState<ObservabilityAnalysisDetail>()
-  const [partKey, setPartKey] = useState<string>()
-  const [selectedId, setSelectedId] = useState<string>()
-  const [showing, setShowing] = useState(false)
+  const [partKey, setPartKey] = useState(initial?.partKey)
+  const [selectedId, setSelectedId] = useState(initial?.suggestionId)
+  const [showing, setShowing] = useState(initial?.showing ?? false)
   const load = useServerLoad(
     useCallback(() => window.hub.observability.analysis(opened.analysisId), [opened.analysisId]),
     setDetail
@@ -33,7 +33,7 @@ export function RecordedAnalysis({ opened, onBack }: RecordedAnalysisProps) {
   if (!detail)
     return (
       <div className={header.screen}>
-        <DatasetHeader crumbs={[{ label: 'Datasets', onOpen: onBack }]} title={opened.title} description="" />
+        <DatasetHeader crumbs={[{ label: from, onOpen: onBack }]} title={opened.title} description="" />
         <div className={styles.notices}>
           <MessageBar intent="error">
             <MessageBarBody>{load.error}</MessageBarBody>
@@ -48,6 +48,7 @@ export function RecordedAnalysis({ opened, onBack }: RecordedAnalysisProps) {
     return (
       <SuggestionPage
         opened={opened}
+        from={from}
         part={part}
         suggestion={suggestion}
         steps={steps}
@@ -58,6 +59,7 @@ export function RecordedAnalysis({ opened, onBack }: RecordedAnalysisProps) {
   return (
     <AnalysisPage
       opened={opened}
+      from={from}
       parts={parts}
       part={part}
       selectedId={suggestion?.id}

@@ -18,6 +18,7 @@ import type { AnalysisPageProps } from './analysis-page.types'
  */
 export function AnalysisPage({
   opened,
+  from,
   parts,
   part,
   selectedId,
@@ -37,7 +38,7 @@ export function AnalysisPage({
   return (
     <div className={header.screen}>
       <DatasetHeader
-        crumbs={[{ label: 'Datasets', onOpen: onBack }, { label: `${opened.title}, ${opened.day}` }]}
+        crumbs={[{ label: from, onOpen: onBack }, { label: `${opened.title}, ${opened.day}` }]}
         title={opened.title}
         description={`Analysis of ${opened.moment} · ${parts.length} ${parts.length === 1 ? 'part' : 'parts'} · ${total} suggestions. The text as the corrector marked it, with what you decided on each suggestion.`}
       />

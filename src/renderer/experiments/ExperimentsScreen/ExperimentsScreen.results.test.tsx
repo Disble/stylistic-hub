@@ -1,0 +1,279 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ExperimentsScreen } from './ExperimentsScreen'
+import { cardOf, doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
+
+beforeAll(() => {
+  // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
+  Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+/** The cards a finished experiment leaves on its canvas: what was kept and what was required. */
+const CARDS = [
+  cardOf('c-req', {
+    kind: 'requirements',
+    data: {
+      items: [
+        { text: 'No lowercase after a dash', met: true },
+        { text: 'Lose nothing beyond normal', met: false },
+        { text: 'Stay under $0.15 per part' }
+      ]
+    }
+  }),
+  cardOf('c-end', {
+    kind: 'conclusion',
+    data: { headline: 'Kept: today’s prompt', text: 'The failure did not repeat.', testIds: ['t-1'] }
+  })
+]
+
+/** A closed experiment with one finished test and a second one that failed. */
+const CLOSED = experimentOf([doneTest('t-1'), testOf('t-2', { state: 'failed', error: 'Rate limited.' })], {
+  state: 'closed'
+})
+
+/** Opens the experiment of the list, closed with its cards, at its page. */
+async function openClosed(experiments = [CLOSED], cards = CARDS) {
+  const hub = experimentsHub(experiments, cards)
+  render(<ExperimentsScreen />)
+  await screen.findByRole('table', { name: 'Experiments' })
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+  await screen.findByRole('region', { name: 'Step 3: Results' })
+  return hub
+}
+
+/** Follows the button of the results step into the final report. */
+async function openReport() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Open report' }))
+  await screen.findByRole('region', { name: 'Outcome' })
+}
+
+/** Opens the result of the finished test from the report, and waits for its verdict. */
+async function openResult() {
+  await openReport()
+  fireEvent.click(screen.getByRole('button', { name: 'Test 1' }))
+  await screen.findByRole('region', { name: 'Verdict' })
+}
+
+describe('the list of a closed experiment', () => {
+  it('says what it kept, with the word Kept once, and nothing for an open one', async () => {
+    experimentsHub(
+      [CLOSED, experimentOf([], { id: 'e-2', name: 'Still open' })],
+      [
+        ...CARDS,
+        {
+          ...cardOf('c-open', { kind: 'conclusion', data: { headline: 'Not yet', text: 't', testIds: [] } }),
+          experimentId: 'e-2'
+        }
+      ]
+    )
+    render(<ExperimentsScreen />)
+    await screen.findByRole('table', { name: 'Experiments' })
+
+    expect(screen.getByText('Kept: today’s prompt')).toBeTruthy()
+    expect(screen.queryByText(/Kept: Kept/)).toBeNull()
+    expect(screen.getAllByText(/Kept:/)).toHaveLength(1)
+  })
+})
+
+describe('the results step of a closed experiment', () => {
+  it('shows what was kept with the buttons into the report and every test', async () => {
+    await openClosed()
+
+    const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    expect(results.getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(results.getByRole('button', { name: 'Open report' })).toBeTruthy()
+    expect(results.getByRole('button', { name: 'All tests of this experiment' })).toBeTruthy()
+  })
+
+  it('keeps saying the results are filled at the end while the experiment is open', async () => {
+    await openClosed([{ ...CLOSED, state: 'open' }])
+
+    expect(screen.getByText(/Filled when you finish the experiment/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open report' })).toBeNull()
+  })
+})
+
+describe('the problem step', () => {
+  it('opens the recorded analysis, and the screen of the suggestion, from its own buttons, and comes back', async () => {
+    await openClosed()
+    const problem = screen.getByRole('region', { name: 'Step 1: The problem' })
+    await within(problem).findByText('At the moment when')
+
+    fireEvent.click(within(problem).getByRole('button', { name: 'Open analysis' }))
+    expect(await screen.findByText('Selected suggestion')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dialogue dash after speech' }))
+    await screen.findByRole('region', { name: 'Step 1: The problem' })
+
+    const back = screen.getByRole('region', { name: 'Step 1: The problem' })
+    fireEvent.click(await within(back).findByRole('button', { name: 'Open suggestion' }))
+    expect(await screen.findByRole('heading', { name: 'Why it was suggested' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Dialogue dash after speech' })).toBeTruthy()
+  })
+})
+
+describe('the final report', () => {
+  it('shows what was kept, each requirement with its result and every test with its numbers', async () => {
+    await openClosed()
+    await openReport()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Dialogue dash after speech' })).toBeTruthy()
+    const outcome = within(screen.getByRole('region', { name: 'Outcome' }))
+    expect(outcome.getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    const requirements = within(screen.getByRole('table', { name: 'Requirements' }))
+    expect(
+      within(requirements.getByText('No lowercase after a dash').closest('tr')!).getByText('Met')
+    ).toBeTruthy()
+    expect(
+      within(requirements.getByText('Lose nothing beyond normal').closest('tr')!).getByText('Not met')
+    ).toBeTruthy()
+    expect(
+      within(requirements.getByText('Stay under $0.15 per part').closest('tr')!).getByText('Not measured')
+    ).toBeTruthy()
+    const tests = screen.getByRole('table', { name: 'Tests of this session' })
+    const [done, failed] = within(tests).getAllByRole('row').slice(1)
+    expect(
+      within(done!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual([
+      'Test 1',
+      expect.stringContaining('Correction prompt, 1 edit'),
+      'Did not repeat',
+      expect.stringContaining('1 of 3'),
+      '4',
+      '$0.05'
+    ])
+    expect(within(failed!).getByText('failed')).toBeTruthy()
+    expect(within(failed!).queryByRole('button', { name: 'Test 2' })).toBeNull()
+  })
+
+  it('says nothing was kept, and leaves out the requirements, when the canvas holds neither card', async () => {
+    await openClosed([CLOSED], [])
+    await openReport()
+
+    expect(screen.getByText(/Nothing was recorded as kept/)).toBeTruthy()
+    expect(screen.queryByRole('table', { name: 'Requirements' })).toBeNull()
+  })
+
+  it('leads into the list of every test, with the verdict of each and the button that opens its result', async () => {
+    await openClosed()
+    await openReport()
+
+    fireEvent.click(screen.getByRole('button', { name: 'All tests of this experiment' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tests of this experiment' })).toBeTruthy()
+    const rows = within(screen.getByRole('table', { name: 'Tests' }))
+      .getAllByRole('row')
+      .slice(1)
+    expect(rows).toHaveLength(2)
+    const [failed, done] = rows
+    expect(within(failed!).getByText('Failed')).toBeTruthy()
+    expect(within(done!).getByText('Chapter notes')).toBeTruthy()
+    expect(within(done!).getByText('The failure did not repeat; no clear damage in the rest.')).toBeTruthy()
+    fireEvent.click(within(done!).getByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('region', { name: 'Verdict' })).toBeTruthy()
+  })
+})
+
+describe('the result of one part', () => {
+  it('opens with the verdict, the watched point before and now, the counts and the new suggestions', async () => {
+    await openClosed()
+    await openResult()
+
+    expect(screen.getByRole('heading', { level: 1, name: /^Test of .*, part 1$/ })).toBeTruthy()
+    const verdict = within(screen.getByRole('region', { name: 'Verdict' }))
+    expect(verdict.getByText('The failure did not repeat; no clear damage in the rest.')).toBeTruthy()
+    expect(verdict.getByText('No suggestion')).toBeTruthy()
+    expect(verdict.getByText('Now matches what you expect')).toBeTruthy()
+    const moved = within(screen.getByRole('table', { name: 'What moved in the rest of this part' }))
+    const cells = (name: string) =>
+      within(moved.getByText(name).closest('tr')!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    expect(cells('Accepted and lost')[1]).toBe('1 of 3')
+    expect(cells('Accepted and lost')[2]).toBe('Within normal')
+    expect(cells('Rejected and back')[1]).toBe('0 of 2')
+    expect(cells('Total')[1]).toBe('4 now, 5 before')
+    expect(cells('Cost')[1]).toBe('$0.05 for this test')
+    expect(screen.getByRole('heading', { name: 'New suggestions, 1' })).toBeTruthy()
+    expect(screen.getByText(/The record did not keep your correction instructions/)).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'What this test cannot tell you' })).toBeTruthy()
+  })
+
+  it('shows the text before, with the decisions, and now, with the replay’s own suggestions', async () => {
+    const hub = await openClosed()
+    await openResult()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+
+    const before = within(await screen.findByRole('region', { name: 'Before' }))
+    const now = within(screen.getByRole('region', { name: 'Now' }))
+    expect(before.getByText('Accepted')).toBeTruthy()
+    expect(before.getByText('Rejected')).toBeTruthy()
+    expect(now.getByText('climbed up the hill')).toBeTruthy()
+    expect(now.getByText('began at dawn')).toBeTruthy()
+    expect(now.queryByText('Accepted')).toBeNull()
+    expect(hub.testRecord).toHaveBeenCalledWith('t-1')
+  })
+
+  it('compares each step on both sides, saying which the test ran again and which it changed', async () => {
+    await openClosed()
+    await openResult()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
+
+    const strip = await screen.findByRole('button', { name: /3\. Correction/ })
+    expect(strip.textContent).toContain('Ran: prompt changed')
+    expect(screen.getByRole('button', { name: /1\. Load profile/ }).textContent).toContain('Reused')
+    expect(screen.getByRole('button', { name: /4\. Save/ }).textContent).toContain('Test only')
+    const recorded = within(screen.getByRole('region', { name: 'Recorded' }))
+    const now = within(screen.getByRole('region', { name: 'Now' }))
+    expect(recorded.getByText('correction · a1b2c3d')).toBeTruthy()
+    expect(now.getByText('correction · e5f6a7b')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /2\. Quick checks/ }))
+    expect(within(screen.getByRole('region', { name: 'Now' })).queryByText('Model')).toBeNull()
+  })
+})
+
+describe('the result of a test with several parts', () => {
+  /** A test of the two parts of the invented analysis. */
+  const several = () => {
+    const done = doneTest('t-1')
+    const first = done.result!.parts[0]!
+    return {
+      ...done,
+      parts: [
+        { chunkId: 'c-1', part: 0 },
+        { chunkId: 'c-1', part: 1 }
+      ],
+      result: {
+        ...done.result!,
+        parts: [
+          first,
+          { ...first, part: 1, comparison: { ...first.comparison, label: 'worse' as const, watched: null } }
+        ]
+      }
+    }
+  }
+
+  it('opens at the table of every part, with their totals, and each part leads into its own result', async () => {
+    await openClosed([experimentOf([several()], { state: 'closed' })])
+    await openReport()
+
+    fireEvent.click(screen.getByRole('button', { name: /Test 1 · 2 parts/ }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: /whole analysis$/ })).toBeTruthy()
+    expect(screen.getByText('Clear worsening in at least one part.')).toBeTruthy()
+    const table = within(screen.getByRole('table', { name: 'Parts of the test' }))
+    expect(table.getByText('All 2 parts')).toBeTruthy()
+    expect(within(table.getByText('All 2 parts').closest('tr')!).getByText('2 of 6')).toBeTruthy()
+    fireEvent.click(table.getByRole('button', { name: 'Part 2' }))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/part 2$/))
+    expect(await screen.findAllByText('Clear worsening')).not.toHaveLength(0)
+  })
+})

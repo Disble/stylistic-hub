@@ -4,6 +4,8 @@ import type { RecordedPart } from '../recorded-parts'
 /** What the analysis screen needs: the analysis, its parts, what is open and what the author can do. */
 export interface AnalysisPageProps {
   opened: OpenedAnalysis
+  /** What the breadcrumb back to the list is called. */
+  from: string
   parts: RecordedPart[]
   /** The part whose text is shown. */
   part: RecordedPart | undefined

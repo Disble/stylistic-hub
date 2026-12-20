@@ -1,6 +1,11 @@
 import { vi } from 'vitest'
-import type { CanvasCard, ExperimentDetail, ExperimentTest } from '../../../shared/bridge'
-import { datasetsHub } from '../../datasets/recorded-parts/recorded-parts.fixtures'
+import type {
+  CanvasCard,
+  ExperimentDetail,
+  ExperimentTest,
+  ObservabilityAnalysisDetail
+} from '../../../shared/bridge'
+import { datasetsHub, recordedDetail } from '../../datasets/recorded-parts/recorded-parts.fixtures'
 
 /** A test of the invented experiment; `rest` changes what a state needs. */
 export function testOf(id: string, rest: Partial<ExperimentTest> = {}): ExperimentTest {
@@ -93,16 +98,62 @@ export function cardOf(
 }
 
 /**
+ * What the replay of a test recorded for part 1 of the invented analysis: the same text as the recorded part, a
+ * correction that made one of the recorded suggestions again (not the watched one) and one the author never saw.
+ */
+export function replayRecord(testId: string): ObservabilityAnalysisDetail {
+  const recorded = recordedDetail()
+  const spans = recorded.spans
+    .filter(({ part }) => part === 0)
+    .map((span) => ({
+      ...span,
+      id: `${testId}-${span.id}`,
+      analysisId: testId,
+      ...(span.step === 'correction' && { promptVersion: 'e5f6a7b', outputTokens: 1700 })
+    }))
+  return {
+    ...recorded,
+    analysisId: testId,
+    status: null,
+    documentTitle: null,
+    spans,
+    suggestions: [
+      { ...recorded.suggestions[0]!, id: `${testId}-1`, spanId: `${testId}-p0-fix`, decision: null },
+      {
+        ...recorded.suggestions[0]!,
+        id: `${testId}-2`,
+        spanId: `${testId}-p0-fix`,
+        position: 1,
+        decision: null,
+        body: {
+          type: 'track-change',
+          context: 'The rain began before dawn.',
+          anchor: 'began before dawn',
+          suggestedText: 'began at dawn',
+          justification: 'Shorter.'
+        }
+      }
+    ]
+  }
+}
+
+/**
  * A hub with the datasets record, these experiments and the cards on their canvases: each read, the start and the
  * choice and the comment are spies. Starting a planned test makes it `running`, and a choice or a comment is kept on its card, as the server does.
  */
 export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCard[] = []) {
+  /** The headline of the newest Conclusion card of an experiment. */
+  const keptOf = (experimentId: string) => {
+    const found = cards.findLast((card) => card.experimentId === experimentId && card.kind === 'conclusion')
+    return found?.kind === 'conclusion' ? found.data.headline : undefined
+  }
   datasetsHub()
   const stored = structuredClone(experiments)
   const waiting = (tests: ExperimentTest[]) => tests.filter(({ state }) => state === 'planned').length
   const list = vi.fn(async () =>
     stored.map(({ tests, ...experiment }) => ({
       ...experiment,
+      kept: experiment.state === 'closed' ? (keptOf(experiment.id) ?? null) : null,
       testsRun: tests.length - waiting(tests),
       planned: waiting(tests),
       cost: tests.map(({ result }) => result?.cost ?? 0).reduce((a, b) => a + b, 0)
@@ -132,6 +183,14 @@ export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCar
   }
   const choose = vi.fn((cardId: string, choice: string) => keep(cardId, { choice }))
   const comment = vi.fn((cardId: string, text: string) => keep(cardId, { comment: text }))
-  window.hub.experiments = { list, get, startTest, canvas, choose, comment }
-  return { list, get, startTest, canvas, choose, comment, stored, cards }
+  const close = vi.fn(async (id: string) => {
+    const found = stored.find((experiment) => experiment.id === id)
+    if (!found) throw new Error(`No experiment ${id}.`)
+    if (found.state === 'closed') throw new Error(`Experiment ${id} is already closed.`)
+    found.state = 'closed'
+    return structuredClone(found)
+  })
+  const testRecord = vi.fn(async (testId: string) => replayRecord(testId))
+  window.hub.experiments = { list, get, startTest, close, testRecord, canvas, choose, comment }
+  return { list, get, startTest, close, testRecord, canvas, choose, comment, stored, cards }
 }

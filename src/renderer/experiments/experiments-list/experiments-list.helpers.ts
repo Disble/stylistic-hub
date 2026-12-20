@@ -1,16 +1,16 @@
 import type { ExperimentSummary } from '../../../shared/bridge'
 import type { ExploreRow } from '../../metrics/explore-view/explore-table'
 import { formatCost } from '../../metrics/format'
-import { testsOf } from '../experiment-figures'
+import { keptLine, testsOf } from '../experiment-figures'
 
 /** Where an experiment stands among its three steps: an open one is at its tests, a closed one at its results. */
 function stepOf({ state }: ExperimentSummary): string {
   return state === 'closed' ? '3 of 3 · Results' : '2 of 3 · Tests'
 }
 
-/** The small line under the step: how many tests ran and how many wait for the author; nothing once closed. */
-function noteOf({ state, testsRun, planned }: ExperimentSummary): string | undefined {
-  if (state === 'closed') return undefined
+/** The small line under the step: what a closed experiment kept; for an open one, how many tests ran and how many wait for the author. */
+function noteOf({ state, testsRun, planned, kept }: ExperimentSummary): string | undefined {
+  if (state === 'closed') return kept === null ? undefined : keptLine(kept)
   const parts = [
     ...(testsRun > 0 ? [`${testsOf(testsRun)} run`] : []),
     ...(planned > 0 ? [`${planned} waiting for your OK`] : [])

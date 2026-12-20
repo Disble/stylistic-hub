@@ -9,8 +9,50 @@ export const EXPERIMENTS_SCENES: readonly ExperimentsScene[] = [
   'failed',
   'closed',
   'canvas',
-  'canvas-empty'
+  'canvas-empty',
+  'report',
+  'tests',
+  'result',
+  'result-text',
+  'result-step',
+  'result-all'
 ]
+
+/** The scenes that show a closed experiment: its list line says what it kept, and its page and screens follow. */
+export const CLOSED_SCENES: readonly ExperimentsScene[] = [
+  'list',
+  'closed',
+  'report',
+  'tests',
+  'result',
+  'result-text',
+  'result-step',
+  'result-all'
+]
+
+/** The clicks, after the experiment is open, that reach each scene's screen: a selector and the text of what is clicked. */
+export const SCENE_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [string, string])[]>> = {
+  report: [['button', 'Open report']],
+  tests: [['button', 'All tests of this experiment']],
+  result: [
+    ['button', 'Open report'],
+    ['button', 'Test 1']
+  ],
+  'result-text': [
+    ['button', 'Open report'],
+    ['button', 'Test 1'],
+    ['[role=tab]', 'Text']
+  ],
+  'result-step': [
+    ['button', 'Open report'],
+    ['button', 'Test 1'],
+    ['[role=tab]', 'Step detail']
+  ],
+  'result-all': [
+    ['button', 'Open report'],
+    ['button', 'Test 1 · 2 parts']
+  ]
+}
 
 /** The author's text of the problem part and the suggestion in it, invented; the mockup quotes the same words. */
 export const PROBLEM = {

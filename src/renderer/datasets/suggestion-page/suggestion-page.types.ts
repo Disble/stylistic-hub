@@ -5,6 +5,8 @@ import type { PartSuggestion, RecordedPart } from '../recorded-parts'
 /** What the suggestion screen needs: the suggestion, its part, the steps of the analysis and the ways back. */
 export interface SuggestionPageProps {
   opened: OpenedAnalysis
+  /** What the breadcrumb back to the list is called. */
+  from: string
   part: RecordedPart
   suggestion: PartSuggestion
   /** Every step of the analysis, which hold what the producing step received and returned. */

@@ -25,6 +25,7 @@ import type { SuggestionPageProps } from './suggestion-page.types'
  */
 export function SuggestionPage({
   opened,
+  from,
   part,
   suggestion,
   steps,
@@ -42,7 +43,7 @@ export function SuggestionPage({
     <div className={header.screen}>
       <DatasetHeader
         crumbs={[
-          { label: 'Datasets', onOpen: onBack },
+          { label: from, onOpen: onBack },
           { label: `${opened.title}, ${opened.day}`, onOpen: onOpenAnalysis },
           { label: `Suggestion in ${part.label.toLowerCase()}` }
         ]}

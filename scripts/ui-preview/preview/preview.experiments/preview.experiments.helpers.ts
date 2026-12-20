@@ -6,7 +6,13 @@ import type {
   ObservabilityAnalysisDetail,
   ObservabilitySpan
 } from '../../../../src/shared/bridge'
-import { BUILT_HTML, EXPERIMENTS_SCENES, FIRST, PROBLEM } from './preview.experiments.constants'
+import {
+  BUILT_HTML,
+  CLOSED_SCENES,
+  EXPERIMENTS_SCENES,
+  FIRST,
+  PROBLEM
+} from './preview.experiments.constants'
 import type { ExperimentsScene } from './preview.experiments.types'
 
 /** The scene `exp=<scene>` names; none for a page that asks for none. */
@@ -19,16 +25,21 @@ export function experimentsOf(scene: ExperimentsScene): ExperimentDetail[] {
   const tests = testsOf(scene)
   const first: ExperimentDetail = {
     ...FIRST,
-    state: scene === 'list' || scene === 'closed' ? 'closed' : 'open',
+    state: CLOSED_SCENES.includes(scene) ? 'closed' : 'open',
     tests
   }
   return [first, ...others()]
 }
 
 /** The list line of an experiment: what its tests add up to. */
-export function summaryOf({ tests, ...experiment }: ExperimentDetail): ExperimentSummary {
+export function summaryOf(
+  { tests, ...experiment }: ExperimentDetail,
+  cards: CanvasCard[] = []
+): ExperimentSummary {
+  const kept = cards.findLast((card) => card.experimentId === experiment.id && card.kind === 'conclusion')
   return {
     ...experiment,
+    kept: experiment.state === 'closed' && kept?.kind === 'conclusion' ? kept.data.headline : null,
     testsRun: tests.filter(({ state }) => state !== 'planned').length,
     planned: tests.filter(({ state }) => state === 'planned').length,
     cost: tests.reduce((total, { result }) => total + (result?.cost ?? 0), 0)
@@ -36,7 +47,12 @@ export function summaryOf({ tests, ...experiment }: ExperimentDetail): Experimen
 }
 
 /** A step of the invented analysis, with the text it received when it is the quick checks. */
-function spanOf(step: string, part: number, text: string | null): ObservabilitySpan {
+function spanOf(
+  step: string,
+  part: number,
+  text: string | null,
+  rest: Partial<ObservabilitySpan> = {}
+): ObservabilitySpan {
   return {
     id: `${step}-${part}`,
     kind: 'local',
@@ -67,7 +83,58 @@ function spanOf(step: string, part: number, text: string | null): ObservabilityS
     outputCost: null,
     cacheReadCost: null,
     cacheWriteCost: null,
-    fastTier: null
+    fastTier: null,
+    ...rest
+  }
+}
+
+/** The model request of the correction step of a part, with the version of the prompt it ran. */
+function correctionOf(part: number, promptVersion: string, outputTokens: number): ObservabilitySpan {
+  return spanOf('correction', part, null, {
+    kind: 'model',
+    provider: 'anthropic',
+    model: 'claude-sonnet-5-5',
+    promptVersion,
+    stopReason: 'end_turn',
+    inputTokens: 5200,
+    outputTokens,
+    cost: 0.03
+  })
+}
+
+/**
+ * What the replay of a test recorded, under the test's id: the quick checks the test re-used from the analysis, the
+ * correction it ran again with its new prompt, and the suggestions that came out of it, none decided.
+ */
+export function replayOf(testId: string): ObservabilityAnalysisDetail {
+  const recorded = dashAnalysis()
+  const suggestion = recorded.suggestions[0]!
+  return {
+    ...recorded,
+    analysisId: testId,
+    status: null,
+    documentTitle: null,
+    spans: recorded.spans.map((span) => ({
+      ...span,
+      id: `${testId}-${span.id}`,
+      analysisId: testId,
+      ...(span.step === 'correction' && { promptVersion: 'e5f6a7b' })
+    })),
+    suggestions: [
+      {
+        ...suggestion,
+        id: `${testId}-1`,
+        spanId: `${testId}-correction-1`,
+        decision: null,
+        body: {
+          type: 'track-change',
+          context: PROBLEM.text,
+          anchor: 'muy enorme',
+          suggestedText: 'enorme',
+          justification: 'The adverb adds nothing before an absolute adjective.'
+        }
+      }
+    ]
   }
 }
 
@@ -78,7 +145,12 @@ export function dashAnalysis(): ObservabilityAnalysisDetail {
     status: 'completed',
     documentKey: 'doc-dash',
     documentTitle: PROBLEM.document,
-    spans: [spanOf('static-check', 0, PROBLEM.first), spanOf('static-check', 1, PROBLEM.text)],
+    spans: [
+      spanOf('static-check', 0, PROBLEM.first),
+      spanOf('static-check', 1, PROBLEM.text),
+      correctionOf(0, 'a1b2c3d', 1900),
+      correctionOf(1, 'a1b2c3d', 2100)
+    ],
     suggestions: [
       {
         id: PROBLEM.suggestionId,
@@ -138,15 +210,26 @@ function doneOf(id: string, cost: number): ExperimentTest {
           fromCurrent: [],
           comparison: {
             watched: { repeated: false, sameReplacement: false },
-            accepted: 6,
-            acceptedLost: 0,
-            sameReplacement: 6,
-            rejected: 3,
-            rejectedBack: 0,
-            totalBefore: 12,
-            totalNow: 10,
-            added: [{ anchor: 'muy enorme', suggestedText: 'enorme' }, { anchor: 'a ratos' }],
-            label: null
+            accepted: 18,
+            acceptedLost: 4,
+            sameReplacement: 10,
+            rejected: 5,
+            rejectedBack: 3,
+            totalBefore: 23,
+            totalNow: 19,
+            added: [
+              {
+                context: 'Había un saco muy enorme, atado con una cuerda nueva.',
+                anchor: 'muy enorme',
+                suggestedText: 'enorme'
+              },
+              {
+                context: 'A pesar de que nadie la esperaba, Irene entró sin llamar.',
+                anchor: 'A pesar de que',
+                suggestedText: 'Aunque'
+              }
+            ],
+            label: 'normal'
           }
         }
       ]
@@ -207,8 +290,8 @@ export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
         data: {
           items: [
             { text: 'No lowercase after a dialogue dash that ends a sentence', met: true },
-            { text: 'Do not lose accepted suggestions beyond normal' },
-            { text: 'Stay under $0.15 per part' }
+            { text: 'Do not lose accepted suggestions beyond normal', met: true },
+            { text: 'Stay under $0.15 per part', met: true }
           ]
         }
       },
@@ -253,12 +336,32 @@ export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
 /** The tests the first experiment holds in a scene; the mockup's two finished tests spent $0.18 together. */
 function testsOf(scene: ExperimentsScene): ExperimentTest[] {
   const first = doneOf('t-1', 0.08)
+  if (scene === 'result-all') return [wholeOf(first), doneOf('t-2', 0.1)]
   if (scene === 'planned') return [first, testOf('t-2')]
   if (scene === 'running') return [first, testOf('t-2', { state: 'running' })]
   if (scene === 'failed') {
     return [first, testOf('t-2', { state: 'failed', error: 'The model request failed: 429 rate limit.' })]
   }
   return [first, doneOf('t-2', 0.1)]
+}
+
+/** A finished test that replayed both parts of the analysis, the second one with a clearer worsening. */
+function wholeOf(test: ExperimentTest): ExperimentTest {
+  const [first] = test.result!.parts
+  const second = {
+    ...first!,
+    chunkId: PROBLEM.chunkId,
+    part: 0,
+    comparison: { ...first!.comparison, accepted: 12, acceptedLost: 9, label: 'worse' as const }
+  }
+  return {
+    ...test,
+    parts: [
+      { chunkId: PROBLEM.chunkId, part: 0 },
+      { chunkId: PROBLEM.chunkId, part: PROBLEM.part }
+    ],
+    result: { ...test.result!, parts: [second, first!] }
+  }
 }
 
 /** The two other experiments of the list, as the mockup shows them. */

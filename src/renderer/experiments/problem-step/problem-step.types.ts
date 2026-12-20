@@ -4,11 +4,14 @@ import type { Paragraph, PartSuggestion, RecordedPart } from '../../datasets/rec
 /** What the problem step needs: the suggestion the experiment starts from, none when it starts from no suggestion. */
 export interface ProblemStepProps {
   problem: ExperimentProblem | null
+  /** The author wants the recorded analysis, or, with `true`, the screen of the suggestion in it. */
+  onOpenAnalysis: (suggestion: boolean) => void
 }
 
 /** What the part that reads the recorded problem needs. */
 export interface RecordedProblemProps {
   problem: ExperimentProblem
+  onOpenAnalysis: (suggestion: boolean) => void
 }
 
 /** The suggestion of the problem as the record holds it, with where it is. */

@@ -250,7 +250,7 @@ describe('ExperimentsScreen: one experiment', () => {
     await open('Settled')
 
     expect(within(screen.getByRole('region', { name: 'Step 3: Results' })).getByText('Done')).toBeTruthy()
-    expect(screen.getByText('Closed. Its tests and what each one spent are in step 2.')).toBeTruthy()
+    expect(screen.getByText(/Nothing is recorded as kept/)).toBeTruthy()
     expect(screen.getByText(/1 test run · \$0\.05 in total/)).toBeTruthy()
   })
 

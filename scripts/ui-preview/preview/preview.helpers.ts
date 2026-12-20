@@ -21,7 +21,7 @@ import {
 } from './preview.constants'
 import { analysisPreview } from './preview.analysis'
 import { EXPLORE_ENTRIES, explorePreview } from './preview.explore'
-import { experimentsPreview, sceneOf } from './preview.experiments'
+import { experimentsPreview, SCENE_PATHS, sceneOf } from './preview.experiments'
 import { metricsPreview } from './preview.metrics'
 
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
@@ -234,6 +234,8 @@ export function mountPreview(): void {
       params.get('tab') ?? (experiments ? 'Experiments' : entry ? 'Metrics' : scene ? 'Workflow' : null)
     if (tab) await click(byText('[role=tab]', tab))
     if (experiments && experiments !== 'list') await click(byText('table button', 'Open'))
+    for (const [selector, text] of (experiments && SCENE_PATHS[experiments]) || [])
+      await click(byText(selector, text))
     if (entry?.split) await click(byText('[role=tab]', entry.split))
     if (entry) await click(byText('button', entry.row))
     if (opened) await click(firstRowTime)

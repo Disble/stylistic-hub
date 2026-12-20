@@ -1,6 +1,6 @@
 import type { HubBridge } from '../../../../src/shared/bridge'
 import { RUN_MS } from './preview.experiments.constants'
-import { cardsOf, dashAnalysis, experimentsOf, summaryOf } from './preview.experiments.helpers'
+import { cardsOf, dashAnalysis, experimentsOf, replayOf, summaryOf } from './preview.experiments.helpers'
 import type { ExperimentsScene } from './preview.experiments.types'
 
 /**
@@ -25,7 +25,7 @@ export function experimentsPreview(
       })
     },
     experiments: {
-      list: async () => structuredClone(stored.map(summaryOf)),
+      list: async () => structuredClone(stored.map((experiment) => summaryOf(experiment, cards))),
       get: async (id) => structuredClone(find(id)!),
       startTest: async (testId) => {
         const test = stored.flatMap(({ tests }) => tests).find(({ id }) => id === testId)!
@@ -36,6 +36,12 @@ export function experimentsPreview(
         }, RUN_MS)
         return structuredClone(test)
       },
+      close: async (id) => {
+        const found = find(id)!
+        found.state = 'closed'
+        return structuredClone(found)
+      },
+      testRecord: async (testId) => replayOf(testId),
       canvas: async (id) => structuredClone(cards.filter(({ experimentId }) => experimentId === id)),
       choose: async (cardId, choice) => {
         const card = cards.find(({ id }) => id === cardId)!

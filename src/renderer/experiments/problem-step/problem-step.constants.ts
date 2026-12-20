@@ -21,5 +21,13 @@ export const DECISION_WORDS = {
 export const useStyles = makeStyles({
   text: { fontFamily: TEXT_FACE, fontSize: tokens.fontSizeBase400, lineHeight: '28px' },
   caption: { color: tokens.colorNeutralForeground2 },
+  foot: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '12px'
+  },
+  buttons: { display: 'flex', flexShrink: 0, columnGap: '8px' },
   quiet: { margin: 0, color: tokens.colorNeutralForeground2 }
 })

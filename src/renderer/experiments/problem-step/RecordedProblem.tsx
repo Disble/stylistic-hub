@@ -1,4 +1,4 @@
-import { MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { useCallback, useMemo, useState } from 'react'
 import type { ObservabilityAnalysisDetail } from '../../../shared/bridge'
 import { MarkedText } from '../../datasets/marked-text'
@@ -8,7 +8,7 @@ import { captionOf, findProblem } from './problem-step.helpers'
 import type { RecordedProblemProps } from './problem-step.types'
 
 /** The suggestion in its text, read from the record: the words it changes, what the author decided, and where it is. */
-export function RecordedProblem({ problem }: RecordedProblemProps) {
+export function RecordedProblem({ problem, onOpenAnalysis }: RecordedProblemProps) {
   const styles = useStyles()
   const [detail, setDetail] = useState<ObservabilityAnalysisDetail>()
   const load = useServerLoad(
@@ -31,7 +31,13 @@ export function RecordedProblem({ problem }: RecordedProblemProps) {
           <MarkedText paragraph={found.paragraph} selectedId={undefined} decisions />
         </div>
       )}
-      <div className={styles.caption}>{captionOf(found)}</div>
+      <div className={styles.foot}>
+        <div className={styles.caption}>{captionOf(found)}</div>
+        <div className={styles.buttons}>
+          <Button onClick={() => onOpenAnalysis(false)}>Open analysis</Button>
+          <Button onClick={() => onOpenAnalysis(true)}>Open suggestion</Button>
+        </div>
+      </div>
     </>
   )
 }

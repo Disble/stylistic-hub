@@ -7,9 +7,10 @@ import { CanvasCardView } from '../canvas-card'
 import { boundsOf, CanvasSurface } from '../canvas-surface'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
+import { useFinishSession } from '../use-finish-session'
 import { useStartTest } from '../use-start-test'
 import { WAITING, useStyles } from './canvas-screen.constants'
-import { canvasMetaOf } from './canvas-screen.helpers'
+import { canvasMetaOf, rowLabelsOf } from './canvas-screen.helpers'
 import type { CanvasScreenProps } from './canvas-screen.types'
 import { EmptyCanvas } from './EmptyCanvas'
 
@@ -18,7 +19,7 @@ import { EmptyCanvas } from './EmptyCanvas'
  * experiment and its cards again every few seconds, so a card the agent places or changes appears by itself, and a
  * test the user starts from a card shows its progress on its cards.
  */
-export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
+export function CanvasScreen({ id, onList, onBack, onFinished }: CanvasScreenProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const { detail, load } = useExperiment(id, true)
@@ -26,8 +27,15 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
   // The card whose comment box is open: one at a time.
   const [commenting, setCommenting] = useState<string>()
   const starting = useStartTest(load.retry)
+  const ending = useFinishSession(id, onFinished)
   const { cards } = canvas
-  const bounds = useMemo(() => cards && boundsOf(cards), [cards])
+  const tests = detail?.tests
+  const labels = useMemo(() => (cards && tests ? rowLabelsOf(cards, tests) : []), [cards, tests])
+  // The labels sit above their rows, so the view that fits the cards shows them too.
+  const bounds = useMemo(
+    () => cards && boundsOf([...cards, ...labels.map(({ x, y }) => ({ x, y, w: 1, h: 1 }))]),
+    [cards, labels]
+  )
   if (load.waiting || canvas.load.waiting) return <ServerWaiting label={WAITING} />
   const failure = load.error ?? canvas.load.error
   if (!detail || !cards)
@@ -42,7 +50,7 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
       </div>
     )
 
-  const notice = canvas.error ?? starting.error
+  const notice = canvas.error ?? starting.error ?? ending.error
   return (
     <div className={header.screen}>
       <DatasetHeader
@@ -53,7 +61,16 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
         ]}
         title={detail.name}
         description={canvasMetaOf(detail, cards.length)}
-        action={<Button onClick={onBack}>Back to experiment</Button>}
+        action={
+          <div className={styles.actions}>
+            <Button onClick={onBack}>Back to experiment</Button>
+            {detail.state === 'open' && (
+              <Button appearance="primary" disabled={ending.finishing} onClick={ending.finish}>
+                Finish session
+              </Button>
+            )}
+          </div>
+        }
       />
       {notice && (
         <div className={styles.notices}>
@@ -63,6 +80,11 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
         </div>
       )}
       <CanvasSurface bounds={bounds} empty={cards.length === 0 && <EmptyCanvas />}>
+        {labels.map(({ testId, x, y, text }) => (
+          <div key={testId} className={styles.rowLabel} style={{ left: x, top: y }}>
+            {text}
+          </div>
+        ))}
         {cards.map((card) => (
           <CanvasCardView
             key={card.id}

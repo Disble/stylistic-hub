@@ -488,3 +488,56 @@ describe('more ways around the canvas', () => {
     await expect(hub.choose('nope', 'A')).rejects.toThrow('No card nope.')
   })
 })
+
+describe('the rows of cards', () => {
+  it('labels the cards of a test with its day, its part and its change', async () => {
+    await openCanvas(
+      [experimentOf([doneTest('t-1')])],
+      [cardOf('c-1', { kind: 'progress', data: { testId: 't-1' } }, { x: 330, y: 100 })]
+    )
+
+    expect(screen.getByText(/^Dec \d+ · part \d+ · .+ prompt, 1 edit$/)).toBeTruthy()
+  })
+})
+
+describe('finishing the session', () => {
+  it('closes the experiment from the button in the band and leads to its final report', async () => {
+    const hub = await openCanvas(
+      [experimentOf([doneTest('t-1')])],
+      [
+        cardOf('c-end', {
+          kind: 'conclusion',
+          data: { headline: 'Kept: today’s prompt', text: 'Why.', testIds: ['t-1'] }
+        })
+      ]
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish session' }))
+
+    expect(await screen.findByRole('region', { name: 'Outcome' })).toBeTruthy()
+    expect(hub.close).toHaveBeenCalledWith('e-1')
+    expect(hub.stored[0]?.state).toBe('closed')
+  })
+
+  it('keeps the canvas, says why and lets the author try again when the hub refuses', async () => {
+    const hub = await openCanvas([experimentOf([])])
+    hub.close.mockRejectedValueOnce(new Error('Experiment e-1 is already closed.'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish session' }))
+
+    expect(await screen.findByText('Experiment e-1 is already closed.')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Canvas' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Finish session' }))
+    expect(await screen.findByRole('region', { name: 'Outcome' })).toBeTruthy()
+  })
+
+  it('has no button once the experiment is closed, and the canvas of a closed experiment still reads', async () => {
+    await openCanvas(
+      [experimentOf([], { state: 'closed' })],
+      [cardOf('c-1', { kind: 'requirements', data: { items: [{ text: 'A requirement' }] } })]
+    )
+
+    expect(screen.queryByRole('button', { name: 'Finish session' })).toBeNull()
+    expect(screen.getByText('A requirement')).toBeTruthy()
+  })
+})
