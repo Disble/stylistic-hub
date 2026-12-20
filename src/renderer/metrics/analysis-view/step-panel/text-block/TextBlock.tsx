@@ -1,17 +1,10 @@
 import { Button, Tooltip } from '@fluentui/react-components'
 import { Checkmark16Regular, Copy16Regular } from '@fluentui/react-icons'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ButtonGroup } from '../../../../ui/button-group'
+import { COPIED_LABEL, COPY_LABEL, useCopy } from '../../../../ui/copy-button'
 import { prettyOf } from '../step-panel.helpers'
-import {
-  COPIED_FOR_MS,
-  COPIED_LABEL,
-  COPIED_TOOLTIP,
-  COPY_LABEL,
-  FIND_ATTRIBUTE,
-  FORMATS,
-  useStyles
-} from './text-block.constants'
+import { COPIED_TOOLTIP, FIND_ATTRIBUTE, FORMATS, useStyles } from './text-block.constants'
 import type { TextBlockProps, TextFormat } from './text-block.types'
 
 /**
@@ -21,21 +14,10 @@ import type { TextBlockProps, TextFormat } from './text-block.types'
 export function TextBlock({ title, size, text }: TextBlockProps) {
   const styles = useStyles()
   const [format, setFormat] = useState<TextFormat>('pretty')
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
   const pretty = prettyOf(text)
   const shown = format === 'pretty' && pretty !== undefined ? pretty : text
 
-  const copy = () =>
-    navigator.clipboard.writeText(shown).then(
-      () => {
-        setCopied(true)
-        clearTimeout(timer.current)
-        timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS)
-      },
-      () => undefined
-    )
+  const { copied, copy } = useCopy(shown)
 
   return (
     <div className={styles.block}>
@@ -59,7 +41,7 @@ export function TextBlock({ title, size, text }: TextBlockProps) {
               size="small"
               appearance="subtle"
               icon={copied ? <Checkmark16Regular /> : <Copy16Regular />}
-              onClick={copy}
+              onClick={() => void copy()}
             >
               {copied ? COPIED_LABEL : COPY_LABEL}
             </Button>

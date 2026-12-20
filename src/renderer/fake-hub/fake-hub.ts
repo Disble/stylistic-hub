@@ -1,8 +1,11 @@
 import type { HubBridge } from '../../shared/bridge'
-import { EMPTY_AUTHOR, EMPTY_TOTALS, RUNNING } from './fake-hub.constants'
+import type { DeveloperSwitches } from '../../shared/bridge'
+import { EMPTY_AUTHOR, EMPTY_TOTALS, NO_AGENT, RUNNING, SWITCHES_OFF } from './fake-hub.constants'
 
 /** A `window.hub` for renderer tests: every call answers with an empty, healthy hub unless overridden. */
 export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[K]> } = {}): HubBridge {
+  /** The developer switches this hub keeps, so a switch saved is read back as saved. */
+  let switches: DeveloperSwitches = SWITCHES_OFF
   return {
     versions: { electron: '44.7.2', node: '24.21.0', ...overrides.versions },
     provider: {
@@ -31,6 +34,12 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       },
       useModelEverywhere: async () => undefined,
       ...overrides.pipeline
+    },
+    developer: {
+      get: async () => switches,
+      set: async (change) => (switches = { ...switches, ...change }),
+      agent: async () => NO_AGENT,
+      ...overrides.developer
     },
     analyses: {
       running: async () => [],

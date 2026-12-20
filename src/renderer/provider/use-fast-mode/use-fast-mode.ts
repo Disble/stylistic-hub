@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FastModeState } from '../../../shared/bridge'
-import { errorMessage } from '../../hub-state'
-import { useServerLoad } from '../../server-ready'
+import { useServerLoad, useShownSave } from '../../server-ready'
 import type { FastMode } from './use-fast-mode.types'
 
 /**
@@ -11,8 +10,7 @@ import type { FastMode } from './use-fast-mode.types'
  */
 export function useFastMode(model: string | undefined): FastMode {
   const [state, setState] = useState<FastModeState | undefined>()
-  const [saving, setSaving] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>()
+  const { saving, failure, save } = useShownSave(setState)
   const load = useServerLoad(
     useCallback(() => window.hub.provider.getFastMode(), []),
     setState
@@ -27,21 +25,9 @@ export function useFastMode(model: string | undefined): FastMode {
   }, [model, retry])
 
   const toggle = useCallback(
-    async (enabled: boolean) => {
-      const before = state
-      setFailure(undefined)
-      setState(before && { ...before, enabled })
-      setSaving(true)
-      try {
-        setState(await window.hub.provider.setFastMode(enabled))
-      } catch (reason) {
-        setState(before)
-        setFailure(errorMessage(reason))
-      } finally {
-        setSaving(false)
-      }
-    },
-    [state]
+    (enabled: boolean) =>
+      save(state, state && { ...state, enabled }, () => window.hub.provider.setFastMode(enabled)),
+    [state, save]
   )
 
   return { state, saving, error: failure ?? load.error, toggle }

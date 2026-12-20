@@ -12,6 +12,7 @@ export type Screen =
   | 'library'
   | 'workflow'
   | 'metrics'
+  | 'settings'
 
 /** The signed-in providers and the model the corrections use. */
 export interface ProviderState {

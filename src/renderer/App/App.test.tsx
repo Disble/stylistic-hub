@@ -59,11 +59,11 @@ describe('App', () => {
       'Obsidian',
       'Profiles',
       'Progress',
-      'Metrics',
       'Workflow',
       'Provider',
       'Server',
-      'Library'
+      'Library',
+      'Settings'
     ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
@@ -81,12 +81,58 @@ describe('App', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
       )
     expect(['Home', 'Word', 'Obsidian', 'Profiles', 'Progress'].every(before)).toBe(true)
-    expect(['Metrics', 'Workflow', 'Provider', 'Server', 'Library'].some(before)).toBe(false)
+    expect(['Workflow', 'Provider', 'Server', 'Library', 'Settings'].some(before)).toBe(false)
+  })
+
+  it('puts Settings last in the setup group, and keeps Metrics out of the navigation until its switch is on', async () => {
+    render(<App />)
+
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    expect(within(navigation).getAllByRole('tab').at(-1)).toBe(
+      within(navigation).getByRole('tab', { name: 'Settings' })
+    )
+    expect(within(navigation).queryByRole('tab', { name: 'Metrics' })).toBeNull()
+  })
+
+  it('shows Metrics, where it was, once its switch is on', async () => {
+    window.hub = fakeHub({
+      library: { list: async () => BOTH },
+      developer: { get: async () => ({ metrics: true, experiments: false }) }
+    })
+    render(<App />)
+
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    const metrics = await within(navigation).findByRole('tab', { name: 'Metrics' })
+    const tabs = within(navigation).getAllByRole('tab')
+    expect(tabs[tabs.indexOf(metrics) - 1]).toBe(within(navigation).getByRole('tab', { name: 'Progress' }))
+    expect(tabs[tabs.indexOf(metrics) + 1]).toBe(within(navigation).getByRole('tab', { name: 'Workflow' }))
+  })
+
+  it('follows the Metrics switch of the Settings screen at once, in both directions', async () => {
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Metrics' }))
+    const metrics = await screen.findByRole('tab', { name: 'Metrics' })
+    expect(metrics).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Metrics' }))
+
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Metrics' })).toBeNull())
+  })
+
+  it('leaves Progress without its link to Metrics while the Metrics switch is off', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Progress' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Progress' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /is in Metrics/ })).toBeNull()
   })
 
   it('goes from Progress to Metrics and back by their links', async () => {
     // A record with analyses: an empty period shows no charts in Metrics, and no link with them.
     recordHub()
+    window.hub.developer.get = async () => ({ metrics: true, experiments: false })
     render(<App />)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
@@ -196,8 +242,10 @@ describe('App', () => {
     ['Profiles', 'Profiles'],
     ['Workflow', 'Workflow'],
     ['Progress', 'Progress'],
-    ['Metrics', 'Metrics']
+    ['Metrics', 'Metrics'],
+    ['Settings', 'Settings']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
+    window.hub.developer.get = async () => ({ metrics: true, experiments: false })
     render(<App />)
 
     fireEvent.click(await screen.findByRole('tab', { name: tab }))

@@ -10,6 +10,8 @@ import { ServerScreen } from '../server/ServerScreen'
 import { stylisticTheme } from '../theme'
 import { ProfilesScreen } from '../profiles/ProfilesScreen'
 import { ProgressScreen } from '../progress/ProgressScreen'
+import { SettingsScreen } from '../settings/SettingsScreen'
+import { useDeveloperSwitches } from '../settings/use-developer-switches'
 import { WordScreen } from '../word/WordScreen'
 import { WorkflowScreen } from '../workflow/WorkflowScreen'
 import { ObsidianScreen } from '../obsidian/ObsidianScreen'
@@ -25,12 +27,16 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('home')
   // The hub's own downloaded update waits for a restart; the server and modules update by themselves.
   const { library } = useLibrary()
+  // The developer switches belong to the hub server; the navigation and the Settings screen read the same ones.
+  const developer = useDeveloperSwitches()
   const updateReady = library?.components.some((component) => component.update?.state === 'ready') ?? false
   const groups = SCREEN_GROUPS.map((group) => ({
     ...group,
     // The open screen stays: Home's next step opens Word's screen to download the module it needs.
     screens: group.screens.filter(
-      (entry) => !entry.component || entry.value === screen || installed(library, entry.component)
+      (entry) =>
+        (!entry.component || entry.value === screen || installed(library, entry.component)) &&
+        (!entry.switch || developer.switches[entry.switch])
     )
   }))
   const flush =
@@ -80,8 +86,13 @@ export function App() {
             {screen === 'library' && <LibraryScreen />}
             {screen === 'profiles' && <ProfilesScreen />}
             {screen === 'workflow' && <WorkflowScreen onOpenProvider={() => setScreen('provider')} />}
-            {screen === 'progress' && <ProgressScreen onOpenMetrics={() => setScreen('metrics')} />}
+            {screen === 'progress' && (
+              <ProgressScreen
+                {...(developer.switches.metrics && { onOpenMetrics: () => setScreen('metrics') })}
+              />
+            )}
             {screen === 'metrics' && <MetricsScreen onOpenProgress={() => setScreen('progress')} />}
+            {screen === 'settings' && <SettingsScreen developer={developer} />}
           </div>
         </main>
       </div>

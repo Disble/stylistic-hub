@@ -19,6 +19,16 @@ describe('fakeHub', () => {
     expect(await hub.languageTool.status()).toEqual({ state: 'absent' })
   })
 
+  it('keeps the developer switches off until one is saved, reads a saved one back and has seen no agent', async () => {
+    const hub = fakeHub()
+
+    expect(await hub.developer.get()).toEqual({ metrics: false, experiments: false })
+    expect(await hub.developer.set({ metrics: true })).toEqual({ metrics: true, experiments: false })
+    expect(await hub.developer.get()).toEqual({ metrics: true, experiments: false })
+    expect(await hub.developer.agent()).toMatchObject({ lastRequestAt: null })
+    expect(await fakeHub().developer.get()).toEqual({ metrics: false, experiments: false })
+  })
+
   it('answers the observability area with an empty record, and has no analysis to give', async () => {
     const hub = fakeHub()
 
