@@ -164,6 +164,7 @@ describe('preload bridge', () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
 
+    await hub.experiments.open('Dialogue dash', 's-1')
     await hub.experiments.list()
     await hub.experiments.get('e1')
     await hub.experiments.startTest('t1')
@@ -174,6 +175,7 @@ describe('preload bridge', () => {
     await hub.experiments.comment('c1', 'Why?')
 
     expect(electron.invoked).toEqual([
+      ['hub:experiments:open', 'Dialogue dash', 's-1'],
       ['hub:experiments:list'],
       ['hub:experiments:get', 'e1'],
       ['hub:experiments:start-test', 't1'],

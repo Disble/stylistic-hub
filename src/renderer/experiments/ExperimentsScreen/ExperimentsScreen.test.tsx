@@ -243,7 +243,7 @@ describe('ExperimentsScreen: one experiment', () => {
       experimentOf([doneTest('t-1')], { id: 'e-4', name: 'Settled', state: 'closed' })
     )
     await open('Empty one')
-    expect(screen.getByText(/No test yet/)).toBeTruthy()
+    expect(screen.getByText('Waiting for your agent')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Experiments' }))
     await screen.findByRole('table', { name: 'Experiments' })
 
@@ -252,6 +252,30 @@ describe('ExperimentsScreen: one experiment', () => {
     expect(within(screen.getByRole('region', { name: 'Step 3: Results' })).getByText('Done')).toBeTruthy()
     expect(screen.getByText(/Nothing is recorded as kept/)).toBeTruthy()
     expect(screen.getByText(/1 test run · \$0\.05 in total/)).toBeTruthy()
+  })
+
+  it('waits for the agent in step 2 with the message to copy while it has no tests and its canvas no cards', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await list(experimentOf([], { id: 'e-3', name: 'Empty one' }))
+    await open('Empty one')
+
+    const tests = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
+    expect(tests.getByText('Waiting for your agent')).toBeTruthy()
+    expect(
+      tests.getByText(
+        'Tell your agent to work on this experiment. It reads the problem in step 1, then plans tests and places its cards on the canvas. Nothing runs until you start a test here.'
+      )
+    ).toBeTruthy()
+    expect(tests.getByText('No cards yet')).toBeTruthy()
+    expect(tests.getByText('Work on the experiment "Empty one" in Stylistic Hub.')).toBeTruthy()
+    expect(tests.getByRole('button', { name: 'Open canvas' })).toBeTruthy()
+    fireEvent.click(tests.getByRole('button', { name: 'Copy message for your agent' }))
+
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Work on the experiment "Empty one" in Stylistic Hub.')
+    )
+    expect(await tests.findByRole('button', { name: 'Copied' })).toBeTruthy()
   })
 
   it('says it started from no suggestion when the experiment has none', async () => {

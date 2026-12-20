@@ -3,7 +3,7 @@ import { TEXT_FACE } from '../recorded-parts'
 
 /** What the screen is for, under its title. */
 export const DESCRIPTION =
-  'The step that produced this suggestion, what that step received and what it answered. To test a change against it, give its reference to your agent.'
+  'The step that produced this suggestion, what that step received and what it answered. To test a change against it, start an experiment from it.'
 
 /** What the copy button says. */
 export const COPY_REFERENCE = 'Copy reference for your agent'
@@ -35,7 +35,8 @@ export const useStyles = makeStyles({
   left: { flex: '2 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', rowGap: '16px' },
   right: { flex: '3 1 480px' },
   action: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', rowGap: '4px' },
-  copy: { height: '44px', fontWeight: tokens.fontWeightSemibold },
+  buttons: { display: 'inline-flex', columnGap: '8px' },
+  copy: { height: '32px', fontWeight: tokens.fontWeightSemibold },
   reference: {
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,

@@ -16,7 +16,13 @@ import type { RecordedAnalysisProps } from './recorded-analysis.types'
  * One recorded analysis, read once: its parts and suggestions, and the screen of the suggestion the author opens from
  * them. Going back from the suggestion finds the analysis as it was, with the same part and suggestion selected.
  */
-export function RecordedAnalysis({ opened, from = 'Datasets', initial, onBack }: RecordedAnalysisProps) {
+export function RecordedAnalysis({
+  opened,
+  from = 'Datasets',
+  initial,
+  onBack,
+  onStartExperiment
+}: RecordedAnalysisProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const [detail, setDetail] = useState<ObservabilityAnalysisDetail>()
@@ -54,6 +60,7 @@ export function RecordedAnalysis({ opened, from = 'Datasets', initial, onBack }:
         steps={steps}
         onBack={onBack}
         onOpenAnalysis={() => setShowing(false)}
+        onStartExperiment={onStartExperiment}
       />
     )
   return (

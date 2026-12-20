@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { HubUpdateStatus, Library, LibraryComponent } from '../../shared/bridge'
 import { fakeHub } from '../fake-hub'
@@ -38,6 +38,11 @@ const BOTH = libraryOf(module('stylistic-word-addin', '1.0.0'), module('stylisti
 /** Which of the components' own screens the navigation shows, in order. */
 const componentTabs = () =>
   ['Word', 'Obsidian'].filter((name) => screen.queryByRole('tab', { name, hidden: false }) !== null)
+
+beforeAll(() => {
+  // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
+  Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
+})
 
 describe('App', () => {
   beforeEach(() => {
@@ -382,6 +387,46 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Workflow' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Workflow', selected: true })).toBeTruthy()
+  })
+
+  it('starts an experiment from a recorded suggestion in Datasets and opens its page waiting for the agent', async () => {
+    const { open } = experimentsHub([experimentOf([], { id: 'e-old', name: 'An older one' })])
+    window.hub.developer.get = async () => ({ metrics: true, experiments: true })
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Datasets' }))
+    await screen.findByRole('table', { name: 'Recorded analyses' })
+    const row = screen
+      .getAllByRole('row')
+      .find((entry) => within(entry).queryAllByText('Chapter notes').length > 0)!
+    fireEvent.click(within(row).getByRole('button', { name: 'Open' }))
+    const text = await screen.findByRole('region', { name: 'Text of part 1' })
+    fireEvent.click(within(text).getByRole('button', { name: /At the moment when/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'See why it was suggested' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start experiment' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Start an experiment' }))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Dialogue dash' }
+    })
+    fireEvent.click(dialog.getByRole('button', { name: 'Start' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dialogue dash' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Experiments', selected: true })).toBeTruthy()
+    expect(open).toHaveBeenCalledWith('Dialogue dash', 's-2')
+    const problem = within(screen.getByRole('region', { name: 'Step 1: The problem' }))
+    expect(await problem.findByText('At the moment when')).toBeTruthy()
+    const tests = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
+    expect(tests.getByText('Waiting for your agent')).toBeTruthy()
+    expect(tests.getByText('Work on the experiment "Dialogue dash" in Stylistic Hub.')).toBeTruthy()
+    fireEvent.click(tests.getByRole('button', { name: 'Copy message for your agent' }))
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Work on the experiment "Dialogue dash" in Stylistic Hub.')
+    )
+    fireEvent.click(problem.getByRole('button', { name: 'Open suggestion' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Why it was suggested' })).toBeTruthy()
   })
 
   it('keeps popups from covering the window: their layer takes none of the window layout', async () => {

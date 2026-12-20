@@ -1,10 +1,5 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
-import type {
-  CanvasCard,
-  ExperimentDetail,
-  ExperimentSummary,
-  ExperimentTest
-} from './bridge.experiments.types'
+import type { ExperimentsBridge } from './bridge.experiments.types'
 import type {
   ObservabilityAnalysesQuery,
   ObservabilityAnalysisDetail,
@@ -429,30 +424,7 @@ export interface HubBridge {
     /** The agent connection: the address and token file to give an agent, and when one last called. */
     agent(): Promise<AgentConnection>
   }
-  experiments: {
-    /** The experiments the agent opened, the one changed last first, with what their tests add up to. */
-    list(): Promise<ExperimentSummary[]>
-    /** One experiment with its tests, the newest last; rejects when there is none. */
-    get(experimentId: string): Promise<ExperimentDetail>
-    /**
-     * Starts a planned test, which spends model tokens up to its estimate: the only call that does. Answers at
-     * once with the test running; rejects when it is not planned.
-     */
-    startTest(testId: string): Promise<ExperimentTest>
-    /** Finishes an experiment, as the user ends the session; answers it closed. Rejects when it is already closed. */
-    close(experimentId: string): Promise<ExperimentDetail>
-    /**
-     * What the tests' record kept of a test: its replayed steps and suggestions, in the shape of a recorded analysis
-     * (its `analysisId` is the test's); empty for a test that has not run. Rejects when there is no such test.
-     */
-    testRecord(testId: string): Promise<ObservabilityAnalysisDetail>
-    /** The cards on an experiment's canvas, oldest first; rejects when there is no such experiment. */
-    canvas(experimentId: string): Promise<CanvasCard[]>
-    /** Stores the option the user picked on a "Choose one" card, for the agent to read; answers the card. */
-    choose(cardId: string, choice: string): Promise<CanvasCard>
-    /** Stores what the user wrote on a card of any kind, for the agent to read; replaces the comment before; answers the card. */
-    comment(cardId: string, comment: string): Promise<CanvasCard>
-  }
+  experiments: ExperimentsBridge
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>

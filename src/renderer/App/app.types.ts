@@ -22,4 +22,8 @@ export interface ActiveScreenProps {
   screen: Screen
   developer: ReturnType<typeof useDeveloperSwitches>
   onOpen: (screen: Screen) => void
+  /** The experiment the Datasets screen just started, whose page the Experiments screen opens. */
+  experimentToOpen?: string | undefined
+  /** The hub opened an experiment from a suggestion: the Experiments screen opens at its page. */
+  onOpenExperiment: (experimentId: string) => void
 }

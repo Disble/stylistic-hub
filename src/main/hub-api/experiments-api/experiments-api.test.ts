@@ -115,6 +115,29 @@ describe('experiments api', () => {
     expect(seen.map((r) => [r.method, r.url])).toEqual([['POST', '/api/v1/experiments/e%201/close']])
   })
 
+  it('starts an experiment with a POST of its name and suggestion, and answers its id', async () => {
+    const { api, seen } = await setup(() => ({ status: 201, body: { id: 'e-new' } }))
+
+    await expect(api.open('Dialogue dash', 's 1')).resolves.toBe('e-new')
+
+    expect(seen.map((r) => [r.method, r.url])).toEqual([['POST', '/api/v1/experiments']])
+    expect(seen[0]?.authorization).toMatch(/^Bearer /)
+    expect(JSON.parse(seen[0]?.body ?? '')).toEqual({ name: 'Dialogue dash', suggestionId: 's 1' })
+  })
+
+  it('rejects a refused start with the API detail, and an answer that is not an id', async () => {
+    const refused = await setup(() => ({
+      status: 404,
+      body: { status: 404, code: 'not_found', detail: 'The hub has no suggestion s-1.' }
+    }))
+    const odd = await setup(() => ({ status: 201, body: {} }))
+
+    await expect(refused.api.open('x', 's-1')).rejects.toThrow('The hub has no suggestion s-1.')
+    await expect(odd.api.open('x', 's-1')).rejects.toThrow(
+      'The hub server answered something this hub does not understand.'
+    )
+  })
+
   it("reads what the tests' record kept of a test as a recorded analysis", async () => {
     const record = {
       analysisId: 't1',

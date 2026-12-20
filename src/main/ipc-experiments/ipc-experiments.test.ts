@@ -14,6 +14,7 @@ import { registerExperimentsIpc } from './ipc-experiments'
 /** A source whose every call answers with its own name, so a wrong wiring shows. */
 function source() {
   return {
+    open: vi.fn(async () => 'e-new' as never),
     list: vi.fn(async () => 'list' as never),
     get: vi.fn(async () => 'get' as never),
     startTest: vi.fn(async () => 'startTest' as never),
@@ -35,6 +36,7 @@ describe('registerExperimentsIpc', () => {
     const experiments = source()
     registerExperimentsIpc(experiments)
 
+    expect(await invoke('hub:experiments:open', 'Dialogue dash', 's-1')).toBe('e-new')
     expect(await invoke('hub:experiments:list')).toBe('list')
     expect(await invoke('hub:experiments:get', 'e1')).toBe('get')
     expect(await invoke('hub:experiments:start-test', 't1')).toBe('startTest')
@@ -44,6 +46,7 @@ describe('registerExperimentsIpc', () => {
     expect(await invoke('hub:experiments:choose', 'c1', 'Today')).toBe('choose')
     expect(await invoke('hub:experiments:comment', 'c1', 'Why?')).toBe('comment')
 
+    expect(experiments.open).toHaveBeenCalledWith('Dialogue dash', 's-1')
     expect(experiments.get).toHaveBeenCalledWith('e1')
     expect(experiments.startTest).toHaveBeenCalledOnce()
     expect(experiments.startTest).toHaveBeenCalledWith('t1')
@@ -59,6 +62,7 @@ describe('registerExperimentsIpc', () => {
       'hub:experiments:comment',
       'hub:experiments:get',
       'hub:experiments:list',
+      'hub:experiments:open',
       'hub:experiments:start-test',
       'hub:experiments:test-record'
     ])

@@ -9,4 +9,6 @@ export interface RecordedAnalysisProps {
   initial?: { partKey: string; suggestionId: string; showing: boolean }
   /** The author followed the breadcrumb back to the list. */
   onBack: () => void
+  /** The hub opened an experiment from this suggestion: the screen that opened the analysis goes to its page. */
+  onStartExperiment?: ((experimentId: string) => void) | undefined
 }

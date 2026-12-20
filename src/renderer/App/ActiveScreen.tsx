@@ -14,7 +14,13 @@ import { ObsidianScreen } from '../obsidian/ObsidianScreen'
 import type { ActiveScreenProps } from './app.types'
 
 /** The screen the rail selected: each opens the others it leads to through `onOpen`. */
-export function ActiveScreen({ screen, developer, onOpen }: ActiveScreenProps) {
+export function ActiveScreen({
+  screen,
+  developer,
+  onOpen,
+  experimentToOpen,
+  onOpenExperiment
+}: ActiveScreenProps) {
   return (
     <>
       {screen === 'home' && <HomeScreen onOpen={onOpen} />}
@@ -29,8 +35,10 @@ export function ActiveScreen({ screen, developer, onOpen }: ActiveScreenProps) {
         <ProgressScreen {...(developer.switches.metrics && { onOpenMetrics: () => onOpen('metrics') })} />
       )}
       {screen === 'metrics' && <MetricsScreen onOpenProgress={() => onOpen('progress')} />}
-      {screen === 'datasets' && <DatasetsScreen />}
-      {screen === 'experiments' && <ExperimentsScreen />}
+      {screen === 'datasets' && <DatasetsScreen onOpenExperiment={onOpenExperiment} />}
+      {screen === 'experiments' && (
+        <ExperimentsScreen {...(experimentToOpen && { initialId: experimentToOpen })} />
+      )}
       {screen === 'settings' && <SettingsScreen developer={developer} />}
     </>
   )

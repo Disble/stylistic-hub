@@ -15,8 +15,32 @@ export const EXPERIMENTS_SCENES: readonly ExperimentsScene[] = [
   'result',
   'result-text',
   'result-step',
-  'result-all'
+  'result-all',
+  'start-suggestion',
+  'start-dialog',
+  'started'
 ]
+
+/** The scenes that start an experiment from a recorded suggestion: the Datasets screens lead to them. */
+export const START_SCENES: readonly ExperimentsScene[] = ['start-suggestion', 'start-dialog', 'started']
+
+/** The clicks, after the recorded analysis is open, that reach each start scene's screen. */
+export const START_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [string, string])[]>> = {
+  'start-suggestion': [
+    ['button', 'Part 2'],
+    ['button', 'See why it was suggested']
+  ],
+  'start-dialog': [
+    ['button', 'Part 2'],
+    ['button', 'See why it was suggested'],
+    ['button', 'Start experiment']
+  ],
+  started: [
+    ['button', 'Part 2'],
+    ['button', 'See why it was suggested'],
+    ['button', 'Start experiment']
+  ]
+}
 
 /** The scenes that show a closed experiment: its list line says what it kept, and its page and screens follow. */
 export const CLOSED_SCENES: readonly ExperimentsScene[] = [

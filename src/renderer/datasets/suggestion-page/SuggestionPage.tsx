@@ -1,4 +1,5 @@
 import { Button } from '@fluentui/react-components'
+import { useState } from 'react'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { TextBlock } from '../../metrics/analysis-view'
 import { useCopy } from '../../ui/copy-button'
@@ -16,12 +17,14 @@ import {
 } from './suggestion-page.constants'
 import { blocksFor, contextOf, stepOf } from './suggestion-page.helpers'
 import { ProducedCard } from './ProducedCard'
+import { StartExperimentDialog } from '../start-experiment-dialog'
+import { START } from '../start-experiment-dialog/start-experiment-dialog.constants'
 import type { SuggestionPageProps } from './suggestion-page.types'
 
 /**
  * The detail of a suggestion: what it changes and the author's decision, the step that produced it with its model and
- * cost, and what that step received and answered exactly as recorded. A reference lets the author hand the
- * suggestion to an agent.
+ * cost, and what that step received and answered exactly as recorded. The author copies its reference for an agent,
+ * or starts an experiment from it in the hub.
  */
 export function SuggestionPage({
   opened,
@@ -30,10 +33,12 @@ export function SuggestionPage({
   suggestion,
   steps,
   onBack,
-  onOpenAnalysis
+  onOpenAnalysis,
+  onStartExperiment
 }: SuggestionPageProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
+  const [naming, setNaming] = useState(false)
   const reference = `${suggestion.id} · ${part.label.toLowerCase()}`
   const { copied, copy } = useCopy(suggestion.id)
   const step = stepOf(steps, part, suggestion)
@@ -51,15 +56,32 @@ export function SuggestionPage({
         description={DESCRIPTION}
         action={
           <div className={styles.action}>
-            <Button appearance="primary" className={styles.copy} onClick={() => void copy()}>
-              {copied ? COPIED_REFERENCE : COPY_REFERENCE}
-            </Button>
+            <span className={styles.buttons}>
+              <Button className={styles.copy} onClick={() => void copy()}>
+                {copied ? COPIED_REFERENCE : COPY_REFERENCE}
+              </Button>
+              <Button appearance="primary" className={styles.copy} onClick={() => setNaming(true)}>
+                {START}
+              </Button>
+            </span>
             <span className={styles.reference}>
               Reference <code className={styles.code}>{reference}</code>
             </span>
           </div>
         }
       />
+      {naming && (
+        <StartExperimentDialog
+          opened={opened}
+          part={part}
+          suggestion={suggestion}
+          onCancel={() => setNaming(false)}
+          onStarted={(experimentId) => {
+            setNaming(false)
+            onStartExperiment?.(experimentId)
+          }}
+        />
+      )}
       <div className={styles.body}>
         <div className={styles.left}>
           <DatasetCard label="Suggestion" title="The suggestion" note={reference}>

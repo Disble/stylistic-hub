@@ -12,3 +12,8 @@ export interface TestsStepProps {
   /** The author asked for the canvas. */
   onOpenCanvas: () => void
 }
+
+/** What the wait for the agent needs: the experiment's name, which its message names, and the canvas. */
+export interface WaitingForAgentProps extends Pick<TestsStepProps, 'cards' | 'onOpenCanvas'> {
+  name: string
+}

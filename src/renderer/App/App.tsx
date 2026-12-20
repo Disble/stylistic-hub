@@ -15,6 +15,16 @@ import { installed } from './app.helpers'
 export function App() {
   const styles = useStyles()
   const [screen, setScreen] = useState<Screen>('home')
+  // An experiment the Datasets screen started in the hub: the Experiments screen opens at its page.
+  const [experimentToOpen, setExperimentToOpen] = useState<string>()
+  const openScreen = (next: Screen) => {
+    setExperimentToOpen(undefined)
+    setScreen(next)
+  }
+  const openExperiment = (experimentId: string) => {
+    setExperimentToOpen(experimentId)
+    setScreen('experiments')
+  }
   // The hub's own downloaded update waits for a restart; the server and modules update by themselves.
   const { library } = useLibrary()
   // The developer switches belong to the hub server; the navigation and the Settings screen read the same ones.
@@ -45,7 +55,7 @@ export function App() {
                 appearance="subtle"
                 aria-label={group.label}
                 selectedValue={screen}
-                onTabSelect={(_event, data) => setScreen(data.value as Screen)}
+                onTabSelect={(_event, data) => openScreen(data.value as Screen)}
               >
                 {group.screens.map(({ value, label, icon: Icon }) => (
                   <Tab
@@ -67,7 +77,13 @@ export function App() {
         </nav>
         <main className={mergeClasses(styles.surface, flush && styles.surfaceFlush)}>
           <div className={mergeClasses(styles.content, flush && styles.contentFlush)}>
-            <ActiveScreen screen={screen} developer={developer} onOpen={setScreen} />
+            <ActiveScreen
+              screen={screen}
+              developer={developer}
+              onOpen={openScreen}
+              experimentToOpen={experimentToOpen}
+              onOpenExperiment={openExperiment}
+            />
           </div>
         </main>
       </div>

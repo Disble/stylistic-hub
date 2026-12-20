@@ -1,3 +1,3 @@
 export * from './preview.experiments'
 export { sceneOf } from './preview.experiments.helpers'
-export { SCENE_PATHS } from './preview.experiments.constants'
+export { FIRST, SCENE_PATHS, START_PATHS, START_SCENES } from './preview.experiments.constants'

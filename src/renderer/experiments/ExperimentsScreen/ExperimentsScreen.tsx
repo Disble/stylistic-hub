@@ -7,7 +7,7 @@ import { ProblemView } from './ProblemView'
 import { ReportPage } from '../report-page'
 import { ResultPage } from '../result-page'
 import { TestsPage } from '../tests-page'
-import type { View } from './experiments-screen.types'
+import type { ExperimentsScreenProps, View } from './experiments-screen.types'
 
 /**
  * The Experiments screen: the list of experiments the agent opened, the page of the one the author opens from it, and
@@ -15,8 +15,10 @@ import type { View } from './experiments-screen.types'
  * analysis it started from. Each is read from the server when it is shown, so coming back finds the experiment as the
  * store keeps it.
  */
-export function ExperimentsScreen() {
-  const [view, setView] = useState<View>({ kind: 'list' })
+export function ExperimentsScreen({ initialId }: ExperimentsScreenProps = {}) {
+  const [view, setView] = useState<View>(() =>
+    initialId ? { kind: 'page', id: initialId } : { kind: 'list' }
+  )
   const nav: ExperimentNav = useMemo(
     () => ({
       list: () => setView({ kind: 'list' }),

@@ -4,14 +4,17 @@ import type {
   ExperimentSummary,
   ExperimentTest,
   ObservabilityAnalysisDetail,
+  ObservabilityAnalysisItem,
   ObservabilitySpan
 } from '../../../../src/shared/bridge'
+import { SYSTEM_PROMPT } from '../preview.analysis/preview.analysis.constants'
 import {
   BUILT_HTML,
   CLOSED_SCENES,
   EXPERIMENTS_SCENES,
   FIRST,
-  PROBLEM
+  PROBLEM,
+  START_SCENES
 } from './preview.experiments.constants'
 import type { ExperimentsScene } from './preview.experiments.types'
 
@@ -22,6 +25,8 @@ export function sceneOf(name: string | null): ExperimentsScene | undefined {
 
 /** The experiments of a scene: the first one with the tests the scene says (all done and closed in the list), then the two others. */
 export function experimentsOf(scene: ExperimentsScene): ExperimentDetail[] {
+  // The start scenes begin with an empty list: the experiment is opened from a dataset, in the hub.
+  if (START_SCENES.includes(scene)) return []
   const tests = testsOf(scene)
   const first: ExperimentDetail = {
     ...FIRST,
@@ -89,7 +94,12 @@ function spanOf(
 }
 
 /** The model request of the correction step of a part, with the version of the prompt it ran. */
-function correctionOf(part: number, promptVersion: string, outputTokens: number): ObservabilitySpan {
+function correctionOf(
+  part: number,
+  promptVersion: string,
+  outputTokens: number,
+  rest: Partial<ObservabilitySpan> = {}
+): ObservabilitySpan {
   return spanOf('correction', part, null, {
     kind: 'model',
     provider: 'anthropic',
@@ -98,7 +108,8 @@ function correctionOf(part: number, promptVersion: string, outputTokens: number)
     stopReason: 'end_turn',
     inputTokens: 5200,
     outputTokens,
-    cost: 0.03
+    cost: 0.03,
+    ...rest
   })
 }
 
@@ -135,6 +146,74 @@ export function replayOf(testId: string): ObservabilityAnalysisDetail {
         }
       }
     ]
+  }
+}
+
+/**
+ * The recorded analysis the start scenes open in Datasets: the dash analysis with every step a replay needs on both
+ * parts, so the dataset can be opened, and its suggestion tied to the correction step that produced it.
+ */
+export function startAnalysis(): ObservabilityAnalysisDetail {
+  const findings = JSON.stringify([{ text: 'subió para arriba', message: 'Redundancia.' }])
+  const answer = JSON.stringify({
+    suggestions: [
+      {
+        type: 'track-change',
+        context: PROBLEM.text,
+        anchor: PROBLEM.anchor,
+        suggestedText: PROBLEM.replacement,
+        justification: 'The dash after speech opens lower case.',
+        category: 'puntuacion',
+        severity: 'low'
+      }
+    ],
+    cleanPatterns: [],
+    conventions: []
+  })
+  const steps = (part: number): ObservabilitySpan[] => {
+    const text = part === PROBLEM.part ? PROBLEM.text : PROBLEM.first
+    return [
+      spanOf('load-profile', part, null, { input: '{}', output: '"# Profile"' }),
+      spanOf('static-check', part, text, { output: findings }),
+      correctionOf(part, 'a1b2c3d', 2100, {
+        system: SYSTEM_PROMPT,
+        input: text,
+        output: answer,
+        inputTokens: 9000,
+        cacheReadTokens: 800,
+        outputTokens: 2100,
+        cost: 0.09
+      }),
+      spanOf('save', part, null, { input: '{}', output: '{}' })
+    ]
+  }
+  const base = dashAnalysis()
+  return {
+    ...base,
+    spans: [...steps(0), ...steps(1)],
+    suggestions: base.suggestions.map((suggestion) => ({
+      ...suggestion,
+      spanId: `correction-${PROBLEM.part}`
+    }))
+  }
+}
+
+/** The one recorded analysis the Datasets list shows in a start scene. */
+export function startItem(): ObservabilityAnalysisItem {
+  return {
+    analysisId: PROBLEM.analysisId,
+    startedAt: '2026-12-17T19:05:00',
+    status: 'completed',
+    documentKey: 'doc-dash',
+    documentTitle: PROBLEM.document,
+    parts: 2,
+    requests: 2,
+    durationMs: 61_000,
+    tokens: 18_000,
+    cost: 0.06,
+    suggestions: 1,
+    accepted: 0,
+    rejected: 1
   }
 }
 
@@ -267,7 +346,7 @@ function cardOf(
  * number on them comes from the tests, so a scene with other tests shows other numbers.
  */
 export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
-  if (scene === 'canvas-empty') return []
+  if (scene === 'canvas-empty' || START_SCENES.includes(scene)) return []
   const rows = testsOf(scene).map((test, row) => {
     const y = row * 388
     return [

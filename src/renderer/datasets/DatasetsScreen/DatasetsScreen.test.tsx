@@ -310,6 +310,17 @@ describe('DatasetsScreen: one suggestion', () => {
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy()
   })
 
+  it('offers Start experiment beside the reference copy, which still copies the suggestion id', async () => {
+    await why()
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+
+    expect(screen.getByRole('button', { name: 'Start experiment' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy reference for your agent' }))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('s-1'))
+  })
+
   it('goes back to the analysis with the same part and suggestion, or to the list, by the breadcrumb', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: /^Part 2/ }))
@@ -323,5 +334,145 @@ describe('DatasetsScreen: one suggestion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'See why it was suggested' }))
     fireEvent.click(crumbs().getByRole('button', { name: 'Datasets' }))
     expect(screen.getByRole('table', { name: 'Recorded analyses' })).toBeTruthy()
+  })
+})
+
+describe('DatasetsScreen: start an experiment from a suggestion', () => {
+  /** Opens the rejected suggestion of the first part, starts its dialog and answers what the hub did. */
+  async function startDialog(open = vi.fn(async (): Promise<string> => 'e-new')) {
+    const opened = vi.fn()
+    datasetsHub({ experiments: { open } })
+    render(<DatasetsScreen onOpenExperiment={opened} />)
+    await screen.findByRole('table', { name: 'Recorded analyses' })
+    fireEvent.click(within(row('Chapter notes')).getByRole('button', { name: 'Open' }))
+    const text = await screen.findByRole('region', { name: 'Text of part 1' })
+    fireEvent.click(within(text).getByRole('button', { name: /At the moment when/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'See why it was suggested' }))
+    await screen.findByRole('heading', { level: 1, name: 'Why it was suggested' })
+    fireEvent.click(screen.getByRole('button', { name: 'Start experiment' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Start an experiment' }))
+    return { open, opened, dialog }
+  }
+
+  it('asks a name in a dialog that says which suggestion it starts from', async () => {
+    const { dialog } = await startDialog()
+
+    expect(
+      dialog.getByText(
+        'It starts from this suggestion: «At the moment when» → «When», rejected in part 1 of Chapter notes. Your agent plans the tests; nothing runs until you start one.'
+      )
+    ).toBeTruthy()
+    expect(dialog.getByRole('textbox', { name: 'Name' })).toBeTruthy()
+  })
+
+  it('names a suggestion with no replacement and no decision as it is, so a comment can start one too', async () => {
+    datasetsHub()
+    render(<DatasetsScreen />)
+    await screen.findByRole('table', { name: 'Recorded analyses' })
+    fireEvent.click(within(row('Chapter notes')).getByRole('button', { name: 'Open' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Part 2/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'See why it was suggested' }))
+    await screen.findByRole('heading', { level: 1, name: 'Why it was suggested' })
+    fireEvent.click(screen.getByRole('button', { name: 'Start experiment' }))
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'Start an experiment' }))
+    expect(
+      dialog.getByText(
+        'It starts from this suggestion: «short», not decided in part 2 of Chapter notes. Your agent plans the tests; nothing runs until you start one.'
+      )
+    ).toBeTruthy()
+  })
+
+  it('closes the dialog without calling the hub when the user cancels', async () => {
+    const { open, opened, dialog } = await startDialog()
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(open).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('closes the dialog with Escape without starting anything, as Cancel does', async () => {
+    const { open, opened, dialog } = await startDialog()
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Dialogue dash' }
+    })
+
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Start an experiment' }), { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(open).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('keeps the dialog open while the hub starts it: another Start does nothing, Escape does not cancel, and the id is handed on', async () => {
+    let answer: (id: string) => void = () => undefined
+    const open = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          answer = resolve
+        })
+    )
+    const { opened, dialog } = await startDialog(open)
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Dialogue dash' }
+    })
+    const start = dialog.getByRole('button', { name: 'Start' })
+
+    fireEvent.click(start)
+    fireEvent.click(start)
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Start an experiment' }), { key: 'Escape' })
+
+    expect(open).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledWith('Dialogue dash', 's-2')
+    expect(opened).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Start an experiment' })).toBeTruthy()
+
+    await act(async () => answer('e-new'))
+
+    await waitFor(() => expect(opened).toHaveBeenCalledWith('e-new'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('keeps Start disabled while the name is blank, and never calls the hub', async () => {
+    const { open, opened, dialog } = await startDialog()
+    const start = dialog.getByRole('button', { name: 'Start' }) as HTMLButtonElement
+
+    expect(start.disabled).toBe(true)
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), { target: { value: '   ' } })
+    expect(start.disabled).toBe(true)
+    fireEvent.click(start)
+
+    expect(open).not.toHaveBeenCalled()
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('says why the experiment could not be started and keeps the dialog open', async () => {
+    const open = vi.fn(async (): Promise<string> => {
+      throw new Error('The hub has no suggestion s-2.')
+    })
+    const { dialog } = await startDialog(open)
+
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Dialogue dash' }
+    })
+    fireEvent.click(dialog.getByRole('button', { name: 'Start' }))
+
+    expect(await dialog.findByText('The hub has no suggestion s-2.')).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Start an experiment' })).toBeTruthy()
+  })
+
+  it('starts the experiment with the trimmed name and the suggestion, closing the dialog and handing the new id on', async () => {
+    const { open, opened, dialog } = await startDialog()
+
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), {
+      target: { value: '  Dialogue dash  ' }
+    })
+    fireEvent.click(dialog.getByRole('button', { name: 'Start' }))
+
+    await waitFor(() => expect(opened).toHaveBeenCalledWith('e-new'))
+    expect(open).toHaveBeenCalledWith('Dialogue dash', 's-2')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

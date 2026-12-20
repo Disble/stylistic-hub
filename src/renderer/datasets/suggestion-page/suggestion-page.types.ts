@@ -15,6 +15,8 @@ export interface SuggestionPageProps {
   onBack: () => void
   /** The author followed the breadcrumb back to the analysis. */
   onOpenAnalysis: () => void
+  /** The hub opened an experiment from this suggestion: the screen that opened it goes to its page. */
+  onStartExperiment?: ((experimentId: string) => void) | undefined
 }
 
 /** What the producing-step card needs: the step, absent when the record does not hold it, and the suggestion's part. */

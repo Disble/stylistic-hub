@@ -48,6 +48,7 @@ export function createHubBridge(): HubBridge {
       agent: () => ipcRenderer.invoke('hub:developer:agent')
     },
     experiments: {
+      open: (name, suggestionId) => ipcRenderer.invoke('hub:experiments:open', name, suggestionId),
       list: () => ipcRenderer.invoke('hub:experiments:list'),
       get: (experimentId) => ipcRenderer.invoke('hub:experiments:get', experimentId),
       startTest: (testId) => ipcRenderer.invoke('hub:experiments:start-test', testId),

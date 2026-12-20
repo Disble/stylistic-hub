@@ -6,7 +6,7 @@ import { ServerWaiting } from '../../ui/server-waiting'
 import { conclusionOf, outcomeOf } from '../experiment-figures'
 import { ExperimentStep } from '../experiment-step'
 import { ProblemStep } from '../problem-step'
-import { TestsStep } from '../tests-step'
+import { TestsStep, WaitingForAgent } from '../tests-step'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
 import { useStartTest } from '../use-start-test'
@@ -64,13 +64,17 @@ export function ExperimentPage({
           <ProblemStep problem={detail.problem} onOpenAnalysis={onOpenAnalysis} />
         </ExperimentStep>
         <ExperimentStep number={2} title="Tests" status={closed ? 'done' : 'current'}>
-          <TestsStep
-            tests={detail.tests}
-            updatedAt={detail.updatedAt}
-            starting={starting}
-            cards={cards}
-            onOpenCanvas={onOpenCanvas}
-          />
+          {!closed && detail.tests.length === 0 && (cards ?? []).length === 0 ? (
+            <WaitingForAgent name={detail.name} cards={cards} onOpenCanvas={onOpenCanvas} />
+          ) : (
+            <TestsStep
+              tests={detail.tests}
+              updatedAt={detail.updatedAt}
+              starting={starting}
+              cards={cards}
+              onOpenCanvas={onOpenCanvas}
+            />
+          )}
         </ExperimentStep>
         <ExperimentStep number={3} title="Results" status={closed ? 'done' : 'pending'} last>
           {closed ? (

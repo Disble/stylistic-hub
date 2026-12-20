@@ -1,4 +1,4 @@
-import { useStyles } from './canvas-preview.constants'
+import { NO_CARDS, useStyles } from './canvas-preview.constants'
 import { miniatureOf } from './canvas-preview.helpers'
 import type { CanvasPreviewProps } from './canvas-preview.types'
 
@@ -13,6 +13,7 @@ export function CanvasPreview({ cards }: CanvasPreviewProps) {
           <line key={`${link.x1}|${link.y1}|${link.x2}|${link.y2}`} className={styles.link} {...link} />
         ))}
       </svg>
+      {thumbs.length === 0 && <span className={styles.empty}>{NO_CARDS}</span>}
       {thumbs.map(({ id, ...place }) => (
         <div key={id} className={styles.card} style={place}>
           <span className={`${styles.line} ${styles.title}`} />

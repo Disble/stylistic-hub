@@ -150,6 +150,17 @@ export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCar
   datasetsHub()
   const stored = structuredClone(experiments)
   const waiting = (tests: ExperimentTest[]) => tests.filter(({ state }) => state === 'planned').length
+  /** Opens an experiment from a suggestion as the hub does: a new experiment, its problem and no tests yet. */
+  const open = vi.fn(async (name: string, suggestionId: string) => {
+    stored.push({
+      ...experimentOf([]),
+      id: 'e-new',
+      name,
+      problem: { suggestionId, analysisId: 'an-1', chunkId: 'c-1', part: 0 },
+      updatedAt: '2026-12-19T22:45:00.000Z'
+    })
+    return 'e-new'
+  })
   const list = vi.fn(async () =>
     stored.map(({ tests, ...experiment }) => ({
       ...experiment,
@@ -191,6 +202,6 @@ export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCar
     return structuredClone(found)
   })
   const testRecord = vi.fn(async (testId: string) => replayRecord(testId))
-  window.hub.experiments = { list, get, startTest, close, testRecord, canvas, choose, comment }
-  return { list, get, startTest, close, testRecord, canvas, choose, comment, stored, cards }
+  window.hub.experiments = { open, list, get, startTest, close, testRecord, canvas, choose, comment }
+  return { open, list, get, startTest, close, testRecord, canvas, choose, comment, stored, cards }
 }

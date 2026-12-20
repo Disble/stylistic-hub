@@ -1,10 +1,22 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { useState } from 'react'
+import { useCopy } from '../../ui/copy-button'
 import { CanvasPreview } from '../canvas-preview'
 import { TestCard } from '../test-card'
-import { ALL_TESTS, CANVAS_TEXT, NO_TESTS, OPEN_CANVAS, useStyles } from './tests-step.constants'
+import {
+  ALL_TESTS,
+  CANVAS_TEXT,
+  COPIED_MESSAGE,
+  COPY_MESSAGE,
+  NO_TESTS,
+  OPEN_CANVAS,
+  WAITING,
+  WAITING_TEXT,
+  useStyles
+} from './tests-step.constants'
 import { summaryOf } from '../experiment-figures'
-import type { TestsStepProps } from './tests-step.types'
+import { agentMessage } from './tests-step.helpers'
+import type { TestsStepProps, WaitingForAgentProps } from './tests-step.types'
 
 /**
  * The tests step: the canvas in small with the button that opens it, and, below, the tests of the experiment, oldest
@@ -57,5 +69,31 @@ export function TestsStep({ tests, updatedAt, starting, cards, onOpenCanvas }: T
         </div>
       )}
     </>
+  )
+}
+
+/**
+ * The tests step while the experiment just started, with no tests and no cards: the same canvas in small, and beside it
+ * the wait for the agent with the message that tells it what to do.
+ */
+export function WaitingForAgent({ name, cards, onOpenCanvas }: WaitingForAgentProps) {
+  const styles = useStyles()
+  const message = agentMessage(name)
+  const { copied, copy } = useCopy(message)
+  return (
+    <div className={styles.canvas}>
+      <CanvasPreview cards={cards} />
+      <div className={styles.side}>
+        <p className={styles.waiting}>{WAITING}</p>
+        <p className={styles.text}>{WAITING_TEXT}</p>
+        <code className={styles.message}>{message}</code>
+        <span className={styles.buttons}>
+          <Button appearance="primary" onClick={() => void copy()}>
+            {copied ? COPIED_MESSAGE : COPY_MESSAGE}
+          </Button>
+          <Button onClick={onOpenCanvas}>{OPEN_CANVAS}</Button>
+        </span>
+      </div>
+    </div>
   )
 }
