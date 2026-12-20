@@ -134,7 +134,12 @@ describe('the canvas', () => {
     )
 
     expect(card('Replay plan').getByText('Running')).toBeTruthy()
-    expect(card('Replay plan').queryByRole('button')).toBeNull()
+    // The only button left on the card is the one every card has, to comment on it.
+    expect(
+      card('Replay plan')
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual(['Comment on Replay plan'])
   })
 
   it('shows how a test goes on its progress card, by its state', async () => {
@@ -269,9 +274,10 @@ describe('the canvas', () => {
     )
 
     const frame = screen.getByRole('region', { name: 'Conclusion' })
-    expect(frame.style.left).toBe('120px')
-    expect(frame.style.top).toBe('80px')
-    expect(frame.style.width).toBe('300px')
+    const place = frame.parentElement as HTMLElement
+    expect(place.style.left).toBe('120px')
+    expect(place.style.top).toBe('80px')
+    expect(place.style.width).toBe('300px')
     expect(frame.style.minHeight).toBe('150px')
   })
 

@@ -8,12 +8,28 @@ export interface CardContext {
   starting: StartTest
   /** Stores the option the user picked on a "Choose one" card. */
   onChoose: (cardId: string, choice: string) => void
+  /** Stores what the user wrote on a card, for the agent to read. */
+  onComment: (cardId: string, comment: string) => void
 }
 
 /** What a card on the canvas needs. */
 export interface CanvasCardViewProps {
   card: CanvasCard
   context: CardContext
+  /** Whether the user is writing a comment on this card, so its box is open under it. */
+  selected: boolean
+  /** Opens the comment box of this card, or closes it. */
+  onSelect: (open: boolean) => void
+}
+
+/** What the box where the user writes a comment needs. */
+export interface CommentBoxProps {
+  /** The card's title, which the box names. */
+  title: string
+  /** The comment already on the card, to edit; null when there is none. */
+  comment: string | null
+  onSend: (comment: string) => void
+  onCancel: () => void
 }
 
 /** What the body of a card needs: the card, and the context. */

@@ -6,7 +6,7 @@ import type {
   ObservabilityAnalysisDetail,
   ObservabilitySpan
 } from '../../../../src/shared/bridge'
-import { EXPERIMENTS_SCENES, FIRST, PROBLEM } from './preview.experiments.constants'
+import { BUILT_HTML, EXPERIMENTS_SCENES, FIRST, PROBLEM } from './preview.experiments.constants'
 import type { ExperimentsScene } from './preview.experiments.types'
 
 /** The scene `exp=<scene>` names; none for a page that asks for none. */
@@ -160,7 +160,7 @@ function cardOf(
   content: Pick<CanvasCard, 'kind' | 'data'>,
   x: number,
   y: number,
-  rest: Partial<Pick<CanvasCard, 'w' | 'h' | 'choice'>> = {}
+  rest: Partial<Pick<CanvasCard, 'w' | 'h' | 'choice' | 'comment'>> = {}
 ): CanvasCard {
   return {
     id,
@@ -170,6 +170,7 @@ function cardOf(
     w: 290,
     h: 295,
     choice: null,
+    comment: null,
     createdAt: '2026-12-19T22:00:00',
     updatedAt: '2026-12-19T22:40:00',
     ...rest,
@@ -216,6 +217,9 @@ export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
       { h: 250 }
     ),
     ...rows.flat(),
+    cardOf('built', { kind: 'built', data: { title: 'Accepted lost', html: BUILT_HTML } }, 1620, 0, {
+      h: 190
+    }),
     cardOf(
       'choice',
       {

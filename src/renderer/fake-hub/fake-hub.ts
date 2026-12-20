@@ -53,6 +53,9 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       choose: async () => {
         throw new Error('This fake hub has no card to choose on.')
       },
+      comment: async () => {
+        throw new Error('This fake hub has no card to comment on.')
+      },
       ...overrides.experiments
     },
     analyses: {

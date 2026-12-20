@@ -1,4 +1,5 @@
-import type { ExperimentComparison } from '../../../shared/bridge'
+import type { CanvasCard, ExperimentComparison } from '../../../shared/bridge'
+import { BUILT_TAG, CARD_TAG, CARD_TITLES } from './canvas-card.constants'
 
 /** `text` when `value` is text, and nothing when it is anything else. */
 function textOf(value: unknown): string | undefined {
@@ -13,4 +14,14 @@ export function addedLine(added: ExperimentComparison['added'][number]): [string
   const anchor = textOf(added.anchor)
   const replacement = textOf(added.suggestedText)
   return anchor === undefined || replacement === undefined ? undefined : [anchor, replacement]
+}
+
+/** The title in a card's header: the one the agent gave a view it built, the kind's own for a prebuilt card. */
+export function titleOf(card: CanvasCard): string {
+  return card.kind === 'built' ? card.data.title : CARD_TITLES[card.kind]
+}
+
+/** The tag in a card's header: who drew it. */
+export function tagOf({ kind }: CanvasCard): string {
+  return kind === 'built' ? BUILT_TAG : CARD_TAG
 }

@@ -1,8 +1,8 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 import type { CanvasCardKind } from '../../../shared/bridge'
 
-/** The title of each kind in the card's header, as the mockup names the prebuilt cards. */
-export const CARD_TITLES: Record<CanvasCardKind, string> = {
+/** The title of each prebuilt kind in the card's header, as the mockup names them; a built card brings its own. */
+export const CARD_TITLES: Record<Exclude<CanvasCardKind, 'built'>, string> = {
   requirements: 'Requirements',
   replay_plan: 'Replay plan',
   progress: 'Progress',
@@ -14,6 +14,9 @@ export const CARD_TITLES: Record<CanvasCardKind, string> = {
 
 /** What the tag in a card's header says: the hub drew it, as opposed to a view the agent built. */
 export const CARD_TAG = 'Hub card'
+
+/** What the tag of a view the agent built says. */
+export const BUILT_TAG = 'Built by your agent'
 
 /** Said in place of a card whose test is not among the experiment's, which only a stale read leaves. */
 export const NO_TEST = 'This card shows a test that is not in this experiment.'
@@ -29,8 +32,9 @@ export const NO_PART = 'The test holds no such part.'
 
 /** Griffel classes: the card's frame as the mockup draws it, and what its bodies share. */
 export const useStyles = makeStyles({
+  place: { position: 'absolute' },
   card: {
-    position: 'absolute',
+    position: 'relative',
     boxSizing: 'border-box',
     display: 'flex',
     flexDirection: 'column',
@@ -39,6 +43,11 @@ export const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1,
     cursor: 'default'
+  },
+  // The card the user is commenting on, outlined as the mockup draws it.
+  selected: {
+    boxShadow: `0 0 0 1px ${tokens.colorBrandStroke1}`,
+    border: `1px solid ${tokens.colorBrandStroke1}`
   },
   head: {
     display: 'flex',
@@ -51,6 +60,7 @@ export const useStyles = makeStyles({
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`
   },
   title: { fontWeight: tokens.fontWeightSemibold },
+  tools: { display: 'flex', alignItems: 'center', columnGap: '6px' },
   tag: {
     height: '20px',
     paddingInline: '8px',
@@ -65,6 +75,7 @@ export const useStyles = makeStyles({
   body: {
     display: 'flex',
     flexDirection: 'column',
+    flex: '1 1 auto',
     rowGap: '10px',
     padding: '12px',
     fontSize: tokens.fontSizeBase200,
@@ -97,6 +108,32 @@ export const useStyles = makeStyles({
   chips: { display: 'flex', flexWrap: 'wrap', gap: '6px' },
   options: { display: 'flex', flexDirection: 'column', rowGap: '8px' },
   option: { width: '100%' },
+  frame: {
+    flex: '1 1 auto',
+    width: '100%',
+    minHeight: '120px',
+    border: 'none',
+    backgroundColor: 'transparent'
+  },
+  commentBox: {
+    position: 'absolute',
+    top: '100%',
+    left: '4px',
+    marginTop: '8px',
+    width: '330px',
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: '8px',
+    padding: '10px 12px',
+    borderRadius: tokens.borderRadiusLarge,
+    border: `1px solid ${tokens.colorBrandStroke1}`,
+    backgroundColor: tokens.colorNeutralBackground1,
+    boxShadow: tokens.shadow8,
+    fontSize: tokens.fontSizeBase200,
+    cursor: 'default'
+  },
+  boxActions: { display: 'flex', columnGap: '8px' },
   running: { display: 'flex', alignItems: 'center', columnGap: '8px' },
   added: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: '6px' }
 })

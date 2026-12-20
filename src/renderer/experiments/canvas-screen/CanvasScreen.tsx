@@ -1,5 +1,5 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { DatasetHeader } from '../../datasets/dataset-header'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { ServerWaiting } from '../../ui/server-waiting'
@@ -23,6 +23,8 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
   const header = useHeaderStyles()
   const { detail, load } = useExperiment(id, true)
   const canvas = useCanvas(id, true)
+  // The card whose comment box is open: one at a time.
+  const [commenting, setCommenting] = useState<string>()
   const starting = useStartTest(load.retry)
   const { cards } = canvas
   const bounds = useMemo(() => cards && boundsOf(cards), [cards])
@@ -65,7 +67,9 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
           <CanvasCardView
             key={card.id}
             card={card}
-            context={{ tests: detail.tests, starting, onChoose: canvas.choose }}
+            context={{ tests: detail.tests, starting, onChoose: canvas.choose, onComment: canvas.comment }}
+            selected={commenting === card.id}
+            onSelect={(open) => setCommenting(open ? card.id : undefined)}
           />
         ))}
       </CanvasSurface>

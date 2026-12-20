@@ -1,3 +1,4 @@
+import { BuiltBody } from './BuiltBody'
 import { ChooseOneBody } from './ChooseOneBody'
 import { ConclusionBody } from './ConclusionBody'
 import { ProgressBody } from './ProgressBody'
@@ -40,6 +41,8 @@ export function CardBody({ card, context }: CardBodyProps) {
       )
     case 'choose_one':
       return <ChooseOneBody card={card} context={context} />
+    case 'built':
+      return <BuiltBody card={card} context={context} />
     case 'conclusion':
       return <ConclusionBody card={card} context={context} />
   }

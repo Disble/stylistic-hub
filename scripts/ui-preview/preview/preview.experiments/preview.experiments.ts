@@ -41,6 +41,11 @@ export function experimentsPreview(
         const card = cards.find(({ id }) => id === cardId)!
         card.choice = choice
         return structuredClone(card)
+      },
+      comment: async (cardId, text) => {
+        const card = cards.find(({ id }) => id === cardId)!
+        card.comment = text
+        return structuredClone(card)
       }
     },
     analysis: async () => dashAnalysis()

@@ -74,7 +74,7 @@ export function experimentOf(
 export function cardOf(
   id: string,
   content: Pick<CanvasCard, 'kind' | 'data'>,
-  rest: Partial<Pick<CanvasCard, 'x' | 'y' | 'w' | 'h' | 'choice'>> = {}
+  rest: Partial<Pick<CanvasCard, 'x' | 'y' | 'w' | 'h' | 'choice' | 'comment'>> = {}
 ): CanvasCard {
   return {
     id,
@@ -84,6 +84,7 @@ export function cardOf(
     w: 290,
     h: 200,
     choice: null,
+    comment: null,
     createdAt: '2026-12-19T22:00:00.000Z',
     updatedAt: '2026-12-19T22:00:00.000Z',
     ...rest,
@@ -93,7 +94,7 @@ export function cardOf(
 
 /**
  * A hub with the datasets record, these experiments and the cards on their canvases: each read, the start and the
- * choice is a spy. Starting a planned test makes it `running`, and a choice is kept on its card, as the server does.
+ * choice and the comment are spies. Starting a planned test makes it `running`, and a choice or a comment is kept on its card, as the server does.
  */
 export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCard[] = []) {
   datasetsHub()
@@ -122,12 +123,15 @@ export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCar
   const canvas = vi.fn(async (experimentId: string) =>
     structuredClone(cards.filter((card) => card.experimentId === experimentId))
   )
-  const choose = vi.fn(async (cardId: string, choice: string) => {
+  /** What the user did on a card, kept on it as the server keeps it. */
+  const keep = async (cardId: string, change: Partial<Pick<CanvasCard, 'choice' | 'comment'>>) => {
     const card = cards.find(({ id }) => id === cardId)
     if (!card) throw new Error(`No card ${cardId}.`)
-    card.choice = choice
+    Object.assign(card, change)
     return structuredClone(card)
-  })
-  window.hub.experiments = { list, get, startTest, canvas, choose }
-  return { list, get, startTest, canvas, choose, stored, cards }
+  }
+  const choose = vi.fn((cardId: string, choice: string) => keep(cardId, { choice }))
+  const comment = vi.fn((cardId: string, text: string) => keep(cardId, { comment: text }))
+  window.hub.experiments = { list, get, startTest, canvas, choose, comment }
+  return { list, get, startTest, canvas, choose, comment, stored, cards }
 }

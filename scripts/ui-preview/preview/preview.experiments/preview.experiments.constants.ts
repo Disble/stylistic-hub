@@ -39,5 +39,18 @@ export const FIRST = {
   updatedAt: '2026-12-19T22:40:00'
 }
 
+/**
+ * The document of the card the agent built, as the mockup draws it: two bars of accepted suggestions lost, with the
+ * line of what an unchanged flow loses. Invented numbers.
+ */
+export const BUILT_HTML = `
+<p class="quiet" style="margin:0 0 6px">Accepted suggestions lost, of 18</p>
+<table style="border:0">
+  <tr><td style="border:0;width:48px">Dec 19</td><td style="border:0"><div style="height:10px;background:#eee;border-radius:5px"><div style="width:22%;height:10px;background:#0f6cbd;border-radius:5px"></div></div></td><td style="border:0;text-align:right;width:64px">4 of 18</td></tr>
+  <tr><td style="border:0">Dec 18</td><td style="border:0"><div style="height:10px;background:#eee;border-radius:5px"><div style="width:33%;height:10px;background:#0f6cbd;border-radius:5px"></div></div></td><td style="border:0;text-align:right">6 of 18</td></tr>
+</table>
+<p class="quiet" style="margin:8px 0 0">Dashed line: 5 of 18, what an unchanged flow can lose. Numbers from the hub.</p>
+`.trim()
+
 /** How long a test started in the preview runs before it ends. */
 export const RUN_MS = 4000
