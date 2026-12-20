@@ -179,4 +179,36 @@ describe('createCanvas', () => {
     await expect(canvas.choose('nope', 'x')).rejects.toMatchObject({ code: 'not_found' })
     expect((await canvas.cards('e1'))[0]?.choice).toBeNull()
   })
+
+  it('places a card the agent built with a title and a document, and keeps a comment on any card, the last one winning', async () => {
+    const built = await canvas.place({
+      experimentId: 'e1',
+      content: { kind: 'built', data: { title: 'Accepted lost', html: '<p>4 of 18</p>' } }
+    })
+    const prebuilt = await canvas.place({ experimentId: 'e1', content: CHOOSE })
+
+    expect(built).toMatchObject({ kind: 'built', data: { title: 'Accepted lost' }, comment: null })
+    await canvas.comment(built.id, 'Which two more were lost here?')
+    const again = await canvas.comment(built.id, 'Never mind: which parts?')
+    await canvas.comment(prebuilt.id, 'Why these options?')
+
+    expect(again.comment).toBe('Never mind: which parts?')
+    expect((await canvas.cards('e1')).map(({ comment }) => comment)).toEqual([
+      'Never mind: which parts?',
+      'Why these options?'
+    ])
+    await expect(canvas.comment('nope', 'x')).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('keeps the comment when the agent changes the card', async () => {
+    const card = await canvas.place({ experimentId: 'e1', content: CHOOSE })
+    await canvas.comment(card.id, 'Add a third option')
+
+    const changed = await canvas.change({
+      cardId: card.id,
+      content: { kind: 'choose_one', data: { question: 'Again?', options: ['A', 'B', 'C'] } }
+    })
+
+    expect(changed.comment).toBe('Add a third option')
+  })
 })

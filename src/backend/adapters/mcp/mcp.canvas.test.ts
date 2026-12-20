@@ -29,6 +29,43 @@ describe('the canvas tools', () => {
     expect(canvas.place).toHaveBeenCalledWith({ experimentId: 'e1', x: 10, y: 20, content: REQUIREMENTS })
   })
 
+  it('places a view the agent built, from a title and an HTML document', async () => {
+    const { mcp, canvas } = stubExperiments()
+    const content = { kind: 'built', data: { title: 'Accepted lost', html: '<p>4 of 18</p>' } }
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'canvas_place',
+      arguments: { experimentId: 'e1', content }
+    })
+
+    expect(message.result.isError).toBeFalsy()
+    expect(canvas.place).toHaveBeenCalledWith({ experimentId: 'e1', content })
+  })
+
+  it('refuses a built view whose document is over 100,000 characters, but takes one at the limit', async () => {
+    const { mcp, canvas } = stubExperiments()
+    const built = (html: string) => ({ kind: 'built', data: { title: 'Big', html } })
+
+    const over = await rpc(mcp, 'tools/call', {
+      name: 'canvas_place',
+      arguments: { experimentId: 'e1', content: built('x'.repeat(100_001)) }
+    })
+    const overChange = await rpc(mcp, 'tools/call', {
+      name: 'canvas_change',
+      arguments: { cardId: 'c2', content: built('x'.repeat(100_001)) }
+    })
+    const atLimit = await rpc(mcp, 'tools/call', {
+      name: 'canvas_place',
+      arguments: { experimentId: 'e1', content: built('x'.repeat(100_000)) }
+    })
+
+    expect(over.message.error ?? over.message.result.isError).toBeTruthy()
+    expect(overChange.message.error ?? overChange.message.result.isError).toBeTruthy()
+    expect(atLimit.message.result.isError).toBeFalsy()
+    expect(canvas.place).toHaveBeenCalledOnce()
+    expect(canvas.change).not.toHaveBeenCalled()
+  })
+
   it('changes a card’s place and removes a card', async () => {
     const { mcp, canvas } = stubExperiments()
 
@@ -67,9 +104,14 @@ describe('the canvas tools', () => {
       'result',
       'text_before_now',
       'choose_one',
+      'built',
       'conclusion'
     ])
       expect(place).toContain(kind)
+    expect(place).toContain('100,000 characters')
+    expect(place).toContain('no scripts')
+    const read = message.result.tools.find((tool) => tool.name === 'canvas')?.description ?? ''
+    expect(read).toContain('comment')
     expect(place).toContain('never from anything given here')
     expect(place).toContain('only the user presses')
   })
@@ -108,7 +150,7 @@ describe('the canvas tools', () => {
     expect(canvas.remove).not.toHaveBeenCalled()
   })
 
-  it('offers no tool to pick an option: the user does that in the hub', async () => {
+  it('offers no tool to pick an option or to write a comment: the user does both in the hub', async () => {
     const { mcp, canvas } = stubExperiments()
 
     const list = await rpc(mcp, 'tools/list')
@@ -118,6 +160,7 @@ describe('the canvas tools', () => {
     })
 
     expect(list.message.result.tools.map((tool) => tool.name)).not.toContain('canvas_choose')
+    expect(list.message.result.tools.map((tool) => tool.name)).not.toContain('canvas_comment')
     expect(JSON.stringify(call.message)).toMatch(/not found|unknown|error/i)
     expect(canvas.choose).not.toHaveBeenCalled()
   })

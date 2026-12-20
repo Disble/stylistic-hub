@@ -84,9 +84,16 @@ export type NewTest = Pick<
   'id' | 'experimentId' | 'analysisId' | 'parts' | 'edits' | 'watchedSuggestionId' | 'estimate'
 >
 
-/** What a card of the canvas draws: the prebuilt cards the agent asks for by name. */
+/** What a card of the canvas draws: a prebuilt card the agent asks for by name, or `built`, a view the agent wrote. */
 export type CardKind =
-  'requirements' | 'replay_plan' | 'progress' | 'result' | 'text_before_now' | 'choose_one' | 'conclusion'
+  | 'requirements'
+  | 'replay_plan'
+  | 'progress'
+  | 'result'
+  | 'text_before_now'
+  | 'choose_one'
+  | 'built'
+  | 'conclusion'
 
 /** A card on an experiment's canvas: where it is, how big, and the data its kind draws. */
 export interface CanvasCard {
@@ -101,6 +108,8 @@ export interface CanvasCard {
   data: Record<string, unknown>
   /** What the user picked on a "Choose one" card; null before, and for every other kind. */
   choice: string | null
+  /** What the user wrote on the card for the agent, any kind; null before. */
+  comment: string | null
   createdAt: string
   updatedAt: string
 }
@@ -139,4 +148,6 @@ export interface ExperimentRepository {
   removeCard(id: string): boolean
   /** Stores what the user picked on a card. */
   choose(id: string, choice: string): void
+  /** Stores what the user wrote on a card, replacing the comment before. */
+  comment(id: string, comment: string): void
 }

@@ -265,6 +265,20 @@ describe('SqliteExperimentRepository', () => {
       expect(cleared?.choice).toBeNull()
     })
 
+    it('stores one comment per card, the last write replacing it, and keeps it when the data changes', () => {
+      const repo = open()
+      repo.create({ id: 'e1', name: 'Voseo', problem: null })
+      repo.addCard(CARD)
+
+      repo.comment('c1', 'Why these options?')
+      repo.comment('c1', 'Add a third option')
+      repo.comment('nope', 'ignored')
+      const changed = repo.changeCard('c1', { data: { question: 'Again?', options: ['A', 'B'] } })
+
+      expect(repo.card('c1')?.comment).toBe('Add a third option')
+      expect(changed?.comment).toBe('Add a third option')
+    })
+
     it('removes a card and says whether there was one', () => {
       const repo = open()
       repo.create({ id: 'e1', name: 'Voseo', problem: null })

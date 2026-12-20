@@ -110,6 +110,25 @@ describe('createHttpApp', () => {
       expect(asHub?.status).toBe(404)
     })
 
+    it('stores a comment on a card for the hub token only, never for the agent or for a module', async () => {
+      const comment = '/api/v1/experiments/cards/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b/comment'
+
+      const [asAgent, asModule, asHub] = await Promise.all(
+        [agent, moduleToken('module-a'), token].map((bearer) =>
+          call(comment, bearer, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ comment: 'Why?' })
+          })
+        )
+      )
+
+      expect(asAgent?.status).toBe(401)
+      expect(asModule?.status).toBe(401)
+      // The hub token passes the guard and reaches the service, which has no such card.
+      expect(asHub?.status).toBe(404)
+    })
+
     it('keeps the endpoint out of the OpenAPI document', async () => {
       const spec = (await (await call('/api/v1/openapi.json', token)).json()) as { paths: object }
 

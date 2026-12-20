@@ -55,6 +55,7 @@ export function cardOf(row: CanvasCardRow): CanvasCard {
     h: row.h,
     data: JSON.parse(row.data) as Record<string, unknown>,
     choice: row.choice,
+    comment: row.comment,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

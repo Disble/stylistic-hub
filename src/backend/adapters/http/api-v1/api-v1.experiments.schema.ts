@@ -3,13 +3,14 @@ import {
   CanvasCardSchema as CardBase,
   CanvasSchema as CanvasBase,
   ChoiceBodySchema,
+  CommentBodySchema,
   ExperimentDetailSchema as DetailSchema,
   ExperimentSummarySchema,
   TestSchema as TestBase
 } from '../../../../shared/experiments'
 import { conflictResponse, problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
-import { json, jsonBody, resourceRoute } from './api-v1.helpers'
+import { cardRoute, json, resourceRoute } from './api-v1.helpers'
 
 /** One test of an experiment. */
 const TestSchema = TestBase.openapi('ExperimentTest')
@@ -60,21 +61,20 @@ export const experimentRoutes = {
       409: conflictResponse('The test is not planned: it already ran, so repeat it instead')
     }
   }),
-  choose: createRoute({
-    method: 'post',
+  choose: cardRoute({
     path: '/experiments/cards/{cardId}/choice',
-    security,
     summary: 'Store the option the user picked on a "Choose one" card, for the agent to read',
-    request: {
-      params: z.object({ cardId: z.uuid() }),
-      body: jsonBody(ChoiceBodySchema)
-    },
-    responses: {
-      200: json(CardSchema, 'The card, with the choice'),
-      ...refused,
-      404: problemResponse('No such card'),
-      409: conflictResponse('The card is not a choice, or the choice is not one of its options')
-    }
+    body: ChoiceBodySchema,
+    answerSchema: CardSchema,
+    answer: 'The card, with the choice',
+    conflict: 'The card is not a choice, or the choice is not one of its options'
+  }),
+  comment: cardRoute({
+    path: '/experiments/cards/{cardId}/comment',
+    summary: 'Store what the user wrote on a card, for the agent to read; it replaces the comment before',
+    body: CommentBodySchema,
+    answerSchema: CardSchema,
+    answer: 'The card, with the comment'
   }),
   canvas: resourceRoute({
     method: 'get',

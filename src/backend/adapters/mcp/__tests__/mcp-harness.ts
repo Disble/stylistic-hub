@@ -127,7 +127,8 @@ export function stubExperiments(enabled: () => boolean = () => true) {
     place: vi.fn(async () => ({ id: 'c2', kind: 'requirements' })),
     change: vi.fn(async () => ({ id: 'c2', x: 9 })),
     remove: vi.fn(async () => undefined),
-    choose: vi.fn(async () => ({ id: 'c1' }))
+    choose: vi.fn(async () => ({ id: 'c1' })),
+    comment: vi.fn(async () => ({ id: 'c1' }))
   }
   const mcp = createObservabilityMcp(stubService().service as unknown as ObservabilityService, {
     service: service as unknown as ExperimentsService,

@@ -234,6 +234,31 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
       expect(missing.status).toBe(404)
     })
 
+    it('stores the comment the user writes on a card of any kind, the last one replacing the one before', async () => {
+      const { send, experiment, card } = await withChoice()
+
+      const first = await send('POST', `/experiments/cards/${card.id}/comment`, { comment: 'Why these two?' })
+      const second = await send('POST', `/experiments/cards/${card.id}/comment`, { comment: 'Add a third' })
+
+      expect(first.status).toBe(200)
+      expect(await second.json()).toMatchObject({ id: card.id, comment: 'Add a third', choice: null })
+      const read = (await (await send('GET', `/experiments/${experiment.id}/canvas`)).json()) as {
+        cards: { comment: string }[]
+      }
+      expect(read.cards.map(({ comment }) => comment)).toEqual(['Add a third'])
+    })
+
+    it('answers 404 for a comment on a card that is not there, and 400 for an empty or oversized one', async () => {
+      const { send, card } = await withChoice()
+
+      const missing = await send('POST', `/experiments/cards/${randomUUID()}/comment`, { comment: 'Hi' })
+      const empty = await send('POST', `/experiments/cards/${card.id}/comment`, { comment: '' })
+      const none = await send('POST', `/experiments/cards/${card.id}/comment`, {})
+      const long = await send('POST', `/experiments/cards/${card.id}/comment`, { comment: 'x'.repeat(2001) })
+
+      expect([missing.status, empty.status, none.status, long.status]).toEqual([404, 400, 400, 400])
+    })
+
     it('answers 400 for a body with no choice', async () => {
       const { send, card } = await withChoice()
 

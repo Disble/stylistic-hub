@@ -493,6 +493,7 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/documents/{documentId}/title',
       '/experiments',
       '/experiments/cards/{cardId}/choice',
+      '/experiments/cards/{cardId}/comment',
       '/experiments/tests/{testId}/start',
       '/experiments/{experimentId}',
       '/experiments/{experimentId}/canvas',

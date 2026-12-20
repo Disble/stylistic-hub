@@ -186,6 +186,17 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     )
   }
 
+  comment(id: string, comment: string): void {
+    const card = this.card(id)
+    if (!card) return
+    this.touching(
+      card.experimentId,
+      new Date().toISOString(),
+      'UPDATE canvas_card SET comment = ? WHERE id = ?',
+      [comment, id]
+    )
+  }
+
   /** Runs one write and says how many rows it changed. */
   private run(sql: string, ...params: SQLInputValue[]): number {
     return Number(this.db.prepare(sql).run(...params).changes)

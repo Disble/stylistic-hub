@@ -11,6 +11,7 @@ export const DEFAULT_HEIGHTS: Record<CardKind, number> = {
   result: 295,
   text_before_now: 295,
   choose_one: 230,
+  built: 295,
   conclusion: 230
 }
 

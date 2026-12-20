@@ -74,6 +74,12 @@ export function createCanvas({ repository }: CanvasDeps): CanvasService {
       repository.removeCard(cardId)
     },
 
+    async comment(cardId, comment) {
+      existing(cardId)
+      repository.comment(cardId, comment)
+      return existing(cardId)
+    },
+
     async choose(cardId, choice) {
       const card = existing(cardId)
       if (card.kind !== 'choose_one')

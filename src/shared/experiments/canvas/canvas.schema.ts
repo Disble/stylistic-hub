@@ -1,5 +1,11 @@
 import { z } from 'zod'
 
+/** The most characters the title of a card the agent builds may have. */
+const BUILT_TITLE_MAX = 120
+
+/** The most characters the HTML of a card the agent builds may have: about 100 kB, which a card never needs to exceed. */
+const BUILT_HTML_MAX = 100_000
+
 /** A card that shows a stored test names it: the card draws from the test, never from numbers the agent typed. */
 const TestRef = z.object({ testId: z.string().min(1).describe('The id of a test of this experiment.') })
 
@@ -33,6 +39,16 @@ const CARD_DATA = {
       .min(2)
       .refine((options) => new Set(options).size === options.length, 'The options must differ.')
   }),
+  built: z.object({
+    title: z.string().min(1).max(BUILT_TITLE_MAX).describe('The title in the header of the card.'),
+    html: z
+      .string()
+      .min(1)
+      .max(BUILT_HTML_MAX)
+      .describe(
+        `The body of the card: an HTML document written for it, at most ${BUILT_HTML_MAX.toLocaleString('en-US')} characters. It is drawn in a frame with no scripts, no network and no forms, so write markup and inline CSS only, and images as data: URLs.`
+      )
+  }),
   conclusion: z.object({
     headline: z.string().min(1).describe('What was kept, in a line.'),
     text: z.string().min(1).describe('Why, in a sentence or two.'),
@@ -48,6 +64,7 @@ const CONTENT = {
   result: z.object({ kind: z.literal('result'), data: CARD_DATA.result }),
   text_before_now: z.object({ kind: z.literal('text_before_now'), data: CARD_DATA.text_before_now }),
   choose_one: z.object({ kind: z.literal('choose_one'), data: CARD_DATA.choose_one }),
+  built: z.object({ kind: z.literal('built'), data: CARD_DATA.built }),
   conclusion: z.object({ kind: z.literal('conclusion'), data: CARD_DATA.conclusion })
 } as const
 
@@ -59,6 +76,7 @@ export const CardContentSchema = z.discriminatedUnion('kind', [
   CONTENT.result,
   CONTENT.text_before_now,
   CONTENT.choose_one,
+  CONTENT.built,
   CONTENT.conclusion
 ])
 
@@ -75,6 +93,7 @@ const CardBase = PlacementSchema.required().extend({
   id: z.string(),
   experimentId: z.string(),
   choice: z.string().nullable().describe('What the user picked on a "Choose one" card; null before.'),
+  comment: z.string().nullable().describe('What the user wrote on this card for the agent; null before.'),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -87,6 +106,7 @@ export const CanvasCardSchema = z.discriminatedUnion('kind', [
   CardBase.extend(CONTENT.result.shape),
   CardBase.extend(CONTENT.text_before_now.shape),
   CardBase.extend(CONTENT.choose_one.shape),
+  CardBase.extend(CONTENT.built.shape),
   CardBase.extend(CONTENT.conclusion.shape)
 ])
 
@@ -95,3 +115,9 @@ export const CanvasSchema = z.object({ cards: z.array(CanvasCardSchema) })
 
 /** What the user sends to pick an option of a "Choose one" card. */
 export const ChoiceBodySchema = z.object({ choice: z.string().min(1) })
+
+/** The most characters a comment on a card may have. */
+const COMMENT_MAX = 2000
+
+/** What the user sends to comment on a card: the whole comment, which replaces the one before. */
+export const CommentBodySchema = z.object({ comment: z.string().min(1).max(COMMENT_MAX) })

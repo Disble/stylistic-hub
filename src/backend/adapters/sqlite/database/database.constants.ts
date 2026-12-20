@@ -166,6 +166,12 @@ export const MIGRATIONS: readonly Migration[] = [
     updated_at TEXT NOT NULL
   ) STRICT;
   CREATE INDEX canvas_card_by_experiment ON canvas_card (experiment_id, created_at)`
+  },
+  // What the user wrote on a card for the agent (odd/tasks/experiments.md T8): one comment per card, any kind. Expand: a
+  // nullable column that schema-10 servers never read, so they can still open the database.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE canvas_card ADD COLUMN comment TEXT`
   }
 ]
 

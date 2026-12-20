@@ -25,8 +25,8 @@ function cardAnswer(card: CanvasCard): z.infer<typeof CanvasCardSchema> {
 }
 
 /**
- * The experiments for the hub's own screens: the list, one experiment with its tests, its canvas and the choice the
- * user makes on a card, and the start of a planned test. Starting is the only way a test spends: the agent's tools
+ * The experiments for the hub's own screens: the list, one experiment with its tests, its canvas, and the choice and
+ * the comment the user makes on a card, and the start of a planned test. Starting is the only way a test spends: the agent's tools
  * plan, and the user starts here.
  */
 export function registerExperimentRoutes(
@@ -51,6 +51,10 @@ export function registerExperimentRoutes(
   api.openapi(routes.choose, async (c) => {
     const { cardId } = c.req.valid('param')
     return c.json(cardAnswer(await canvas.choose(cardId, c.req.valid('json').choice)), 200)
+  })
+  api.openapi(routes.comment, async (c) => {
+    const { cardId } = c.req.valid('param')
+    return c.json(cardAnswer(await canvas.comment(cardId, c.req.valid('json').comment)), 200)
   })
   api.openapi(routes.startTest, async (c) => {
     const { testId } = c.req.valid('param')

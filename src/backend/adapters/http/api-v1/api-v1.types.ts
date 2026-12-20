@@ -31,7 +31,7 @@ export interface ApiV1Options {
   /** The experiments the hub lists and starts the tests of; the agent's tools plan them, only the hub starts. */
   experiments: Pick<ExperimentsService, 'list' | 'get' | 'run'>
   /** The cards on an experiment's canvas, which the hub reads, and the choice the user makes on one. */
-  canvas: Pick<CanvasService, 'cards' | 'choose'>
+  canvas: Pick<CanvasService, 'cards' | 'choose' | 'comment'>
   /** When an agent last called the MCP endpoint, which the Settings screen shows. */
   agent: Pick<AgentActivity, 'lastRequestAt'>
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */

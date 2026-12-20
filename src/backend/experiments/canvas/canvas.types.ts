@@ -30,7 +30,7 @@ interface ChangeInput extends Placement {
 export interface CanvasDeps {
   repository: Pick<
     ExperimentRepository,
-    'get' | 'test' | 'cards' | 'card' | 'addCard' | 'changeCard' | 'removeCard' | 'choose'
+    'get' | 'test' | 'cards' | 'card' | 'addCard' | 'changeCard' | 'removeCard' | 'choose' | 'comment'
   >
 }
 
@@ -49,4 +49,6 @@ export interface CanvasService {
   remove(cardId: string): Promise<void>
   /** Stores what the user picked; rejects unless the card is a "Choose one" and the choice one of its options. */
   choose(cardId: string, choice: string): Promise<CanvasCard>
+  /** Stores what the user wrote on a card of any kind, replacing the comment before; rejects when there is no such card. */
+  comment(cardId: string, comment: string): Promise<CanvasCard>
 }

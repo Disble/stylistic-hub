@@ -40,6 +40,7 @@ export interface CanvasCardRow {
   h: number
   data: string
   choice: string | null
+  comment: string | null
   created_at: string
   updated_at: string
 }

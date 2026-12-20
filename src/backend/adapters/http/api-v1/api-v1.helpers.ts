@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi'
 import type { StoredDocument } from '../../../ports/document-repository'
 import type { AnalysisRepository } from '../../../ports/analysis-repository'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '../../../profile/preferences'
-import { type conflictResponse, problemResponse } from '../problem'
+import { conflictResponse, problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
 import { DocumentIdSchema } from './api-v1.schema'
 import type { JoinedSuggestion } from './api-v1.types'
@@ -75,7 +75,7 @@ export function settingRoutes<T extends z.ZodType, B extends z.ZodType>(
 }
 
 /** A required JSON request body of the given shape. */
-export function jsonBody<T extends z.ZodType>(schema: T) {
+function jsonBody<T extends z.ZodType>(schema: T) {
   return { required: true as const, content: { 'application/json': { schema } } }
 }
 
@@ -96,6 +96,30 @@ export function resourceRoute<K extends string, T extends z.ZodType>(route: {
     summary: route.summary,
     request: { params: z.object({ [route.param]: z.uuid() } as Record<K, z.ZodUUID>) },
     responses: { 200: json(route.schema, route.description), ...refused, 404: problemResponse(route.missing) }
+  })
+}
+
+/** A route the user's choice or comment on one card goes through: its JSON body, and the card it answers. */
+export function cardRoute<B extends z.ZodType, A extends z.ZodType>(route: {
+  path: string
+  summary: string
+  body: B
+  answerSchema: A
+  answer: string
+  conflict?: string
+}) {
+  return createRoute({
+    method: 'post',
+    path: route.path,
+    security,
+    summary: route.summary,
+    request: { params: z.object({ cardId: z.uuid() }), body: jsonBody(route.body) },
+    responses: {
+      200: json(route.answerSchema, route.answer),
+      ...refused,
+      404: problemResponse('No such card'),
+      ...(route.conflict && { 409: conflictResponse(route.conflict) })
+    }
   })
 }
 
