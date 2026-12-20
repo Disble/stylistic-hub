@@ -52,7 +52,8 @@ export function createHubBridge(): HubBridge {
       get: (experimentId) => ipcRenderer.invoke('hub:experiments:get', experimentId),
       startTest: (testId) => ipcRenderer.invoke('hub:experiments:start-test', testId),
       canvas: (experimentId) => ipcRenderer.invoke('hub:experiments:canvas', experimentId),
-      choose: (cardId, choice) => ipcRenderer.invoke('hub:experiments:choose', cardId, choice)
+      choose: (cardId, choice) => ipcRenderer.invoke('hub:experiments:choose', cardId, choice),
+      comment: (cardId, comment) => ipcRenderer.invoke('hub:experiments:comment', cardId, comment)
     },
     analyses: {
       running: () => ipcRenderer.invoke('hub:analyses:running')

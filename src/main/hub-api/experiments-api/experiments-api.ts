@@ -12,7 +12,7 @@ import { ExperimentListSchema } from './experiments-api.schema'
 
 /**
  * The experiments of API v1 (`/experiments`, docs/api.md) as the bridge's `experiments` area, through the hub's
- * HTTPS client: the list, one experiment with its tests, its canvas and the choice on a card, and the start of a
+ * HTTPS client: the list, one experiment with its tests, its canvas, and the choice and the comment on a card, and the start of a
  * planned test, which is the one thing that spends. Every answer is checked against what the screens draw.
  */
 export function createExperimentsApi(connection: HubConnection): HubBridge['experiments'] {
@@ -50,6 +50,16 @@ export function createExperimentsApi(connection: HubConnection): HubBridge['expe
           path: `${EXPERIMENTS_PATH}/cards/${encodeURIComponent(cardId)}/choice`,
           method: 'POST',
           body: { choice },
+          timeoutMs: CALL_TIMEOUT_MS
+        },
+        CanvasCardSchema
+      ),
+    comment: (cardId, comment) =>
+      read(
+        {
+          path: `${EXPERIMENTS_PATH}/cards/${encodeURIComponent(cardId)}/comment`,
+          method: 'POST',
+          body: { comment },
           timeoutMs: CALL_TIMEOUT_MS
         },
         CanvasCardSchema

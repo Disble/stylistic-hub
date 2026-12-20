@@ -131,6 +131,7 @@ describe('experiments api', () => {
       h: 200,
       data: { question: 'Which prompt?', options: ['Today', 'Yesterday'] },
       choice: null,
+      comment: null,
       createdAt: '2026-12-19T22:00:00.000Z',
       updatedAt: '2026-12-19T22:00:00.000Z'
     }
@@ -152,6 +153,18 @@ describe('experiments api', () => {
 
       expect(seen.map((r) => [r.method, r.url])).toEqual([['POST', '/api/v1/experiments/cards/c1/choice']])
       expect(JSON.parse(seen[0]?.body ?? '')).toEqual({ choice: 'Today' })
+    })
+
+    it('sends the comment in a POST body to the card’s own path and answers the card', async () => {
+      const commented = { ...CARD, comment: 'Why these two?' }
+      const { api, seen } = await setup(() => ({ status: 200, body: commented }))
+
+      await expect(api.comment('c 1', 'Why these two?')).resolves.toEqual(commented)
+
+      expect(seen.map((r) => [r.method, r.url])).toEqual([
+        ['POST', '/api/v1/experiments/cards/c%201/comment']
+      ])
+      expect(JSON.parse(seen[0]?.body ?? '')).toEqual({ comment: 'Why these two?' })
     })
 
     it('rejects a card of a kind it does not know, and the refusal of a choice with its detail', async () => {

@@ -443,6 +443,8 @@ export interface HubBridge {
     canvas(experimentId: string): Promise<CanvasCard[]>
     /** Stores the option the user picked on a "Choose one" card, for the agent to read; answers the card. */
     choose(cardId: string, choice: string): Promise<CanvasCard>
+    /** Stores what the user wrote on a card of any kind, for the agent to read; replaces the comment before; answers the card. */
+    comment(cardId: string, comment: string): Promise<CanvasCard>
   }
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */

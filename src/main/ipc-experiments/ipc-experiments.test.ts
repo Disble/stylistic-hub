@@ -18,7 +18,8 @@ function source() {
     get: vi.fn(async () => 'get' as never),
     startTest: vi.fn(async () => 'startTest' as never),
     canvas: vi.fn(async () => 'canvas' as never),
-    choose: vi.fn(async () => 'choose' as never)
+    choose: vi.fn(async () => 'choose' as never),
+    comment: vi.fn(async () => 'comment' as never)
   }
 }
 
@@ -28,7 +29,7 @@ const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)?.(
 beforeEach(() => handlers.clear())
 
 describe('registerExperimentsIpc', () => {
-  it('serves the list, one experiment, its canvas, a choice and the start of a test, each on its own channel', async () => {
+  it('serves the list, one experiment, its canvas, a choice, a comment and the start of a test, each on its own channel', async () => {
     const experiments = source()
     registerExperimentsIpc(experiments)
 
@@ -37,15 +38,18 @@ describe('registerExperimentsIpc', () => {
     expect(await invoke('hub:experiments:start-test', 't1')).toBe('startTest')
     expect(await invoke('hub:experiments:canvas', 'e1')).toBe('canvas')
     expect(await invoke('hub:experiments:choose', 'c1', 'Today')).toBe('choose')
+    expect(await invoke('hub:experiments:comment', 'c1', 'Why?')).toBe('comment')
 
     expect(experiments.get).toHaveBeenCalledWith('e1')
     expect(experiments.startTest).toHaveBeenCalledOnce()
     expect(experiments.startTest).toHaveBeenCalledWith('t1')
     expect(experiments.canvas).toHaveBeenCalledWith('e1')
     expect(experiments.choose).toHaveBeenCalledWith('c1', 'Today')
+    expect(experiments.comment).toHaveBeenCalledWith('c1', 'Why?')
     expect([...handlers.keys()].sort()).toEqual([
       'hub:experiments:canvas',
       'hub:experiments:choose',
+      'hub:experiments:comment',
       'hub:experiments:get',
       'hub:experiments:list',
       'hub:experiments:start-test'
