@@ -1,5 +1,10 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
-import type { ExperimentDetail, ExperimentSummary, ExperimentTest } from './bridge.experiments.types'
+import type {
+  CanvasCard,
+  ExperimentDetail,
+  ExperimentSummary,
+  ExperimentTest
+} from './bridge.experiments.types'
 import type {
   ObservabilityAnalysesQuery,
   ObservabilityAnalysisDetail,
@@ -434,6 +439,10 @@ export interface HubBridge {
      * once with the test running; rejects when it is not planned.
      */
     startTest(testId: string): Promise<ExperimentTest>
+    /** The cards on an experiment's canvas, oldest first; rejects when there is no such experiment. */
+    canvas(experimentId: string): Promise<CanvasCard[]>
+    /** Stores the option the user picked on a "Choose one" card, for the agent to read; answers the card. */
+    choose(cardId: string, choice: string): Promise<CanvasCard>
   }
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */

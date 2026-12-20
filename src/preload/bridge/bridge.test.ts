@@ -167,11 +167,15 @@ describe('preload bridge', () => {
     await hub.experiments.list()
     await hub.experiments.get('e1')
     await hub.experiments.startTest('t1')
+    await hub.experiments.canvas('e1')
+    await hub.experiments.choose('c1', 'Today')
 
     expect(electron.invoked).toEqual([
       ['hub:experiments:list'],
       ['hub:experiments:get', 'e1'],
-      ['hub:experiments:start-test', 't1']
+      ['hub:experiments:start-test', 't1'],
+      ['hub:experiments:canvas', 'e1'],
+      ['hub:experiments:choose', 'c1', 'Today']
     ])
   })
 

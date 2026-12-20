@@ -2,13 +2,18 @@ import type { HubBridge } from '../../../shared/bridge'
 import { CALL_TIMEOUT_MS, EXPERIMENTS_PATH } from '../hub-api.constants'
 import type { HubConnection } from '../hub-api.types'
 import { createHubClient } from '../hub-client'
-import { ExperimentDetailSchema, TestSchema } from '../../../shared/experiments'
+import {
+  CanvasCardSchema,
+  CanvasSchema,
+  ExperimentDetailSchema,
+  TestSchema
+} from '../../../shared/experiments'
 import { ExperimentListSchema } from './experiments-api.schema'
 
 /**
  * The experiments of API v1 (`/experiments`, docs/api.md) as the bridge's `experiments` area, through the hub's
- * HTTPS client: the list, one experiment with its tests, and the start of a planned test, which is the one thing
- * that spends. Every answer is checked against what the screens draw.
+ * HTTPS client: the list, one experiment with its tests, its canvas and the choice on a card, and the start of a
+ * planned test, which is the one thing that spends. Every answer is checked against what the screens draw.
  */
 export function createExperimentsApi(connection: HubConnection): HubBridge['experiments'] {
   const { read } = createHubClient(connection)
@@ -28,6 +33,26 @@ export function createExperimentsApi(connection: HubConnection): HubBridge['expe
           timeoutMs: CALL_TIMEOUT_MS
         },
         TestSchema
+      ),
+    canvas: async (experimentId) =>
+      (
+        await read(
+          {
+            path: `${EXPERIMENTS_PATH}/${encodeURIComponent(experimentId)}/canvas`,
+            timeoutMs: CALL_TIMEOUT_MS
+          },
+          CanvasSchema
+        )
+      ).cards,
+    choose: (cardId, choice) =>
+      read(
+        {
+          path: `${EXPERIMENTS_PATH}/cards/${encodeURIComponent(cardId)}/choice`,
+          method: 'POST',
+          body: { choice },
+          timeoutMs: CALL_TIMEOUT_MS
+        },
+        CanvasCardSchema
       )
   }
 }

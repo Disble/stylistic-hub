@@ -118,4 +118,53 @@ describe('experiments api', () => {
       'The hub server answered something this hub does not understand.'
     )
   })
+
+  describe('the canvas', () => {
+    /** A "Choose one" card the server answers. */
+    const CARD = {
+      id: 'c1',
+      experimentId: 'e1',
+      kind: 'choose_one',
+      x: 10,
+      y: 20,
+      w: 230,
+      h: 200,
+      data: { question: 'Which prompt?', options: ['Today', 'Yesterday'] },
+      choice: null,
+      createdAt: '2026-12-19T22:00:00.000Z',
+      updatedAt: '2026-12-19T22:00:00.000Z'
+    }
+
+    it('reads the cards of an experiment by its id, encoded', async () => {
+      const { api, seen } = await setup(() => ({ status: 200, body: { cards: [CARD] } }))
+
+      await expect(api.canvas('e 1')).resolves.toEqual([CARD])
+
+      expect(seen.map((r) => [r.method, r.url])).toEqual([['GET', '/api/v1/experiments/e%201/canvas']])
+      expect(seen[0]?.authorization).toMatch(/^Bearer /)
+    })
+
+    it('sends the choice in a POST body to the card’s own path and answers the card', async () => {
+      const chosen = { ...CARD, choice: 'Today' }
+      const { api, seen } = await setup(() => ({ status: 200, body: chosen }))
+
+      await expect(api.choose('c1', 'Today')).resolves.toEqual(chosen)
+
+      expect(seen.map((r) => [r.method, r.url])).toEqual([['POST', '/api/v1/experiments/cards/c1/choice']])
+      expect(JSON.parse(seen[0]?.body ?? '')).toEqual({ choice: 'Today' })
+    })
+
+    it('rejects a card of a kind it does not know, and the refusal of a choice with its detail', async () => {
+      const odd = await setup(() => ({ status: 200, body: { cards: [{ ...CARD, kind: 'pie' }] } }))
+      const refused = await setup(() => ({
+        status: 409,
+        body: { status: 409, detail: '"x" is not one of the options of card c1.' }
+      }))
+
+      await expect(odd.api.canvas('e1')).rejects.toThrow(
+        'The hub server answered something this hub does not understand.'
+      )
+      await expect(refused.api.choose('c1', 'x')).rejects.toThrow('"x" is not one of the options of card c1.')
+    })
+  })
 })
