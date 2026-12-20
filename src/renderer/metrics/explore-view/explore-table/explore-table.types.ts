@@ -1,3 +1,5 @@
+import type { StateTone } from '../../../ui/state-pill'
+
 /** A cell that opens something: the first cell of a row. Without `onOpen` it is plain text. */
 export interface LinkCell {
   kind: 'link'
@@ -19,11 +21,27 @@ interface StatusCell {
   strong?: boolean
 }
 
-/** A cell that does something to its row: a button with `text`. */
+/** A cell that does something to its row: a button with `text`, the filled one when it is `primary`. */
 interface ActionCell {
   kind: 'action'
   text: string
   onOpen: () => void
+  primary?: boolean
+}
+
+/** A cell that says where something stands as a pill: a dot and a word. */
+interface PillCell {
+  kind: 'pill'
+  text: string
+  tone: StateTone
+}
+
+/** A text, in semibold when `strong`, with a line in small type under it. */
+interface NoteCell {
+  kind: 'note'
+  text: string
+  note?: string
+  strong?: boolean
 }
 
 /** A cell of a row that is set aside: its text in the quieter color. */
@@ -40,7 +58,7 @@ export interface ChangeCell {
 }
 
 /** What a cell holds: text, or one of the shapes above. */
-export type Cell = string | LinkCell | StatusCell | ChangeCell | ActionCell | MutedCell
+export type Cell = string | LinkCell | StatusCell | ChangeCell | ActionCell | MutedCell | PillCell | NoteCell
 
 /** What a column can be besides plain text on the left: figures on the right, long text cut short, sortable, or a title only assistive technology reads. */
 export type ColumnFlag = 'right' | 'clip' | 'sortable' | 'hidden'
@@ -70,4 +88,14 @@ export interface ExploreTableProps {
   sorted: string
   /** The author picked a sortable column; absent when no column of this table can be sorted. */
   onSort?: ((key: string) => void) | undefined
+}
+
+/** What one cell needs: its content. */
+export interface ExploreCellProps {
+  cell: Cell
+}
+
+/** What a status cell needs: its content. */
+export interface StatusCellViewProps {
+  cell: StatusCell
 }

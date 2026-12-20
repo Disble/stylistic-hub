@@ -10,7 +10,7 @@ import type { MarkedTextProps, QuoteProps } from './marked-text.types'
 export function MarkedText({ paragraph, selectedId, onSelect, decisions }: MarkedTextProps) {
   const styles = useStyles()
   return (
-    <p className={styles.paragraph}>
+    <div className={styles.paragraph}>
       {paragraph.map((segment, index) => {
         if (segment.kind === 'text') return segment.text
         const { suggestion } = segment
@@ -32,7 +32,7 @@ export function MarkedText({ paragraph, selectedId, onSelect, decisions }: Marke
           </span>
         )
       })}
-    </p>
+    </div>
   )
 }
 

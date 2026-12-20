@@ -1,0 +1,64 @@
+import { MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { DatasetHeader } from '../../datasets/dataset-header'
+import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
+import { StatePill } from '../../ui/state-pill'
+import { ServerWaiting } from '../../ui/server-waiting'
+import { ExperimentStep } from '../experiment-step'
+import { ProblemStep } from '../problem-step'
+import { TestsStep } from '../tests-step'
+import { useExperiment } from '../use-experiment'
+import { useStartTest } from '../use-start-test'
+import { LIST_CRUMB, RESULTS_CLOSED, RESULTS_PENDING, WAITING, useStyles } from './experiment-page.constants'
+import { metaOf } from './experiment-page.helpers'
+import type { ExperimentPageProps } from './experiment-page.types'
+
+/**
+ * One experiment as three steps: the problem it starts from, its tests (where the author starts each planned one) and
+ * its results. Everything is read from the server, and read again while a test runs, so leaving and coming back finds
+ * the experiment as it was.
+ */
+export function ExperimentPage({ id, onBack }: ExperimentPageProps) {
+  const styles = useStyles()
+  const header = useHeaderStyles()
+  const { detail, load } = useExperiment(id)
+  const starting = useStartTest(load.retry)
+  if (load.waiting) return <ServerWaiting label={WAITING} />
+  if (!detail)
+    return (
+      <div className={header.screen}>
+        <DatasetHeader crumbs={[{ label: LIST_CRUMB, onOpen: onBack }]} title="Experiment" description="" />
+        <div className={styles.notices}>
+          <MessageBar intent="error">
+            <MessageBarBody>{load.error}</MessageBarBody>
+          </MessageBar>
+        </div>
+      </div>
+    )
+
+  const closed = detail.state === 'closed'
+  return (
+    <div className={header.screen}>
+      <DatasetHeader
+        crumbs={[{ label: LIST_CRUMB, onOpen: onBack }, { label: detail.name }]}
+        title={detail.name}
+        description={
+          <span className={styles.meta}>
+            <StatePill text={closed ? 'Closed' : 'In progress'} tone={closed ? 'success' : 'brand'} />
+            <span>{metaOf(detail)}</span>
+          </span>
+        }
+      />
+      <div className={styles.steps}>
+        <ExperimentStep number={1} title="The problem" status="done">
+          <ProblemStep problem={detail.problem} />
+        </ExperimentStep>
+        <ExperimentStep number={2} title="Tests" status={closed ? 'done' : 'current'}>
+          <TestsStep tests={detail.tests} updatedAt={detail.updatedAt} starting={starting} />
+        </ExperimentStep>
+        <ExperimentStep number={3} title="Results" status={closed ? 'done' : 'pending'} last>
+          <p className={styles.quiet}>{closed ? RESULTS_CLOSED : RESULTS_PENDING}</p>
+        </ExperimentStep>
+      </div>
+    </div>
+  )
+}

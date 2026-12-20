@@ -21,7 +21,7 @@ import {
   Sparkle24Filled,
   Sparkle24Regular
 } from '@fluentui/react-icons'
-import { ObsidianMark, WordMark } from '../ui/brand-marks'
+import { ExperimentsMark, ObsidianMark, WordMark } from '../ui/brand-marks'
 import { screenEntry } from './app.helpers'
 import type { Screen } from '../hub-state'
 import type { ScreenEntry } from './app.types'
@@ -56,6 +56,10 @@ export const SCREEN_GROUPS: {
         ...screenEntry('datasets', 'Datasets', Database24Filled, Database24Regular),
         switch: 'experiments'
       },
+      {
+        ...screenEntry('experiments', 'Experiments', ExperimentsMark, ExperimentsMark),
+        switch: 'experiments'
+      },
       screenEntry('workflow', 'Workflow', Flowchart24Filled, Flowchart24Regular),
       screenEntry('provider', 'Provider', Sparkle24Filled, Sparkle24Regular),
       screenEntry('server', 'Server', Server24Filled, Server24Regular),
@@ -71,7 +75,8 @@ export const FLUSH_SCREENS: ReadonlySet<Screen> = new Set([
   'progress',
   'workflow',
   'metrics',
-  'datasets'
+  'datasets',
+  'experiments'
 ])
 
 /** Griffel classes from the Stylistic theme tokens. */
@@ -105,7 +110,7 @@ export const useStyles = makeStyles({
     border: 'none',
     backgroundColor: tokens.colorNeutralStroke1
   },
-  tab: { width: '64px', padding: '8px 0', justifyContent: 'center' },
+  tab: { width: '72px', padding: '8px 0', justifyContent: 'center' },
   // Inside the tab's content, as the canvas stacks the icon over the label; Fluent's own icon slot sits beside it.
   tabContent: {
     position: 'relative',

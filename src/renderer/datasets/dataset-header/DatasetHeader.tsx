@@ -31,7 +31,7 @@ export function DatasetHeader({ crumbs, title, description, action }: DatasetHea
           </nav>
         )}
         <h1 className={header.title}>{title}</h1>
-        <p className={styles.description}>{description}</p>
+        <div className={styles.description}>{description}</div>
       </div>
       {action}
       <div className={styles.pill}>

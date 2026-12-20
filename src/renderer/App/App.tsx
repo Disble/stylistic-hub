@@ -1,22 +1,11 @@
 import { FluentProvider, mergeClasses, Tab, TabList } from '@fluentui/react-components'
 import { Fragment, useState } from 'react'
 import logo from '../assets/logo.png'
-import { HomeScreen } from '../home/HomeScreen'
-import { DatasetsScreen } from '../datasets/DatasetsScreen'
 import { type Screen, useLibrary } from '../hub-state'
-import { LibraryScreen } from '../library/LibraryScreen'
-import { MetricsScreen } from '../metrics/MetricsScreen'
-import { ProviderScreen } from '../provider/ProviderScreen'
-import { ServerScreen } from '../server/ServerScreen'
 import { stylisticTheme } from '../theme'
-import { ProfilesScreen } from '../profiles/ProfilesScreen'
-import { ProgressScreen } from '../progress/ProgressScreen'
-import { SettingsScreen } from '../settings/SettingsScreen'
 import { useDeveloperSwitches } from '../settings/use-developer-switches'
-import { WordScreen } from '../word/WordScreen'
-import { WorkflowScreen } from '../workflow/WorkflowScreen'
-import { ObsidianScreen } from '../obsidian/ObsidianScreen'
 import { FLUSH_SCREENS, SCREEN_GROUPS, useStyles } from './app.constants'
+import { ActiveScreen } from './ActiveScreen'
 import { installed } from './app.helpers'
 
 /**
@@ -78,22 +67,7 @@ export function App() {
         </nav>
         <main className={mergeClasses(styles.surface, flush && styles.surfaceFlush)}>
           <div className={mergeClasses(styles.content, flush && styles.contentFlush)}>
-            {screen === 'home' && <HomeScreen onOpen={setScreen} />}
-            {screen === 'word' && <WordScreen />}
-            {screen === 'obsidian' && <ObsidianScreen />}
-            {screen === 'server' && <ServerScreen onOpen={setScreen} />}
-            {screen === 'provider' && <ProviderScreen onOpenWorkflow={() => setScreen('workflow')} />}
-            {screen === 'library' && <LibraryScreen />}
-            {screen === 'profiles' && <ProfilesScreen />}
-            {screen === 'workflow' && <WorkflowScreen onOpenProvider={() => setScreen('provider')} />}
-            {screen === 'progress' && (
-              <ProgressScreen
-                {...(developer.switches.metrics && { onOpenMetrics: () => setScreen('metrics') })}
-              />
-            )}
-            {screen === 'metrics' && <MetricsScreen onOpenProgress={() => setScreen('progress')} />}
-            {screen === 'datasets' && <DatasetsScreen />}
-            {screen === 'settings' && <SettingsScreen developer={developer} />}
+            <ActiveScreen screen={screen} developer={developer} onOpen={setScreen} />
           </div>
         </main>
       </div>

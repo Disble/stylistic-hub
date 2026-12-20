@@ -1,6 +1,4 @@
 import {
-  Button,
-  Link,
   Table,
   TableBody,
   TableCell,
@@ -9,9 +7,9 @@ import {
   TableRow,
   mergeClasses
 } from '@fluentui/react-components'
-import { StatusMark } from '../status-mark'
+import { ExploreCell } from './ExploreCell'
 import { useStyles } from './explore-table.constants'
-import type { Cell, ColumnFlag, ExploreColumn, ExploreTableProps } from './explore-table.types'
+import type { ColumnFlag, ExploreColumn, ExploreTableProps } from './explore-table.types'
 
 /**
  * The table of one Explore list, inside the card of the mockup: a header whose sorted column is marked, and the rows
@@ -19,42 +17,6 @@ import type { Cell, ColumnFlag, ExploreColumn, ExploreTableProps } from './explo
  */
 export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTableProps) {
   const styles = useStyles()
-  const draw = (cell: Cell) => {
-    if (typeof cell === 'string') return cell
-    if (cell.kind === 'link')
-      return cell.onOpen ? (
-        <Link as="button" onClick={cell.onOpen}>
-          {cell.text}
-        </Link>
-      ) : (
-        cell.text
-      )
-    if (cell.kind === 'change')
-      return (
-        <>
-          <span className={styles.from}>{cell.from}</span> → <span className={styles.to}>{cell.to}</span>
-        </>
-      )
-    if (cell.kind === 'action')
-      return (
-        <Button className={styles.action} onClick={cell.onOpen}>
-          {cell.text}
-        </Button>
-      )
-    if (cell.kind === 'muted') return <span className={styles.muted}>{cell.text}</span>
-    const mark = <StatusMark text={cell.text} tone={cell.tone} round={cell.round} />
-    if (!cell.strong && !cell.notes) return mark
-    return (
-      <div>
-        <span className={cell.strong ? styles.strong : undefined}>{mark}</span>
-        {cell.notes?.map((note) => (
-          <div key={note} className={styles.note}>
-            {note}
-          </div>
-        ))}
-      </div>
-    )
-  }
   const has = (column: ExploreColumn, flag: ColumnFlag) => column.flags.includes(flag)
   const edges = (index: number) =>
     mergeClasses(index === 0 && styles.first, index === columns.length - 1 && styles.last)
@@ -110,7 +72,7 @@ export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTa
                       edges(index)
                     )}
                   >
-                    {draw(cell)}
+                    <ExploreCell cell={cell} />
                   </TableCell>
                 )
               })}

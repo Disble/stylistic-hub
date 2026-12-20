@@ -41,6 +41,16 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       agent: async () => NO_AGENT,
       ...overrides.developer
     },
+    experiments: {
+      list: async () => [],
+      get: async () => {
+        throw new Error('This fake hub has no experiment.')
+      },
+      startTest: async () => {
+        throw new Error('This fake hub has no test to start.')
+      },
+      ...overrides.experiments
+    },
     analyses: {
       running: async () => [],
       ...overrides.analyses

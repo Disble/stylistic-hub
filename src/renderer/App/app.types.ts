@@ -1,3 +1,4 @@
+import type { useDeveloperSwitches } from '../settings/use-developer-switches'
 import type { FluentIcon } from '@fluentui/react-icons'
 import type { DeveloperSwitches } from '../../shared/bridge'
 import type { Screen } from '../hub-state'
@@ -15,3 +16,10 @@ export interface ScreenEntry {
 
 /** The components that bring a screen of their own. */
 export type ComponentWithScreen = 'word' | 'obsidian'
+
+/** What the screen under the rail needs: which one is selected, the developer switches and how to go to another. */
+export interface ActiveScreenProps {
+  screen: Screen
+  developer: ReturnType<typeof useDeveloperSwitches>
+  onOpen: (screen: Screen) => void
+}

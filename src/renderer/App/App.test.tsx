@@ -6,6 +6,7 @@ import type { HubUpdateStatus, Library, LibraryComponent } from '../../shared/br
 import { fakeHub } from '../fake-hub'
 import { recordHub } from '../metrics/metrics-view/metrics-view.fixtures'
 import { datasetsHub } from '../datasets/recorded-parts/recorded-parts.fixtures'
+import { experimentOf, experimentsHub } from '../experiments/ExperimentsScreen/experiments-screen.fixtures'
 
 /** A module installed at `installed`, or absent. */
 const module = (
@@ -125,11 +126,34 @@ describe('App', () => {
     const datasets = await rail.findByRole('tab', { name: 'Datasets' })
     const tabs = rail.getAllByRole('tab')
     expect(tabs[tabs.indexOf(datasets) - 1]).toBe(rail.getByRole('tab', { name: 'Metrics' }))
-    expect(tabs[tabs.indexOf(datasets) + 1]).toBe(rail.getByRole('tab', { name: 'Workflow' }))
+    expect(tabs[tabs.indexOf(datasets) + 1]).toBe(rail.getByRole('tab', { name: 'Experiments' }))
+    expect(tabs[tabs.indexOf(datasets) + 2]).toBe(rail.getByRole('tab', { name: 'Workflow' }))
     fireEvent.click(datasets)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Datasets' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Datasets', selected: true })).toBeTruthy()
+  })
+
+  it('keeps Experiments out of the navigation while its switch is off, then puts it right after Datasets and opens it', async () => {
+    experimentsHub([experimentOf([])])
+    window.hub.library.list = async () => BOTH
+    render(<App />)
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    expect(within(navigation).queryByRole('tab', { name: 'Experiments' })).toBeNull()
+
+    cleanup()
+    window.hub.developer.get = async () => ({ metrics: false, experiments: true })
+    render(<App />)
+    const rail = within(screen.getByRole('navigation', { name: 'Main' }))
+    const experiments = await rail.findByRole('tab', { name: 'Experiments' })
+    const tabs = rail.getAllByRole('tab')
+    expect(tabs[tabs.indexOf(experiments) - 1]).toBe(rail.getByRole('tab', { name: 'Datasets' }))
+    fireEvent.click(experiments)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Experiments' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Experiments', selected: true })).toBeTruthy()
+    expect(await screen.findByRole('table', { name: 'Experiments' })).toBeTruthy()
   })
 
   it('follows the Metrics switch of the Settings screen at once, in both directions', async () => {

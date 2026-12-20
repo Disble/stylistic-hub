@@ -1,0 +1,45 @@
+import { MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
+import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
+import { DatasetHeader } from '../dataset-header'
+import { ServerWaiting } from '../../ui/server-waiting'
+import { useStyles, WAITING } from './list-screen.constants'
+import type { ListScreenProps } from './list-screen.types'
+
+/**
+ * A screen that lists records in a table, as Datasets and Experiments do: the band, the notice of a failed read, and
+ * under it the line over the table, the table and the line under it, or what to say when the list is empty.
+ */
+export function ListScreen(props: ListScreenProps) {
+  const { load, loaded, isEmpty, empty, children } = props
+  const styles = useStyles()
+  const header = useHeaderStyles()
+  if (load.waiting) return <ServerWaiting label={WAITING} />
+  return (
+    <div className={header.screen}>
+      <DatasetHeader crumbs={[]} title={props.title} description={props.description} />
+      {load.error && (
+        <div className={styles.notices}>
+          <MessageBar intent="error">
+            <MessageBarBody>{load.error}</MessageBarBody>
+          </MessageBar>
+        </div>
+      )}
+      {loaded && (
+        <div className={styles.body}>
+          {isEmpty ? (
+            <div role="status" className={styles.empty}>
+              <Text className={styles.emptyTitle}>{empty.title}</Text>
+              <Text>{empty.hint}</Text>
+            </div>
+          ) : (
+            <>
+              <div className={styles.small}>{props.summary}</div>
+              {children}
+              <p className={styles.small}>{props.foot}</p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

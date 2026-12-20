@@ -13,6 +13,7 @@ export type Screen =
   | 'workflow'
   | 'metrics'
   | 'datasets'
+  | 'experiments'
   | 'settings'
 
 /** The signed-in providers and the model the corrections use. */

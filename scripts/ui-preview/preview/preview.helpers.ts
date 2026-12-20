@@ -21,6 +21,7 @@ import {
 } from './preview.constants'
 import { analysisPreview } from './preview.analysis'
 import { EXPLORE_ENTRIES, explorePreview } from './preview.explore'
+import { experimentsPreview, sceneOf } from './preview.experiments'
 import { metricsPreview } from './preview.metrics'
 
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
@@ -139,7 +140,11 @@ export function mountPreview(): void {
   })
 
   const metrics = metricsPreview()
+  // `exp=<scene>` shows the Experiments screens: the developer switch on and invented experiments.
+  const experiments = sceneOf(params.get('exp') ?? null)
+  const shown = experiments && experimentsPreview(experiments)
   window.hub = fakeHub({
+    ...(shown && { developer: shown.developer, experiments: shown.experiments }),
     provider: {
       list: () => Promise.resolve(providers),
       listModels: () => Promise.resolve(models),
@@ -161,7 +166,12 @@ export function mountPreview(): void {
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
     },
-    observability: { ...metrics, ...explorePreview(metrics.totals), ...analysisPreview() }
+    observability: {
+      ...metrics,
+      ...explorePreview(metrics.totals),
+      ...analysisPreview(),
+      ...(shown && { analysis: shown.analysis })
+    }
   })
 
   const obsidian = params.get('obsidian')
@@ -220,8 +230,10 @@ export function mountPreview(): void {
     // The analysis detail is reached as the author reaches it: Explore on the analyses, then a row's time.
     const opened = params.get('analysis') !== null
     const entry = EXPLORE_ENTRIES[opened ? 'analyses' : (params.get('explore') ?? '')]
-    const tab = params.get('tab') ?? (entry ? 'Metrics' : scene ? 'Workflow' : null)
+    const tab =
+      params.get('tab') ?? (experiments ? 'Experiments' : entry ? 'Metrics' : scene ? 'Workflow' : null)
     if (tab) await click(byText('[role=tab]', tab))
+    if (experiments && experiments !== 'list') await click(byText('table button', 'Open'))
     if (entry?.split) await click(byText('[role=tab]', entry.split))
     if (entry) await click(byText('button', entry.row))
     if (opened) await click(firstRowTime)

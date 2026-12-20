@@ -1,0 +1,294 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakeHub } from '../../fake-hub'
+import { formatMoment } from '../../metrics/format'
+import { POLL_MS } from '../use-experiment/use-experiment.constants'
+import { ExperimentsScreen } from './ExperimentsScreen'
+import { doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
+
+beforeAll(() => {
+  // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
+  Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+/** The row of the table whose first cell says `name`. */
+function row(name: string) {
+  return screen.getAllByRole('row').find((entry) => within(entry).queryAllByText(name).length > 0)!
+}
+
+/** Shows the list of `experiments` and waits for it. */
+async function list(...experiments: Parameters<typeof experimentsHub>[0]) {
+  const reads = experimentsHub(experiments)
+  render(<ExperimentsScreen />)
+  await screen.findByRole('table', { name: 'Experiments' })
+  return reads
+}
+
+/** Opens the experiment `name` from the list and waits for its three steps. */
+async function open(name: string) {
+  fireEvent.click(within(row(name)).getByRole('button', { name: 'Open' }))
+  await screen.findByRole('region', { name: 'Step 2: Tests' })
+}
+
+describe('ExperimentsScreen: the list', () => {
+  it('lists the experiments the agent opened with their state, step, tests run and cost', async () => {
+    const closed = experimentOf([doneTest('t-1'), doneTest('t-2')], {
+      id: 'e-2',
+      name: 'Whole chapter',
+      state: 'closed'
+    })
+    await list(experimentOf([testOf('t-3'), doneTest('t-4')]), closed)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Experiments' })).toBeTruthy()
+    expect(screen.getByText('2 experiments · 1 in progress')).toBeTruthy()
+    expect(
+      within(row('Dialogue dash after speech'))
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual([
+      'Dialogue dash after speech',
+      'In progress',
+      '2 of 3 · Tests1 test run · 1 waiting for your OK',
+      '1',
+      '$0.05',
+      'Open'
+    ])
+    expect(
+      within(row('Whole chapter'))
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual(['Whole chapter', 'Closed', '3 of 3 · Results', '2', '$0.10', 'Open'])
+  })
+
+  it('says the agent opens experiments when there is none, with no button to create one', async () => {
+    window.hub = fakeHub()
+    render(<ExperimentsScreen />)
+
+    expect(await screen.findByText('No experiment yet')).toBeTruthy()
+    expect(screen.getByText(/Your agent opens experiments/)).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('says why it cannot show the list when the server fails', async () => {
+    window.hub = fakeHub({
+      experiments: {
+        list: async () => {
+          throw new Error('The hub server answered 500.')
+        }
+      }
+    })
+    render(<ExperimentsScreen />)
+
+    expect(await screen.findByText('The hub server answered 500.')).toBeTruthy()
+  })
+})
+
+describe('ExperimentsScreen: one experiment', () => {
+  it('shows its three steps: the problem in its text, the tests and the results still to come', async () => {
+    await list(experimentOf([testOf('t-1')]))
+    await open('Dialogue dash after speech')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Dialogue dash after speech' })).toBeTruthy()
+    expect(
+      screen.getByText(
+        `Started ${formatMoment('2026-12-18T17:31:00.000Z')} · step 2 of 3 · 0 tests run · $0.00 so far`
+      )
+    ).toBeTruthy()
+    const problem = screen.getByRole('region', { name: 'Step 1: The problem' })
+    expect(await within(problem).findByText('At the moment when')).toBeTruthy()
+    expect(within(problem).getByText('When')).toBeTruthy()
+    expect(within(problem).getByText('Rejected')).toBeTruthy()
+    expect(
+      within(problem).getByText(
+        '«At the moment when» → «When» · rejected by the author in Word · s-2 · part 1 · Chapter notes'
+      )
+    ).toBeTruthy()
+    expect(within(problem).getByText('Done')).toBeTruthy()
+    expect(
+      within(screen.getByRole('region', { name: 'Step 2: Tests' })).getByText('Current step')
+    ).toBeTruthy()
+    const results = screen.getByRole('region', { name: 'Step 3: Results' })
+    expect(within(results).getByText('Pending')).toBeTruthy()
+    expect(within(results).getByText(/Filled when you finish the experiment/)).toBeTruthy()
+  })
+
+  it('shows a planned test with what it replays, changes and costs, and the button that starts it', async () => {
+    await list(experimentOf([testOf('t-1')]))
+    await open('Dialogue dash after speech')
+
+    const test = screen.getByRole('region', { name: 'Test 1' })
+    expect(within(test).getByText('Planned')).toBeTruthy()
+    expect(within(test).getByText('part 1 of chunk c-1')).toBeTruthy()
+    expect(within(test).getByText('Correction prompt, 1 edit')).toBeTruthy()
+    expect(within(test).getByText('$0.40 · 900 tokens · 3 requests')).toBeTruthy()
+    expect(
+      within(test).getByText(
+        /Estimated \$0\.40 · 900 tokens · 3 requests\. Nothing is spent until you start it\./
+      )
+    ).toBeTruthy()
+    expect(within(test).getByRole('button', { name: 'Start test' })).toBeTruthy()
+  })
+
+  it('starts a planned test with one call to the bridge, however often the button is pressed, and then shows it running', async () => {
+    const { startTest, get } = await list(experimentOf([testOf('t-1')]))
+    await open('Dialogue dash after speech')
+    const start = within(screen.getByRole('region', { name: 'Test 1' })).getByRole('button', {
+      name: 'Start test'
+    })
+
+    fireEvent.click(start)
+    fireEvent.click(start)
+
+    await within(screen.getByRole('region', { name: 'Test 1' })).findByText(/Running now/)
+    expect(startTest).toHaveBeenCalledOnce()
+    expect(startTest).toHaveBeenCalledWith('t-1')
+    expect(get.mock.calls.length).toBeGreaterThan(1)
+    expect(screen.queryByRole('button', { name: /Start test|Starting/ })).toBeNull()
+  })
+
+  it('says why the server refused to start a test, and lets the author try again', async () => {
+    const { startTest } = await list(experimentOf([testOf('t-1')]))
+    startTest.mockRejectedValueOnce(new Error('The hub server could not be reached (ECONNREFUSED).'))
+    await open('Dialogue dash after speech')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start test' }))
+
+    expect(await screen.findByText('The hub server could not be reached (ECONNREFUSED).')).toBeTruthy()
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Start test' }) as HTMLButtonElement).disabled).toBe(false)
+    )
+  })
+
+  it('reads a running test again every few seconds and shows how it ended', async () => {
+    // Only the interval is faked, so the screen's own waiting for the server runs on the real clock.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const { stored, get } = await list(experimentOf([testOf('t-1', { state: 'running' })]))
+    await open('Dialogue dash after speech')
+    expect(within(screen.getByRole('region', { name: 'Test 1' })).getByText(/Running now/)).toBeTruthy()
+    const before = get.mock.calls.length
+
+    stored[0]!.tests[0] = doneTest('t-1')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS)))
+
+    expect(get.mock.calls.length).toBeGreaterThan(before)
+    expect(await screen.findByText('Spent $0.05 · 400 tokens · 2 requests')).toBeTruthy()
+    const calls = get.mock.calls.length
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS * 3)))
+    expect(get.mock.calls.length).toBe(calls)
+  })
+
+  it('shows the counts of a finished test as the service stores them', async () => {
+    await list(experimentOf([doneTest('t-1')]))
+    await open('Dialogue dash after speech')
+
+    const test = within(screen.getByRole('region', { name: 'Test 1' }))
+    expect(test.getByText('Done')).toBeTruthy()
+    const facts = Object.fromEntries(
+      test.getAllByRole('term').map((term) => [term.textContent, term.nextElementSibling?.textContent])
+    )
+    expect(facts).toMatchObject({
+      'Accepted, no longer made': '1 of 3',
+      'Rejected, made again': '0 of 2',
+      'Same replacement': '2 of 2 accepted still made',
+      Suggestions: '5 before · 4 now',
+      'New suggestions': '1',
+      'The failing suggestion': 'Not made again',
+      'Against the unchanged prompt': 'Normal: no more lost than the unchanged prompt loses by itself',
+      'From today': "The record did not keep your correction instructions, so today's was used"
+    })
+    expect(test.queryByRole('button', { name: 'Start test' })).toBeNull()
+  })
+
+  it('names each part above its counts when a finished test replayed more than one', async () => {
+    const two = doneTest('t-1')
+    const second = { ...two.result!.parts[0]!, part: 1 }
+    two.parts = [...two.parts, { chunkId: 'c-1', part: 1 }]
+    two.result = { ...two.result!, parts: [...two.result!.parts, second] }
+    await list(experimentOf([two]))
+    await open('Dialogue dash after speech')
+
+    const test = within(screen.getByRole('region', { name: 'Test 1' }))
+    expect(test.getAllByText('part 1 of chunk c-1').length).toBeGreaterThan(0)
+    expect(test.getAllByText('part 2 of chunk c-1').length).toBeGreaterThan(0)
+    expect(test.getAllByText('Accepted, no longer made')).toHaveLength(2)
+  })
+
+  it('shows why a failed test failed and that it is not run again', async () => {
+    await list(experimentOf([testOf('t-1', { state: 'failed', error: 'The model request failed: 400.' })]))
+    await open('Dialogue dash after speech')
+
+    const test = within(screen.getByRole('region', { name: 'Test 1' }))
+    expect(test.getByText('Failed')).toBeTruthy()
+    expect(test.getByText('The model request failed: 400.')).toBeTruthy()
+    expect(test.getByText(/A failed test is not run again/)).toBeTruthy()
+    expect(test.queryByRole('button', { name: 'Start test' })).toBeNull()
+  })
+
+  it('says that no test was planned yet, and shows a closed experiment as done with its total', async () => {
+    await list(
+      experimentOf([], { id: 'e-3', name: 'Empty one' }),
+      experimentOf([doneTest('t-1')], { id: 'e-4', name: 'Settled', state: 'closed' })
+    )
+    await open('Empty one')
+    expect(screen.getByText(/No test yet/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Experiments' }))
+    await screen.findByRole('table', { name: 'Experiments' })
+
+    await open('Settled')
+
+    expect(within(screen.getByRole('region', { name: 'Step 3: Results' })).getByText('Done')).toBeTruthy()
+    expect(screen.getByText('Closed. Its tests and what each one spent are in step 2.')).toBeTruthy()
+    expect(screen.getByText(/1 test run · \$0\.05 in total/)).toBeTruthy()
+  })
+
+  it('says it started from no suggestion when the experiment has none', async () => {
+    await list(experimentOf([], { problem: null }))
+    await open('Dialogue dash after speech')
+
+    expect(
+      screen.getByText('The agent opened this experiment without a suggestion to start from.')
+    ).toBeTruthy()
+  })
+
+  it('says when the record no longer holds the suggestion, and why a read failed', async () => {
+    await list(
+      experimentOf([], { problem: { suggestionId: 'gone', analysisId: 'an-1', chunkId: 'c-1', part: 0 } })
+    )
+    await open('Dialogue dash after speech')
+    expect(await screen.findByText('The record no longer holds this suggestion.')).toBeTruthy()
+    cleanup()
+
+    await list(
+      experimentOf([], { problem: { suggestionId: 's-2', analysisId: 'nope', chunkId: 'c-1', part: 0 } })
+    )
+    await open('Dialogue dash after speech')
+    expect(await screen.findByText('Nothing was recorded for this analysis.')).toBeTruthy()
+  })
+
+  it('leads back to the list, and shows the same experiment when it is opened again', async () => {
+    await list(experimentOf([doneTest('t-1')]))
+    await open('Dialogue dash after speech')
+    const first = screen.getByRole('region', { name: 'Test 1' }).textContent
+
+    fireEvent.click(screen.getByRole('button', { name: 'Experiments' }))
+    await screen.findByRole('table', { name: 'Experiments' })
+    await open('Dialogue dash after speech')
+
+    expect(screen.getByRole('region', { name: 'Test 1' }).textContent).toBe(first)
+  })
+
+  it('says why an experiment cannot be shown when the server refuses it', async () => {
+    const { get } = await list(experimentOf([]))
+    get.mockRejectedValueOnce(new Error('No experiment e-1.'))
+    fireEvent.click(within(row('Dialogue dash after speech')).getByRole('button', { name: 'Open' }))
+
+    expect(await screen.findByText('No experiment e-1.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Experiments' })).toBeTruthy()
+  })
+})

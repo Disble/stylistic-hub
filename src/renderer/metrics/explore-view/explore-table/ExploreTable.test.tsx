@@ -66,4 +66,33 @@ describe('ExploreTable', () => {
     expect(within(state).getByText('One.')).toBeTruthy()
     expect(within(state).getByText('Two.')).toBeTruthy()
   })
+
+  it('draws a pill with its word, a text with a small line under it, and a primary action', () => {
+    draw([
+      {
+        key: 'a',
+        cells: [
+          { kind: 'note', text: 'Name', note: 'Its note', strong: true },
+          { kind: 'pill', text: 'In progress', tone: 'brand' },
+          { kind: 'action', text: 'Open', primary: true, onOpen: vi.fn() }
+        ]
+      },
+      {
+        key: 'b',
+        cells: [
+          { kind: 'note', text: 'Plain' },
+          { kind: 'pill', text: 'Closed', tone: 'success' },
+          { kind: 'action', text: 'Open too', onOpen: vi.fn() }
+        ]
+      }
+    ])
+
+    expect(screen.getByText('Its note')).toBeTruthy()
+    expect(screen.getByText('Plain').children).toHaveLength(0)
+    expect(screen.getByText('In progress')).toBeTruthy()
+    expect(screen.getByText('Closed')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open' }).className).not.toBe(
+      screen.getByRole('button', { name: 'Open too' }).className
+    )
+  })
 })
