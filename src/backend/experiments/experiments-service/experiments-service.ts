@@ -96,6 +96,13 @@ export function createExperimentsService({
           throw new Error(`The record has no part ${part} of chunk ${chunkId} in analysis ${analysisId}.`)
       }
       if (chosen.length === 0) throw new Error(`There are no parts to test in analysis ${analysisId}.`)
+      // A watched suggestion outside the parts to test would be reported as no watched point at all.
+      const watched = detail.suggestions.find((suggestion) => suggestion.id === watchedSuggestionId)
+      if (
+        watchedSuggestionId !== undefined &&
+        !chosen.some((ref) => ref.chunkId === watched?.chunkId && ref.part === watched.part)
+      )
+        throw new Error(`Suggestion ${watchedSuggestionId} is in none of the parts to test.`)
       return repository.addTest({
         id: randomUUID(),
         experimentId,

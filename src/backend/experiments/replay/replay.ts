@@ -25,6 +25,13 @@ export function createReplay({ reader, llm, recorder, current }: ReplayDeps): Re
       const instructions =
         kept.instructions === undefined ? await current.instructions() : (kept.instructions ?? undefined)
 
+      // The preference pass runs only with instructions: an edit for it would be dropped and the test
+      // would end as if the change had been tried.
+      if (instructions === undefined && edits.some((edit) => edit.pass === 'instructions'))
+        throw new ReplayError(
+          `Part ${part} of chunk ${chunkId} runs no instructions pass, so an edit for it cannot apply.`
+        )
+
       const body = analyzePartWorkflow({
         llm: withEdits(llm, edits),
         documents: { resolve: () => ({ profileMarkdown: kept.profile }) } as unknown as DocumentRepository,

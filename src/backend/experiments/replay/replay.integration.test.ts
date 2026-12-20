@@ -149,6 +149,21 @@ describe('replay of a recorded part', () => {
     ).rejects.toThrow('The edit for the correction pass matches nothing: "texto que no existe"')
   })
 
+  it('refuses an edit for the instructions pass on a part that runs none, before any model call', async () => {
+    const { replay, calls } = replaying(await recorded())
+
+    await expect(
+      replay.part({
+        testId: 't1',
+        analysisId: 'a1',
+        chunkId: 'c1',
+        part: 0,
+        edits: [{ pass: 'instructions', old: 'x', new: 'y' }]
+      })
+    ).rejects.toThrow('Part 0 of chunk c1 runs no instructions pass, so an edit for it cannot apply.')
+    expect(calls).toEqual([])
+  })
+
   it('falls back to the current genre and instructions for a record that kept neither, and says so', async () => {
     const detail = await recorded()
     for (const span of detail.spans) {

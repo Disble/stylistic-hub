@@ -227,7 +227,7 @@ describe('experiments service', () => {
 
   describe('plan', () => {
     it('stores a planned test whose estimate is what the record holds for those parts, and launches nothing', async () => {
-      const { service, calls, tests } = await arrange()
+      const { service, calls, tests, hubId } = await arrange()
       const { id: experimentId } = await service.open({ name: 'e' })
 
       const planned = await service.plan({
@@ -235,7 +235,7 @@ describe('experiments service', () => {
         analysisId: 'a1',
         parts: [{ chunkId: 'c1', part: 0 }],
         edits: [{ pass: 'correction', old: 'a', new: 'b' }],
-        watchedSuggestionId: 's1'
+        watchedSuggestionId: hubId
       })
 
       expect(planned).toMatchObject({
@@ -243,7 +243,7 @@ describe('experiments service', () => {
         analysisId: 'a1',
         parts: [{ chunkId: 'c1', part: 0 }],
         edits: [{ pass: 'correction', old: 'a', new: 'b' }],
-        watchedSuggestionId: 's1',
+        watchedSuggestionId: hubId,
         state: 'planned',
         result: null,
         error: null,
@@ -254,6 +254,21 @@ describe('experiments service', () => {
       expect((await service.get(experimentId)).tests).toEqual([planned])
       expect(calls).toEqual([])
       expect(tests).toEqual([])
+    })
+
+    it('refuses a watched suggestion that is in none of the parts to test', async () => {
+      const { service, hubId } = await arrange()
+      const { id: experimentId } = await service.open({ name: 'e' })
+      const plan = (parts: { chunkId: string; part: number }[], watchedSuggestionId: string) =>
+        service.plan({ experimentId, analysisId: 'a1', parts, watchedSuggestionId })
+
+      await expect(plan([{ chunkId: 'c1', part: 0 }], 'nope')).rejects.toThrow(
+        'Suggestion nope is in none of the parts to test.'
+      )
+      await expect(plan([{ chunkId: 'c1', part: 1 }], hubId)).rejects.toThrow(
+        `Suggestion ${hubId} is in none of the parts to test.`
+      )
+      expect((await service.get(experimentId)).tests).toEqual([])
     })
 
     it('plans a part named twice once, so the test spends what its estimate says', async () => {
