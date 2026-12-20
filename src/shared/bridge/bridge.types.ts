@@ -1,4 +1,5 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
+import type { ExperimentDetail, ExperimentSummary, ExperimentTest } from './bridge.experiments.types'
 import type {
   ObservabilityAnalysesQuery,
   ObservabilityAnalysisDetail,
@@ -422,6 +423,17 @@ export interface HubBridge {
     set(change: Partial<DeveloperSwitches>): Promise<DeveloperSwitches>
     /** The agent connection: the address and token file to give an agent, and when one last called. */
     agent(): Promise<AgentConnection>
+  }
+  experiments: {
+    /** The experiments the agent opened, the one changed last first, with what their tests add up to. */
+    list(): Promise<ExperimentSummary[]>
+    /** One experiment with its tests, the newest last; rejects when there is none. */
+    get(experimentId: string): Promise<ExperimentDetail>
+    /**
+     * Starts a planned test, which spends model tokens up to its estimate: the only call that does. Answers at
+     * once with the test running; rejects when it is not planned.
+     */
+    startTest(testId: string): Promise<ExperimentTest>
   }
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */

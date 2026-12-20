@@ -1,0 +1,33 @@
+import type { HubBridge } from '../../../shared/bridge'
+import { CALL_TIMEOUT_MS, EXPERIMENTS_PATH } from '../hub-api.constants'
+import type { HubConnection } from '../hub-api.types'
+import { createHubClient } from '../hub-client'
+import { ExperimentDetailSchema, TestSchema } from '../../../shared/experiments'
+import { ExperimentListSchema } from './experiments-api.schema'
+
+/**
+ * The experiments of API v1 (`/experiments`, docs/api.md) as the bridge's `experiments` area, through the hub's
+ * HTTPS client: the list, one experiment with its tests, and the start of a planned test, which is the one thing
+ * that spends. Every answer is checked against what the screens draw.
+ */
+export function createExperimentsApi(connection: HubConnection): HubBridge['experiments'] {
+  const { read } = createHubClient(connection)
+  return {
+    list: async () =>
+      (await read({ path: EXPERIMENTS_PATH, timeoutMs: CALL_TIMEOUT_MS }, ExperimentListSchema)).experiments,
+    get: (experimentId) =>
+      read(
+        { path: `${EXPERIMENTS_PATH}/${encodeURIComponent(experimentId)}`, timeoutMs: CALL_TIMEOUT_MS },
+        ExperimentDetailSchema
+      ),
+    startTest: (testId) =>
+      read(
+        {
+          path: `${EXPERIMENTS_PATH}/tests/${encodeURIComponent(testId)}/start`,
+          method: 'POST',
+          timeoutMs: CALL_TIMEOUT_MS
+        },
+        TestSchema
+      )
+  }
+}

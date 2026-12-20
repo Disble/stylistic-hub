@@ -1,0 +1,46 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** The handlers the registration put on `ipcMain`, by channel. */
+const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, handler: (...args: unknown[]) => unknown) => handlers.set(channel, handler)
+  }
+}))
+
+import { registerExperimentsIpc } from './ipc-experiments'
+
+/** A source whose every call answers with its own name, so a wrong wiring shows. */
+function source() {
+  return {
+    list: vi.fn(async () => 'list' as never),
+    get: vi.fn(async () => 'get' as never),
+    startTest: vi.fn(async () => 'startTest' as never)
+  }
+}
+
+/** Calls a registered channel the way the renderer's `invoke` does. */
+const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)?.({}, ...args)
+
+beforeEach(() => handlers.clear())
+
+describe('registerExperimentsIpc', () => {
+  it('serves the list, one experiment and the start of a test, each on its own channel', async () => {
+    const experiments = source()
+    registerExperimentsIpc(experiments)
+
+    expect(await invoke('hub:experiments:list')).toBe('list')
+    expect(await invoke('hub:experiments:get', 'e1')).toBe('get')
+    expect(await invoke('hub:experiments:start-test', 't1')).toBe('startTest')
+
+    expect(experiments.get).toHaveBeenCalledWith('e1')
+    expect(experiments.startTest).toHaveBeenCalledOnce()
+    expect(experiments.startTest).toHaveBeenCalledWith('t1')
+    expect([...handlers.keys()].sort()).toEqual([
+      'hub:experiments:get',
+      'hub:experiments:list',
+      'hub:experiments:start-test'
+    ])
+  })
+})

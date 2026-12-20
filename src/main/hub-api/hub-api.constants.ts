@@ -27,3 +27,6 @@ export const AGENT_PATH = '/api/v1/observability/agent'
 
 /** The agents' MCP endpoint, which the Settings screen gives to copy. */
 export const MCP_PATH = '/api/v1/observability/mcp'
+
+/** The experiments (`GET`), one experiment (`GET /{id}`) and the start of a planned test (`POST /tests/{id}/start`). */
+export const EXPERIMENTS_PATH = '/api/v1/experiments'
