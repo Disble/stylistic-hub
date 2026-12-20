@@ -60,9 +60,11 @@ export function SuggestionPage({
               <Button className={styles.copy} onClick={() => void copy()}>
                 {copied ? COPIED_REFERENCE : COPY_REFERENCE}
               </Button>
-              <Button appearance="primary" className={styles.copy} onClick={() => setNaming(true)}>
-                {START}
-              </Button>
+              {onStartExperiment && (
+                <Button appearance="primary" className={styles.copy} onClick={() => setNaming(true)}>
+                  {START}
+                </Button>
+              )}
             </span>
             <span className={styles.reference}>
               Reference <code className={styles.code}>{reference}</code>
@@ -70,7 +72,7 @@ export function SuggestionPage({
           </div>
         }
       />
-      {naming && (
+      {naming && onStartExperiment && (
         <StartExperimentDialog
           opened={opened}
           part={part}
@@ -78,7 +80,7 @@ export function SuggestionPage({
           onCancel={() => setNaming(false)}
           onStarted={(experimentId) => {
             setNaming(false)
-            onStartExperiment?.(experimentId)
+            onStartExperiment(experimentId)
           }}
         />
       )}

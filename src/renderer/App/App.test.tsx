@@ -427,6 +427,9 @@ describe('App', () => {
     fireEvent.click(problem.getByRole('button', { name: 'Open suggestion' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Why it was suggested' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy reference for your agent' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start experiment' })).toBeNull()
+    expect(open).toHaveBeenCalledOnce()
   })
 
   it('keeps popups from covering the window: their layer takes none of the window layout', async () => {

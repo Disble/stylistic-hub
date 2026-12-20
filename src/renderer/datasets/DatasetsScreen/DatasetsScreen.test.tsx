@@ -20,7 +20,7 @@ function row(name: string) {
 /** Shows the list and waits for it. */
 async function list() {
   const reads = datasetsHub()
-  render(<DatasetsScreen />)
+  render(<DatasetsScreen onOpenExperiment={vi.fn()} />)
   await screen.findByRole('table', { name: 'Recorded analyses' })
   return reads
 }
@@ -367,7 +367,7 @@ describe('DatasetsScreen: start an experiment from a suggestion', () => {
 
   it('names a suggestion with no replacement and no decision as it is, so a comment can start one too', async () => {
     datasetsHub()
-    render(<DatasetsScreen />)
+    render(<DatasetsScreen onOpenExperiment={vi.fn()} />)
     await screen.findByRole('table', { name: 'Recorded analyses' })
     fireEvent.click(within(row('Chapter notes')).getByRole('button', { name: 'Open' }))
     fireEvent.click(await screen.findByRole('button', { name: /^Part 2/ }))
