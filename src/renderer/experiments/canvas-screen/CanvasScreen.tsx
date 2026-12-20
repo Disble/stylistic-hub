@@ -1,0 +1,74 @@
+import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { useMemo } from 'react'
+import { DatasetHeader } from '../../datasets/dataset-header'
+import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
+import { ServerWaiting } from '../../ui/server-waiting'
+import { CanvasCardView } from '../canvas-card'
+import { boundsOf, CanvasSurface } from '../canvas-surface'
+import { useCanvas } from '../use-canvas'
+import { useExperiment } from '../use-experiment'
+import { useStartTest } from '../use-start-test'
+import { WAITING, useStyles } from './canvas-screen.constants'
+import { canvasMetaOf } from './canvas-screen.helpers'
+import type { CanvasScreenProps } from './canvas-screen.types'
+import { EmptyCanvas } from './EmptyCanvas'
+
+/**
+ * The canvas of one experiment: the cards its agent places, on a surface the user pans and zooms. It reads the
+ * experiment and its cards again every few seconds, so a card the agent places or changes appears by itself, and a
+ * test the user starts from a card shows its progress on its cards.
+ */
+export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
+  const styles = useStyles()
+  const header = useHeaderStyles()
+  const { detail, load } = useExperiment(id, true)
+  const canvas = useCanvas(id, true)
+  const starting = useStartTest(load.retry)
+  const { cards } = canvas
+  const bounds = useMemo(() => cards && boundsOf(cards), [cards])
+  if (load.waiting || canvas.load.waiting) return <ServerWaiting label={WAITING} />
+  const failure = load.error ?? canvas.load.error
+  if (!detail || !cards)
+    return (
+      <div className={header.screen}>
+        <DatasetHeader crumbs={[{ label: 'Experiments', onOpen: onList }]} title="Canvas" description="" />
+        <div className={styles.notices}>
+          <MessageBar intent="error">
+            <MessageBarBody>{failure}</MessageBarBody>
+          </MessageBar>
+        </div>
+      </div>
+    )
+
+  const notice = canvas.error ?? starting.error
+  return (
+    <div className={header.screen}>
+      <DatasetHeader
+        crumbs={[
+          { label: 'Experiments', onOpen: onList },
+          { label: detail.name, onOpen: onBack },
+          { label: 'Tests' }
+        ]}
+        title={detail.name}
+        description={canvasMetaOf(detail, cards.length)}
+        action={<Button onClick={onBack}>Back to experiment</Button>}
+      />
+      {notice && (
+        <div className={styles.notices}>
+          <MessageBar intent="error">
+            <MessageBarBody>{notice}</MessageBarBody>
+          </MessageBar>
+        </div>
+      )}
+      <CanvasSurface bounds={bounds} empty={cards.length === 0 && <EmptyCanvas />}>
+        {cards.map((card) => (
+          <CanvasCardView
+            key={card.id}
+            card={card}
+            context={{ tests: detail.tests, starting, onChoose: canvas.choose }}
+          />
+        ))}
+      </CanvasSurface>
+    </div>
+  )
+}

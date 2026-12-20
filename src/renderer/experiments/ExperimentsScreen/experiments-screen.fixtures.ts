@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { ExperimentDetail, ExperimentTest } from '../../../shared/bridge'
+import type { CanvasCard, ExperimentDetail, ExperimentTest } from '../../../shared/bridge'
 import { datasetsHub } from '../../datasets/recorded-parts/recorded-parts.fixtures'
 
 /** A test of the invented experiment; `rest` changes what a state needs. */
@@ -70,11 +70,32 @@ export function experimentOf(
   }
 }
 
+/** A card of the invented experiment's canvas; `rest` changes where it is or what the user picked. */
+export function cardOf(
+  id: string,
+  content: Pick<CanvasCard, 'kind' | 'data'>,
+  rest: Partial<Pick<CanvasCard, 'x' | 'y' | 'w' | 'h' | 'choice'>> = {}
+): CanvasCard {
+  return {
+    id,
+    experimentId: 'e-1',
+    x: 0,
+    y: 0,
+    w: 290,
+    h: 200,
+    choice: null,
+    createdAt: '2026-12-19T22:00:00.000Z',
+    updatedAt: '2026-12-19T22:00:00.000Z',
+    ...rest,
+    ...content
+  } as CanvasCard
+}
+
 /**
- * A hub with the datasets record and these experiments: each read and the start is a spy. Starting a planned test
- * makes it `running`, as the server does.
+ * A hub with the datasets record, these experiments and the cards on their canvases: each read, the start and the
+ * choice is a spy. Starting a planned test makes it `running`, and a choice is kept on its card, as the server does.
  */
-export function experimentsHub(experiments: ExperimentDetail[]) {
+export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCard[] = []) {
   datasetsHub()
   const stored = structuredClone(experiments)
   const waiting = (tests: ExperimentTest[]) => tests.filter(({ state }) => state === 'planned').length
@@ -98,6 +119,15 @@ export function experimentsHub(experiments: ExperimentDetail[]) {
     test.state = 'running'
     return structuredClone(test)
   })
-  window.hub.experiments = { list, get, startTest }
-  return { list, get, startTest, stored }
+  const canvas = vi.fn(async (experimentId: string) =>
+    structuredClone(cards.filter((card) => card.experimentId === experimentId))
+  )
+  const choose = vi.fn(async (cardId: string, choice: string) => {
+    const card = cards.find(({ id }) => id === cardId)
+    if (!card) throw new Error(`No card ${cardId}.`)
+    card.choice = choice
+    return structuredClone(card)
+  })
+  window.hub.experiments = { list, get, startTest, canvas, choose }
+  return { list, get, startTest, canvas, choose, stored, cards }
 }

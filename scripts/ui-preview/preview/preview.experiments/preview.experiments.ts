@@ -1,6 +1,6 @@
 import type { HubBridge } from '../../../../src/shared/bridge'
 import { RUN_MS } from './preview.experiments.constants'
-import { dashAnalysis, experimentsOf, summaryOf } from './preview.experiments.helpers'
+import { cardsOf, dashAnalysis, experimentsOf, summaryOf } from './preview.experiments.helpers'
 import type { ExperimentsScene } from './preview.experiments.types'
 
 /**
@@ -13,6 +13,7 @@ export function experimentsPreview(
 ): Pick<HubBridge, 'developer' | 'experiments'> & { analysis: HubBridge['observability']['analysis'] } {
   const stored = experimentsOf(scene)
   const find = (id: string) => stored.find((experiment) => experiment.id === id)
+  const cards = cardsOf(scene)
   return {
     developer: {
       get: async () => ({ metrics: true, experiments: true }),
@@ -34,6 +35,12 @@ export function experimentsPreview(
           Object.assign(test, { state: 'done', result: done.result, finishedAt: new Date().toISOString() })
         }, RUN_MS)
         return structuredClone(test)
+      },
+      canvas: async (id) => structuredClone(cards.filter(({ experimentId }) => experimentId === id)),
+      choose: async (cardId, choice) => {
+        const card = cards.find(({ id }) => id === cardId)!
+        card.choice = choice
+        return structuredClone(card)
       }
     },
     analysis: async () => dashAnalysis()

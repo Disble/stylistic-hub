@@ -6,6 +6,7 @@ import { ServerWaiting } from '../../ui/server-waiting'
 import { ExperimentStep } from '../experiment-step'
 import { ProblemStep } from '../problem-step'
 import { TestsStep } from '../tests-step'
+import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
 import { useStartTest } from '../use-start-test'
 import { LIST_CRUMB, RESULTS_CLOSED, RESULTS_PENDING, WAITING, useStyles } from './experiment-page.constants'
@@ -13,15 +14,16 @@ import { metaOf } from './experiment-page.helpers'
 import type { ExperimentPageProps } from './experiment-page.types'
 
 /**
- * One experiment as three steps: the problem it starts from, its tests (where the author starts each planned one) and
- * its results. Everything is read from the server, and read again while a test runs, so leaving and coming back finds
+ * One experiment as three steps: the problem it starts from, its tests (the canvas the agent places its cards on, and
+ * where the author starts each planned test) and its results. Everything is read from the server, and read again while a test runs, so leaving and coming back finds
  * the experiment as it was.
  */
-export function ExperimentPage({ id, onBack }: ExperimentPageProps) {
+export function ExperimentPage({ id, onBack, onOpenCanvas }: ExperimentPageProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const { detail, load } = useExperiment(id)
   const starting = useStartTest(load.retry)
+  const { cards } = useCanvas(id, false)
   if (load.waiting) return <ServerWaiting label={WAITING} />
   if (!detail)
     return (
@@ -53,7 +55,13 @@ export function ExperimentPage({ id, onBack }: ExperimentPageProps) {
           <ProblemStep problem={detail.problem} />
         </ExperimentStep>
         <ExperimentStep number={2} title="Tests" status={closed ? 'done' : 'current'}>
-          <TestsStep tests={detail.tests} updatedAt={detail.updatedAt} starting={starting} />
+          <TestsStep
+            tests={detail.tests}
+            updatedAt={detail.updatedAt}
+            starting={starting}
+            cards={cards}
+            onOpenCanvas={onOpenCanvas}
+          />
         </ExperimentStep>
         <ExperimentStep number={3} title="Results" status={closed ? 'done' : 'pending'} last>
           <p className={styles.quiet}>{closed ? RESULTS_CLOSED : RESULTS_PENDING}</p>

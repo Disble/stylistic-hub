@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react'
+import type { CanvasCard, CanvasCardOf, ExperimentTest } from '../../../shared/bridge'
+import type { StartTest } from '../use-start-test'
+
+/** What a card draws beyond its own data: the experiment's tests, the way to start one and to pick an option. */
+export interface CardContext {
+  tests: ExperimentTest[]
+  starting: StartTest
+  /** Stores the option the user picked on a "Choose one" card. */
+  onChoose: (cardId: string, choice: string) => void
+}
+
+/** What a card on the canvas needs. */
+export interface CanvasCardViewProps {
+  card: CanvasCard
+  context: CardContext
+}
+
+/** What the body of a card needs: the card, and the context. */
+export interface CardBodyProps {
+  card: CanvasCard
+  context: CardContext
+}
+
+/** What the body of a card of one kind needs. */
+export interface KindBodyProps<K extends CanvasCard['kind']> {
+  card: CanvasCardOf<K>
+  context: CardContext
+}
+
+/** What a card that shows a test needs: the test of an id, looked for among the experiment's, and what to draw of it. */
+export interface WithTestProps {
+  tests: ExperimentTest[]
+  id: string
+  children: (test: ExperimentTest) => ReactNode
+}
+
+/** What the body of a card that draws one stored test needs. */
+export interface TestBodyProps {
+  test: ExperimentTest
+}

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fakeHub } from '../../fake-hub'
 import { formatMoment } from '../../metrics/format'
-import { POLL_MS } from '../use-experiment/use-experiment.constants'
+import { POLL_MS } from '../use-poll'
 import { ExperimentsScreen } from './ExperimentsScreen'
 import { doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
 
@@ -29,8 +29,15 @@ async function list(...experiments: Parameters<typeof experimentsHub>[0]) {
   return reads
 }
 
-/** Opens the experiment `name` from the list and waits for its three steps. */
+/** Opens the experiment `name` from the list and waits for its three steps, with its tests listed. */
 async function open(name: string) {
+  await openPage(name)
+  const all = screen.queryByRole('button', { name: /^Show all tests/ })
+  if (all) fireEvent.click(all)
+}
+
+/** Opens the experiment `name` from the list and waits for its three steps, as they first show. */
+async function openPage(name: string) {
   fireEvent.click(within(row(name)).getByRole('button', { name: 'Open' }))
   await screen.findByRole('region', { name: 'Step 2: Tests' })
 }

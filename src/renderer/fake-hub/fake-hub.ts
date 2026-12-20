@@ -49,6 +49,10 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       startTest: async () => {
         throw new Error('This fake hub has no test to start.')
       },
+      canvas: async () => [],
+      choose: async () => {
+        throw new Error('This fake hub has no card to choose on.')
+      },
       ...overrides.experiments
     },
     analyses: {

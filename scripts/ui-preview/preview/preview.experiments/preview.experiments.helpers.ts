@@ -1,4 +1,5 @@
 import type {
+  CanvasCard,
   ExperimentDetail,
   ExperimentSummary,
   ExperimentTest,
@@ -144,13 +145,105 @@ function doneOf(id: string, cost: number): ExperimentTest {
             rejectedBack: 0,
             totalBefore: 12,
             totalNow: 10,
-            added: [{}],
+            added: [{ anchor: 'muy enorme', suggestedText: 'enorme' }, { anchor: 'a ratos' }],
             label: null
           }
         }
       ]
     }
   })
+}
+
+/** A card of the first experiment's canvas at `x`, `y`, as the hub stores it. */
+function cardOf(
+  id: string,
+  content: Pick<CanvasCard, 'kind' | 'data'>,
+  x: number,
+  y: number,
+  rest: Partial<Pick<CanvasCard, 'w' | 'h' | 'choice'>> = {}
+): CanvasCard {
+  return {
+    id,
+    experimentId: FIRST.id,
+    x,
+    y,
+    w: 290,
+    h: 295,
+    choice: null,
+    createdAt: '2026-12-19T22:00:00',
+    updatedAt: '2026-12-19T22:40:00',
+    ...rest,
+    ...content
+  } as CanvasCard
+}
+
+/**
+ * The cards on the first experiment's canvas in a scene, as the agent would have placed them: the requirements, then
+ * a row of plan, progress, result and text for each test, and the choice and the conclusion at the right. Every
+ * number on them comes from the tests, so a scene with other tests shows other numbers.
+ */
+export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
+  if (scene === 'list' || scene === 'canvas-empty') return []
+  const rows = testsOf(scene).map((test, row) => {
+    const y = row * 340
+    return [
+      cardOf(`plan-${row}`, { kind: 'replay_plan', data: { testId: test.id } }, 330, y),
+      cardOf(`progress-${row}`, { kind: 'progress', data: { testId: test.id } }, 650, y),
+      cardOf(`result-${row}`, { kind: 'result', data: { testId: test.id } }, 970, y),
+      cardOf(
+        `text-${row}`,
+        { kind: 'text_before_now', data: { testId: test.id, chunkId: PROBLEM.chunkId, part: PROBLEM.part } },
+        1290,
+        y
+      )
+    ]
+  })
+  return [
+    cardOf(
+      'requirements',
+      {
+        kind: 'requirements',
+        data: {
+          items: [
+            { text: 'No lowercase after a dialogue dash that ends a sentence', met: true },
+            { text: 'Do not lose accepted suggestions beyond normal' },
+            { text: 'Stay under $0.15 per part' }
+          ]
+        }
+      },
+      0,
+      0,
+      { h: 250 }
+    ),
+    ...rows.flat(),
+    cardOf(
+      'choice',
+      {
+        kind: 'choose_one',
+        data: {
+          question: 'Which prompt do you keep?',
+          options: ['Keep today’s prompt', 'Go back to yesterday’s']
+        }
+      },
+      1620,
+      210,
+      { h: 230 }
+    ),
+    cardOf(
+      'conclusion',
+      {
+        kind: 'conclusion',
+        data: {
+          headline: 'Kept: today’s correction prompt',
+          text: 'The failure did not repeat and fewer accepted suggestions were lost.',
+          testIds: testsOf(scene).map(({ id }) => id)
+        }
+      },
+      1620,
+      470,
+      { h: 230 }
+    )
+  ]
 }
 
 /** The tests the first experiment holds in a scene; the mockup's two finished tests spent $0.18 together. */

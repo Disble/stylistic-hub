@@ -14,7 +14,8 @@ export interface TestCardProps {
 export interface TestOutcomeProps {
   test: ExperimentTest
   asked: boolean
-  onStart: () => void
+  /** What the start button does; a test not planned has no button. */
+  onStart?: (() => void) | undefined
 }
 
 /** The counts of one replayed part. */

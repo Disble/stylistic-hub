@@ -1,1 +1,5 @@
 export * from './TestCard'
+export * from './TestOutcome'
+export * from './PartCounts'
+export { TEST_PILLS } from './test-card.constants'
+export { changeLine, partsLine, usageLine } from './test-card.helpers'

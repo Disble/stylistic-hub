@@ -7,7 +7,9 @@ export const EXPERIMENTS_SCENES: readonly ExperimentsScene[] = [
   'running',
   'done',
   'failed',
-  'closed'
+  'closed',
+  'canvas',
+  'canvas-empty'
 ]
 
 /** The author's text of the problem part and the suggestion in it, invented; the mockup quotes the same words. */
