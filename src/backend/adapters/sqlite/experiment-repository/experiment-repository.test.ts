@@ -153,6 +153,58 @@ describe('SqliteExperimentRepository', () => {
     expect(repo.test('t1')?.expects).toBe('The voseo stays.')
   })
 
+  it('stores a test of one recorded model step with its span and no parts, across a restart, and keeps a span result', () => {
+    const first = openDatabase(file())
+    const stored = new SqliteExperimentRepository(first)
+    stored.create({ id: 'e1', name: 'Perfil', problem: null })
+    stored.addTest({
+      ...TEST,
+      parts: [],
+      spanId: 'm-1',
+      edits: [{ pass: 'profile-update', old: 'a', new: 'b' }],
+      watchedSuggestionId: null
+    })
+    stored.start('t1')
+    stored.finish('t1', {
+      parts: [],
+      cost: 0.5,
+      tokens: 120,
+      requests: 1,
+      span: {
+        spanId: 'm-1',
+        step: 'profile-update',
+        before: { profileMarkdown: '# Uno', changeSummary: 'Uno.' },
+        after: { profileMarkdown: '# Otro', changeSummary: 'Cambiado.' },
+        provenance: {
+          recorded: { provider: 'anthropic', model: 'claude-x', fastTier: false, promptVersion: 'v1' },
+          replay: { provider: 'opencode-go', model: 'm', fastTier: true, promptVersion: 'v2' }
+        }
+      }
+    })
+    first.close()
+
+    const repo = open()
+    const test = repo.test('t1')
+
+    expect(test).toMatchObject({
+      spanId: 'm-1',
+      parts: [],
+      edits: [{ pass: 'profile-update', old: 'a', new: 'b' }],
+      state: 'done'
+    })
+    expect(test?.result?.span?.after).toEqual({ profileMarkdown: '# Otro', changeSummary: 'Cambiado.' })
+  })
+
+  it('keeps a test of parts without a span, exactly as before', () => {
+    const repo = open()
+    repo.create({ id: 'e1', name: 'Voseo', problem: null })
+
+    const added = repo.addTest(TEST)
+
+    expect('spanId' in added).toBe(false)
+    expect(added.parts).toEqual(TEST.parts)
+  })
+
   it('sets the question of an experiment, marking it changed, and says no, changing nothing, for one not there', () => {
     vi.useFakeTimers({ now: new Date('2026-12-19T10:00:00Z') })
     const repo = open()

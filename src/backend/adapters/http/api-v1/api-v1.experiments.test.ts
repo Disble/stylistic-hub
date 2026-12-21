@@ -208,6 +208,9 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
       expect(test.properties['expects']).toMatchObject({ type: ['string', 'null'], default: null })
       expect(experiment.required).not.toContain('question')
       expect(test.required).not.toContain('expects')
+      // A test of one recorded model step names its span; optional, so a payload of parts still fits.
+      expect(test.properties['spanId']).toMatchObject({ type: 'string' })
+      expect(test.required).not.toContain('spanId')
     })
   })
 

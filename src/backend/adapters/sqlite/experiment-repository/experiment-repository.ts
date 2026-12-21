@@ -86,14 +86,15 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     this.touching(
       test.experimentId,
       now,
-      `INSERT INTO experiment_test (id, experiment_id, analysis_id, parts, edits, watched_suggestion_id, expects,
-         state, estimate, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+      `INSERT INTO experiment_test (id, experiment_id, analysis_id, parts, span_id, edits, watched_suggestion_id,
+         expects, state, estimate, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
       [
         test.id,
         test.experimentId,
         test.analysisId,
         JSON.stringify(test.parts),
+        test.spanId ?? null,
         JSON.stringify(test.edits),
         test.watchedSuggestionId,
         test.expects ?? null,

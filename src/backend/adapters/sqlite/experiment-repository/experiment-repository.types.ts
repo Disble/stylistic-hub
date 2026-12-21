@@ -20,6 +20,7 @@ export interface ExperimentTestRow {
   experiment_id: string
   analysis_id: string
   parts: string
+  span_id: string | null
   edits: string
   watched_suggestion_id: string | null
   expects: string | null

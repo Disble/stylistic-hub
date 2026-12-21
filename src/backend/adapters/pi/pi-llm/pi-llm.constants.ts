@@ -1,6 +1,9 @@
 /** Name of the only tool the model is given. */
 export const SUBMIT = 'submit'
 
+/** The instruction that ends the system prompt, asking the model to answer through the `submit` tool. */
+export const SUBMIT_INSTRUCTION = `Answer only by calling the ${SUBMIT} tool.`
+
 /**
  * Pi's provider-neutral `toolChoice` is only `auto` or `none`, so forcing one tool takes each API's
  * own option. An API missing here keeps its default; the answer is still required to be a submit call.

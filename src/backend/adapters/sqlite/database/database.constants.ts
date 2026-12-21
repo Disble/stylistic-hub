@@ -180,6 +180,13 @@ export const MIGRATIONS: readonly Migration[] = [
     kind: 'expand',
     sql: `ALTER TABLE experiment ADD COLUMN question TEXT;
   ALTER TABLE experiment_test ADD COLUMN expects TEXT`
+  },
+  // The recorded model step a test sends again (odd/tasks/experiments.md S15): null for a test of parts, as every row
+  // stored before. Expand: a nullable column that schema-12 servers never read, and whose inserts (which name their
+  // columns) still succeed.
+  {
+    kind: 'expand',
+    sql: 'ALTER TABLE experiment_test ADD COLUMN span_id TEXT'
   }
 ]
 

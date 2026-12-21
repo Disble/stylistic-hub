@@ -28,10 +28,13 @@ export function experimentsOver(db: DatabaseSync) {
   const service = createExperimentsService({
     repository,
     analyses: new SqliteAnalysisRepository(db),
-    reader: { analysis: (id) => lent.analysis(id) },
+    reader: { analysis: (id) => lent.analysis(id), span: async () => undefined },
     testsReader: empty,
     replay: {
       part: async () => {
+        throw new Error('This test has no replay.')
+      },
+      span: async () => {
         throw new Error('This test has no replay.')
       }
     }

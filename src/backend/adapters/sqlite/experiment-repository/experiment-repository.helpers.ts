@@ -6,7 +6,7 @@ import type {
   TestResult,
   Usage
 } from '../../../ports/experiment-repository'
-import type { PromptEdit } from '../../../experiments/replay'
+import type { TestEdit } from '../../../experiments/replay'
 import type { CanvasCardRow, ExperimentRow, ExperimentTestRow } from './experiment-repository.types'
 
 /** The experiment a row holds; its problem is there only when the row names all four places of it. */
@@ -33,7 +33,8 @@ export function testOf(row: ExperimentTestRow): ExperimentTest {
     experimentId: row.experiment_id,
     analysisId: row.analysis_id,
     parts: JSON.parse(row.parts) as PartRef[],
-    edits: JSON.parse(row.edits) as PromptEdit[],
+    ...(row.span_id !== null && { spanId: row.span_id }),
+    edits: JSON.parse(row.edits) as TestEdit[],
     watchedSuggestionId: row.watched_suggestion_id,
     expects: row.expects,
     state: row.state,

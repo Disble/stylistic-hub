@@ -5,7 +5,7 @@ import type {
   ToolCallback
 } from '@modelcontextprotocol/server'
 import type { CanvasService } from '../../experiments/canvas'
-import type { ExperimentsService } from '../../experiments/experiments-service'
+import type { ExperimentsService, PlanInput } from '../../experiments/experiments-service'
 import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
 import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS } from './mcp.constants'
 import type { LongText, ShortAnalysis } from './mcp.types'
@@ -48,6 +48,49 @@ export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: Lon
   const step = detail.spans.find((span) => span.id === spanId)
   if (!step) throw new Error(`No step ${spanId} in this analysis.`)
   return step[text] ?? ''
+}
+
+/**
+ * The recorded text of a model step that belongs to no analysis, read by its step id alone: the experiments service's
+ * read, only while the experiments switch is on. Without that switch, or for a step the service refuses (one of an
+ * analysis, one outside those a test can send again, one whose pictures the record does not keep), it answers a tool
+ * error and reads nothing. Reading a text spends nothing and does not mean the step can be sent again.
+ */
+export function stepTextOf(
+  experiments: { service: Pick<ExperimentsService, 'recordedStepText'>; enabled: () => boolean } | undefined,
+  spanId: string,
+  text: LongText
+): Promise<string> {
+  if (experiments === undefined || !experiments.enabled())
+    return Promise.reject(
+      new Error(
+        `Reading step ${spanId} by its step id alone needs the experiments switch, which is off (Settings → Developer). Give its analysisId instead.`
+      )
+    )
+  return experiments.service.recordedStepText(spanId, text)
+}
+
+/**
+ * The plan a checked `test_plan` call asks for: one recorded model step sent again, or parts of a recorded analysis.
+ * The schema already refused a call that mixes the two, and each kind of edit without the pass it needs.
+ */
+function planOf(input: StandardSchemaWithJSON.InferOutput<typeof EXPERIMENT_INPUTS.plan>): PlanInput {
+  const base = {
+    experimentId: input.experimentId,
+    ...(input.expects === undefined ? {} : { expects: input.expects })
+  }
+  if (input.spanId !== undefined) {
+    const edits = input.edits?.map(({ old, new: text }) => ({ old, new: text }))
+    return { ...base, spanId: input.spanId, ...(edits && { edits }) }
+  }
+  const edits = input.edits?.map(({ pass, old, new: text }) => ({ pass: pass!, old, new: text }))
+  return {
+    ...base,
+    analysisId: input.analysisId!,
+    parts: input.parts!,
+    ...(edits && { edits }),
+    ...(input.watchedSuggestionId && { watchedSuggestionId: input.watchedSuggestionId })
+  }
 }
 
 /**
@@ -100,7 +143,7 @@ export function registerExperimentTools(
   registerWrite(server, 'experiment_question', EXPERIMENT_INPUTS.question, (input) =>
     experiments.setQuestion(input)
   )
-  registerWrite(server, 'test_plan', EXPERIMENT_INPUTS.plan, (input) => experiments.plan(input))
+  registerWrite(server, 'test_plan', EXPERIMENT_INPUTS.plan, (input) => experiments.plan(planOf(input)))
   registerWrite(server, 'canvas_place', EXPERIMENT_INPUTS.place, (input) => canvas.place(input))
   registerWrite(server, 'canvas_change', EXPERIMENT_INPUTS.change, (input) => canvas.change(input))
   server.registerTool(

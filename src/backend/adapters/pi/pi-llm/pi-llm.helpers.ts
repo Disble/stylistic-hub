@@ -16,7 +16,7 @@ import { z, type ZodType } from 'zod'
 import type { LlmImage, LlmProgress, StructuredCallInput } from '../../../ports/llm'
 import type { Span } from '../../../ports/recorder'
 import type { FastTier } from '../fast-tier'
-import { FORCED_TOOL_CHOICE, SUBMIT } from './pi-llm.constants'
+import { FORCED_TOOL_CHOICE, SUBMIT, SUBMIT_INSTRUCTION } from './pi-llm.constants'
 import type { RequestTimes } from './pi-llm.types'
 
 /** The answer schema as tool parameters, without the `$schema` marker providers do not need. */
@@ -123,6 +123,15 @@ function userContent(prompt: string, images: readonly LlmImage[] | undefined): U
   return [text, ...pictures]
 }
 
+/**
+ * The system prompt as the model receives it: the caller's text, followed by the instruction that asks for the `submit`
+ * tool. A text that already ends with that instruction (a recorded system prompt sent again as it was) goes as it
+ * is, so the instruction is never added twice; every other text is followed by it exactly as before.
+ */
+function systemPromptOf(system: string): string {
+  return system.endsWith(SUBMIT_INSTRUCTION) ? system : `${system}\n\n${SUBMIT_INSTRUCTION}`
+}
+
 /** What `structuredCall` sends to Pi: the context with the forced `submit` tool, and the options of this one call. */
 export function requestOf<T>(
   { system, prompt, schema, temperature, signal, images }: StructuredCallInput<T>,
@@ -139,7 +148,7 @@ export function requestOf<T>(
   const toolChoice = forcedToolChoice(model)
   return [
     {
-      systemPrompt: `${system}\n\nAnswer only by calling the ${SUBMIT} tool.`,
+      systemPrompt: systemPromptOf(system),
       messages: [{ role: 'user', content: userContent(prompt, images), timestamp: Date.now() }],
       tools: [tool]
     },
@@ -229,6 +238,7 @@ export function spanOf<T>(
     cacheWriteCost: message.usage.cost.cacheWrite,
     system: context.systemPrompt ?? null,
     input: input.prompt,
-    output: call?.type === 'toolCall' ? JSON.stringify(call.arguments) : null
+    output: call?.type === 'toolCall' ? JSON.stringify(call.arguments) : null,
+    images: (input.images?.length ?? 0) > 0
   }
 }

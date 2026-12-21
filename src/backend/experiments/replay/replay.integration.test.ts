@@ -87,7 +87,7 @@ function replaying(detail: RecordedAnalysisDetail | undefined) {
     }
   } as LlmPort
   const replay = createReplay({
-    reader: { analysis: async () => detail },
+    reader: { analysis: async () => detail, span: async () => undefined },
     llm,
     recorder: test.recorder,
     current: { genre: () => 'general', instructions: async () => 'Instrucciones de hoy.' }

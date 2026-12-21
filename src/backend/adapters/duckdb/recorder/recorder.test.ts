@@ -60,7 +60,8 @@ const full: Span = {
   cacheWriteCost: 0.0002,
   system: 'system text',
   input: 'prompt text',
-  output: '{"suggestions":[]}'
+  output: '{"suggestions":[]}',
+  images: true
 }
 
 /** A suggestion a part saved. */
@@ -162,6 +163,41 @@ describe('createDuckDbRecorder', () => {
       input_cost: null,
       output: null
     })
+  })
+
+  it('keeps the span table as it was on a file recorded before the pictures side table, which it adds for a new span', async () => {
+    const path = join(dir, 'observability.duckdb')
+    // A file as the recorder wrote it before the pictures side table existed.
+    const earlier = await DuckDBInstance.create(path)
+    const connection = await earlier.connect()
+    await connection.run(`CREATE TABLE span (
+      id VARCHAR, analysis_id VARCHAR, chunk_id VARCHAR, part INTEGER, document_key VARCHAR, step VARCHAR,
+      kind VARCHAR, started_at TIMESTAMPTZ, ended_at TIMESTAMPTZ, first_token_at TIMESTAMPTZ, provider VARCHAR,
+      model VARCHAR, fast_tier BOOLEAN, prompt_version VARCHAR, response_id VARCHAR, stop_reason VARCHAR,
+      error VARCHAR, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER,
+      reasoning_tokens INTEGER, cost DOUBLE, input_cost DOUBLE, output_cost DOUBLE, cache_read_cost DOUBLE,
+      cache_write_cost DOUBLE, system VARCHAR, input VARCHAR, output VARCHAR)`)
+    await connection.run(`CREATE TABLE suggestion (
+      id VARCHAR PRIMARY KEY, analysis_id VARCHAR, chunk_id VARCHAR, part INTEGER, position INTEGER,
+      category VARCHAR, severity VARCHAR, "case" VARCHAR, origin VARCHAR, body VARCHAR)`)
+    await connection.run(`INSERT INTO span (id, kind, step) VALUES ('old', 'model', 'correction')`)
+    connection.closeSync()
+    earlier.closeSync()
+
+    const recorder = recorderAt(path)
+    await recorder.recordSpan({ ...full, id: 's1' })
+    await recorder.recordSpan({ ...full, id: 's2', images: null })
+    await recorder.close()
+
+    expect(await read(path, 'SELECT id FROM span ORDER BY id')).toEqual([
+      { id: 'old' },
+      { id: 's1' },
+      { id: 's2' }
+    ])
+    // Only the span whose recorder knew whether it carried pictures has a row there; the two before it stay unknown.
+    expect(await read(path, 'SELECT span_id, images FROM span_images ORDER BY span_id')).toEqual([
+      { span_id: 's1', images: true }
+    ])
   })
 
   it('creates no file when constructed, and creates it with the first span', async () => {

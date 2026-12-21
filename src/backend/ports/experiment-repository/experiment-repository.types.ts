@@ -1,5 +1,5 @@
 import type { Comparison } from '../../experiments/comparison'
-import type { PromptEdit, ReplayResult } from '../../experiments/replay'
+import type { ReplayResult, SpanProvenance, TestEdit } from '../../experiments/replay'
 
 /** Whether an experiment still takes tests. */
 export type ExperimentState = 'open' | 'closed'
@@ -46,19 +46,37 @@ export interface PartResult extends PartRef {
   fromCurrent: ReplayResult['fromCurrent']
 }
 
+/** What a test of one recorded model step came to: its answer before and after, each with the model it ran with; no verdict. */
+interface SpanResult {
+  /** The recorded request that was sent again. */
+  spanId: string
+  /** The recorded step it belongs to. */
+  step: string
+  /** The answer the recorded request submitted, as the record kept it. */
+  before: Record<string, unknown>
+  /** The answer the replayed request submitted. */
+  after: Record<string, unknown>
+  /** The model, tier and prompt version each side ran with, so neither is taken for the other. */
+  provenance: { recorded: SpanProvenance; replay: SpanProvenance }
+}
+
 /** What a finished test came to: each part, and what the test spent in all. */
 export interface TestResult extends Usage {
   parts: PartResult[]
+  /** What a test of one recorded model step came to; absent or null for a test of parts. */
+  span?: SpanResult | null
 }
 
 /** A replay of some parts of a recorded analysis, with the change it tries, kept to run or repeat later. */
 export interface ExperimentTest {
   id: string
   experimentId: string
-  /** The recorded analysis it replays. */
+  /** The recorded analysis it replays; empty for a test of one recorded step that belongs to no analysis. */
   analysisId: string
   parts: PartRef[]
-  edits: PromptEdit[]
+  /** The recorded model step the test sends again; absent for a test of parts. */
+  spanId?: string
+  edits: TestEdit[]
   /** The recorded suggestion the test is about; null when none. */
   watchedSuggestionId: string | null
   /** What the agent expects the test to show; null when it said nothing. */
@@ -88,7 +106,7 @@ export type NewTest = Pick<
   ExperimentTest,
   'id' | 'experimentId' | 'analysisId' | 'parts' | 'edits' | 'watchedSuggestionId' | 'estimate'
 > &
-  Partial<Pick<ExperimentTest, 'expects'>>
+  Partial<Pick<ExperimentTest, 'expects' | 'spanId'>>
 
 /** What a card of the canvas draws: a prebuilt card the agent asks for by name, or `built`, a view the agent wrote. */
 export type CardKind =

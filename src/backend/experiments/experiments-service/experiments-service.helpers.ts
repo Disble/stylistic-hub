@@ -24,6 +24,13 @@ export function usageOf(spans: RecordedSpan[]): Usage {
   }
 }
 
+/** The parts named, each once, in the order first named: a part named twice would run twice and spend more than the estimate says. */
+export function uniqueParts(parts: PartRef[]): PartRef[] {
+  return parts.filter(
+    (ref, index) => parts.findIndex((p) => p.chunkId === ref.chunkId && p.part === ref.part) === index
+  )
+}
+
 /** The parts the record holds local steps for, in the order their first step ran. */
 export function recordedParts(detail: RecordedAnalysisDetail): PartRef[] {
   const found = new Map<string, PartRef>()

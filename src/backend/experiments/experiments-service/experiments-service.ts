@@ -2,9 +2,21 @@ import { randomUUID } from 'node:crypto'
 import { messageOf, Problem } from '../../analysis/errors'
 import type { Experiment, ExperimentTest, PartResult, TestResult } from '../../ports/experiment-repository'
 import { compare } from '../comparison'
-import { recordedPart } from '../replay/replay.helpers'
-import { decidedSuggestions, recordedParts, usageOf, usageOfParts } from './experiments-service.helpers'
-import type { ExperimentsService, ExperimentsServiceDeps } from './experiments-service.types'
+import { ReplayError } from '../replay/replay.errors'
+import { provenanceOf, recordedPart, replayableSpan, spanTexts, stepEdits } from '../replay/replay.helpers'
+import {
+  decidedSuggestions,
+  recordedParts,
+  uniqueParts,
+  usageOf,
+  usageOfParts
+} from './experiments-service.helpers'
+import type {
+  ExperimentsService,
+  ExperimentsServiceDeps,
+  PartPlanInput,
+  SpanPlanInput
+} from './experiments-service.types'
 
 /**
  * Experiments over the hub's store, the author's record and a replay. It plans a test from what the author's
@@ -17,8 +29,92 @@ export function createExperimentsService({
   testsReader,
   replay
 }: ExperimentsServiceDeps): ExperimentsService {
+  /** Stores a planned test of parts of a recorded analysis, with the estimate the record holds for them. */
+  async function planParts({
+    experimentId,
+    analysisId,
+    parts,
+    edits = [],
+    watchedSuggestionId,
+    expects
+  }: PartPlanInput): Promise<ExperimentTest> {
+    const detail = await reader.analysis(analysisId)
+    if (!detail) throw new Error(`The record has no analysis ${analysisId}.`)
+    const held = recordedParts(detail)
+    const chosen = parts === 'all' ? held : uniqueParts(parts)
+    for (const { chunkId, part } of chosen) {
+      if (!held.some((ref) => ref.chunkId === chunkId && ref.part === part))
+        throw new Error(`The record has no part ${part} of chunk ${chunkId} in analysis ${analysisId}.`)
+    }
+    if (chosen.length === 0) throw new Error(`There are no parts to test in analysis ${analysisId}.`)
+    // A watched suggestion outside the parts to test would be reported as no watched point at all.
+    const watched = detail.suggestions.find((suggestion) => suggestion.id === watchedSuggestionId)
+    if (
+      watchedSuggestionId !== undefined &&
+      !chosen.some((ref) => ref.chunkId === watched?.chunkId && ref.part === watched.part)
+    )
+      throw new Error(`Suggestion ${watchedSuggestionId} is in none of the parts to test.`)
+    return repository.addTest({
+      id: randomUUID(),
+      experimentId,
+      analysisId,
+      parts: chosen,
+      edits,
+      watchedSuggestionId: watchedSuggestionId ?? null,
+      expects: expects ?? null,
+      estimate: usageOfParts(detail, chosen)
+    })
+  }
+
+  /**
+   * Stores a planned test of one recorded model step, with the estimate the record holds for it and the edits
+   * applied to its recorded text. Launches nothing: a step the record cannot send again rejects before storing.
+   */
+  async function planSpan({
+    experimentId,
+    spanId,
+    edits = [],
+    expects
+  }: SpanPlanInput): Promise<ExperimentTest> {
+    const target = replayableSpan(await reader.span(spanId), spanId)
+    // An edit that matches nothing is refused here, before a test could spend on a change never made.
+    spanTexts(target, edits)
+    return repository.addTest({
+      id: randomUUID(),
+      experimentId,
+      analysisId: target.analysisId ?? '',
+      parts: [],
+      spanId,
+      edits: stepEdits(target.step, edits),
+      watchedSuggestionId: null,
+      expects: expects ?? null,
+      estimate: usageOf([target])
+    })
+  }
+
+  /** Sends the recorded step of a test of one step again and stores its answer before and after, and what it spent. */
+  async function spanResultOf(test: ExperimentTest, spanId: string): Promise<TestResult> {
+    const replayed = await replay.span({ testId: test.id, spanId, edits: test.edits })
+    const spans = (await testsReader.analysis(test.id))?.spans ?? []
+    return {
+      parts: [],
+      ...usageOf(spans),
+      span: {
+        spanId,
+        step: replayed.step,
+        before: replayed.before,
+        after: replayed.after,
+        provenance: {
+          recorded: replayed.recorded,
+          replay: provenanceOf(spans.find((span) => span.kind === 'model'))
+        }
+      }
+    }
+  }
+
   /** Replays each part of a test, compares it with the recorded one and adds up what the test spent. */
   async function resultOf(test: ExperimentTest): Promise<TestResult> {
+    if (test.spanId !== undefined) return spanResultOf(test, test.spanId)
     const detail = await reader.analysis(test.analysisId)
     if (!detail) throw new Error(`The record has no analysis ${test.analysisId}.`)
     const parts: PartResult[] = await Promise.all(
@@ -85,41 +181,10 @@ export function createExperimentsService({
       return { ...experiment, tests: repository.tests(id) }
     },
 
-    async plan({ experimentId, analysisId, parts, edits = [], watchedSuggestionId, expects }) {
-      if (!repository.get(experimentId)) throw new Problem('not_found', `No experiment ${experimentId}.`)
-      const detail = await reader.analysis(analysisId)
-      if (!detail) throw new Error(`The record has no analysis ${analysisId}.`)
-      const held = recordedParts(detail)
-      // A part named twice would run twice and spend more than the estimate says.
-      const chosen =
-        parts === 'all'
-          ? held
-          : parts.filter(
-              (ref, index) =>
-                parts.findIndex((p) => p.chunkId === ref.chunkId && p.part === ref.part) === index
-            )
-      for (const { chunkId, part } of chosen) {
-        if (!held.some((ref) => ref.chunkId === chunkId && ref.part === part))
-          throw new Error(`The record has no part ${part} of chunk ${chunkId} in analysis ${analysisId}.`)
-      }
-      if (chosen.length === 0) throw new Error(`There are no parts to test in analysis ${analysisId}.`)
-      // A watched suggestion outside the parts to test would be reported as no watched point at all.
-      const watched = detail.suggestions.find((suggestion) => suggestion.id === watchedSuggestionId)
-      if (
-        watchedSuggestionId !== undefined &&
-        !chosen.some((ref) => ref.chunkId === watched?.chunkId && ref.part === watched.part)
-      )
-        throw new Error(`Suggestion ${watchedSuggestionId} is in none of the parts to test.`)
-      return repository.addTest({
-        id: randomUUID(),
-        experimentId,
-        analysisId,
-        parts: chosen,
-        edits,
-        watchedSuggestionId: watchedSuggestionId ?? null,
-        expects: expects ?? null,
-        estimate: usageOfParts(detail, chosen)
-      })
+    async plan(input) {
+      if (!repository.get(input.experimentId))
+        throw new Problem('not_found', `No experiment ${input.experimentId}.`)
+      return input.spanId !== undefined ? planSpan(input) : planParts(input)
     },
 
     async run(testId) {
@@ -150,9 +215,26 @@ export function createExperimentsService({
       )
     },
 
+    async recordedStepText(spanId, text) {
+      const target = replayableSpan(await reader.span(spanId), spanId)
+      if (target.analysisId !== null)
+        throw new ReplayError(
+          `Step ${spanId} belongs to analysis ${target.analysisId}: read it with analysisId, this spanId and the text.`
+        )
+      // `replayableSpan` already refused a step whose answer the record did not keep, so the text is there.
+      return target[text] as string
+    },
+
     async repeat(testId) {
       const test = repository.test(testId)
       if (!test) throw new Problem('not_found', `No test ${testId}.`)
+      if (test.spanId !== undefined)
+        return service.plan({
+          experimentId: test.experimentId,
+          spanId: test.spanId,
+          edits: test.edits,
+          ...(test.expects !== null && { expects: test.expects })
+        })
       return service.plan({
         experimentId: test.experimentId,
         analysisId: test.analysisId,

@@ -100,6 +100,35 @@ describe('createPiLlm, recording', () => {
     expect(Date.parse(spans[0]?.endedAt ?? '')).toBeGreaterThanOrEqual(Date.parse(spans[0]?.startedAt ?? ''))
   })
 
+  it('sends a recorded system text that already carries the submit instruction as it is, and adds it to any other', async () => {
+    const recorded = 'You are an editor.\n\nAnswer only by calling the submit tool.'
+    const stream = vi.fn<StreamFn>(() => playing(answer))
+    const { llm } = recording(stream, opus)
+
+    await llm.structuredCall({ ...request, system: recorded })
+    await llm.structuredCall(request)
+    await llm.structuredCall({
+      ...request,
+      system: 'Keep this note: Answer only by calling the submit tool. Then edit.'
+    })
+
+    expect(stream.mock.calls.map(([, context]) => context.systemPrompt)).toEqual([
+      recorded,
+      'You are an editor.\n\nAnswer only by calling the submit tool.',
+      'Keep this note: Answer only by calling the submit tool. Then edit.\n\nAnswer only by calling the submit tool.'
+    ])
+  })
+
+  it('records whether pictures went with the request', async () => {
+    const vision = { ...opus, input: ['text', 'image'] }
+    const { llm, spans } = recording(() => playing(answer), vision)
+
+    await llm.structuredCall(request)
+    await llm.structuredCall({ ...request, images: [{ mimeType: 'image/png', data: 'AA==' }] })
+
+    expect(spans.map((span) => span.images)).toEqual([false, true])
+  })
+
   it('leaves two spans when the fast request fails and the call is sent again', async () => {
     const stream = vi
       .fn<StreamFn>()
@@ -141,8 +170,10 @@ describe('createPiLlm, recording', () => {
     await silent.llm.structuredCall(request)
 
     const [span] = streamed.spans
-    expect(Date.parse(span?.firstTokenAt ?? '')).toBeGreaterThanOrEqual(Date.parse(span?.startedAt ?? ''))
-    expect(Date.parse(span?.firstTokenAt ?? '')).toBeLessThanOrEqual(Date.parse(span?.endedAt ?? ''))
+    const timeOf = (instant: string | null | undefined) => Date.parse(instant ?? '')
+    const firstToken = timeOf(span?.firstTokenAt)
+    expect(firstToken).toBeGreaterThanOrEqual(timeOf(span?.startedAt))
+    expect(firstToken).toBeLessThanOrEqual(timeOf(span?.endedAt))
     expect(silent.spans[0]?.firstTokenAt).toBeNull()
   })
 

@@ -33,6 +33,16 @@ export const STEP = {
 /** A step that calls no model: it keeps no system prompt, and this one nothing else either. */
 const LOCAL = { id: 'span-2', step: 'save', system: null, input: null, output: null }
 
+/** A model step that belongs to no analysis, as the experiments stub knows it. */
+export const UNATTACHED = 'm-feedback'
+
+/** The synthetic recorded texts of that step, one per kind. */
+export const UNATTACHED_TEXT = {
+  system: 'You are the feedback agent.',
+  input: 'Comentario sintético de la autora.',
+  output: '{"status":"ignored","decisionSummary":"Nada."}'
+} as const
+
 /** A service that answers a fixed value to each operation, and remembers what it was asked. */
 export function stubService() {
   const page = { items: [], total: 0 }
@@ -60,7 +70,7 @@ interface McpMessage {
       name: string
       description: string
       annotations: { readOnlyHint: boolean }
-      inputSchema: { properties?: Record<string, unknown> }
+      inputSchema: { properties?: Record<string, unknown>; required?: string[] }
     }[]
     isError?: boolean
     content: { text: string }[]
@@ -125,7 +135,11 @@ export function stubExperiments(enabled: () => boolean = () => true) {
       return { id: 'e1', name: 'Voseo', question }
     }),
     run: vi.fn(async () => ({ id: 't1', state: 'running' })),
-    repeat: vi.fn(async () => ({ id: 't2', state: 'planned' }))
+    repeat: vi.fn(async () => ({ id: 't2', state: 'planned' })),
+    recordedStepText: vi.fn(async (spanId: string, text: keyof typeof UNATTACHED_TEXT) => {
+      if (spanId !== UNATTACHED) throw new Error(`No step ${spanId}.`)
+      return UNATTACHED_TEXT[text]
+    })
   }
   const canvas = {
     cards: vi.fn(async () => [{ id: 'c1', kind: 'choose_one', choice: 'Today' }]),

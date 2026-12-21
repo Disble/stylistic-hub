@@ -95,7 +95,7 @@ export async function arrange(
     }
   } as LlmPort
   const replay = createReplay({
-    reader: { analysis: async () => detail },
+    reader: { analysis: async () => detail, span: async () => undefined },
     llm,
     recorder: testsRecorder,
     current: { genre: () => 'general', instructions: async () => undefined }
@@ -103,7 +103,7 @@ export async function arrange(
   const service = createExperimentsService({
     repository: new SqliteExperimentRepository(database()),
     analyses: harness.analyses,
-    reader: { analysis: async (id) => (id === 'a1' ? detail : undefined) },
+    reader: { analysis: async (id) => (id === 'a1' ? detail : undefined), span: async () => undefined },
     testsReader: {
       analysis: async (id) => {
         const spans = tests.filter((span) => span.analysisId === id) as unknown as RecordedSpan[]

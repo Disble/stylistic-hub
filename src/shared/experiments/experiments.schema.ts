@@ -51,12 +51,39 @@ const ComparisonSchema = z.object({
   label: z.enum(['normal', 'doubtful', 'worse']).nullable()
 })
 
+/** What the record says one side of a test of a single step ran with; null where the record kept none. */
+const SpanProvenanceSchema = z.object({
+  provider: z.string().nullable(),
+  model: z.string().nullable(),
+  fastTier: z.boolean().nullable(),
+  promptVersion: z.string().nullable()
+})
+
+/** What a test of one recorded model step came to: the answer before and after, each with the model it ran with; no verdict. */
+const SpanResultSchema = z.object({
+  spanId: z.string(),
+  step: z.string(),
+  before: z
+    .record(z.string(), z.unknown())
+    .describe('The answer the recorded request submitted, as the record kept it.'),
+  after: z.record(z.string(), z.unknown()).describe('The answer the replayed request submitted.'),
+  provenance: z
+    .object({ recorded: SpanProvenanceSchema, replay: SpanProvenanceSchema })
+    .describe('The model, tier and prompt version each side ran with, so neither is taken for the other.')
+})
+
 /** One test of an experiment. */
 export const TestSchema = z.object({
   id: z.string(),
   experimentId: z.string(),
   analysisId: z.string(),
   parts: z.array(z.object({ chunkId: z.string(), part: z.number().int() })),
+  spanId: z
+    .string()
+    .optional()
+    .describe(
+      'The recorded model step the test sends again; absent for a test of parts (older servers omit it).'
+    ),
   edits: z.array(z.object({ pass: z.string(), old: z.string(), new: z.string() })),
   watchedSuggestionId: z.string().nullable(),
   expects: z
@@ -74,7 +101,10 @@ export const TestSchema = z.object({
         comparison: ComparisonSchema,
         fromCurrent: z.array(z.enum(['genre', 'instructions']))
       })
-    )
+    ),
+    span: SpanResultSchema.nullable()
+      .optional()
+      .describe('What a test of one recorded model step came to; absent or null for a test of parts.')
   }).nullable(),
   error: z.string().nullable(),
   createdAt: z.string(),

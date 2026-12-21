@@ -29,6 +29,8 @@ import {
   ANALYSES_ORDER,
   ANALYSIS_SPANS,
   ANALYSIS_SUGGESTIONS,
+  PICTURES_TABLE,
+  SPAN_BY_ID,
   NO_AUTHOR_FIGURES,
   NO_FIGURES,
   NO_REQUEST_SUMS,
@@ -51,6 +53,7 @@ import {
   firstSeenQuery,
   parseBody,
   previousPeriod,
+  stepsQuery,
   valuesFor
 } from './reader.helpers'
 import type { BreakdownRecord, DuckDbReaderDeps, QueryValues, SeenRecord } from './reader.types'
@@ -89,6 +92,13 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
   /** One value of the dimension, with the figures of one period. */
   async function breakdownOf(filter: ObservabilityFilter, by: BreakdownDimension) {
     return rows<BreakdownRecord>(breakdownQuery(by), filterValues(filter))
+  }
+
+  /** Whether the file has the pictures side table; once it has it, it keeps it. */
+  let keptPictures = false
+  async function pictures(): Promise<boolean> {
+    if (!keptPictures) keptPictures = (await rows<{ one: number }>(PICTURES_TABLE, {})).length > 0
+    return keptPictures
   }
 
   return {
@@ -200,7 +210,7 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
     async analysis(analysisId): Promise<RecordedAnalysisDetail | undefined> {
       if (!existsSync(path)) return undefined
       const values = { ...filterValues({}), analysisId }
-      const spans = await rows<RecordedSpan>(ANALYSIS_SPANS, values)
+      const spans = await rows<RecordedSpan>(stepsQuery(ANALYSIS_SPANS, await pictures()), values)
       const suggestions = await rows<Omit<RecordedAnalysisSuggestion, 'body'> & { body: string }>(
         ANALYSIS_SUGGESTIONS,
         values
@@ -212,6 +222,12 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
         spans,
         suggestions: suggestions.map((row) => ({ ...row, body: parseBody(row.body) }))
       }
+    },
+
+    async span(spanId): Promise<RecordedSpan | undefined> {
+      if (!existsSync(path)) return undefined
+      const [span] = await rows<RecordedSpan>(stepsQuery(SPAN_BY_ID, await pictures()), { spanId })
+      return span
     }
   }
 }
