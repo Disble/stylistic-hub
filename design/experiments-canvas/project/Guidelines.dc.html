@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lineamientos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:16px;line-height:24px;color:#201f1e}
+a{color:#115ea3;text-decoration:none}a:hover{color:#0f548c;text-decoration:underline}
+button{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0 !important}
+del{color:#b10e1c;text-decoration:line-through}
+ins{color:#0e700e;text-decoration:underline;font-weight:600}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 40px 48px; background: #ffffff">
+  <h1 style="margin: 0 0 20px; font-size: 32px; line-height: 40px; font-weight: 600">Lineamientos</h1>
+  <ol style="margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 14px">
+    <li>Los números salen del código del hub, nunca del modelo.</li>
+    <li>Pocas herramientas y generales: listar análisis, ver uno, reproducir con un alcance, comparar, abrir una prueba.</li>
+    <li>Nada se lanza sin decir antes lo que cuesta y sin confirmación.</li>
+    <li>Todo lo que se ejecuta queda guardado como prueba; las vistas generadas son de usar y tirar.</li>
+    <li>Toda vista de resultados lleva el mismo pie: qué no puede decir esa prueba.</li>
+    <li>Las cartas prehechas cubren lo que se repite; lo demás lo construye el agente, en la misma pantalla del hub y con el mismo estilo.</li>
+    <li>Una vista que el agente construye una y otra vez pasa a ser carta (propuesta del redactor).</li>
+    <li>Las cartas se ven siempre en el hub; la conversación está siempre fuera. El hub no tiene chat.</li>
+  </ol>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":550}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+{
+  "title": "Hub: pantallas de desarrollador (datasets y experimentos)",
+  "brief": "Lossless import for local viewing of the approved experiments-canvas export in project/ (source manifest: project/canvas.json). 24 boards in source manifest order; the four boards of the source page \"En edición\" (6, 6b, 6c, 6d) and the twenty of \"Aprobadas\" keep their Spanish titles, viewport sizes, visuals, text, local navigation and anchors exactly as exported. Each flat board is a byte-exact copy of its source board with only the missing ./support.js script tag removed and local board links pointed at the flat file names.",
+  "feature": "odd/tasks/experiments.md",
+  "artboards": [
+    {
+      "file": "01-main.html",
+      "title": "1. Ajustes: sección Developer, todo apagado",
+      "tradeoff": "Source page: Aprobadas; source board: Main.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "02-settings-on.html",
+      "title": "2. Ajustes: encendido, con agente conectado",
+      "tradeoff": "Source page: Aprobadas; source board: SettingsOn.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "03-settings-no-agent.html",
+      "title": "3. Ajustes: encendido, sin agente",
+      "tradeoff": "Source page: Aprobadas; source board: SettingsNoAgent.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "04-datasets.html",
+      "title": "4. Datasets",
+      "tradeoff": "Source page: Aprobadas; source board: Datasets.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "05-analysis.html",
+      "title": "5. Análisis registrado",
+      "tradeoff": "Source page: Aprobadas; source board: Analysis.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "06-suggestion.html",
+      "title": "6. Por qué falló",
+      "tradeoff": "Source page: En edición; source board: Suggestion.dc.html",
+      "width": 1280,
+      "height": 914
+    },
+    {
+      "file": "07-start-dialog.html",
+      "title": "6b. Empezar un experimento desde la sugerencia",
+      "tradeoff": "Source page: En edición; source board: StartDialog.dc.html",
+      "width": 640,
+      "height": 420
+    },
+    {
+      "file": "08-experiment-started.html",
+      "title": "6c. El experimento recién empezado",
+      "tradeoff": "Source page: En edición; source board: ExperimentStarted.dc.html",
+      "width": 1280,
+      "height": 845
+    },
+    {
+      "file": "09-experiment-planned.html",
+      "title": "6d. El experimento con pruebas planeadas",
+      "tradeoff": "Source page: En edición; source board: ExperimentPlanned.dc.html",
+      "width": 1280,
+      "height": 1380
+    },
+    {
+      "file": "10-experiment.html",
+      "title": "7. Un experimento, de inicio a fin",
+      "tradeoff": "Source page: Aprobadas; source board: Experiment.dc.html",
+      "width": 1280,
+      "height": 845
+    },
+    {
+      "file": "11-experiment-closed.html",
+      "title": "8. El mismo experimento, cerrado",
+      "tradeoff": "Source page: Aprobadas; source board: ExperimentClosed.dc.html",
+      "width": 1280,
+      "height": 899
+    },
+    {
+      "file": "12-experiments.html",
+      "title": "9. Lista de experimentos",
+      "tradeoff": "Source page: Aprobadas; source board: Experiments.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "13-session-canvas.html",
+      "title": "10. Session (lienzo): el paso 2",
+      "tradeoff": "Source page: Aprobadas; source board: SessionCanvas.dc.html",
+      "width": 1600,
+      "height": 945
+    },
+    {
+      "file": "14-session.html",
+      "title": "11. Session, lienzo vacío",
+      "tradeoff": "Source page: Aprobadas; source board: Session.dc.html",
+      "width": 1280,
+      "height": 769
+    },
+    {
+      "file": "15-agent-window.html",
+      "title": "12. La ventana del agente, fuera del hub",
+      "tradeoff": "Source page: Aprobadas; source board: AgentWindow.dc.html",
+      "width": 420,
+      "height": 276
+    },
+    {
+      "file": "16-session-report.html",
+      "title": "13. Informe final de la sesión",
+      "tradeoff": "Source page: Aprobadas; source board: SessionReport.dc.html",
+      "width": 1280,
+      "height": 1234
+    },
+    {
+      "file": "17-tests.html",
+      "title": "14. Pruebas de un experimento",
+      "tradeoff": "Source page: Aprobadas; source board: Tests.dc.html",
+      "width": 1280,
+      "height": 760
+    },
+    {
+      "file": "18-result.html",
+      "title": "15. Resultado de una prueba, una parte",
+      "tradeoff": "Source page: Aprobadas; source board: Result.dc.html",
+      "width": 1280,
+      "height": 1574
+    },
+    {
+      "file": "19-result-text.html",
+      "title": "16. Resultado: vista de texto",
+      "tradeoff": "Source page: Aprobadas; source board: ResultText.dc.html",
+      "width": 1280,
+      "height": 877
+    },
+    {
+      "file": "20-result-step.html",
+      "title": "17. Resultado: detalle del paso",
+      "tradeoff": "Source page: Aprobadas; source board: ResultStep.dc.html",
+      "width": 1280,
+      "height": 1105
+    },
+    {
+      "file": "21-result-all.html",
+      "title": "18. Resultado: análisis entero, sin objetivo",
+      "tradeoff": "Source page: Aprobadas; source board: ResultAll.dc.html",
+      "width": 1280,
+      "height": 1203
+    },
+    {
+      "file": "22-cards.html",
+      "title": "19. Cartas prehechas",
+      "tradeoff": "Source page: Aprobadas; source board: Cards.dc.html",
+      "width": 1280,
+      "height": 976
+    },
+    {
+      "file": "23-guidelines.html",
+      "title": "20. Lineamientos",
+      "tradeoff": "Source page: Aprobadas; source board: Guidelines.dc.html",
+      "width": 720,
+      "height": 550
+    },
+    {
+      "file": "24-diagram.html",
+      "title": "21. Del lienzo al resultado guardado",
+      "tradeoff": "Source page: Aprobadas; source board: Diagram.dc.html",
+      "width": 1152,
+      "height": 552
+    }
+  ]
+}
