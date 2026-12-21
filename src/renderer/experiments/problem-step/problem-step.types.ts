@@ -20,6 +20,14 @@ export interface FoundProblem {
   suggestion: PartSuggestion
   /** The paragraph of the part's text that holds the suggestion; undefined when the record does not place it. */
   paragraph: Paragraph | undefined
-  /** The document's name. */
+  /** The document's name and the day it was analysed: `Chapter notes, Dec 17`. */
   document: string
+  /** The category the record gives the suggestion. */
+  category: string
+}
+
+/** The step that made a suggestion, and the version of its prompt; null for a step with no prompt. */
+export interface MadeBy {
+  step: string
+  version: string | null
 }

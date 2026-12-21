@@ -41,7 +41,7 @@ const card = (title: string) => within(screen.getByRole('region', { name: title 
 const zoom = () => screen.getByLabelText('Zoom level').textContent
 
 describe('the tests step with a canvas', () => {
-  it('shows the canvas in small with the button that opens it, and keeps the tests behind one more button', async () => {
+  it('shows the canvas in small with the button that opens it, and keeps the tests already run behind one more button', async () => {
     experimentsHub(
       [experimentOf([testOf('t-1'), doneTest('t-2')])],
       [cardOf('c-1', { kind: 'requirements', data: { items: [{ text: 'a' }] } })]
@@ -56,12 +56,20 @@ describe('the tests step with a canvas', () => {
     expect(step.getByText(/^The only free-form step\./)).toBeTruthy()
     expect(step.getByRole('button', { name: 'Open canvas' })).toBeTruthy()
     expect(step.getByText('1 test is waiting for your OK.')).toBeTruthy()
-    expect(step.queryByRole('region', { name: 'Test 1' })).toBeNull()
+    // The planned test is shown in full above the canvas step (mockup 6d); the one already run waits behind the button.
+    expect(step.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
+    expect(within(step.getByRole('region', { name: 'Test 1' })).getByText('Planned')).toBeTruthy()
+    expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
+    expect(step.queryByRole('region', { name: 'Test 2' })).toBeNull()
     fireEvent.click(step.getByRole('button', { name: 'Show all tests (2)' }))
-    expect(step.getByRole('region', { name: 'Test 1' })).toBeTruthy()
+    expect(step.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
+    expect(within(step.getByRole('region', { name: 'Test 1' })).getByText('Planned')).toBeTruthy()
+    expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
     expect(step.getByRole('region', { name: 'Test 2' })).toBeTruthy()
     fireEvent.click(step.getByRole('button', { name: 'Hide all tests (2)' }))
-    expect(step.queryByRole('region', { name: 'Test 1' })).toBeNull()
+    expect(step.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
+    expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
+    expect(step.queryByRole('region', { name: 'Test 2' })).toBeNull()
   })
 
   it('opens the canvas and leads back to the experiment and to the list', async () => {

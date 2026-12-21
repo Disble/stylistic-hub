@@ -23,10 +23,18 @@ import type { TestsStepProps, WaitingForAgentProps } from './tests-step.types'
  * first, each with what it needs from the author: nothing, or their OK to start. A planned test is also on the canvas
  * when the agent placed its plan there; this list is where it is found when it did not.
  */
-export function TestsStep({ tests, updatedAt, starting, cards, onOpenCanvas }: TestsStepProps) {
+export function TestsStep({
+  tests,
+  planned,
+  numbers,
+  updatedAt,
+  starting,
+  cards,
+  onOpenCanvas
+}: TestsStepProps) {
   const styles = useStyles()
   const [listed, setListed] = useState(false)
-  const planned = tests.filter(({ state }) => state === 'planned').length
+  const total = tests.length + planned
   return (
     <>
       <div className={styles.canvas}>
@@ -44,7 +52,7 @@ export function TestsStep({ tests, updatedAt, starting, cards, onOpenCanvas }: T
           </Button>
           {tests.length > 0 && (
             <Button appearance="subtle" aria-expanded={listed} onClick={() => setListed(!listed)}>
-              {listed ? ALL_TESTS.hide : ALL_TESTS.show} ({tests.length})
+              {listed ? ALL_TESTS.hide : ALL_TESTS.show} ({total})
             </Button>
           )}
         </div>
@@ -61,7 +69,7 @@ export function TestsStep({ tests, updatedAt, starting, cards, onOpenCanvas }: T
             <TestCard
               key={test.id}
               test={test}
-              number={index + 1}
+              number={numbers?.get(test.id) ?? index + 1}
               asked={starting.asked.has(test.id)}
               onStart={() => starting.start(test.id)}
             />

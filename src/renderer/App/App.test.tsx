@@ -416,7 +416,9 @@ describe('App', () => {
     expect(screen.getByRole('tab', { name: 'Experiments', selected: true })).toBeTruthy()
     expect(open).toHaveBeenCalledWith('Dialogue dash', 's-2')
     const problem = within(screen.getByRole('region', { name: 'Step 1: The problem' }))
-    expect(await problem.findByText('At the moment when')).toBeTruthy()
+    // The suggestion's anchor shows twice: marked in its paragraph and as the Original fact beside it.
+    expect(await problem.findAllByText('At the moment when')).toHaveLength(2)
+    expect(problem.getByText('Original').nextElementSibling?.textContent).toBe('At the moment when')
     const tests = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
     expect(tests.getByText('Waiting for your agent')).toBeTruthy()
     expect(tests.getByText('Work on the experiment "Dialogue dash" in Stylistic Hub.')).toBeTruthy()
@@ -424,7 +426,7 @@ describe('App', () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('Work on the experiment "Dialogue dash" in Stylistic Hub.')
     )
-    fireEvent.click(problem.getByRole('button', { name: 'Open suggestion' }))
+    fireEvent.click(problem.getByRole('button', { name: 'Why it was suggested' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Why it was suggested' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy reference for your agent' })).toBeTruthy()

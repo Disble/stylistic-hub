@@ -16,6 +16,7 @@ import {
   PROBLEM,
   START_SCENES
 } from './preview.experiments.constants'
+import { synonymsExperiment } from './preview.experiments.synonyms.helpers'
 import type { ExperimentsScene } from './preview.experiments.types'
 
 /** The scene `exp=<scene>` names; none for a page that asks for none. */
@@ -27,6 +28,7 @@ export function sceneOf(name: string | null): ExperimentsScene | undefined {
 export function experimentsOf(scene: ExperimentsScene): ExperimentDetail[] {
   // The start scenes begin with an empty list: the experiment is opened from a dataset, in the hub.
   if (START_SCENES.includes(scene)) return []
+  if (scene === 'planned-changes') return [synonymsExperiment(), ...others()]
   const tests = testsOf(scene)
   const first: ExperimentDetail = {
     ...FIRST,
@@ -263,6 +265,7 @@ function testOf(id: string, rest: Partial<ExperimentTest> = {}): ExperimentTest 
     parts: [{ chunkId: PROBLEM.chunkId, part: PROBLEM.part }],
     edits: [{ pass: 'correction', old: 'a', new: 'b' }],
     watchedSuggestionId: PROBLEM.suggestionId,
+    expects: null,
     state: 'planned',
     estimate: { cost: 0.1, tokens: 18_000, requests: 3 },
     result: null,
@@ -346,7 +349,7 @@ function cardOf(
  * number on them comes from the tests, so a scene with other tests shows other numbers.
  */
 export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
-  if (scene === 'canvas-empty' || START_SCENES.includes(scene)) return []
+  if (scene === 'canvas-empty' || scene === 'planned-changes' || START_SCENES.includes(scene)) return []
   const rows = testsOf(scene).map((test, row) => {
     const y = row * 388
     return [
@@ -452,6 +455,7 @@ function others(): ExperimentDetail[] {
       name: 'Whole chapter after the dash change',
       state: 'closed',
       problem: null,
+      question: null,
       createdAt: '2026-12-18T20:00:00',
       updatedAt: '2026-12-19T23:10:00',
       tests: [doneOf('t-3', 0.55)].map((test) => ({
@@ -464,6 +468,7 @@ function others(): ExperimentDetail[] {
       name: 'Repeated words in Relato breve',
       state: 'open',
       problem: null,
+      question: null,
       createdAt: '2026-12-19T09:00:00',
       updatedAt: '2026-12-19T12:00:00',
       tests: [doneOf('t-4', 0.12), doneOf('t-5', 0.14)].map((test) => ({

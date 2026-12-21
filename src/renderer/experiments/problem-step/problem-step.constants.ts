@@ -7,19 +7,31 @@ export const NO_PROBLEM = 'The agent opened this experiment without a suggestion
 /** Said while the recorded analysis is read. */
 export const READING = 'Reading the recorded text…'
 
+/** Said of the model's reason when the record keeps none, as the suggestion screen says it. */
+export const NO_REASON = 'None recorded'
+
+/** Said of who made a suggestion when the record does not tie it to a step. */
+export const MADE_BY_UNKNOWN = 'Not recorded'
+
 /** Said when the record no longer holds the suggestion. */
 export const NOT_RECORDED = 'The record no longer holds this suggestion.'
 
-/** What the author decided, said as the caption of the mockup says it. */
-export const DECISION_WORDS = {
-  accept: 'accepted by the author in Word',
-  reject: 'rejected by the author in Word',
-  none: 'not decided by the author'
-}
-
-/** Griffel classes: the author's text in its own face, and the line under it. */
+/** Griffel classes: the author's text in its own face beside the facts, and the line under them. */
 export const useStyles = makeStyles({
-  text: { fontFamily: TEXT_FACE, fontSize: tokens.fontSizeBase400, lineHeight: '28px' },
+  problem: { display: 'flex', flexWrap: 'wrap', gap: '24px' },
+  text: {
+    flex: '1 1 420px',
+    minWidth: 0,
+    padding: '12px 16px',
+    borderRadius: tokens.borderRadiusMedium,
+    border: `1px solid ${tokens.colorNeutralStroke3}`,
+    backgroundColor: tokens.colorNeutralBackground2,
+    fontFamily: TEXT_FACE,
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: '28px'
+  },
+  facts: { flex: '1 1 360px', minWidth: 0 },
+  code: { fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeBase200 },
   caption: { color: tokens.colorNeutralForeground2 },
   foot: {
     display: 'flex',

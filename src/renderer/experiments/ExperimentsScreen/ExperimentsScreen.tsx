@@ -62,6 +62,7 @@ export function ExperimentsScreen({ initialId }: ExperimentsScreenProps = {}) {
           key={view.id}
           id={view.id}
           suggestion={view.suggestion}
+          testId={view.testId}
           onBack={() => nav.page(view.id)}
         />
       )
@@ -73,6 +74,7 @@ export function ExperimentsScreen({ initialId }: ExperimentsScreenProps = {}) {
           onBack={nav.list}
           onOpenCanvas={() => setView({ kind: 'canvas', id: view.id })}
           onOpenAnalysis={(suggestion) => setView({ kind: 'analysis', id: view.id, suggestion })}
+          onOpenPart={(testId) => setView({ kind: 'analysis', id: view.id, suggestion: false, testId })}
           onOpenReport={() => nav.report(view.id)}
           onOpenTests={() => nav.tests(view.id)}
         />

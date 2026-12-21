@@ -9,6 +9,7 @@ import {
   startItem,
   summaryOf
 } from './preview.experiments.helpers'
+import { synonymsAnalysis } from './preview.experiments.synonyms.helpers'
 import type { ExperimentsScene } from './preview.experiments.types'
 
 /**
@@ -85,7 +86,8 @@ export function experimentsPreview(scene: ExperimentsScene): Pick<HubBridge, 'de
         return structuredClone(card)
       }
     },
-    analysis: async () => (starting ? startAnalysis() : dashAnalysis()),
+    analysis: async () =>
+      scene === 'planned-changes' ? synonymsAnalysis() : starting ? startAnalysis() : dashAnalysis(),
     ...(starting && { analyses: async () => ({ items: [startItem()], total: 1 }) })
   }
 }

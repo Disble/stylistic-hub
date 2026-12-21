@@ -1,7 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { PROBLEM } from './preview.experiments.constants'
+import {
+  groupTitle,
+  groupsOf,
+  whereLine
+} from '../../../../src/renderer/experiments/planned-tests/planned-tests.helpers'
+import { PROBLEM, SYNONYMS } from './preview.experiments.constants'
 import { experimentsPreview } from './preview.experiments'
 import { startAnalysis } from './preview.experiments.helpers'
+
+describe('the planned-changes scene of the Experiments preview (mockup 6d)', () => {
+  it('opens on the experiment with its question and one planned test whose three changes the record places as drawn', async () => {
+    const preview = experimentsPreview('planned-changes')
+
+    const [first] = await preview.experiments.list()
+    const detail = await preview.experiments.get(first!.id)
+    const [test] = detail.tests
+    const groups = groupsOf(test!, await preview.analysis(SYNONYMS.analysisId))
+
+    expect(detail).toMatchObject({ name: 'Optional synonyms', question: SYNONYMS.question })
+    expect(test).toMatchObject({
+      state: 'planned',
+      expects: SYNONYMS.expects,
+      estimate: { cost: 0.13, requests: 6 }
+    })
+    expect(groups.map(groupTitle)).toEqual([
+      'Step Correction · system text · prompt 12912dfc0bad',
+      'Step Preferences pass · prompt a83f02c1e9d4'
+    ])
+    expect(groups.flatMap(({ changes }) => changes.map(whereLine))).toEqual([
+      '· lines 13–15 of 82',
+      '· lines 40–42 of 82',
+      '· lines 6–8 of 30'
+    ])
+    expect(await preview.experiments.canvas(first!.id)).toEqual([])
+  })
+})
 
 describe('the start scenes of the Experiments preview', () => {
   it('opens an experiment from a suggestion with the start fixture identity, and reads it back', async () => {

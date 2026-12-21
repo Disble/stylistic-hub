@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fakeHub } from '../../fake-hub'
-import { formatMoment } from '../../metrics/format'
+import { formatLocalDay, formatMoment } from '../../metrics/format'
 import { POLL_MS } from '../use-poll'
 import { ExperimentsScreen } from './ExperimentsScreen'
 import { doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
@@ -104,16 +104,16 @@ describe('ExperimentsScreen: one experiment', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Dialogue dash after speech' })).toBeTruthy()
     expect(
       screen.getByText(
-        `Started ${formatMoment('2026-12-18T17:31:00.000Z')} · step 2 of 3 · 0 tests run · $0.00 so far`
+        `Started ${formatMoment('2026-12-18T17:31:00.000Z')} · step 2 of 3 · 1 test planned · $0.00 so far`
       )
     ).toBeTruthy()
     const problem = screen.getByRole('region', { name: 'Step 1: The problem' })
-    expect(await within(problem).findByText('At the moment when')).toBeTruthy()
-    expect(within(problem).getByText('When')).toBeTruthy()
+    expect(await within(problem).findAllByText('At the moment when')).toHaveLength(2)
+    expect(within(problem).getAllByText('When')).toHaveLength(2)
     expect(within(problem).getByText('Rejected')).toBeTruthy()
     expect(
       within(problem).getByText(
-        '«At the moment when» → «When» · rejected by the author in Word · s-2 · part 1 · Chapter notes'
+        `Part 1 of Chapter notes, ${formatLocalDay('2026-12-17T19:05:01.000Z')} · 2 suggestions in this part: 1 accepted, 1 rejected · s-2`
       )
     ).toBeTruthy()
     expect(within(problem).getByText('Done')).toBeTruthy()
@@ -126,19 +126,15 @@ describe('ExperimentsScreen: one experiment', () => {
   })
 
   it('shows a planned test with what it replays, changes and costs, and the button that starts it', async () => {
-    await list(experimentOf([testOf('t-1')]))
+    const edits = [{ pass: 'correction', old: 'climbed up the hill', new: 'climbed the hill' }]
+    await list(experimentOf([testOf('t-1', { edits })]))
     await open('Dialogue dash after speech')
 
     const test = screen.getByRole('region', { name: 'Test 1' })
     expect(within(test).getByText('Planned')).toBeTruthy()
-    expect(within(test).getByText('part 1 of chunk c-1')).toBeTruthy()
-    expect(within(test).getByText('Correction prompt, 1 edit')).toBeTruthy()
-    expect(within(test).getByText('$0.40 · 900 tokens · 3 requests')).toBeTruthy()
-    expect(
-      within(test).getByText(
-        /Estimated \$0\.40 · 900 tokens · 3 requests\. Nothing is spent until you start it\./
-      )
-    ).toBeTruthy()
+    expect(await within(test).findByText(/Replays part 1 of/)).toBeTruthy()
+    expect(within(test).getByText('1 change in 1 step')).toBeTruthy()
+    expect(within(test).getByText('About $0.40 · 3 model requests')).toBeTruthy()
     expect(within(test).getByRole('button', { name: 'Start test' })).toBeTruthy()
   })
 
@@ -152,6 +148,8 @@ describe('ExperimentsScreen: one experiment', () => {
     fireEvent.click(start)
     fireEvent.click(start)
 
+    // Once running, the test leaves the planned ones and is listed with the others behind the canvas step.
+    fireEvent.click(await screen.findByRole('button', { name: /^Show all tests/ }))
     await within(screen.getByRole('region', { name: 'Test 1' })).findByText(/Running now/)
     expect(startTest).toHaveBeenCalledOnce()
     expect(startTest).toHaveBeenCalledWith('t-1')

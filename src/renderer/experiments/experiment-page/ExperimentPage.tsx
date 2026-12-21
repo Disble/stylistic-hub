@@ -6,13 +6,20 @@ import { ServerWaiting } from '../../ui/server-waiting'
 import { conclusionOf, outcomeOf } from '../experiment-figures'
 import { ExperimentStep } from '../experiment-step'
 import { ProblemStep } from '../problem-step'
-import { TestsStep, WaitingForAgent } from '../tests-step'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
 import { useStartTest } from '../use-start-test'
-import { LIST_CRUMB, RESULTS_CLOSED, RESULTS_PENDING, WAITING, useStyles } from './experiment-page.constants'
+import {
+  LIST_CRUMB,
+  QUESTION,
+  RESULTS_CLOSED,
+  RESULTS_PENDING,
+  WAITING,
+  useStyles
+} from './experiment-page.constants'
 import { metaOf } from './experiment-page.helpers'
 import type { ExperimentPageProps } from './experiment-page.types'
+import { TestsContent } from './TestsContent'
 
 /**
  * One experiment as three steps: the problem it starts from, its tests (the canvas the agent places its cards on, and
@@ -24,6 +31,7 @@ export function ExperimentPage({
   onBack,
   onOpenCanvas,
   onOpenAnalysis,
+  onOpenPart,
   onOpenReport,
   onOpenTests
 }: ExperimentPageProps) {
@@ -53,9 +61,17 @@ export function ExperimentPage({
         crumbs={[{ label: LIST_CRUMB, onOpen: onBack }, { label: detail.name }]}
         title={detail.name}
         description={
-          <span className={styles.meta}>
-            <StatePill text={closed ? 'Closed' : 'In progress'} tone={closed ? 'success' : 'brand'} />
-            <span>{metaOf(detail)}</span>
+          <span className={styles.lines}>
+            <span className={styles.question}>
+              <span className={styles.questionLabel}>{QUESTION.label}</span>
+              <span className={detail.question === null ? styles.noQuestion : styles.questionText}>
+                {detail.question ?? QUESTION.missing}
+              </span>
+            </span>
+            <span className={styles.meta}>
+              <StatePill text={closed ? 'Closed' : 'In progress'} tone={closed ? 'success' : 'brand'} />
+              <span>{metaOf(detail)}</span>
+            </span>
           </span>
         }
       />
@@ -64,17 +80,13 @@ export function ExperimentPage({
           <ProblemStep problem={detail.problem} onOpenAnalysis={onOpenAnalysis} />
         </ExperimentStep>
         <ExperimentStep number={2} title="Tests" status={closed ? 'done' : 'current'}>
-          {!closed && detail.tests.length === 0 && (cards ?? []).length === 0 ? (
-            <WaitingForAgent name={detail.name} cards={cards} onOpenCanvas={onOpenCanvas} />
-          ) : (
-            <TestsStep
-              tests={detail.tests}
-              updatedAt={detail.updatedAt}
-              starting={starting}
-              cards={cards}
-              onOpenCanvas={onOpenCanvas}
-            />
-          )}
+          <TestsContent
+            detail={detail}
+            cards={cards}
+            starting={starting}
+            onOpenCanvas={onOpenCanvas}
+            onOpenPart={onOpenPart}
+          />
         </ExperimentStep>
         <ExperimentStep number={3} title="Results" status={closed ? 'done' : 'pending'} last>
           {closed ? (

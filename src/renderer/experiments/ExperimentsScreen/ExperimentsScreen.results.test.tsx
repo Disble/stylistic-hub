@@ -102,15 +102,15 @@ describe('the problem step', () => {
   it('opens the recorded analysis, and the screen of the suggestion, from its own buttons, and comes back', async () => {
     await openClosed()
     const problem = screen.getByRole('region', { name: 'Step 1: The problem' })
-    await within(problem).findByText('At the moment when')
+    await within(problem).findByText('Reason the model gave')
 
-    fireEvent.click(within(problem).getByRole('button', { name: 'Open analysis' }))
+    fireEvent.click(within(problem).getByRole('button', { name: 'Open the part' }))
     expect(await screen.findByText('Selected suggestion')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dialogue dash after speech' }))
     await screen.findByRole('region', { name: 'Step 1: The problem' })
 
     const back = screen.getByRole('region', { name: 'Step 1: The problem' })
-    fireEvent.click(await within(back).findByRole('button', { name: 'Open suggestion' }))
+    fireEvent.click(await within(back).findByRole('button', { name: 'Why it was suggested' }))
     expect(await screen.findByRole('heading', { name: 'Why it was suggested' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Dialogue dash after speech' })).toBeTruthy()
   })

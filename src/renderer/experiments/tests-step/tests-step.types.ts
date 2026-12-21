@@ -1,9 +1,14 @@
 import type { CanvasCard, ExperimentTest } from '../../../shared/bridge'
 import type { StartTest } from '../use-start-test'
 
-/** What the tests step needs: the experiment's tests, the way to start one, and its canvas. */
+/** What the tests step needs: the tests it lists, the count shown beside them, the way to start one, and its canvas. */
 export interface TestsStepProps {
+  /** The tests listed behind the button: the ones already started, in their original order. */
   tests: ExperimentTest[]
+  /** The experiment's tests waiting for the author's OK: shown in full above this step, so counted but not listed here. */
+  planned: number
+  /** The original ordinal of each test among every test of the experiment, when only some are listed. */
+  numbers?: ReadonlyMap<string, number>
   /** When the experiment last changed. */
   updatedAt: string
   starting: StartTest

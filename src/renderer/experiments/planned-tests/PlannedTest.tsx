@@ -1,0 +1,69 @@
+import { Button, Link, Text } from '@fluentui/react-components'
+import { useCallback, useMemo, useState } from 'react'
+import type { ObservabilityAnalysisDetail } from '../../../shared/bridge'
+import { useServerLoad } from '../../server-ready'
+import { StatePill } from '../../ui/state-pill'
+import { openedOf } from '../problem-analysis/problem-analysis.helpers'
+import { START, TEST_PILLS } from '../test-card'
+import { ChangeGroupView } from './ChangeGroupView'
+import { EXPECTS, NO_EXPECTS, useStyles } from './planned-tests.constants'
+import { costLine, groupsOf, introOf, replayedParts } from './planned-tests.helpers'
+import type { PlannedTestProps } from './planned-tests.types'
+
+/**
+ * A planned test as the author weighs it before starting it: the part it replays and what that costs, every change it
+ * makes grouped by step and text, placed in the recorded prompt where the record holds it, and what the agent expects.
+ */
+export function PlannedTest({ test, number, asked, onStart, onOpenPart }: PlannedTestProps) {
+  const styles = useStyles()
+  const [detail, setDetail] = useState<ObservabilityAnalysisDetail>()
+  useServerLoad(
+    useCallback(() => window.hub.observability.analysis(test.analysisId), [test.analysisId]),
+    setDetail
+  )
+  const groups = useMemo(() => groupsOf(test, detail), [test, detail])
+  const intro = introOf(groups, test.parts.length)
+  const opened = detail && openedOf(detail)
+  const pill = TEST_PILLS[test.state]
+  return (
+    <section aria-label={`Test ${number}`} className={styles.card}>
+      <div className={styles.head}>
+        <span className={styles.side}>
+          <Text as="h3" size={300} weight="semibold">
+            Test {number}
+          </Text>
+          <StatePill text={pill.text} tone={pill.tone} />
+          <span className={styles.quiet}>
+            Replays {replayedParts(test.parts, detail)}
+            {opened && (
+              <>
+                {' of '}
+                <Link as="button" onClick={onOpenPart}>
+                  {opened.title}, {opened.day}
+                </Link>
+              </>
+            )}
+          </span>
+        </span>
+        <span className={styles.actions}>
+          <span className={styles.quiet}>{costLine(test.estimate)}</span>
+          <Button onClick={onOpenPart}>Open the part</Button>
+          <Button appearance="primary" disabled={asked} onClick={onStart}>
+            {asked ? START.asked : START.ready}
+          </Button>
+        </span>
+      </div>
+      <div className={styles.intro}>
+        <span className={styles.name}>{intro.title}</span>
+        {intro.text && <span className={styles.quiet}>{intro.text}</span>}
+      </div>
+      {groups.map((group) => (
+        <ChangeGroupView key={group.key} group={group} />
+      ))}
+      <div>
+        <div className={styles.expectsTitle}>{EXPECTS}</div>
+        <div className={test.expects === null ? styles.missing : undefined}>{test.expects ?? NO_EXPECTS}</div>
+      </div>
+    </section>
+  )
+}

@@ -18,7 +18,8 @@ export const EXPERIMENTS_SCENES: readonly ExperimentsScene[] = [
   'result-all',
   'start-suggestion',
   'start-dialog',
-  'started'
+  'started',
+  'planned-changes'
 ]
 
 /** The scenes that start an experiment from a recorded suggestion: the Datasets screens lead to them. */
@@ -97,6 +98,7 @@ export const PROBLEM = {
 export const FIRST = {
   id: '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a01',
   name: 'Dialogue dash after speech',
+  question: null,
   problem: {
     suggestionId: PROBLEM.suggestionId,
     analysisId: PROBLEM.analysisId,
@@ -119,6 +121,42 @@ export const BUILT_HTML = `
 </table>
 <p class="quiet" style="margin:8px 0 0">Dashed line: 5 of 18, what an unchanged flow can lose. Numbers from the hub.</p>
 `.trim()
+
+/**
+ * The experiment of mockup 6d, invented: optional synonyms the corrector proposes, the question the agent asked, and the
+ * part of the recorded analysis its problem is in (the third part, analysed on Dec 19).
+ */
+export const SYNONYMS = {
+  id: '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a09',
+  name: 'Optional synonyms',
+  question:
+    'Can we stop optional synonym suggestions without losing the lexical corrections the author accepts?',
+  analysisId: 'an-syn',
+  chunkId: 'c-1',
+  part: 2,
+  document: 'Capítulo de prueba',
+  text: 'Ya era tarde cuando llegó a la finca. El viejo cruzó despacio el portón y se quedó mirando el patio, donde los perros dormían junto al pozo. Nadie salió a recibirle.',
+  correctionVersion: '12912dfc0bad',
+  instructionsVersion: 'a83f02c1e9d4',
+  expects:
+    'The accepted correction stays, even if worded differently, and the rejected synonyms do not come back. Fewer suggestions alone does not count.'
+}
+
+/** The lines of the recorded correction system text and instructions prompt that the 6d test changes, by line number. */
+export const SYNONYM_LINES = {
+  correction: {
+    13: 'Corrige ortografía, gramática y puntuación sin cambiar la voz del autor.',
+    14: 'Propón mejoras léxicas cuando una palabra admita una opción más precisa.',
+    15: 'Explica cada cambio en una frase dirigida al autor.',
+    40: 'Categorías: ortografía, gramática, puntuación, léxico, estilo.',
+    41: 'Devuelve solo las sugerencias, sin texto adicional.'
+  } as Record<number, string>,
+  instructions: {
+    6: 'Respeta el registro y el vocabulario del autor.',
+    7: 'Señala las palabras repetidas o poco precisas.',
+    8: 'No reescribas frases enteras.'
+  } as Record<number, string>
+}
 
 /** How long a test started in the preview runs before it ends. */
 export const RUN_MS = 4000

@@ -21,6 +21,7 @@ function test(state: ExperimentTest['state'], cost?: number): ExperimentTest {
     parts: [],
     edits: [],
     watchedSuggestionId: null,
+    expects: null,
     state,
     estimate: { cost: 1, tokens: 1, requests: 1 },
     result: cost === undefined ? null : { cost, tokens: 1, requests: 1, parts: [] },

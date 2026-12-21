@@ -3,6 +3,7 @@
  * canvas (`canvas`: two finished tests, every kind of card; `canvas-empty`: none), or, with the experiment closed, its final
  * report, the list of its tests and the result screens of one test. `start-suggestion`, `start-dialog` and `started`
  * walk the hub's own start from a dataset: the suggestion screen, its naming dialog, and the experiment page it opens.
+ * `planned-changes` is mockup 6d: an experiment with its question and one planned test of three changes over two prompts.
  */
 export type ExperimentsScene =
   | 'list'
@@ -22,3 +23,4 @@ export type ExperimentsScene =
   | 'start-suggestion'
   | 'start-dialog'
   | 'started'
+  | 'planned-changes'
