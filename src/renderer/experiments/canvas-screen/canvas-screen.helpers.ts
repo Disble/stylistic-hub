@@ -1,31 +1,16 @@
-import type { CanvasCard, ExperimentDetail } from '../../../shared/bridge'
-import { formatCost, formatDay, formatMoment } from '../../metrics/format'
-import { spentOf, startedOf, testsOf } from '../experiment-figures'
+import type { CanvasCard, ExperimentTest } from '../../../shared/bridge'
+import { formatDay } from '../../metrics/format'
 import { testOfCard } from '../canvas-card'
 import { changeLine } from '../test-card'
-import { HOW_TO_MOVE, ROW_LABEL_GAP } from './canvas-screen.constants'
-import type { RowLabel } from './canvas-screen.types'
-
-/** The line under the canvas's title: where the experiment is, when the canvas last changed, what it spent. */
-export function canvasMetaOf({ state, updatedAt, tests }: ExperimentDetail, cards: number): string {
-  const closed = state === 'closed'
-  if (cards === 0 && tests.length === 0)
-    return 'Step 2 of 3 · no tests yet. Your agent places its cards here; you talk to it in its own window.'
-  return [
-    ...(closed ? [] : ['Step 2 of 3']),
-    `Saved · ${formatMoment(updatedAt)}`,
-    `${testsOf(startedOf(tests))} run`,
-    `${formatCost(spentOf(tests))} ${closed ? 'in total' : 'so far'}`
-  ]
-    .join(' · ')
-    .concat(`. ${HOW_TO_MOVE}`)
-}
+import { stepEntriesOf } from '../tests-step/tests-step.helpers'
+import { FALLBACK_GAP, FALLBACK_HEIGHT, ROW_LABEL_GAP } from './canvas-screen.constants'
+import type { FallbackPlace, RowLabel } from './canvas-screen.types'
 
 /**
  * The label over each test's row of cards: the day, the part and the change, all read from the stored test, placed
  * over the row's first card. A row whose test the experiment no longer holds has none.
  */
-export function rowLabelsOf(cards: CanvasCard[], tests: ExperimentDetail['tests']): RowLabel[] {
+export function rowLabelsOf(cards: CanvasCard[], tests: ExperimentTest[]): RowLabel[] {
   const labels: RowLabel[] = []
   for (const test of tests) {
     const row = cards.filter((card) => testOfCard(card) === test.id)
@@ -39,4 +24,36 @@ export function rowLabelsOf(cards: CanvasCard[], tests: ExperimentDetail['tests'
     })
   }
   return labels
+}
+
+/** The tests the stored cards already show as themselves: a Replay plan card, which carries their plan and start. */
+function replannedTestIds(cards: readonly CanvasCard[]): Set<string> {
+  return new Set(
+    cards
+      .filter((card) => card.kind === 'replay_plan')
+      .map(testOfCard)
+      .filter((id): id is string => id !== undefined)
+  )
+}
+
+/**
+ * Where the canonical card of each test without a Replay plan stands: in the order the tests were planned, in one
+ * column from the left edge of the cards, below the lowest stored card or at the corner when there are none. The other
+ * cards about a test (Progress, Result, Text before and now) report on it but cannot start it, so they do not stand
+ * in for its canonical card; every stored card stays where it is.
+ */
+export function fallbackPlacesOf(tests: ExperimentTest[], cards: readonly CanvasCard[]): FallbackPlace[] {
+  const shown = replannedTestIds(cards)
+  const missing = stepEntriesOf(tests, []).flatMap((entry) =>
+    entry.kind === 'test' && !shown.has(entry.test.id) ? [{ test: entry.test, number: entry.number }] : []
+  )
+  if (missing.length === 0) return []
+  const left = cards.length === 0 ? 0 : Math.min(...cards.map(({ x }) => x))
+  const top = cards.length === 0 ? 0 : Math.max(...cards.map(({ y, h }) => y + h)) + FALLBACK_GAP
+  return missing.map(({ test, number }, index) => ({
+    test,
+    number,
+    x: left,
+    y: top + index * (FALLBACK_HEIGHT + FALLBACK_GAP)
+  }))
 }

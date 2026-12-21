@@ -12,7 +12,10 @@ export interface CardContext {
   onComment: (cardId: string, comment: string) => void
 }
 
-/** What a card on the canvas needs. */
+/** Whether a card is drawn at its stored place on the canvas, or in the flow of the list. */
+type CardLayout = 'canvas' | 'list'
+
+/** What a card on the canvas or in the list needs. */
 export interface CanvasCardViewProps {
   card: CanvasCard
   context: CardContext
@@ -20,6 +23,21 @@ export interface CanvasCardViewProps {
   selected: boolean
   /** Opens the comment box of this card, or closes it. */
   onSelect: (open: boolean) => void
+  /** Where the card stands: at its stored place on the canvas (the default) or in the list. */
+  layout?: CardLayout
+}
+
+/** What the display-only card of a test no stored card shows needs. */
+export interface TestFallbackCardProps {
+  test: ExperimentTest
+  /** Its place among the experiment's tests, from 1. */
+  number: number
+  starting: StartTest
+  /** Where it stands on the canvas, in canvas pixels. */
+  x: number
+  y: number
+  /** The width of the card, in canvas pixels. */
+  width: number
 }
 
 /** What the box where the user writes a comment needs. */
@@ -30,6 +48,8 @@ export interface CommentBoxProps {
   comment: string | null
   onSend: (comment: string) => void
   onCancel: () => void
+  /** Whether the box sits in the flow under the card, as in the list, instead of over what follows. */
+  inFlow?: boolean
 }
 
 /** What the body of a card needs: the card, and the context. */

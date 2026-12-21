@@ -7,18 +7,29 @@ import { CardBody } from './CardBody'
 import { CommentBox } from './CommentBox'
 
 /**
- * One card on the canvas, in the frame every card shares, whoever drew it: its title, the tag that says who did (the
- * hub, or a view the agent built) and its body. The button in its header opens the box where the user comments on it.
+ * One card of the experiment, in the frame every card shares, whoever drew it: its title, the tag that says who did
+ * (the hub, or a view the agent built) and its body. On the canvas it stands at its stored place and size; in the list
+ * it sits in the flow. The button in its header opens the box where the user comments on it.
  */
-export function CanvasCardView({ card, context, selected, onSelect }: CanvasCardViewProps) {
+export function CanvasCardView({
+  card,
+  context,
+  selected,
+  onSelect,
+  layout = 'canvas'
+}: CanvasCardViewProps) {
   const styles = useStyles()
   const title = titleOf(card)
+  const inList = layout === 'list'
   return (
-    <div className={styles.place} style={{ left: card.x, top: card.y, width: card.w }}>
+    <div
+      className={inList ? styles.listPlace : styles.place}
+      style={inList ? undefined : { left: card.x, top: card.y, width: card.w }}
+    >
       <section
         aria-label={title}
         className={mergeClasses(styles.card, selected && styles.selected)}
-        style={{ minHeight: card.h }}
+        style={inList ? undefined : { minHeight: card.h }}
       >
         <div className={styles.head}>
           <span className={styles.title}>{title}</span>
@@ -42,6 +53,7 @@ export function CanvasCardView({ card, context, selected, onSelect }: CanvasCard
         <CommentBox
           title={title}
           comment={card.comment}
+          inFlow={inList}
           onSend={(comment) => {
             context.onComment(card.id, comment)
             onSelect(false)

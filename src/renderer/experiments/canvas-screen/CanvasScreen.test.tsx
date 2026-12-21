@@ -10,7 +10,6 @@ import {
   testOf
 } from '../ExperimentsScreen/experiments-screen.fixtures'
 import { POLL_MS } from '../use-poll'
-import { canvasMetaOf } from './canvas-screen.helpers'
 
 beforeAll(() => {
   // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
@@ -21,26 +20,27 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** Opens the first experiment of the list and then its canvas. */
+/** Opens the first experiment of the list and then its Canvas tab. */
 async function openCanvas(...hubArgs: Parameters<typeof experimentsHub>) {
   const hub = experimentsHub(...hubArgs)
   render(<ExperimentsScreen />)
   await screen.findByRole('table', { name: 'Experiments' })
   fireEvent.click(screen.getByRole('button', { name: 'Open' }))
   await screen.findByRole('region', { name: 'Step 2: Tests' })
-  fireEvent.click(screen.getByRole('button', { name: 'Open canvas' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
   await screen.findByRole('region', { name: 'Canvas' })
   return hub
 }
 
-/** A card of kind `kind` inside the canvas, found by its title. */
-const card = (title: string) => within(screen.getByRole('region', { name: title }))
+/** A card inside the canvas, found by its title; the results step of the same page has sections of its own. */
+const card = (title: string) =>
+  within(within(screen.getByRole('region', { name: 'Canvas' })).getByRole('region', { name: title }))
 
 /** The percentage the zoom strip says. */
 const zoom = () => screen.getByLabelText('Zoom level').textContent
 
 describe('the tests step with a canvas', () => {
-  it('lists every test, planned and run, with one way to the canvas after them and no canvas in small', async () => {
+  it('lists every test, planned and run, on the default List tab with no canvas in small', async () => {
     experimentsHub(
       [experimentOf([testOf('t-1'), doneTest('t-2')])],
       [cardOf('c-1', { kind: 'requirements', data: { items: [{ text: 'a' }] } })]
@@ -59,18 +59,19 @@ describe('the tests step with a canvas', () => {
     expect(planned.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
     expect(step.queryByRole('button', { name: /Show all tests|Hide all tests/ })).toBeNull()
-    const canvas = step.getAllByRole('button', { name: 'Open canvas' })
-    expect(canvas).toHaveLength(1)
-    expect(done.compareDocumentPosition(canvas[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(step.getByRole('tab', { name: 'List', selected: true })).toBeTruthy()
+    expect(step.getByRole('tab', { name: 'Canvas' })).toBeTruthy()
+    expect(step.getByRole('region', { name: 'Requirements' })).toBeTruthy()
+    expect(step.queryByRole('button', { name: 'Open canvas' })).toBeNull()
   })
 
-  it('opens the canvas and leads back to the experiment and to the list', async () => {
+  it('opens the canvas tab in the experiment page and leads back to the list', async () => {
     await openCanvas([experimentOf([doneTest('t-1')])])
 
     expect(screen.getByRole('heading', { level: 1, name: 'Dialogue dash after speech' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to experiment' }))
-    expect(await screen.findByRole('region', { name: 'Step 2: Tests' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Open canvas' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'List' }))
+    expect(screen.queryByRole('region', { name: 'Canvas' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
     await screen.findByRole('region', { name: 'Canvas' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Experiments' }))
@@ -164,7 +165,12 @@ describe('the canvas', () => {
     expect(running!.getByText(/Running now/)).toBeTruthy()
     expect(failed!.getByText('The model request failed: 429.')).toBeTruthy()
     expect(done!.getByText('Spent $0.05 · 400 tokens · 2 requests')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Start test' })).toBeNull()
+    // The canonical card of the planned test holds its own Start; a Progress card itself never starts a test.
+    expect(
+      screen
+        .getAllByRole('region', { name: 'Progress' })
+        .flatMap((region) => within(region).queryAllByRole('button', { name: 'Start test' }))
+    ).toEqual([])
   })
 
   it('draws the counts of a finished test on its result card, and says a test not done has no result', async () => {
@@ -440,17 +446,6 @@ describe('cards whose data does not fit what is stored', () => {
 
     expect(card('Text before and now').getByText('New 1')).toBeTruthy()
     expect(card('Text before and now').queryByText('→')).toBeNull()
-  })
-})
-
-describe('the line under the title', () => {
-  it('says a closed experiment’s canvas without its step, and an empty one that nothing is placed', () => {
-    const closed = experimentOf([doneTest('t-1')], { state: 'closed' })
-
-    expect(canvasMetaOf(closed, 1)).toMatch(
-      /^Saved · .* · 1 test run · \$0\.05 in total\. Each test is a row of cards/
-    )
-    expect(canvasMetaOf(experimentOf([]), 0)).toMatch(/^Step 2 of 3 · no tests yet/)
   })
 })
 

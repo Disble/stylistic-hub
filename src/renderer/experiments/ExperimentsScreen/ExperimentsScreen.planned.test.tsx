@@ -189,7 +189,8 @@ describe('a planned test in step 2', () => {
     expect(
       test.getByText('The accepted correction stays, and the rejected synonyms do not come back.')
     ).toBeTruthy()
-    expect(screen.getByText("Your agent's own cards, if it places any, are on the canvas.")).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'List', selected: true })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open canvas' })).toBeNull()
   })
 
   it('groups the changes by step and text, each with its lines and one line of context, every place a repeated text is in, and what is not recorded', async () => {

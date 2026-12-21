@@ -1,5 +1,11 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 
+/** The two views of the tests step, in order; the list is the one it opens on. */
+export const TABS = [
+  ['list', 'List'],
+  ['canvas', 'Canvas']
+] as const
+
 /** Said while the agent has planned no test. */
 export const NO_TESTS =
   'No test yet. Your agent plans the tests; each one waits here for your OK before it spends anything.'
@@ -12,14 +18,10 @@ export const WAITING_FOR_AGENT = {
   copied: 'Copied'
 } as const
 
-/** The button that opens the canvas. */
-export const OPEN_CANVAS = 'Open canvas'
-
-/** Said beside the way to the canvas after the tests. */
-export const CANVAS_NOTE = "Your agent's own cards, if it places any, are on the canvas."
-
-/** Griffel classes: the wait for the agent in the place of the list, and the way to the canvas after it. */
+/** Griffel classes: the tabs of the two views, the wait for the agent in the place of the list and their spacing. */
 export const useStyles = makeStyles({
+  tabs: { marginBottom: '16px' },
+  view: { display: 'flex', flexDirection: 'column', rowGap: '16px' },
   agent: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', rowGap: '12px' },
   waiting: { margin: 0, fontWeight: tokens.fontWeightSemibold },
   message: {
@@ -33,6 +35,5 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase300,
     color: tokens.colorNeutralForeground1
   },
-  foot: { display: 'flex', alignItems: 'center', columnGap: '12px', marginTop: '6px' },
   quiet: { margin: 0, color: tokens.colorNeutralForeground2 }
 })

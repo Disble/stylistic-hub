@@ -1,79 +1,37 @@
-import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { useMemo, useState } from 'react'
-import { DatasetHeader } from '../../datasets/dataset-header'
-import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
-import { ServerWaiting } from '../../ui/server-waiting'
-import { CanvasCardView } from '../canvas-card'
+import { useMemo } from 'react'
+import { CanvasCardView, TestFallbackCard } from '../canvas-card'
 import { CanvasLinks } from '../canvas-links'
 import { boundsOf, CanvasSurface } from '../canvas-surface'
-import { useCanvas } from '../use-canvas'
-import { useExperiment } from '../use-experiment'
-import { useStartTest } from '../use-start-test'
-import { WAITING, useStyles } from './canvas-screen.constants'
-import { canvasMetaOf, rowLabelsOf } from './canvas-screen.helpers'
-import type { CanvasScreenProps } from './canvas-screen.types'
+import { HOW_TO_MOVE, FALLBACK_HEIGHT, FALLBACK_WIDTH, useStyles } from './canvas-screen.constants'
+import { fallbackPlacesOf, rowLabelsOf } from './canvas-screen.helpers'
+import type { StepCanvasProps } from './canvas-screen.types'
 import { EmptyCanvas } from './EmptyCanvas'
 
 /**
- * The canvas of one experiment: the cards its agent places, on a surface the user pans and zooms. It reads the
- * experiment and its cards again every few seconds, so a card the agent places or changes appears by itself, and a
- * test the user starts from a card shows its progress on its cards.
+ * The canvas view of the tests step: the cards its agent placed, on a surface the user pans and zooms, and a
+ * display-only card for each test the agent placed no card for, so every test of the experiment is on the canvas. The
+ * tests and cards are read by the page, which reads them again every few seconds while this view is open, so a card
+ * the agent places appears by itself and a test the user starts shows its progress on its cards.
  */
-export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
+export function StepCanvas({ tests, cards, context, commenting, onSelect }: StepCanvasProps) {
   const styles = useStyles()
-  const header = useHeaderStyles()
-  const { detail, load } = useExperiment(id, true)
-  const canvas = useCanvas(id, true)
-  // The card whose comment box is open: one at a time.
-  const [commenting, setCommenting] = useState<string>()
-  const starting = useStartTest(load.retry)
-  const { cards } = canvas
-  const tests = detail?.tests
-  const labels = useMemo(() => (cards && tests ? rowLabelsOf(cards, tests) : []), [cards, tests])
+  const labels = useMemo(() => rowLabelsOf(cards, tests), [cards, tests])
+  const fallbacks = useMemo(() => fallbackPlacesOf(tests, cards), [tests, cards])
   // The labels sit above their rows, so the view that fits the cards shows them too.
   const bounds = useMemo(
-    () => cards && boundsOf([...cards, ...labels.map(({ x, y }) => ({ x, y, w: 1, h: 1 }))]),
-    [cards, labels]
+    () =>
+      boundsOf([
+        ...cards,
+        ...fallbacks.map(({ x, y }) => ({ x, y, w: FALLBACK_WIDTH, h: FALLBACK_HEIGHT })),
+        ...labels.map(({ x, y }) => ({ x, y, w: 1, h: 1 }))
+      ]),
+    [cards, fallbacks, labels]
   )
-  if (load.waiting || canvas.load.waiting) return <ServerWaiting label={WAITING} />
-  const failure = load.error ?? canvas.load.error
-  if (!detail || !cards)
-    return (
-      <div className={header.screen}>
-        <DatasetHeader crumbs={[{ label: 'Experiments', onOpen: onList }]} title="Canvas" description="" />
-        <div className={styles.notices}>
-          <MessageBar intent="error">
-            <MessageBarBody>{failure}</MessageBarBody>
-          </MessageBar>
-        </div>
-      </div>
-    )
-
-  const notice = canvas.error ?? starting.error
+  const empty = cards.length === 0 && fallbacks.length === 0
   return (
-    <div className={header.screen}>
-      <DatasetHeader
-        crumbs={[
-          { label: 'Experiments', onOpen: onList },
-          { label: detail.name, onOpen: onBack },
-          { label: 'Tests' }
-        ]}
-        title={detail.name}
-        description={canvasMetaOf(detail, cards.length)}
-        action={
-          <div className={styles.actions}>
-            <Button onClick={onBack}>Back to experiment</Button>
-          </div>
-        }
-      />
-      {notice && (
-        <div className={styles.notices}>
-          <MessageBar intent="error">
-            <MessageBarBody>{notice}</MessageBarBody>
-          </MessageBar>
-        </div>
-      )}
-      <CanvasSurface bounds={bounds} empty={cards.length === 0 && <EmptyCanvas />}>
+    <>
+      {!empty && <p className={styles.hint}>{HOW_TO_MOVE}</p>}
+      <CanvasSurface bounds={bounds} empty={empty && <EmptyCanvas />}>
         <CanvasLinks cards={cards} />
         {labels.map(({ testId, x, y, text }) => (
           <div key={testId} className={styles.rowLabel} style={{ left: x, top: y }}>
@@ -84,12 +42,23 @@ export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
           <CanvasCardView
             key={card.id}
             card={card}
-            context={{ tests: detail.tests, starting, onChoose: canvas.choose, onComment: canvas.comment }}
+            context={context}
             selected={commenting === card.id}
-            onSelect={(open) => setCommenting(open ? card.id : undefined)}
+            onSelect={(open) => onSelect(card.id, open)}
+          />
+        ))}
+        {fallbacks.map(({ test, number, x, y }) => (
+          <TestFallbackCard
+            key={test.id}
+            test={test}
+            number={number}
+            starting={context.starting}
+            x={x}
+            y={y}
+            width={FALLBACK_WIDTH}
           />
         ))}
       </CanvasSurface>
-    </div>
+    </>
   )
 }

@@ -64,8 +64,8 @@ export const CLOSED_SCENES: readonly ExperimentsScene[] = [
  * `closed`, and the result scenes open from a finished test's link in that table.
  */
 export const SCENE_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [string, string])[]>> = {
-  canvas: [['button', 'Open canvas']],
-  'canvas-empty': [['button', 'Open canvas']],
+  canvas: [['[role=tab]', 'Canvas']],
+  'canvas-empty': [['[role=tab]', 'Canvas']],
   tests: [['button', 'All tests of this experiment']],
   result: [['button', 'Test 1']],
   'result-text': [

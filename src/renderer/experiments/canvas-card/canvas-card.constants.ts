@@ -43,6 +43,8 @@ const CARD_TEXT = '15px'
 /** Griffel classes: the card's frame as the mockup draws it, and what its bodies share. */
 export const useStyles = makeStyles({
   place: { position: 'absolute' },
+  // The same frame in the flow of the list, where the card takes the width of the list.
+  listPlace: { position: 'relative' },
   card: {
     position: 'relative',
     boxSizing: 'border-box',
@@ -145,6 +147,8 @@ export const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     cursor: 'default'
   },
+  // The same box in the flow under a card of the list, so it never covers what follows.
+  commentBoxInFlow: { position: 'static', width: 'auto', marginTop: 0 },
   boxActions: { display: 'flex', columnGap: '8px' },
   running: { display: 'flex', alignItems: 'center', columnGap: '8px' },
   added: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: '6px' }

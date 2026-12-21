@@ -1,4 +1,5 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
+import { useState } from 'react'
 import { DatasetHeader } from '../../datasets/dataset-header'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { StatePill } from '../../ui/state-pill'
@@ -10,21 +11,22 @@ import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
 import { useFinishSession } from '../use-finish-session'
 import { useStartTest } from '../use-start-test'
+import type { StepView } from '../tests-step'
 import { LIST_CRUMB, QUESTION, RESULTS_PENDING, WAITING, useStyles } from './experiment-page.constants'
 import { metaOf } from './experiment-page.helpers'
 import type { ExperimentPageProps } from './experiment-page.types'
 import { TestsContent } from './TestsContent'
 
 /**
- * One experiment as three steps: the problem it starts from, its tests (the canvas the agent places its cards on, and
- * where the author starts each planned test) and its results, shown from the first finished test on and where the
- * session is closed. Everything is read from the server, and read again while a test runs, so leaving and coming back
- * finds the experiment as it was.
+ * One experiment as three steps: the problem it starts from, its tests (the list and the canvas of the cards the agent
+ * places, where the author starts each planned test) and its results, shown from the first finished test on and where
+ * the session is closed. Everything is read from the server, and read again every few seconds while the page is open,
+ * so a test the agent plans or a card it places appears in either view of step 2 and in the results without the author
+ * leaving; both views read the same two reads and nothing stops being polled until the page unmounts.
  */
 export function ExperimentPage({
   id,
   onBack,
-  onOpenCanvas,
   onOpenAnalysis,
   onOpenPart,
   onOpenResult,
@@ -32,9 +34,14 @@ export function ExperimentPage({
 }: ExperimentPageProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
-  const { detail, load } = useExperiment(id)
+  // The list is the view step 2 opens on. The agent can plan a test or place a card while either view is shown, so the
+  // page polls the experiment and its cards for as long as it is mounted; both views read these same hooks, never a
+  // second poll of their own, and each poll is cleaned up on unmount.
+  const [testsView, setTestsView] = useState<StepView>('list')
+  const { detail, load } = useExperiment(id, true)
   const starting = useStartTest(load.retry)
-  const { cards } = useCanvas(id, false)
+  const canvas = useCanvas(id, true)
+  const { cards } = canvas
   const ending = useFinishSession(id, load.retry)
   if (load.waiting) return <ServerWaiting label={WAITING} />
   if (!detail)
@@ -83,9 +90,10 @@ export function ExperimentPage({
         <ExperimentStep number={2} title="Tests" status={closed ? 'done' : 'current'}>
           <TestsContent
             detail={detail}
-            cards={cards}
+            canvas={canvas}
             starting={starting}
-            onOpenCanvas={onOpenCanvas}
+            view={testsView}
+            onView={setTestsView}
             onOpenPart={onOpenPart}
           />
         </ExperimentStep>

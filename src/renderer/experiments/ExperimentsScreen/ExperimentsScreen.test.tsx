@@ -131,7 +131,7 @@ describe('ExperimentsScreen: one experiment', () => {
     expect(within(test).getByRole('button', { name: 'Start test' })).toBeTruthy()
   })
 
-  it('lists every test in its original order, with no toggle and one secondary Open canvas after them', async () => {
+  it('lists every test in its original order on the default List tab, with the List and Canvas tabs and no Open canvas button', async () => {
     await list(experimentOf([doneTest('t-1'), testOf('t-2')]))
     await open('Dialogue dash after speech')
     const step = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
@@ -143,14 +143,10 @@ describe('ExperimentsScreen: one experiment', () => {
     expect(done.compareDocumentPosition(planned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Show all tests|Hide all tests/ })).toBeNull()
 
-    const canvas = step.getAllByRole('button', { name: 'Open canvas' })
-    expect(canvas).toHaveLength(1)
-    expect(planned.compareDocumentPosition(canvas[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // The way to the canvas is a secondary action, not the primary one: it looks as the other secondary buttons do.
-    const secondary = step.getAllByRole('button', { name: 'Open the part' })[0]!
-    const start = step.getByRole('button', { name: 'Start test' })
-    expect(canvas[0]!.className).toBe(secondary.className)
-    expect(canvas[0]!.className).not.toBe(start.className)
+    expect(step.getByRole('tab', { name: 'List', selected: true })).toBeTruthy()
+    expect(step.getByRole('tab', { name: 'Canvas', selected: false })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open canvas' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Canvas' })).toBeNull()
   })
 
   it('starts a planned test with one call to the bridge, however often the button is pressed, and then shows it running', async () => {
@@ -223,7 +219,7 @@ describe('ExperimentsScreen: one experiment', () => {
     )
   })
 
-  it('reads a running test again every few seconds and shows how it ended', async () => {
+  it('reads a running test again every few seconds, shows how it ended and stops asking once the page is gone', async () => {
     // Only the interval is faked, so the screen's own waiting for the server runs on the real clock.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const { stored, get } = await list(experimentOf([testOf('t-1', { state: 'running' })]))
@@ -237,6 +233,7 @@ describe('ExperimentsScreen: one experiment', () => {
     expect(get.mock.calls.length).toBeGreaterThan(before)
     expect(await screen.findByText('Spent $0.05 · 400 tokens · 2 requests')).toBeTruthy()
     const calls = get.mock.calls.length
+    cleanup()
     await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS * 3)))
     expect(get.mock.calls.length).toBe(calls)
   })
@@ -346,16 +343,15 @@ describe('ExperimentsScreen: one experiment', () => {
     const tests = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
     expect(tests.queryByRole('region', { name: /^Test / })).toBeNull()
     expect(tests.queryByRole('img', { name: 'The canvas in small' })).toBeNull()
-    const waiting = tests.getByText('Waiting for your agent')
+    expect(tests.getByText('Waiting for your agent')).toBeTruthy()
     expect(
       tests.getByText(
         'Tell your agent to work on this experiment. It reads the problem in step 1, then plans tests and places its cards on the canvas. Nothing runs until you start a test here.'
       )
     ).toBeTruthy()
     expect(tests.getByText('Work on the experiment "Empty one" in Stylistic Hub.')).toBeTruthy()
-    const canvas = tests.getAllByRole('button', { name: 'Open canvas' })
-    expect(canvas).toHaveLength(1)
-    expect(waiting.compareDocumentPosition(canvas[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tests.queryByRole('button', { name: 'Open canvas' })).toBeNull()
+    expect(tests.getByRole('tab', { name: 'Canvas' })).toBeTruthy()
     fireEvent.click(tests.getByRole('button', { name: 'Copy message for your agent' }))
 
     await waitFor(() =>

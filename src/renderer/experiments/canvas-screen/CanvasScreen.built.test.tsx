@@ -15,14 +15,14 @@ beforeAll(() => {
 })
 afterEach(cleanup)
 
-/** Opens the first experiment of the list and then its canvas. */
+/** Opens the first experiment of the list and then its Canvas tab. */
 async function openCanvas(...hubArgs: Parameters<typeof experimentsHub>) {
   const hub = experimentsHub(...hubArgs)
   render(<ExperimentsScreen />)
   await screen.findByRole('table', { name: 'Experiments' })
   fireEvent.click(screen.getByRole('button', { name: 'Open' }))
   await screen.findByRole('region', { name: 'Step 2: Tests' })
-  fireEvent.click(screen.getByRole('button', { name: 'Open canvas' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
   await screen.findByRole('region', { name: 'Canvas' })
   return hub
 }

@@ -92,6 +92,17 @@ describe('the report alias and the result scenes of the Experiments preview', ()
   })
 })
 
+describe('the canvas scenes of the Experiments preview', () => {
+  it('opens the canvas scenes from the Canvas tab of step 2, with no retired Open canvas button in any path', () => {
+    expect(SCENE_PATHS.canvas).toEqual([['[role=tab]', 'Canvas']])
+    expect(SCENE_PATHS['canvas-empty']).toEqual([['[role=tab]', 'Canvas']])
+    expect(SCENE_PATHS['planned-changes']).toBeUndefined()
+    for (const path of Object.values(SCENE_PATHS)) {
+      expect(path).not.toContainEqual(['button', 'Open canvas'])
+    }
+  })
+})
+
 describe('the start scenes of the Experiments preview', () => {
   it('opens an experiment from a suggestion with the start fixture identity, and reads it back', async () => {
     const preview = experimentsPreview('started')
