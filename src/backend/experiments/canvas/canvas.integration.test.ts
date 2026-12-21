@@ -1,47 +1,28 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openDatabase } from '../../adapters/sqlite/database'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { SqliteExperimentRepository } from '../../adapters/sqlite/experiment-repository'
+import { useTempDatabase } from '../../adapters/sqlite/hub-database.test.helpers'
+import { newTest } from '../experiments-service/experiments-service.test.helpers'
 import { createCanvas } from './canvas'
 import type { CanvasService } from './canvas.types'
 
-/** Fresh folder for each test's database. */
-let dir: string
-/** This test's hub database. */
-let db: DatabaseSync
+/** Fresh hub database file, outside the worktree, for each test. */
+const hub = useTempDatabase('canvas')
+
 /** The store the canvas keeps its cards in. */
 let repository: SqliteExperimentRepository
 /** The canvas under test. */
 let canvas: CanvasService
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-canvas-'))
-  db = openDatabase(join(dir, 'stylistic.db'))
-  repository = new SqliteExperimentRepository(db)
+  repository = new SqliteExperimentRepository(hub.open())
   canvas = createCanvas({ repository })
   repository.create({ id: 'e1', name: 'Voseo', problem: null })
   repository.create({ id: 'e2', name: 'Other', problem: null })
 })
 
-afterEach(() => {
-  db.close()
-  rmSync(dir, { recursive: true, force: true })
-})
-
 /** A planned test of `experimentId` over part 0 of chunk c1. */
 function planned(id: string, experimentId = 'e1') {
-  return repository.addTest({
-    id,
-    experimentId,
-    analysisId: 'a1',
-    parts: [{ chunkId: 'c1', part: 0 }],
-    edits: [],
-    watchedSuggestionId: null,
-    estimate: { cost: 0.1, tokens: 10, requests: 1 }
-  })
+  return repository.addTest(newTest({ id, experimentId }))
 }
 
 /** The content of a "Choose one" card. */

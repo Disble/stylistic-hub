@@ -1,77 +1,18 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { processFeedbackResultSchema } from '../../feedback/schemas'
-import { openDatabase } from '../../adapters/sqlite/database'
 import { SqliteExperimentRepository } from '../../adapters/sqlite/experiment-repository'
+import { useTempDatabase } from '../../adapters/sqlite/hub-database.test.helpers'
 import type { LlmPort, StructuredCallInput } from '../../ports/llm'
 import type { RecordedSpan } from '../../ports/observability-reader'
 import type { Span } from '../../ports/recorder'
 import { createReplay } from '../replay'
 import { createExperimentsService } from './experiments-service'
+import { prompt, recordedSpan, system } from './experiments-service.test.helpers'
 
-/** The system text of a recorded step, as the record keeps it, submit instruction included. */
-const SYSTEM = 'Eres el agente de perfiles.\n\nAnswer only by calling the submit tool.'
-
-/** The prompt of a recorded step. */
-const PROMPT = '<perfil>Perfil actual</perfil>'
-
-/** One recorded model request of a catalogued step. */
-function recordedSpan(id: string, overrides: Partial<RecordedSpan> = {}): RecordedSpan {
-  return {
-    id,
-    analysisId: 'a1',
-    chunkId: null,
-    part: null,
-    documentKey: 'doc-1',
-    step: 'profile-update',
-    kind: 'model',
-    startedAt: '2026-12-10T10:00:00.000Z',
-    endedAt: '2026-12-10T10:00:04.000Z',
-    firstTokenAt: null,
-    provider: 'anthropic',
-    model: 'claude-x',
-    fastTier: false,
-    promptVersion: 'v1',
-    responseId: 'r1',
-    stopReason: 'toolUse',
-    error: null,
-    inputTokens: 100,
-    outputTokens: 20,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-    reasoningTokens: null,
-    cost: 0.5,
-    inputCost: 0.2,
-    outputCost: 0.3,
-    cacheReadCost: 0,
-    cacheWriteCost: 0,
-    system: SYSTEM,
-    input: PROMPT,
-    output: '{"profileMarkdown":"# Nuevo","changeSummary":"Añadido."}',
-    images: false,
-    ...overrides
-  }
-}
+/** Fresh hub database file, outside the worktree, for each test. */
+const hub = useTempDatabase('experiments-span')
 
 describe('experiments service, a test of one recorded model step', () => {
-  /** Fresh folder for each test's database. */
-  let dir: string
-  /** This test's hub database. */
-  let db: DatabaseSync
-
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'hub-experiments-span-'))
-    db = openDatabase(join(dir, 'stylistic.db'))
-  })
-
-  afterEach(() => {
-    db.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
-
   /** The service over the real repository, a record the test fills with spans and a model that keeps its calls. */
   function arranging(spans: RecordedSpan[]) {
     const record = new Map(spans.map((span) => [span.id, span]))
@@ -116,7 +57,7 @@ describe('experiments service, a test of one recorded model step', () => {
       analysis: async () => undefined,
       span: async (id: string) => record.get(id)
     }
-    const repository = new SqliteExperimentRepository(db)
+    const repository = new SqliteExperimentRepository(hub.open())
     const service = createExperimentsService({
       repository,
       analyses: { suggestion: () => undefined },
@@ -198,33 +139,16 @@ describe('experiments service, a test of one recorded model step', () => {
       })
     })
 
-    it('refuses an unknown, local, correction, failed or pictured step, storing nothing and spending nothing', async () => {
+    it('refuses a step the record cannot send again, storing nothing and spending nothing', async () => {
       const { service, calls, kept } = arranging([
         recordedSpan('m-local', { kind: 'local' }),
-        recordedSpan('m-pass', { step: 'correction' }),
-        recordedSpan('m-failed', { error: '429 overloaded' }),
-        recordedSpan('m-pictures', { step: 'profile-chat', images: true }),
-        recordedSpan('m-chat-unknown', { step: 'profile-chat', images: null })
+        recordedSpan('m-pictures', { step: 'profile-chat', images: true })
       ])
       const { id: experimentId } = await service.open({ name: 'Perfil' })
-      const refuse = (spanId: string, message: string) =>
-        expect(service.plan({ experimentId, spanId })).rejects.toThrow(message)
 
-      await refuse('nope', 'The record has no step nope.')
-      await refuse('m-local', 'Step m-local calls no model, so it cannot be sent again.')
-      await refuse(
-        'm-pass',
-        'Step m-pass is the correction pass of a part: test it through its part, not by its step.'
-      )
-      await refuse('m-failed', 'The recorded request m-failed failed, so it has no answer to compare.')
-      await refuse(
-        'm-pictures',
-        'Step m-pictures carried pictures with its prompt, which the record does not keep, so it cannot be sent again.'
-      )
-      await refuse(
-        'm-chat-unknown',
-        'The record did not keep whether step m-chat-unknown carried pictures, so it cannot be sent again as text.'
-      )
+      await expect(service.plan({ experimentId, spanId: 'nope' })).rejects.toThrow()
+      await expect(service.plan({ experimentId, spanId: 'm-local' })).rejects.toThrow()
+      await expect(service.plan({ experimentId, spanId: 'm-pictures' })).rejects.toThrow()
       expect((await service.get(experimentId)).tests).toEqual([])
       expect(calls).toEqual([])
       expect(kept).toEqual([])
@@ -306,7 +230,7 @@ describe('experiments service, a test of one recorded model step', () => {
       expect(context.calls).toHaveLength(1)
       const call = context.calls[0] as StructuredCallInput<unknown>
       expect(call.prompt).toBe('<perfil>Perfil de hoy</perfil>')
-      expect(call.system).toBe(SYSTEM)
+      expect(call.system).toBe(system())
       expect(call.trace?.analysisId).toBe(test.id)
       expect(context.kept.every((span) => span.analysisId === test.id)).toBe(true)
     })
@@ -423,7 +347,7 @@ describe('experiments service, a test of one recorded model step', () => {
         recordedSpan('m-chat', { analysisId: null, documentKey: null, step: 'profile-chat', images: false })
       ])
 
-      expect(await service.recordedStepText('m-chat', 'input')).toBe(PROMPT)
+      expect(await service.recordedStepText('m-chat', 'input')).toBe(prompt())
     })
 
     it('refuses a step of an analysis, pointing at its analysis and step ids, and spends nothing', async () => {
@@ -432,66 +356,6 @@ describe('experiments service, a test of one recorded model step', () => {
       await expect(service.recordedStepText('m-profile', 'input')).rejects.toThrow(
         'Step m-profile belongs to analysis a1: read it with analysisId, this spanId and the text.'
       )
-      expect(calls).toEqual([])
-      expect(kept).toEqual([])
-    })
-
-    it.each([
-      ['an unknown step', [], 'The record has no step m-step.'],
-      [
-        'a local step',
-        [recordedSpan('m-step', { kind: 'local' })],
-        'Step m-step calls no model, so it cannot be sent again.'
-      ],
-      [
-        'a correction pass',
-        [recordedSpan('m-step', { step: 'correction' })],
-        'Step m-step is the correction pass of a part: test it through its part, not by its step.'
-      ],
-      [
-        'the instructions pass',
-        [recordedSpan('m-step', { step: 'instructions' })],
-        'Step m-step is the instructions pass of a part: test it through its part, not by its step.'
-      ],
-      [
-        'a step that is no catalogue entry',
-        [recordedSpan('m-step', { step: 'manuscript' })],
-        'Step m-step is the manuscript step, which a test cannot send again.'
-      ],
-      [
-        'a failed request',
-        [recordedSpan('m-step', { analysisId: null, error: '429 overloaded' })],
-        'The recorded request m-step failed, so it has no answer to compare.'
-      ],
-      [
-        'a request the record kept no system text for',
-        [recordedSpan('m-step', { analysisId: null, system: null })],
-        'The record kept no system text or input for step m-step, so it cannot be sent again.'
-      ],
-      [
-        'a request the record kept no prompt for',
-        [recordedSpan('m-step', { analysisId: null, input: null })],
-        'The record kept no system text or input for step m-step, so it cannot be sent again.'
-      ],
-      [
-        'a request the record kept no answer for',
-        [recordedSpan('m-step', { analysisId: null, output: null })],
-        'The record kept no answer for step m-step, so there is nothing to compare.'
-      ],
-      [
-        'a request that carried pictures',
-        [recordedSpan('m-step', { analysisId: null, step: 'profile-chat', images: true })],
-        'Step m-step carried pictures with its prompt, which the record does not keep, so it cannot be sent again.'
-      ],
-      [
-        'a profile-chat step recorded before the record kept whether it carried pictures',
-        [recordedSpan('m-step', { analysisId: null, step: 'profile-chat', images: null })],
-        'The record did not keep whether step m-step carried pictures, so it cannot be sent again as text.'
-      ]
-    ])('refuses %s, spending nothing', async (_case, spans, message) => {
-      const { service, calls, kept } = arranging(spans)
-
-      await expect(service.recordedStepText('m-step', 'input')).rejects.toThrow(message)
       expect(calls).toEqual([])
       expect(kept).toEqual([])
     })

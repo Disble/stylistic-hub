@@ -1,51 +1,35 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { newTest } from '../../../experiments/experiments-service/experiments-service.test.helpers'
 import type { NewCard, NewTest, TestResult } from '../../../ports/experiment-repository'
 import { openDatabase } from '../database'
+import { useTempDatabase } from '../hub-database.test.helpers'
 import { SqliteExperimentRepository } from './experiment-repository'
 
-/** Fresh folder for each test's database file. */
-let dir: string
-/** The databases this test opened, closed before the folder goes. */
-let opened: DatabaseSync[]
+/** Fresh hub database file, outside the worktree, for each test. */
+const hub = useTempDatabase('experiments')
 
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'hub-experiments-'))
-  opened = []
-})
+/** The database file of this test's hub. */
+const file = hub.file
 
 afterEach(() => {
   vi.useRealTimers()
-  for (const db of opened) if (db.isOpen) db.close()
-  rmSync(dir, { recursive: true, force: true })
 })
-
-/** The database file of this test's hub. */
-const file = () => join(dir, 'stylistic.db')
 
 /** The repository over this test's database file, opened now. */
 function open(): SqliteExperimentRepository {
-  const db = openDatabase(file())
-  opened.push(db)
-  return new SqliteExperimentRepository(db)
+  return new SqliteExperimentRepository(hub.open())
 }
 
 /** The problem an experiment starts from. */
 const PROBLEM = { suggestionId: 's1', analysisId: 'a1', chunkId: 'c1', part: 2 }
 
 /** A test definition with every field set. */
-const TEST: NewTest = {
-  id: 't1',
-  experimentId: 'e1',
-  analysisId: 'a1',
+const TEST: NewTest = newTest({
   parts: [{ chunkId: 'c1', part: 2 }],
   edits: [{ pass: 'correction', old: 'a', new: 'b' }],
   watchedSuggestionId: 's1',
   estimate: { cost: 0.5, tokens: 1200, requests: 3 }
-}
+})
 
 /** What a finished test stores. */
 const RESULT = {
@@ -253,7 +237,7 @@ describe('SqliteExperimentRepository', () => {
     expect(repository.close('nope')).toBe(false)
 
     expect(repository.get('e1')?.state).toBe('closed')
-    opened.forEach((db) => db.close())
+    hub.close()
     expect(open().get('e1')?.state).toBe('closed')
   })
 

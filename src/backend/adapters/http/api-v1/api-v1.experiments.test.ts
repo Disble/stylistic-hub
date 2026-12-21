@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { WorkflowSuggestion } from '../../../analysis/schemas'
+import { fuiste, newTest } from '../../../experiments/experiments-service/experiments-service.test.helpers'
 import type { RecordedAnalysisSuggestion } from '../../../ports/observability-reader'
 import { clearRecord, lendRecord } from './__tests__/experiments'
 import { useApiV1 } from './__tests__/harness'
@@ -41,17 +41,6 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
   const setup = useApiV1()
   afterEach(clearRecord)
 
-  /** A suggestion as the model writes it, stored in the hub database under an analysis of the test. */
-  const FIX: WorkflowSuggestion = {
-    type: 'track-change',
-    context: 'At the moment when she reached the door',
-    anchor: 'At the moment when',
-    suggestedText: 'When',
-    justification: 'A shorter form.',
-    category: 'estilo',
-    severity: 'low'
-  }
-
   /** Stores an analysis with one suggestion in part 1 of chunk c-1, and answers the suggestion's id. */
   function storedSuggestion({
     analyses,
@@ -59,7 +48,7 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
   }: Pick<Awaited<ReturnType<typeof setup>>, 'analyses' | 'documents'>): string {
     documents.resolve({ documentKey: 'doc-1' })
     analyses.create({ id: 'a-1', documentId: 'doc-1', chunks: [{ id: 'c-1', parts: 2 }] })
-    return analyses.completePart('a-1', 'c-1', 1, [FIX], 0)[0] as string
+    return analyses.completePart('a-1', 'c-1', 1, [fuiste()], 0)[0] as string
   }
 
   /** A record that holds the suggestion `suggestionId` in part 1 of chunk c-1 of analysis a-1. */
@@ -74,7 +63,7 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
       severity: 'low',
       case: null,
       origin: 'model',
-      body: { ...FIX },
+      body: { ...fuiste() },
       decision: 'reject'
     }
     return {
@@ -95,15 +84,15 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
       name: 'Dialogue dash',
       problem: PROBLEM
     })
-    const test = context.experimentRepository.addTest({
-      id: randomUUID(),
-      experimentId: experiment.id,
-      analysisId: 'a-1',
-      parts: [{ chunkId: 'c-1', part: 0 }],
-      edits: [],
-      watchedSuggestionId: null,
-      estimate: ESTIMATE
-    })
+    const test = context.experimentRepository.addTest(
+      newTest({
+        id: randomUUID(),
+        experimentId: experiment.id,
+        analysisId: 'a-1',
+        parts: [{ chunkId: 'c-1', part: 0 }],
+        estimate: ESTIMATE
+      })
+    )
     return { ...context, experiment, test }
   }
 

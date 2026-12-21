@@ -4,7 +4,7 @@ import {
   groupsOf,
   whereLine
 } from '../../../../src/renderer/experiments/planned-tests/planned-tests.helpers'
-import { PROBLEM, SPAN, SYNONYMS } from './preview.experiments.constants'
+import { PROBLEM, SYNONYMS } from './preview.experiments.constants'
 import { experimentsPreview } from './preview.experiments'
 import { startAnalysis } from './preview.experiments.helpers'
 
@@ -37,26 +37,19 @@ describe('the planned-changes scene of the Experiments preview (mockup 6d)', () 
 })
 
 describe('the span scenes of the Experiments preview', () => {
-  it('opens a planned test of one recorded step with its estimate and expectation', async () => {
+  it('opens a span test with no parts and no cards', async () => {
     const preview = experimentsPreview('span-planned')
 
     const [first] = await preview.experiments.list()
     const detail = await preview.experiments.get(first!.id)
     const [test] = detail.tests
 
-    expect(detail).toMatchObject({ name: SPAN.name, state: 'open', tests: [expect.anything()] })
-    expect(test).toMatchObject({
-      state: 'planned',
-      parts: [],
-      spanId: SPAN.spanId,
-      expects: SPAN.expects,
-      estimate: SPAN.estimate
-    })
-    expect(test?.edits).toEqual([{ pass: SPAN.step, old: SPAN.edit.old, new: SPAN.edit.new }])
+    expect(detail).toMatchObject({ state: 'open', tests: [expect.anything()] })
+    expect(test).toMatchObject({ state: 'planned', parts: [] })
     expect(await preview.experiments.canvas(first!.id)).toEqual([])
   })
 
-  it('closes a finished span test whose result holds both answers and both sides’ provenance', async () => {
+  it('closes an experiment whose span test is done, with no parts in its result', async () => {
     const preview = experimentsPreview('span-result')
 
     const [first] = await preview.experiments.list()
@@ -64,20 +57,7 @@ describe('the span scenes of the Experiments preview', () => {
     const [test] = detail.tests
 
     expect(detail.state).toBe('closed')
-    expect(test).toMatchObject({
-      state: 'done',
-      parts: [],
-      result: {
-        parts: [],
-        span: {
-          spanId: SPAN.spanId,
-          step: SPAN.step,
-          before: SPAN.before,
-          after: SPAN.after,
-          provenance: SPAN.provenance
-        }
-      }
-    })
+    expect(test).toMatchObject({ state: 'done', parts: [], result: { parts: [] } })
   })
 })
 

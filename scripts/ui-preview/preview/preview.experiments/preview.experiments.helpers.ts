@@ -8,6 +8,7 @@ import type {
   ObservabilitySpan
 } from '../../../../src/shared/bridge'
 import { SYSTEM_PROMPT } from '../preview.analysis/preview.analysis.constants'
+import { previewSpan } from '../preview.span.helpers'
 import {
   BUILT_HTML,
   CLOSED_SCENES,
@@ -63,39 +64,19 @@ function spanOf(
   text: string | null,
   rest: Partial<ObservabilitySpan> = {}
 ): ObservabilitySpan {
-  return {
-    id: `${step}-${part}`,
-    kind: 'local',
-    step,
-    part,
-    chunkId: PROBLEM.chunkId,
-    analysisId: PROBLEM.analysisId,
-    documentKey: 'doc-dash',
-    startedAt: '2026-12-17T19:05:00.000Z',
-    endedAt: '2026-12-17T19:05:01.000Z',
-    firstTokenAt: null,
-    provider: null,
-    model: null,
-    promptVersion: null,
-    responseId: null,
-    stopReason: null,
-    error: null,
-    system: null,
-    input: text === null ? null : JSON.stringify({ text }),
-    output: null,
-    inputTokens: null,
-    outputTokens: null,
-    cacheReadTokens: null,
-    cacheWriteTokens: null,
-    reasoningTokens: null,
-    cost: null,
-    inputCost: null,
-    outputCost: null,
-    cacheReadCost: null,
-    cacheWriteCost: null,
-    fastTier: null,
-    ...rest
-  }
+  return previewSpan(
+    {
+      id: `${step}-${part}`,
+      step,
+      part,
+      chunkId: PROBLEM.chunkId,
+      analysisId: PROBLEM.analysisId,
+      documentKey: 'doc-dash',
+      startedAt: '2026-12-17T19:05:00.000Z',
+      endedAt: '2026-12-17T19:05:01.000Z'
+    },
+    { ...(text !== null && { input: JSON.stringify({ text }) }), ...rest }
+  )
 }
 
 /** The model request of the correction step of a part, with the version of the prompt it ran. */

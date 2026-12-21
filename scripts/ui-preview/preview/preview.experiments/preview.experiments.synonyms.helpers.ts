@@ -4,6 +4,7 @@ import type {
   ObservabilityDetailSuggestion,
   ObservabilitySpan
 } from '../../../../src/shared/bridge'
+import { previewSpan } from '../preview.span.helpers'
 import { SYNONYM_LINES, SYNONYMS } from './preview.experiments.constants'
 
 /** A recorded text of `count` lines: the lines given, and an invented rule on every other one. */
@@ -21,39 +22,19 @@ export function stepOf(
   part: number,
   rest: Partial<ObservabilitySpan> = {}
 ): ObservabilitySpan {
-  return {
-    id,
-    kind: 'local',
-    step,
-    part,
-    chunkId: SYNONYMS.chunkId,
-    analysisId: SYNONYMS.analysisId,
-    documentKey: 'doc-syn',
-    startedAt: `2026-12-19T18:0${part}:00.000Z`,
-    endedAt: `2026-12-19T18:0${part}:30.000Z`,
-    firstTokenAt: null,
-    provider: null,
-    model: null,
-    promptVersion: null,
-    responseId: null,
-    stopReason: null,
-    error: null,
-    system: null,
-    input: null,
-    output: null,
-    inputTokens: null,
-    outputTokens: null,
-    cacheReadTokens: null,
-    cacheWriteTokens: null,
-    reasoningTokens: null,
-    cost: null,
-    inputCost: null,
-    outputCost: null,
-    cacheReadCost: null,
-    cacheWriteCost: null,
-    fastTier: null,
-    ...rest
-  }
+  return previewSpan(
+    {
+      id,
+      step,
+      part,
+      chunkId: SYNONYMS.chunkId,
+      analysisId: SYNONYMS.analysisId,
+      documentKey: 'doc-syn',
+      startedAt: `2026-12-19T18:0${part}:00.000Z`,
+      endedAt: `2026-12-19T18:0${part}:30.000Z`
+    },
+    rest
+  )
 }
 
 /** A model request of the third part: the instructions or the correction, with its recorded prompt and version. */

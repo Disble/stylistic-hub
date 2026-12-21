@@ -1,38 +1,14 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { experimentsOver } from '../../adapters/http/api-v1/__tests__/experiments'
-import { openDatabase } from '../../adapters/sqlite/database'
+import { useTempDatabase } from '../../adapters/sqlite/hub-database.test.helpers'
+import { newTest } from './experiments-service.test.helpers'
 
-/** The database of this test, closed before its folder goes. */
-let opened: { db: DatabaseSync; dir: string } | undefined
-
-afterEach(() => {
-  if (opened?.db.isOpen) opened.db.close()
-  if (opened) rmSync(opened.dir, { recursive: true, force: true })
-})
-
-/** A test planned for an experiment, as the repository stores it. */
-function plannedTest(experimentId: string) {
-  return {
-    id: 't1',
-    experimentId,
-    analysisId: 'a1',
-    parts: [{ chunkId: 'c1', part: 0 }],
-    edits: [],
-    watchedSuggestionId: null,
-    estimate: { cost: 0.1, tokens: 10, requests: 1 }
-  }
-}
+/** Fresh hub database file, outside the worktree, for each test. */
+const hub = useTempDatabase('experiments-service')
 
 /** The service over a real file, with a record that holds nothing. */
 function arrange() {
-  const dir = mkdtempSync(join(tmpdir(), 'hub-experiments-service-'))
-  const db = openDatabase(join(dir, 'stylistic.db'))
-  opened = { db, dir }
-  return experimentsOver(db)
+  return experimentsOver(hub.open())
 }
 
 describe('experiments service', () => {
@@ -40,7 +16,7 @@ describe('experiments service', () => {
     it('closes an open experiment, keeping its tests and its definition', async () => {
       const { service, repository } = arrange()
       const { id } = await service.open({ name: 'e' })
-      repository.addTest(plannedTest(id))
+      repository.addTest(newTest({ experimentId: id }))
 
       const closed = await service.close(id)
 
@@ -63,7 +39,7 @@ describe('experiments service', () => {
     it('is empty for a test that has not run, and rejects a test that is not there', async () => {
       const { service, repository } = arrange()
       const { id: experimentId } = await service.open({ name: 'e' })
-      const test = plannedTest(experimentId)
+      const test = newTest({ experimentId })
       repository.addTest(test)
 
       expect(await service.record(test.id)).toEqual({

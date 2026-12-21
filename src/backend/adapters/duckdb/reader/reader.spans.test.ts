@@ -1,6 +1,7 @@
 import { DuckDBInstance } from '@duckdb/node-api'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { BASELINE_SPAN_TABLE } from '../__tests__/span-baseline'
 import { createDuckDbFile } from '../file'
 import { createDuckDbReader } from './reader'
 import { modelSpan, useReaderFile } from './__tests__/fixture'
@@ -75,13 +76,7 @@ describe('createDuckDbReader, one step by its id', () => {
     const path = join(dir, 'earlier.duckdb')
     const earlier = await DuckDBInstance.create(path)
     const connection = await earlier.connect()
-    await connection.run(`CREATE TABLE span (
-      id VARCHAR, analysis_id VARCHAR, chunk_id VARCHAR, part INTEGER, document_key VARCHAR, step VARCHAR,
-      kind VARCHAR, started_at TIMESTAMPTZ, ended_at TIMESTAMPTZ, first_token_at TIMESTAMPTZ, provider VARCHAR,
-      model VARCHAR, fast_tier BOOLEAN, prompt_version VARCHAR, response_id VARCHAR, stop_reason VARCHAR,
-      error VARCHAR, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER,
-      reasoning_tokens INTEGER, cost DOUBLE, input_cost DOUBLE, output_cost DOUBLE, cache_read_cost DOUBLE,
-      cache_write_cost DOUBLE, system VARCHAR, input VARCHAR, output VARCHAR)`)
+    await connection.run(BASELINE_SPAN_TABLE)
     await connection.run(`CREATE TABLE suggestion (
       id VARCHAR PRIMARY KEY, analysis_id VARCHAR, chunk_id VARCHAR, part INTEGER, position INTEGER,
       category VARCHAR, severity VARCHAR, "case" VARCHAR, origin VARCHAR, body VARCHAR)`)
