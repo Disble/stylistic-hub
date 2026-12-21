@@ -1,10 +1,28 @@
 import type { CanvasCard, CardKind, ExperimentRepository } from '../../ports/experiment-repository'
 
-/** What a card draws: its kind and the data that kind takes. The adapters check the shape; the canvas checks the tests it names. */
-export interface CardContent {
-  kind: CardKind
-  data: Record<string, unknown>
+/** A card that shows one stored test names it. */
+type TestRef = { testId: string }
+
+/** The data a card of each kind takes, as the shared card schema of the adapters validates it. */
+type CardData = {
+  requirements: { items: { text: string; met?: boolean | undefined }[] }
+  replay_plan: TestRef
+  progress: TestRef
+  result: TestRef
+  text_before_now: TestRef & { chunkId: string; part: number }
+  choose_one: { question: string; options: string[] }
+  built: { title: string; html: string }
+  conclusion: { headline: string; text: string; testIds: string[] }
 }
+
+/**
+ * What a card draws: its kind and the data that kind takes. The adapters check the shape; the canvas checks the tests
+ * it names.
+ */
+export type CardContent = { [K in CardKind]: { kind: K; data: CardData[K] } }[CardKind]
+
+/** The data of a "Choose one" card. */
+export type ChoiceData = CardData['choose_one']
 
 /** Where a card goes and how big it is; what is left out is chosen by the canvas. */
 interface Placement {

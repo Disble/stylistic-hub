@@ -5,9 +5,10 @@ import { useServerLoad } from '../../server-ready'
 import { StatePill } from '../../ui/state-pill'
 import { openedOf } from '../problem-analysis/problem-analysis.helpers'
 import { START, TEST_PILLS, spanLabel } from '../test-card'
+import { isSpanTest } from '../test-verdict'
 import { ChangeGroupView } from './ChangeGroupView'
 import { EXPECTS, NO_EXPECTS, useStyles } from './planned-tests.constants'
-import { costLine, groupsOf, introOf, replayedParts, spanIntroOf } from './planned-tests.helpers'
+import { costLine, groupsOf, introOf, replayedParts } from './planned-tests.helpers'
 import type { PlannedTestProps } from './planned-tests.types'
 
 /**
@@ -16,7 +17,7 @@ import type { PlannedTestProps } from './planned-tests.types'
  */
 export function PlannedTest({ test, number, asked, onStart, onOpenPart }: PlannedTestProps) {
   const styles = useStyles()
-  const span = test.spanId !== undefined
+  const span = isSpanTest(test)
   const [detail, setDetail] = useState<ObservabilityAnalysisDetail>()
   useServerLoad(
     useCallback(
@@ -26,7 +27,7 @@ export function PlannedTest({ test, number, asked, onStart, onOpenPart }: Planne
     setDetail
   )
   const groups = useMemo(() => groupsOf(test, span ? undefined : detail), [span, test, detail])
-  const intro = span ? spanIntroOf(groups) : introOf(groups, test.parts.length)
+  const intro = introOf(groups, span ? undefined : test.parts.length)
   const opened = !span && detail ? openedOf(detail) : undefined
   const pill = TEST_PILLS[test.state]
   return (
@@ -62,7 +63,7 @@ export function PlannedTest({ test, number, asked, onStart, onOpenPart }: Planne
         {intro.text && <span className={styles.quiet}>{intro.text}</span>}
       </div>
       {groups.map((group) => (
-        <ChangeGroupView key={group.key} group={group} />
+        <ChangeGroupView key={group.key} group={group} located={!span} />
       ))}
       <div>
         <div className={styles.expectsTitle}>{EXPECTS}</div>

@@ -47,8 +47,6 @@ export interface ChangeGroup {
   /** The recorded part or parts of this source when more than one part is replayed; null otherwise. */
   part: string | null
   changes: PromptChange[]
-  /** False for a test of one recorded step, whose recorded text is not read here, so no place is claimed. */
-  located?: boolean
 }
 
 /** What a test's changes come to, said above them. */
@@ -84,6 +82,8 @@ export interface PlannedTestProps {
 /** What the changes to one text of one step need. */
 export interface ChangeGroupProps {
   group: ChangeGroup
+  /** Whether the record shows where the changes go; false for a test of one recorded step, whose text is not read here. */
+  located: boolean
 }
 
 /** What the whole recorded text of a change needs: the group it is in, the change and the text the record holds. */

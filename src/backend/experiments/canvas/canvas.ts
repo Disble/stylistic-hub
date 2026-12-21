@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { Problem } from '../../analysis/errors'
 import type { CanvasCard } from '../../ports/experiment-repository'
 import { AUTO_COLUMNS, AUTO_PITCH, DEFAULT_HEIGHTS, DEFAULT_WIDTH } from './canvas.constants'
-import { optionsOf, partOf, testIdsOf } from './canvas.helpers'
-import type { CanvasDeps, CanvasService, CardContent } from './canvas.types'
+import { partOf, testIdsOf } from './canvas.helpers'
+import type { CanvasDeps, CanvasService, CardContent, ChoiceData } from './canvas.types'
 
 /** The cards on the canvases of the hub's experiments, kept with the experiment in its store. */
 export function createCanvas({ repository }: CanvasDeps): CanvasService {
@@ -84,7 +84,9 @@ export function createCanvas({ repository }: CanvasDeps): CanvasService {
       const card = existing(cardId)
       if (card.kind !== 'choose_one')
         throw new Problem('conflict', `Card ${cardId} is a ${card.kind} card, not a choice.`)
-      if (!optionsOf(card.data).includes(choice))
+      // The adapters checked the data of a stored card against the schema of its kind when it was written.
+      const { options } = card.data as ChoiceData
+      if (!options.includes(choice))
         throw new Problem('conflict', `"${choice}" is not one of the options of card ${cardId}.`)
       repository.choose(cardId, choice)
       return existing(cardId)

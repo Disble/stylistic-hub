@@ -5,8 +5,9 @@ import { Details, Section, Surface } from '../../ui/layout'
 import { formatLocalDay, formatMoment } from '../../metrics/format'
 import { EXPECTS, NO_EXPECTS } from '../planned-tests/planned-tests.constants'
 import { changeLine, spanLabel } from '../test-card'
-import { SPAN_MISSING, SPAN_NO_VERDICT, useStyles } from './result-page.constants'
-import { answerText, provenanceFacts } from './result-page.helpers'
+import { NO_SPAN_VERDICT } from '../test-verdict'
+import { SPAN_MISSING, useStyles } from './result-page.constants'
+import { provenanceFacts, shown } from './result-page.helpers'
 import type { SpanResultProps } from './result-page.types'
 
 /**
@@ -59,7 +60,7 @@ export function SpanResult({ experiment, test, nav }: SpanResultProps) {
                     value
                   }))}
                 />
-                <pre className={styles.output}>{answerText(span.before)}</pre>
+                <pre className={styles.output}>{shown(JSON.stringify(span.before, null, 2))}</pre>
               </Section>
             </Surface>
             <Surface size="small">
@@ -73,11 +74,11 @@ export function SpanResult({ experiment, test, nav }: SpanResultProps) {
                     value
                   }))}
                 />
-                <pre className={styles.output}>{answerText(span.after)}</pre>
+                <pre className={styles.output}>{shown(JSON.stringify(span.after, null, 2))}</pre>
               </Section>
             </Surface>
           </div>
-          <p className={styles.small}>{SPAN_NO_VERDICT}</p>
+          <p className={styles.small}>{NO_SPAN_VERDICT}</p>
         </div>
       )}
     </div>

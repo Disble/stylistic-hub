@@ -1,3 +1,4 @@
+import { isSpanTest } from '../../../../src/renderer/experiments/test-verdict'
 import type { HubBridge } from '../../../../src/shared/bridge'
 import { FIRST, PROBLEM, RUN_MS, START_SCENES } from './preview.experiments.constants'
 import {
@@ -63,10 +64,9 @@ export function experimentsPreview(scene: ExperimentsScene): Pick<HubBridge, 'de
         const test = stored.flatMap(({ tests }) => tests).find(({ id }) => id === testId)!
         test.state = 'running'
         setTimeout(() => {
-          const done =
-            test.spanId === undefined
-              ? experimentsOf('done')[0]!.tests[1]!
-              : experimentsOf('span-result')[0]!.tests[0]!
+          const done = isSpanTest(test)
+            ? experimentsOf('span-result')[0]!.tests[0]!
+            : experimentsOf('done')[0]!.tests[1]!
           Object.assign(test, { state: 'done', result: done.result, finishedAt: new Date().toISOString() })
         }, RUN_MS)
         return structuredClone(test)

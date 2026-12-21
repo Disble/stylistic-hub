@@ -10,7 +10,7 @@ import type { ChangeGroupProps } from './planned-tests.types'
  * place the recorded text holds it, and the way to the whole recorded text. A change the record does not place shows
  * the text it replaces and its replacement, unnumbered, and says so.
  */
-export function ChangeGroupView({ group }: ChangeGroupProps) {
+export function ChangeGroupView({ group, located }: ChangeGroupProps) {
   const styles = useStyles()
   const [opened, setOpened] = useState<number>()
   const [open, setOpen] = useState(false)
@@ -36,7 +36,7 @@ export function ChangeGroupView({ group }: ChangeGroupProps) {
           <div className={styles.changeHead}>
             <span>
               <span className={styles.name}>Change {change.number}</span>
-              {group.located !== false && (
+              {located && (
                 <>
                   {' '}
                   <span className={styles.quiet}>{whereLine(change)}</span>

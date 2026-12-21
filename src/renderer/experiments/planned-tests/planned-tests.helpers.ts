@@ -271,7 +271,6 @@ export function groupsOf(
     }
   }
   numberChanges(groups, groupParts, multi)
-  if (test.spanId !== undefined) for (const group of groups.values()) group.located = false
   return [...groups.values()]
 }
 
@@ -283,27 +282,22 @@ function changeCount(groups: ChangeGroup[]): { changes: number; steps: number } 
   return { changes: edits.size, steps: new Set(edits.values()).size }
 }
 
-/** What a test's changes come to: how many configured edits, in how many steps, and that several run together in one replay. */
-export function introOf(groups: ChangeGroup[], parts: number): Intro {
+/**
+ * What a test's changes come to: how many configured edits, in how many steps, and that several run together in one replay;
+ * `parts` is undefined for a test of one recorded step, which sends that step again.
+ */
+export function introOf(groups: ChangeGroup[], parts: number | undefined): Intro {
   const { changes, steps } = changeCount(groups)
   if (changes === 0) return { title: NO_CHANGE, text: undefined }
   const title = `${counted(changes, 'change')} in ${counted(steps, 'step')}`
   if (changes === 1) return { title, text: undefined }
+  const scope =
+    parts === undefined
+      ? 'sends the recorded step again'
+      : `runs the whole analysis of ${parts === 1 ? 'the part' : 'the parts'}`
   return {
     title: `${title}, applied together in one replay`,
-    text: `The replay runs the whole analysis of ${parts === 1 ? 'the part' : 'the parts'} with all ${COUNT_WORDS[changes] ?? changes} changes at once, so you see how they work together, not each one alone.`
-  }
-}
-
-/** What the changes of a test of one recorded step come to, said above them. */
-export function spanIntroOf(groups: ChangeGroup[]): Intro {
-  const { changes, steps } = changeCount(groups)
-  if (changes === 0) return { title: NO_CHANGE, text: undefined }
-  const title = `${counted(changes, 'change')} in ${counted(steps, 'step')}`
-  if (changes === 1) return { title, text: undefined }
-  return {
-    title: `${title}, applied together in one replay`,
-    text: `The replay sends the recorded step again with all ${COUNT_WORDS[changes] ?? changes} changes at once, so you see how they work together, not each one alone.`
+    text: `The replay ${scope} with all ${COUNT_WORDS[changes] ?? changes} changes at once, so you see how they work together, not each one alone.`
   }
 }
 

@@ -11,10 +11,6 @@ export const NOT_DONE = 'This test has no result yet. Its numbers appear here on
 /** Said when a finished test of one recorded step kept no answer. */
 export const SPAN_MISSING = 'The record kept no answer of this recorded step.'
 
-/** Said under the two answers of a test of one recorded step: the author compares them, with no verdict or score. */
-export const SPAN_NO_VERDICT =
-  'No verdict or score is drawn here: the two answers are side by side for you to compare.'
-
 /** The tabs of one part's result, in order. */
 export const TABS = [
   ['result', 'Result'],

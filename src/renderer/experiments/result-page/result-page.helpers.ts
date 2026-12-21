@@ -265,11 +265,6 @@ export function provenanceFacts({ model, fastTier, promptVersion }: SpanProvenan
   ]
 }
 
-/** An answer of a recorded step as the record kept it, written out in full. */
-export function answerText(answer: Record<string, unknown>): string {
-  return JSON.stringify(answer, null, 2)
-}
-
 /** The answer of a step as text, cut where it is long. */
 export function shown(output: string | null | undefined): string {
   if (!output) return 'The record kept no answer for this step.'

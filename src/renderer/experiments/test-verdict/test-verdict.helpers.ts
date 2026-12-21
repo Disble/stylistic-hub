@@ -1,6 +1,6 @@
 import type { ExperimentComparison, ExperimentPartResult, ExperimentTest } from '../../../shared/bridge'
 import type { StateTone } from '../../ui/state-pill'
-import { spanLabel } from '../test-card'
+import { spanLabel } from '../test-card/test-card.helpers'
 import { NO_NUMBERS, NO_SPAN_VERDICT, REST_WORDS } from './test-verdict.constants'
 import type { PartTotals, Verdict } from './test-verdict.types'
 

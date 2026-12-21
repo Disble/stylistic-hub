@@ -1,4 +1,4 @@
-export { READING_WORDS } from './test-verdict.constants'
+export { NO_SPAN_VERDICT, READING_WORDS } from './test-verdict.constants'
 export {
   isSpanTest,
   readingToneOf,

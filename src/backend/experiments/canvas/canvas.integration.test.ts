@@ -3,7 +3,7 @@ import { SqliteExperimentRepository } from '../../adapters/sqlite/experiment-rep
 import { useTempDatabase } from '../../adapters/sqlite/hub-database.test.helpers'
 import { newTest } from '../experiments-service/experiments-service.test.helpers'
 import { createCanvas } from './canvas'
-import type { CanvasService } from './canvas.types'
+import type { CanvasService, CardContent } from './canvas.types'
 
 /** Fresh hub database file, outside the worktree, for each test. */
 const hub = useTempDatabase('canvas')
@@ -26,10 +26,10 @@ function planned(id: string, experimentId = 'e1') {
 }
 
 /** The content of a "Choose one" card. */
-const CHOOSE = {
+const CHOOSE: CardContent = {
   kind: 'choose_one',
   data: { question: 'Which prompt?', options: ['Today', 'Yesterday'] }
-} as const
+}
 
 describe('createCanvas', () => {
   it('places a card of a kind with its data, giving it the default size and a free place', async () => {
