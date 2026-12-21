@@ -6,7 +6,7 @@ import { rowName } from '../../metrics/metrics-breakdown'
 
 /** The first instant a step of the analysis started: when the analysis did; nothing for one the record has no steps of. */
 export function startedOf({ spans }: ObservabilityAnalysisDetail): string | undefined {
-  return spans.map(({ startedAt }) => startedAt).sort()[0]
+  return spans.map(({ startedAt }) => startedAt).sort((a, b) => Number(a > b) - Number(a < b))[0]
 }
 
 /** An analysis as the Datasets screens name it: its document, and the moment and day it started. */

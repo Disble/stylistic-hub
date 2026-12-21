@@ -74,7 +74,9 @@ function changedLine(
 
 /** The line under a result's title: the document, when it was recorded and tested, the watched point and the change. */
 export function describedBy({ test, recorded, replay }: TestView, ref: PartRef | undefined): string {
-  const started = recorded.spans.map(({ startedAt }) => startedAt).sort()[0]
+  const started = recorded.spans
+    .map(({ startedAt }) => startedAt)
+    .sort((a, b) => Number(a > b) - Number(a < b))[0]
   return [
     rowName('document', recorded.documentKey, recorded.documentTitle),
     ...(started ? [`recorded on ${formatMoment(started)}`] : []),

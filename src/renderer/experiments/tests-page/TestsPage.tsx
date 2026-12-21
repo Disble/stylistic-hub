@@ -22,7 +22,7 @@ export function TestsPage({ experimentId, nav }: TestsPageProps) {
   const analyses = [
     ...new Set(detail?.tests.filter((test) => !isSpanTest(test)).map(({ analysisId }) => analysisId))
   ]
-    .sort()
+    .sort((a, b) => Number(a > b) - Number(a < b))
     .join(',')
   const reading = useServerLoad(
     useCallback(async () => {

@@ -193,11 +193,11 @@ export function datasetsHub(overrides: Parameters<typeof fakeHub>[0] = {}) {
     }),
     item('an-3', { startedAt: null, status: null, documentTitle: null, documentKey: null, parts: 0 })
   ]
-  const analyses = vi.fn(async () => ({ items, total: items.length }))
-  const analysis = vi.fn(async (id: string) => {
-    if (id === 'an-1') return recordedDetail()
-    if (id === 'an-2') return brokenDetail()
-    throw new Error('Nothing was recorded for this analysis.')
+  const analyses = vi.fn(() => Promise.resolve({ items, total: items.length }))
+  const analysis = vi.fn((id: string) => {
+    if (id === 'an-1') return Promise.resolve(recordedDetail())
+    if (id === 'an-2') return Promise.resolve(brokenDetail())
+    return Promise.reject(new Error('Nothing was recorded for this analysis.'))
   })
   window.hub = fakeHub({ ...overrides, observability: { analyses, analysis } })
   return { analyses, analysis }

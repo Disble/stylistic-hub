@@ -207,7 +207,7 @@ export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCar
   const stored = structuredClone(experiments)
   const waiting = (tests: ExperimentTest[]) => tests.filter(({ state }) => state === 'planned').length
   /** Opens an experiment from a suggestion as the hub does: a new experiment, its problem and no tests yet. */
-  const open = vi.fn(async (name: string, suggestionId: string) => {
+  const open = vi.fn((name: string, suggestionId: string) => {
     stored.push({
       ...experimentOf([]),
       id: 'e-new',
@@ -215,49 +215,51 @@ export function experimentsHub(experiments: ExperimentDetail[], cards: CanvasCar
       problem: { suggestionId, analysisId: 'an-1', chunkId: 'c-1', part: 0 },
       updatedAt: '2026-12-19T22:45:00.000Z'
     })
-    return 'e-new'
+    return Promise.resolve('e-new')
   })
-  const list = vi.fn(async () =>
-    stored.map(({ tests, ...experiment }) => ({
-      ...experiment,
-      kept: experiment.state === 'closed' ? (keptOf(experiment.id) ?? null) : null,
-      testsRun: tests.length - waiting(tests),
-      planned: waiting(tests),
-      cost: tests.map(({ result }) => result?.cost ?? 0).reduce((a, b) => a + b, 0)
-    }))
+  const list = vi.fn(() =>
+    Promise.resolve(
+      stored.map(({ tests, ...experiment }) => ({
+        ...experiment,
+        kept: experiment.state === 'closed' ? (keptOf(experiment.id) ?? null) : null,
+        testsRun: tests.length - waiting(tests),
+        planned: waiting(tests),
+        cost: tests.map(({ result }) => result?.cost ?? 0).reduce((a, b) => a + b, 0)
+      }))
+    )
   )
-  const get = vi.fn(async (id: string) => {
+  const get = vi.fn((id: string) => {
     const found = stored.find((experiment) => experiment.id === id)
-    if (!found) throw new Error(`No experiment ${id}.`)
-    return structuredClone(found)
+    if (!found) return Promise.reject(new Error(`No experiment ${id}.`))
+    return Promise.resolve(structuredClone(found))
   })
-  const startTest = vi.fn(async (testId: string) => {
+  const startTest = vi.fn((testId: string) => {
     const test = stored.flatMap(({ tests }) => tests).find(({ id }) => id === testId)
     if (!test || test.state !== 'planned')
-      throw new Error(`Test ${testId} was already run. Repeat it instead.`)
+      return Promise.reject(new Error(`Test ${testId} was already run. Repeat it instead.`))
     test.state = 'running'
-    return structuredClone(test)
+    return Promise.resolve(structuredClone(test))
   })
-  const canvas = vi.fn(async (experimentId: string) =>
-    structuredClone(cards.filter((card) => card.experimentId === experimentId))
+  const canvas = vi.fn((experimentId: string) =>
+    Promise.resolve(structuredClone(cards.filter((card) => card.experimentId === experimentId)))
   )
   /** What the user did on a card, kept on it as the server keeps it. */
-  const keep = async (cardId: string, change: Partial<Pick<CanvasCard, 'choice' | 'comment'>>) => {
+  const keep = (cardId: string, change: Partial<Pick<CanvasCard, 'choice' | 'comment'>>) => {
     const card = cards.find(({ id }) => id === cardId)
-    if (!card) throw new Error(`No card ${cardId}.`)
+    if (!card) return Promise.reject(new Error(`No card ${cardId}.`))
     Object.assign(card, change)
-    return structuredClone(card)
+    return Promise.resolve(structuredClone(card))
   }
   const choose = vi.fn((cardId: string, choice: string) => keep(cardId, { choice }))
   const comment = vi.fn((cardId: string, text: string) => keep(cardId, { comment: text }))
-  const close = vi.fn(async (id: string) => {
+  const close = vi.fn((id: string) => {
     const found = stored.find((experiment) => experiment.id === id)
-    if (!found) throw new Error(`No experiment ${id}.`)
-    if (found.state === 'closed') throw new Error(`Experiment ${id} is already closed.`)
+    if (!found) return Promise.reject(new Error(`No experiment ${id}.`))
+    if (found.state === 'closed') return Promise.reject(new Error(`Experiment ${id} is already closed.`))
     found.state = 'closed'
-    return structuredClone(found)
+    return Promise.resolve(structuredClone(found))
   })
-  const testRecord = vi.fn(async (testId: string) => replayRecord(testId))
+  const testRecord = vi.fn((testId: string) => Promise.resolve(replayRecord(testId)))
   window.hub.experiments = { open, list, get, startTest, close, testRecord, canvas, choose, comment }
   return { open, list, get, startTest, close, testRecord, canvas, choose, comment, stored, cards }
 }

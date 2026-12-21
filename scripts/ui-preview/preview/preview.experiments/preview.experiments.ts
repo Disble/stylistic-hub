@@ -29,16 +29,17 @@ export function experimentsPreview(scene: ExperimentsScene): Pick<HubBridge, 'de
   const cards = cardsOf(scene)
   return {
     developer: {
-      get: async () => ({ metrics: true, experiments: true }),
-      set: async (change) => ({ metrics: true, experiments: true, ...change }),
-      agent: async () => ({
-        address: 'https://localhost:41730/api/v1/observability/mcp',
-        tokenFile: 'C:\\Users\\Ana\\AppData\\Roaming\\stylistic-hub\\agent-token',
-        lastRequestAt: new Date().toISOString()
-      })
+      get: () => Promise.resolve({ metrics: true, experiments: true }),
+      set: (change) => Promise.resolve({ metrics: true, experiments: true, ...change }),
+      agent: () =>
+        Promise.resolve({
+          address: 'https://localhost:41730/api/v1/observability/mcp',
+          tokenFile: 'C:\\Users\\Ana\\AppData\\Roaming\\stylistic-hub\\agent-token',
+          lastRequestAt: new Date().toISOString()
+        })
     },
     experiments: {
-      open: async (name, suggestionId) => {
+      open: (name, suggestionId) => {
         const id = crypto.randomUUID()
         const now = new Date().toISOString()
         stored.push({
@@ -56,11 +57,11 @@ export function experimentsPreview(scene: ExperimentsScene): Pick<HubBridge, 'de
           updatedAt: now,
           tests: []
         })
-        return id
+        return Promise.resolve(id)
       },
-      list: async () => structuredClone(stored.map((experiment) => summaryOf(experiment, cards))),
-      get: async (id) => structuredClone(find(id)!),
-      startTest: async (testId) => {
+      list: () => Promise.resolve(structuredClone(stored.map((experiment) => summaryOf(experiment, cards)))),
+      get: (id) => Promise.resolve(structuredClone(find(id)!)),
+      startTest: (testId) => {
         const test = stored.flatMap(({ tests }) => tests).find(({ id }) => id === testId)!
         test.state = 'running'
         setTimeout(() => {
@@ -69,28 +70,31 @@ export function experimentsPreview(scene: ExperimentsScene): Pick<HubBridge, 'de
             : experimentsOf('done')[0]!.tests[1]!
           Object.assign(test, { state: 'done', result: done.result, finishedAt: new Date().toISOString() })
         }, RUN_MS)
-        return structuredClone(test)
+        return Promise.resolve(structuredClone(test))
       },
-      close: async (id) => {
+      close: (id) => {
         const found = find(id)!
         found.state = 'closed'
-        return structuredClone(found)
+        return Promise.resolve(structuredClone(found))
       },
-      testRecord: async (testId) => replayOf(testId),
-      canvas: async (id) => structuredClone(cards.filter(({ experimentId }) => experimentId === id)),
-      choose: async (cardId, choice) => {
+      testRecord: (testId) => Promise.resolve(replayOf(testId)),
+      canvas: (id) =>
+        Promise.resolve(structuredClone(cards.filter(({ experimentId }) => experimentId === id))),
+      choose: (cardId, choice) => {
         const card = cards.find(({ id }) => id === cardId)!
         card.choice = choice
-        return structuredClone(card)
+        return Promise.resolve(structuredClone(card))
       },
-      comment: async (cardId, text) => {
+      comment: (cardId, text) => {
         const card = cards.find(({ id }) => id === cardId)!
         card.comment = text
-        return structuredClone(card)
+        return Promise.resolve(structuredClone(card))
       }
     },
-    analysis: async () =>
-      scene === 'planned-changes' ? synonymsAnalysis() : starting ? startAnalysis() : dashAnalysis(),
-    ...(starting && { analyses: async () => ({ items: [startItem()], total: 1 }) })
+    analysis: () =>
+      Promise.resolve(
+        scene === 'planned-changes' ? synonymsAnalysis() : starting ? startAnalysis() : dashAnalysis()
+      ),
+    ...(starting && { analyses: () => Promise.resolve({ items: [startItem()], total: 1 }) })
   }
 }
