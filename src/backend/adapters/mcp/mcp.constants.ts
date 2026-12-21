@@ -34,9 +34,11 @@ export const EXPERIMENT_TOOL_DESCRIPTIONS = {
   experiment:
     'One experiment with its tests, the newest last: each test with its parts, the prompt edits, its state (`planned`, `running`, `done` or `failed`), its estimate, and once done its result: for each part the counts against what the author accepted and rejected, and what the test spent. A planned test starts when the user confirms it in the hub: read this again later to see it `running`, then `done` or `failed`. Fails when there is no such experiment. Read-only.',
   experiment_open:
-    'Opens a new experiment with a name. Give `suggestionId` (a suggestion of the hub) to start it from that suggestion: the hub then reads where it was made. Fails when the hub has no such suggestion.',
+    'Opens a new experiment with a name. Give `suggestionId` (a suggestion of the hub) to start it from that suggestion: the hub then reads where it was made. Give `question`, what you want to find out, in one sentence: the hub shows it at the top of the experiment. Fails when the hub has no such suggestion.',
+  experiment_question:
+    'Sets the `question` of an experiment, what you want to find out, in one sentence, replacing the one before: the hub shows it at the top of the experiment. Use it on an experiment the user opened in the hub, which starts with no question. It spends nothing and changes no test. Fails when there is no such experiment.',
   test_plan:
-    "Plans a test of an experiment: a replay of parts of a recorded analysis, with the prompt edits to try. It launches nothing and spends nothing: it stores the test as `planned` and returns the cost the record holds for the model requests of those parts (`estimate`: cost, tokens, requests). The user confirms in the hub, seeing that estimate, and only then does the test start; tell the user to open it there, then read its outcome with `experiment`. Take `parts` from `analysis` (`chunkId` and `part`), or pass 'all' for every part the record holds. Each edit replaces text in the system text or prompt of one pass and must match something.",
+    "Plans a test of an experiment: a replay of parts of a recorded analysis, with the prompt edits to try. It launches nothing and spends nothing: it stores the test as `planned` and returns the cost the record holds for the model requests of those parts (`estimate`: cost, tokens, requests). The user confirms in the hub, seeing that estimate, and only then does the test start; tell the user to open it there, then read its outcome with `experiment`. Take `parts` from `analysis` (`chunkId` and `part`), or pass 'all' for every part the record holds. Each edit replaces text in the system text or prompt of one pass and must match something. Give `expects`, what you expect the test to show, in one or two sentences: the hub shows it beside the plan so the user can weigh it before starting.",
   test_repeat:
     'Plans a new test with the same definition as an earlier one, and a fresh estimate. It launches nothing and spends nothing: the user confirms in the hub, seeing the estimate, and only then does it start. Read its outcome with `experiment`. Use it again for a test that already ran: a test is never run twice.',
   canvas:
@@ -51,10 +53,18 @@ export const EXPERIMENT_TOOL_DESCRIPTIONS = {
 /** The passes of the correction of a part whose prompt a test may edit. */
 const EDITABLE_PASSES = ['instructions', 'correction'] as const satisfies readonly AnalysisPass[]
 
+/** A sentence the agent writes for the user to read in the hub, trimmed; a blank one is refused. */
+const SENTENCE = z.string().trim().min(1)
+
 /** The arguments of the experiment tools. */
 export const EXPERIMENT_INPUTS = {
   experiment: z.object({ id: z.string().min(1) }),
-  open: z.object({ name: z.string().min(1), suggestionId: z.string().min(1).optional() }),
+  open: z.object({
+    name: z.string().min(1),
+    question: SENTENCE.optional(),
+    suggestionId: z.string().min(1).optional()
+  }),
+  question: z.object({ question: SENTENCE, experimentId: z.string().min(1) }),
   plan: z.object({
     experimentId: z.string().min(1),
     analysisId: z.string().min(1),
@@ -65,7 +75,8 @@ export const EXPERIMENT_INPUTS = {
     edits: z
       .array(z.object({ pass: z.enum(EDITABLE_PASSES), old: z.string().min(1), new: z.string() }))
       .optional(),
-    watchedSuggestionId: z.string().min(1).optional()
+    watchedSuggestionId: z.string().min(1).optional(),
+    expects: SENTENCE.optional()
   }),
   test: z.object({ testId: z.string().min(1) }),
   canvas: z.object({ experimentId: z.string().min(1) }),

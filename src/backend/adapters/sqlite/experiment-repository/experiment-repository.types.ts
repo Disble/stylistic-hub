@@ -9,6 +9,7 @@ export interface ExperimentRow {
   analysis_id: string | null
   chunk_id: string | null
   part: number | null
+  question: string | null
   created_at: string
   updated_at: string
 }
@@ -21,6 +22,7 @@ export interface ExperimentTestRow {
   parts: string
   edits: string
   watched_suggestion_id: string | null
+  expects: string | null
   state: TestState
   estimate: string
   result: string | null

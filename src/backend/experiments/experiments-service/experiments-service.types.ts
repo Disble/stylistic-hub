@@ -26,6 +26,15 @@ interface OpenInput {
   name: string
   /** A suggestion of the hub's analyses the experiment starts from; none when it starts from no suggestion. */
   suggestionId?: string | undefined
+  /** What the agent wants to find out; none when it does not say yet. */
+  question?: string | undefined
+}
+
+/** The question to set on an experiment. */
+interface QuestionInput {
+  experimentId: string
+  /** What the agent wants to find out; it replaces the question before. */
+  question: string
 }
 
 /** A test to plan. */
@@ -39,6 +48,8 @@ interface PlanInput {
   edits?: PromptEdit[] | undefined
   /** The recorded suggestion the test is about. */
   watchedSuggestionId?: string | undefined
+  /** What the agent expects the test to show. */
+  expects?: string | undefined
 }
 
 /** An experiment with its tests, the newest last. */
@@ -57,6 +68,11 @@ export interface ExperimentsService {
   list(): Promise<Experiment[]>
   /** Rejects when there is no such experiment. */
   get(id: string): Promise<ExperimentWithTests>
+  /**
+   * Sets what the agent wants to find out on an experiment, also one the hub opened, and answers it. Spends nothing and
+   * touches no test. Rejects with `not_found`, changing nothing, for an experiment that is not there.
+   */
+  setQuestion(input: QuestionInput): Promise<Experiment>
   /** Stores a `planned` test with its estimate and launches nothing. Rejects for an experiment, an analysis or a part that is not there. */
   plan(input: PlanInput): Promise<ExperimentTest>
   /**
@@ -64,7 +80,7 @@ export interface ExperimentsService {
    * `done` or `failed`, with no retry. Rejects for a test that is not `planned`.
    */
   run(testId: string): Promise<ExperimentTest>
-  /** Plans a new test with the definition of an earlier one and a fresh estimate. */
+  /** Plans a new test with the definition of an earlier one, its expectation included, and a fresh estimate. */
   repeat(testId: string): Promise<ExperimentTest>
   /**
    * Finishes an experiment: the user ends the session. Rejects with `not_found` for an experiment that is not there and

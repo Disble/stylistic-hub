@@ -95,6 +95,7 @@ export const INITIALIZE = {
 /** The tools that open or plan something, or place a card; none spends: the user starts a test in the hub. */
 export const EXPERIMENT_WRITES = [
   'experiment_open',
+  'experiment_question',
   'test_plan',
   'test_repeat',
   'canvas_place',
@@ -119,6 +120,10 @@ export function stubExperiments(enabled: () => boolean = () => true) {
       state: 'planned',
       estimate: { cost: 0.4, tokens: 900, requests: 3 }
     })),
+    setQuestion: vi.fn(async ({ experimentId, question }: { experimentId: string; question: string }) => {
+      if (experimentId !== 'e1') throw new Error(`No experiment ${experimentId}.`)
+      return { id: 'e1', name: 'Voseo', question }
+    }),
     run: vi.fn(async () => ({ id: 't1', state: 'running' })),
     repeat: vi.fn(async () => ({ id: 't2', state: 'planned' }))
   }

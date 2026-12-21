@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { messageOf, Problem } from '../../analysis/errors'
-import type { ExperimentTest, PartResult, TestResult } from '../../ports/experiment-repository'
+import type { Experiment, ExperimentTest, PartResult, TestResult } from '../../ports/experiment-repository'
 import { compare } from '../comparison'
 import { recordedPart } from '../replay/replay.helpers'
 import { decidedSuggestions, recordedParts, usageOf, usageOfParts } from './experiments-service.helpers'
@@ -54,9 +54,9 @@ export function createExperimentsService({
   }
 
   const service: ExperimentsService = {
-    async open({ name, suggestionId }) {
+    async open({ name, suggestionId, question }) {
       const id = randomUUID()
-      if (suggestionId === undefined) return repository.create({ id, name, problem: null })
+      if (suggestionId === undefined) return repository.create({ id, name, problem: null, question })
       const stored = analyses.suggestion(suggestionId)
       if (!stored) throw new Problem('not_found', `The hub has no suggestion ${suggestionId}.`)
       // The hub database does not keep the part of a suggestion; the record does.
@@ -66,7 +66,13 @@ export function createExperimentsService({
       if (part === undefined)
         throw new Problem('not_found', `The record has no part for suggestion ${suggestionId}.`)
       const { analysisId, chunkId } = stored
-      return repository.create({ id, name, problem: { suggestionId, analysisId, chunkId, part } })
+      return repository.create({ id, name, problem: { suggestionId, analysisId, chunkId, part }, question })
+    },
+
+    async setQuestion({ experimentId, question }) {
+      if (!repository.setQuestion(experimentId, question))
+        throw new Problem('not_found', `No experiment ${experimentId}.`)
+      return repository.get(experimentId) as Experiment
     },
 
     async list() {
@@ -79,7 +85,7 @@ export function createExperimentsService({
       return { ...experiment, tests: repository.tests(id) }
     },
 
-    async plan({ experimentId, analysisId, parts, edits = [], watchedSuggestionId }) {
+    async plan({ experimentId, analysisId, parts, edits = [], watchedSuggestionId, expects }) {
       if (!repository.get(experimentId)) throw new Problem('not_found', `No experiment ${experimentId}.`)
       const detail = await reader.analysis(analysisId)
       if (!detail) throw new Error(`The record has no analysis ${analysisId}.`)
@@ -111,6 +117,7 @@ export function createExperimentsService({
         parts: chosen,
         edits,
         watchedSuggestionId: watchedSuggestionId ?? null,
+        expects: expects ?? null,
         estimate: usageOfParts(detail, chosen)
       })
     },
@@ -151,7 +158,8 @@ export function createExperimentsService({
         analysisId: test.analysisId,
         parts: test.parts,
         edits: test.edits,
-        ...(test.watchedSuggestionId && { watchedSuggestionId: test.watchedSuggestionId })
+        ...(test.watchedSuggestionId && { watchedSuggestionId: test.watchedSuggestionId }),
+        ...(test.expects !== null && { expects: test.expects })
       })
     }
   }

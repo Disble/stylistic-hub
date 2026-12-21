@@ -208,7 +208,7 @@ describe('createObservabilityMcp with experiments', () => {
     expect(message.result.tools.map((tool) => tool.name).sort()).toEqual([...TOOLS].sort())
   })
 
-  it('reads the switch for each request, so turning it on adds the nine tools and off takes them away', async () => {
+  it('reads the switch for each request, so turning it on adds the experiment tools and off takes them away', async () => {
     let on = false
     const { mcp } = stubExperiments(() => on)
     const names = async () =>
@@ -237,7 +237,7 @@ describe('createObservabilityMcp with experiments', () => {
     expect(service.plan).not.toHaveBeenCalled()
   })
 
-  it('offers the experiment tools beside the eight of the record, the six that change something with no read-only hint', async () => {
+  it('offers the experiment tools beside the eight of the record, the seven that change something with no read-only hint', async () => {
     const { mcp } = stubExperiments()
 
     const { message } = await rpc(mcp, 'tools/list')
@@ -319,6 +319,91 @@ describe('createObservabilityMcp with experiments', () => {
     expect(service.open).toHaveBeenNthCalledWith(2, { name: 'Voseo', suggestionId: 's1' })
   })
 
+  it('opens an experiment with the question the agent asks, trimmed', async () => {
+    const { mcp, service } = stubExperiments()
+
+    await rpc(mcp, 'tools/call', {
+      name: 'experiment_open',
+      arguments: { name: 'Voseo', question: '  Does it keep the voseo? ' }
+    })
+
+    expect(service.open).toHaveBeenCalledWith({ name: 'Voseo', question: 'Does it keep the voseo?' })
+  })
+
+  it('sets the question of an experiment the hub opened, and answers the experiment', async () => {
+    const { mcp, service } = stubExperiments()
+
+    const set = await rpc(mcp, 'tools/call', {
+      name: 'experiment_question',
+      arguments: { experimentId: 'e1', question: 'Why does the dash stay? ' }
+    })
+
+    expect(answer(set.message.result)).toEqual({
+      id: 'e1',
+      name: 'Voseo',
+      question: 'Why does the dash stay?'
+    })
+    expect(service.setQuestion).toHaveBeenCalledWith({
+      experimentId: 'e1',
+      question: 'Why does the dash stay?'
+    })
+    expect(service.plan).not.toHaveBeenCalled()
+    expect(service.run).not.toHaveBeenCalled()
+  })
+
+  it('answers a tool error for the question of an experiment that is not there', async () => {
+    const { mcp } = stubExperiments()
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'experiment_question',
+      arguments: { experimentId: 'nope', question: 'x' }
+    })
+
+    expect(message.result.isError).toBe(true)
+    expect(message.result.content[0]?.text).toBe('No experiment nope.')
+  })
+
+  it('refuses to set a question while the switch is off, and sets nothing', async () => {
+    const { mcp, service } = stubExperiments(() => false)
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'experiment_question',
+      arguments: { experimentId: 'e1', question: 'x' }
+    })
+
+    expect(JSON.stringify(message)).toMatch(/not found|unknown|error/i)
+    expect(service.setQuestion).not.toHaveBeenCalled()
+  })
+
+  it('describes the question and the expectation, which the hub shows the user', async () => {
+    const { mcp } = stubExperiments()
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    const tool = (name: string) => message.result.tools.find((entry) => entry.name === name)
+    expect(tool('experiment_open')?.description).toContain('`question`')
+    expect(tool('experiment_question')?.description).toContain('spends nothing')
+    expect(tool('test_plan')?.description).toContain('`expects`')
+    expect(Object.keys(tool('experiment_open')?.inputSchema.properties ?? {})).toContain('question')
+    expect(Object.keys(tool('test_plan')?.inputSchema.properties ?? {})).toContain('expects')
+  })
+
+  it('plans a test with what the agent expects of it, trimmed', async () => {
+    const { mcp, service } = stubExperiments()
+
+    await rpc(mcp, 'tools/call', {
+      name: 'test_plan',
+      arguments: { experimentId: 'e1', analysisId: 'a1', parts: 'all', expects: ' Fewer synonyms. ' }
+    })
+
+    expect(service.plan).toHaveBeenCalledWith({
+      experimentId: 'e1',
+      analysisId: 'a1',
+      parts: 'all',
+      expects: 'Fewer synonyms.'
+    })
+  })
+
   it('plans a test, with the parts as a list or as `all`, and answers the estimate', async () => {
     const { mcp, service } = stubExperiments()
     const edits = [{ pass: 'correction', old: 'a', new: 'b' }]
@@ -397,7 +482,15 @@ describe('createObservabilityMcp with experiments', () => {
         edits: [{ pass: 'correction', old: '', new: 'b' }]
       }
     ],
-    ['a repeat with no test', 'test_repeat', {}]
+    ['a repeat with no test', 'test_repeat', {}],
+    ['an experiment with a blank question', 'experiment_open', { name: 'Voseo', question: '   ' }],
+    ['a question with no experiment', 'experiment_question', { question: 'Why?' }],
+    ['a question that is blank', 'experiment_question', { experimentId: 'e1', question: ' ' }],
+    [
+      'a plan with a blank expectation',
+      'test_plan',
+      { experimentId: 'e1', analysisId: 'a1', parts: 'all', expects: '  ' }
+    ]
   ])('answers an MCP error, and calls nothing, for %s', async (_name, name, args) => {
     const { mcp, service } = stubExperiments()
 

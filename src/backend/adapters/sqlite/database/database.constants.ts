@@ -172,6 +172,14 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     kind: 'expand',
     sql: `ALTER TABLE canvas_card ADD COLUMN comment TEXT`
+  },
+  // What the agent asks with an experiment and what it expects of a test (odd/tasks/experiments.md S14): null when it gave
+  // neither, as every row stored before. Expand: nullable columns that schema-11 servers never read, and whose inserts
+  // (which name their columns) still succeed.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE experiment ADD COLUMN question TEXT;
+  ALTER TABLE experiment_test ADD COLUMN expects TEXT`
   }
 ]
 

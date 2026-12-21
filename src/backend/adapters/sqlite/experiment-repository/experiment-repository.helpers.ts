@@ -20,6 +20,7 @@ export function experimentOf(row: ExperimentRow): Experiment {
       suggestionId !== null && analysisId !== null && chunkId !== null && part !== null
         ? { suggestionId, analysisId, chunkId, part }
         : null,
+    question: row.question,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }
@@ -34,6 +35,7 @@ export function testOf(row: ExperimentTestRow): ExperimentTest {
     parts: JSON.parse(row.parts) as PartRef[],
     edits: JSON.parse(row.edits) as PromptEdit[],
     watchedSuggestionId: row.watched_suggestion_id,
+    expects: row.expects,
     state: row.state,
     estimate: JSON.parse(row.estimate) as Usage,
     result: row.result === null ? null : (JSON.parse(row.result) as TestResult),

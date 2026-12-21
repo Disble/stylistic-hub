@@ -1,4 +1,9 @@
-import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
+import type {
+  CallToolResult,
+  McpServer,
+  StandardSchemaWithJSON,
+  ToolCallback
+} from '@modelcontextprotocol/server'
 import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService } from '../../experiments/experiments-service'
 import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
@@ -46,13 +51,34 @@ export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: Lon
 }
 
 /**
- * The tools of the experiments, each calling the operation of the service of the same name. The two that only
- * read say so; the three that open, plan or repeat carry no read-only hint, so an agent's client asks its user
- * before calling them. The canvas adds one read and three that place, change and remove a card. None starts a test: only the user does, in the hub, so only the hub can spend.
+ * Registers a tool that changes something with the whole of its checked input: no read-only hint, so an agent's client
+ * asks its user before calling it.
+ */
+function registerWrite<S extends StandardSchemaWithJSON>(
+  server: McpServer,
+  name: keyof typeof EXPERIMENT_TOOL_DESCRIPTIONS,
+  inputSchema: S,
+  run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
+): void {
+  // The SDK types the callback by the schema it is given; for a schema this function is generic over, TypeScript
+  // cannot resolve that type, so the callback is asserted to it: it takes exactly the schema's output.
+  const call = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
+  server.registerTool(
+    name,
+    { description: EXPERIMENT_TOOL_DESCRIPTIONS[name], inputSchema },
+    call as ToolCallback<S>
+  )
+}
+
+/**
+ * The tools of the experiments, each calling the operation of the service of the same name: first the three that only
+ * read, which say so, then those that open, set the question, plan or repeat, and place, change and remove a card, with
+ * no read-only hint, so an agent's client asks its user before calling them. None starts a test: only the user does, in
+ * the hub, so only the hub can spend.
  */
 export function registerExperimentTools(
   server: McpServer,
-  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'plan' | 'repeat'>,
+  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'setQuestion' | 'plan' | 'repeat'>,
   canvas: Pick<CanvasService, 'cards' | 'place' | 'change' | 'remove'>
 ): void {
   const readOnly = { readOnlyHint: true } as const
@@ -66,34 +92,21 @@ export function registerExperimentTools(
     ({ id }) => answered(experiments.get(id))
   )
   server.registerTool(
-    'experiment_open',
-    { description: described.experiment_open, inputSchema: EXPERIMENT_INPUTS.open },
-    (input) => answered(experiments.open(input))
-  )
-  server.registerTool(
-    'test_plan',
-    { description: described.test_plan, inputSchema: EXPERIMENT_INPUTS.plan },
-    (input) => answered(experiments.plan(input))
-  )
-  server.registerTool(
-    'test_repeat',
-    { description: described.test_repeat, inputSchema: EXPERIMENT_INPUTS.test },
-    ({ testId }) => answered(experiments.repeat(testId))
-  )
-  server.registerTool(
     'canvas',
     { description: described.canvas, inputSchema: EXPERIMENT_INPUTS.canvas, annotations: readOnly },
     ({ experimentId }) => answered(canvas.cards(experimentId))
   )
-  server.registerTool(
-    'canvas_place',
-    { description: described.canvas_place, inputSchema: EXPERIMENT_INPUTS.place },
-    (input) => answered(canvas.place(input))
+  registerWrite(server, 'experiment_open', EXPERIMENT_INPUTS.open, (input) => experiments.open(input))
+  registerWrite(server, 'experiment_question', EXPERIMENT_INPUTS.question, (input) =>
+    experiments.setQuestion(input)
   )
+  registerWrite(server, 'test_plan', EXPERIMENT_INPUTS.plan, (input) => experiments.plan(input))
+  registerWrite(server, 'canvas_place', EXPERIMENT_INPUTS.place, (input) => canvas.place(input))
+  registerWrite(server, 'canvas_change', EXPERIMENT_INPUTS.change, (input) => canvas.change(input))
   server.registerTool(
-    'canvas_change',
-    { description: described.canvas_change, inputSchema: EXPERIMENT_INPUTS.change },
-    (input) => answered(canvas.change(input))
+    'test_repeat',
+    { description: described.test_repeat, inputSchema: EXPERIMENT_INPUTS.test },
+    ({ testId }) => answered(experiments.repeat(testId))
   )
   server.registerTool(
     'canvas_remove',

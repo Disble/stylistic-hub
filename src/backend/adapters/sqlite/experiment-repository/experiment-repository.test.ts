@@ -78,6 +78,7 @@ describe('SqliteExperimentRepository', () => {
       name: 'Voseo',
       state: 'open',
       problem: PROBLEM,
+      question: null,
       createdAt: expect.any(String),
       updatedAt: created.createdAt
     })
@@ -112,6 +113,7 @@ describe('SqliteExperimentRepository', () => {
 
     expect(added).toEqual({
       ...TEST,
+      expects: null,
       state: 'planned',
       result: null,
       error: null,
@@ -136,6 +138,37 @@ describe('SqliteExperimentRepository', () => {
     const repo = open()
 
     expect(() => repo.addTest(TEST)).toThrow()
+  })
+
+  it('stores the question an experiment is opened with, and the expectation of a test, across a restart', () => {
+    const first = openDatabase(file())
+    const stored = new SqliteExperimentRepository(first)
+    stored.create({ id: 'e1', name: 'Voseo', problem: null, question: 'Does it keep the voseo?' })
+    stored.addTest({ ...TEST, expects: 'The voseo stays.' })
+    first.close()
+
+    const repo = open()
+
+    expect(repo.get('e1')?.question).toBe('Does it keep the voseo?')
+    expect(repo.test('t1')?.expects).toBe('The voseo stays.')
+  })
+
+  it('sets the question of an experiment, marking it changed, and says no, changing nothing, for one not there', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-19T10:00:00Z') })
+    const repo = open()
+    repo.create({ id: 'e1', name: 'Voseo', problem: PROBLEM })
+    vi.setSystemTime(new Date('2026-12-19T11:00:00Z'))
+
+    expect(repo.setQuestion('e1', 'Does it keep the voseo?')).toBe(true)
+    expect(repo.setQuestion('nope', 'x')).toBe(false)
+
+    expect(repo.get('e1')).toMatchObject({
+      question: 'Does it keep the voseo?',
+      problem: PROBLEM,
+      state: 'open',
+      updatedAt: '2026-12-19T11:00:00.000Z'
+    })
+    expect(repo.list().map(({ id }) => id)).toEqual(['e1'])
   })
 
   it('lists the experiments with the one changed last first, and an experiment’s tests oldest first', () => {

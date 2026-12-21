@@ -17,6 +17,11 @@ const ExperimentSchema = z.object({
   name: z.string(),
   state: z.enum(['open', 'closed']),
   problem: ProblemSchema.nullable(),
+  question: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('What the agent wants to find out; null until it says (older servers omit it).'),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -54,6 +59,11 @@ export const TestSchema = z.object({
   parts: z.array(z.object({ chunkId: z.string(), part: z.number().int() })),
   edits: z.array(z.object({ pass: z.string(), old: z.string(), new: z.string() })),
   watchedSuggestionId: z.string().nullable(),
+  expects: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('What the agent expects the test to show; null when it said nothing (older servers omit it).'),
   state: z.enum(['planned', 'running', 'done', 'failed']),
   estimate: UsageSchema,
   result: UsageSchema.extend({

@@ -23,6 +23,7 @@ const TEST = {
   parts: [{ chunkId: 'c1', part: 0 }],
   edits: [],
   watchedSuggestionId: null,
+  expects: null,
   state: 'planned',
   estimate: { cost: 0.2, tokens: 900, requests: 3 },
   result: null,
@@ -37,8 +38,16 @@ const EXPERIMENT = {
   name: 'Dialogue dash',
   state: 'open',
   problem: null,
+  question: null,
   createdAt: '2026-12-19T22:00:00.000Z',
   updatedAt: '2026-12-19T22:00:00.000Z'
+}
+
+/** The fixture without one property, as an older server answers. */
+function omitting<T extends object, K extends keyof T>(fixture: T, key: K): Omit<T, K> {
+  const copy = { ...fixture }
+  Reflect.deleteProperty(copy, key)
+  return copy as Omit<T, K>
 }
 
 /** Starts a fixture server and the experiments API pointed at it. */
@@ -65,6 +74,60 @@ describe('experiments api', () => {
     await expect(api.get('e 1')).resolves.toMatchObject({ id: 'e1', tests: [{ id: 't1', state: 'planned' }] })
 
     expect(seen[0]?.url).toBe('/api/v1/experiments/e%201')
+  })
+
+  it('reads the question of an older server’s list as null when it is omitted, and refuses a malformed one', async () => {
+    const legacy = omitting({ ...EXPERIMENT, testsRun: 1, planned: 0, cost: 0, kept: null }, 'question')
+    const missing = await setup(() => ({ status: 200, body: { experiments: [legacy] } }))
+    const malformed = await setup(() => ({
+      status: 200,
+      body: { experiments: [{ ...legacy, question: 42 }] }
+    }))
+
+    await expect(missing.api.list()).resolves.toEqual([{ ...legacy, question: null }])
+    await expect(malformed.api.list()).rejects.toThrow(
+      'The hub server answered something this hub does not understand.'
+    )
+  })
+
+  it('reads the question and expectations of an older server’s detail as null when omitted, and refuses malformed ones', async () => {
+    const legacyExperiment = omitting(EXPERIMENT, 'question')
+    const legacyTest = omitting(TEST, 'expects')
+    const missing = await setup(() => ({ status: 200, body: { ...legacyExperiment, tests: [legacyTest] } }))
+    const badQuestion = await setup(() => ({
+      status: 200,
+      body: { ...legacyExperiment, question: 7, tests: [legacyTest] }
+    }))
+    const badExpectation = await setup(() => ({
+      status: 200,
+      body: { ...legacyExperiment, tests: [{ ...legacyTest, expects: 7 }] }
+    }))
+
+    await expect(missing.api.get('e1')).resolves.toMatchObject({
+      id: 'e1',
+      question: null,
+      tests: [{ id: 't1', expects: null }]
+    })
+    await expect(badQuestion.api.get('e1')).rejects.toThrow(
+      'The hub server answered something this hub does not understand.'
+    )
+    await expect(badExpectation.api.get('e1')).rejects.toThrow(
+      'The hub server answered something this hub does not understand.'
+    )
+  })
+
+  it('hands on the question and what the agent expects of each test, and null where it gave neither', async () => {
+    const asked = { ...EXPERIMENT, question: 'Does the dash stay?' }
+    const tests = [
+      { ...TEST, expects: 'It stays.' },
+      { ...TEST, id: 't2', expects: null }
+    ]
+    const { api } = await setup(() => ({ status: 200, body: { ...asked, tests } }))
+
+    const read = await api.get('e1')
+
+    expect(read.question).toBe('Does the dash stay?')
+    expect(read.tests.map(({ expects }) => expects)).toEqual(['It stays.', null])
   })
 
   it('hands on the suggestions a finished test added, so the screen can count them', async () => {

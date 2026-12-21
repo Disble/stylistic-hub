@@ -21,6 +21,8 @@ export interface Experiment {
   name: string
   state: ExperimentState
   problem: ExperimentProblem | null
+  /** What the agent wants to find out; null until it says. */
+  question: string | null
   createdAt: string
   updatedAt: string
 }
@@ -59,6 +61,8 @@ export interface ExperimentTest {
   edits: PromptEdit[]
   /** The recorded suggestion the test is about; null when none. */
   watchedSuggestionId: string | null
+  /** What the agent expects the test to show; null when it said nothing. */
+  expects: string | null
   state: TestState
   /** What the record holds for the model requests of these parts: about what a run would spend. */
   estimate: Usage
@@ -76,13 +80,15 @@ export interface NewExperiment {
   id: string
   name: string
   problem: ExperimentProblem | null
+  question?: string | null | undefined
 }
 
 /** A new test, which starts `planned`. */
 export type NewTest = Pick<
   ExperimentTest,
   'id' | 'experimentId' | 'analysisId' | 'parts' | 'edits' | 'watchedSuggestionId' | 'estimate'
->
+> &
+  Partial<Pick<ExperimentTest, 'expects'>>
 
 /** What a card of the canvas draws: a prebuilt card the agent asks for by name, or `built`, a view the agent wrote. */
 export type CardKind =
@@ -131,6 +137,8 @@ export interface ExperimentRepository {
   test(id: string): ExperimentTest | undefined
   /** An experiment's tests, oldest first. */
   tests(experimentId: string): ExperimentTest[]
+  /** Sets what the agent wants to find out, replacing the question before; false, changing nothing, for one not there. */
+  setQuestion(id: string, question: string): boolean
   /** Moves an `open` experiment to `closed`; false, changing nothing, for one already closed or not there. */
   close(id: string): boolean
   /** Moves a `planned` test to `running`; false, changing nothing, for a test in any other state. */

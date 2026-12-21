@@ -164,6 +164,51 @@ describe('API v1 experiments', { timeout: 30_000 }, () => {
 
       expect(response.status).toBe(404)
     })
+
+    it('answers the question and each test’s expectation as null while the agent gave neither', async () => {
+      const { send, experiment } = await planned()
+
+      const body = (await (await send('GET', `/experiments/${experiment.id}`)).json()) as {
+        question: unknown
+        tests: { expects: unknown }[]
+      }
+
+      expect(body.question).toBeNull()
+      expect(body.tests.map(({ expects }) => expects)).toEqual([null])
+    })
+
+    it('answers the question the agent set and what it expects of a test, also on the list', async () => {
+      const { send, experimentRepository, experiment, test } = await planned()
+      experimentRepository.setQuestion(experiment.id, 'Does the dash stay?')
+      const expected = experimentRepository.addTest({ ...test, id: randomUUID(), expects: 'It stays.' })
+
+      const body = (await (await send('GET', `/experiments/${experiment.id}`)).json()) as {
+        question: unknown
+        tests: { id: string; expects: unknown }[]
+      }
+      const list = (await (await send('GET', '/experiments')).json()) as {
+        experiments: { question: unknown }[]
+      }
+
+      expect(body.question).toBe('Does the dash stay?')
+      expect(body.tests.find(({ id }) => id === expected.id)?.expects).toBe('It stays.')
+      expect(list.experiments[0]?.question).toBe('Does the dash stay?')
+    })
+
+    it('publishes the question and the expectation as nullable strings, optional for older servers, in the OpenAPI document', async () => {
+      const { send } = await setup()
+
+      const doc = (await (await send('GET', '/openapi.json')).json()) as {
+        components: { schemas: Record<string, { properties: Record<string, unknown>; required: string[] }> }
+      }
+
+      const experiment = doc.components.schemas['Experiment']!
+      const test = doc.components.schemas['ExperimentTest']!
+      expect(experiment.properties['question']).toMatchObject({ type: ['string', 'null'], default: null })
+      expect(test.properties['expects']).toMatchObject({ type: ['string', 'null'], default: null })
+      expect(experiment.required).not.toContain('question')
+      expect(test.required).not.toContain('expects')
+    })
   })
 
   describe('POST /experiments/{experimentId}/close', () => {

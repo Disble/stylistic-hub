@@ -27,12 +27,13 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     return this.db.prepare(sql).all(...params) as unknown as R[]
   }
 
-  create({ id, name, problem }: NewExperiment): Experiment {
+  create({ id, name, problem, question }: NewExperiment): Experiment {
     const now = new Date().toISOString()
     this.db
       .prepare(
-        `INSERT INTO experiment (id, name, state, suggestion_id, analysis_id, chunk_id, part, created_at, updated_at)
-         VALUES (?, ?, 'open', ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO experiment (id, name, state, suggestion_id, analysis_id, chunk_id, part, question, created_at,
+           updated_at)
+         VALUES (?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -41,6 +42,7 @@ export class SqliteExperimentRepository implements ExperimentRepository {
         problem?.analysisId ?? null,
         problem?.chunkId ?? null,
         problem?.part ?? null,
+        question ?? null,
         now,
         now
       )
@@ -58,6 +60,17 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     return row && experimentOf(row)
   }
 
+  setQuestion(id: string, question: string): boolean {
+    return (
+      this.run(
+        'UPDATE experiment SET question = ?, updated_at = ? WHERE id = ?',
+        question,
+        new Date().toISOString(),
+        id
+      ) > 0
+    )
+  }
+
   close(id: string): boolean {
     return (
       this.run(
@@ -68,34 +81,27 @@ export class SqliteExperimentRepository implements ExperimentRepository {
     )
   }
 
-  addTest({
-    id,
-    experimentId,
-    analysisId,
-    parts,
-    edits,
-    watchedSuggestionId,
-    estimate
-  }: NewTest): ExperimentTest {
+  addTest(test: NewTest): ExperimentTest {
     const now = new Date().toISOString()
     this.touching(
-      experimentId,
+      test.experimentId,
       now,
-      `INSERT INTO experiment_test (id, experiment_id, analysis_id, parts, edits, watched_suggestion_id,
+      `INSERT INTO experiment_test (id, experiment_id, analysis_id, parts, edits, watched_suggestion_id, expects,
          state, estimate, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
       [
-        id,
-        experimentId,
-        analysisId,
-        JSON.stringify(parts),
-        JSON.stringify(edits),
-        watchedSuggestionId,
-        JSON.stringify(estimate),
+        test.id,
+        test.experimentId,
+        test.analysisId,
+        JSON.stringify(test.parts),
+        JSON.stringify(test.edits),
+        test.watchedSuggestionId,
+        test.expects ?? null,
+        JSON.stringify(test.estimate),
         now
       ]
     )
-    return this.test(id) as ExperimentTest
+    return this.test(test.id) as ExperimentTest
   }
 
   test(id: string): ExperimentTest | undefined {
