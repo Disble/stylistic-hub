@@ -1,9 +1,9 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { DatasetCard } from '../../datasets/dataset-card'
 import { DatasetHeader } from '../../datasets/dataset-header'
 import { ExploreTable } from '../../metrics/explore-view/explore-table'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { formatCost, formatLocalDay } from '../../metrics/format'
+import { Section, Surface } from '../../ui/layout'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { conclusionOf, outcomeOf, requirementsOf, spentOf, startedOf, testsOf } from '../experiment-figures'
 import { useCanvas } from '../use-canvas'
@@ -63,32 +63,38 @@ export function ReportPage({ experimentId, nav }: ReportPageProps) {
       )}
       {detail && (
         <div className={styles.body}>
-          <DatasetCard label="Outcome" title="Outcome">
-            <p className={styles.headline}>{conclusion ? outcomeOf(conclusion) : NO_CONCLUSION}</p>
-            <p className={styles.small}>{OUTCOME_NOTE}</p>
-          </DatasetCard>
+          <Surface size="small">
+            <Section label="Outcome" title="Outcome">
+              <p className={styles.headline}>{conclusion ? outcomeOf(conclusion) : NO_CONCLUSION}</p>
+              <p className={styles.small}>{OUTCOME_NOTE}</p>
+            </Section>
+          </Surface>
           {requirements && (
-            <DatasetCard label="Requirements" title="Requirements">
+            <Surface size="small">
+              <Section label="Requirements" title="Requirements">
+                <ExploreTable
+                  label="Requirements"
+                  columns={REQUIREMENT_COLUMNS}
+                  rows={requirementRows(requirements)}
+                  sorted=""
+                  inCard
+                />
+                <p className={styles.small}>{REQUIREMENTS_NOTE}</p>
+              </Section>
+            </Surface>
+          )}
+          <Surface size="small">
+            <Section label="Tests" title="Tests of this session, in order">
               <ExploreTable
-                label="Requirements"
-                columns={REQUIREMENT_COLUMNS}
-                rows={requirementRows(requirements)}
+                label="Tests of this session"
+                columns={TEST_COLUMNS}
+                rows={testRows(detail.tests, (testId, part) => nav.result(experimentId, testId, part))}
                 sorted=""
                 inCard
               />
-              <p className={styles.small}>{REQUIREMENTS_NOTE}</p>
-            </DatasetCard>
-          )}
-          <DatasetCard label="Tests" title="Tests of this session, in order">
-            <ExploreTable
-              label="Tests of this session"
-              columns={TEST_COLUMNS}
-              rows={testRows(detail.tests, (testId, part) => nav.result(experimentId, testId, part))}
-              sorted=""
-              inCard
-            />
-            <p className={styles.small}>{TESTS_NOTE}</p>
-          </DatasetCard>
+              <p className={styles.small}>{TESTS_NOTE}</p>
+            </Section>
+          </Surface>
           <p role="note" className={styles.cannot}>
             <strong>What these tests cannot tell you:</strong> {CANNOT_TELL_NOTE}
           </p>

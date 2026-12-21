@@ -1,7 +1,7 @@
 import { Button } from '@fluentui/react-components'
 import { useMemo } from 'react'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
-import { DatasetCard } from '../dataset-card'
+import { Section, Surface } from '../../ui/layout'
 import { DatasetHeader } from '../dataset-header'
 import { MarkedLegend } from '../marked-legend'
 import { MarkedText } from '../marked-text'
@@ -70,25 +70,27 @@ export function AnalysisPage({
                 {unplaced > 0 && <p className={styles.note}>{unplacedLine(unplaced)}</p>}
               </div>
             </section>
-            <DatasetCard
-              label="Selected suggestion"
-              title="Selected suggestion"
-              subtitle={selected && [part.label, paragraphName(part, selected)].filter(Boolean).join(', ')}
-              className={styles.side}
-            >
-              {selected && (
-                <>
-                  <SuggestionFacts
-                    suggestion={selected}
-                    last={['Made by', maker ? stepLabel(maker) : 'Not recorded']}
-                  />
-                  <Button appearance="primary" className={styles.open} onClick={onOpenSuggestion}>
-                    See why it was suggested
-                  </Button>
-                </>
-              )}
-              <p className={styles.hint}>{PICK_HINT}</p>
-            </DatasetCard>
+            <Surface size="small" className={styles.side}>
+              <Section
+                label="Selected suggestion"
+                title="Selected suggestion"
+                caption={selected && [part.label, paragraphName(part, selected)].filter(Boolean).join(', ')}
+                captionTone="plain"
+              >
+                {selected && (
+                  <>
+                    <SuggestionFacts
+                      suggestion={selected}
+                      last={['Made by', maker ? stepLabel(maker) : 'Not recorded']}
+                    />
+                    <Button appearance="primary" className={styles.open} onClick={onOpenSuggestion}>
+                      See why it was suggested
+                    </Button>
+                  </>
+                )}
+                <p className={styles.hint}>{PICK_HINT}</p>
+              </Section>
+            </Surface>
           </div>
           <MarkedLegend />
         </div>

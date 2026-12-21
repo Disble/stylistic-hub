@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { DatasetCard } from '../../datasets/dataset-card'
-import { FactList } from '../../datasets/fact-list'
+import { TextBlock } from '../../metrics/analysis-view'
 import { formatMoment } from '../../metrics/format'
+import { Details, Section, Surface } from '../../ui/layout'
 import { useStyles } from './result-page.constants'
 import { factsOf, partIn, shown, stepEntries, stepOf } from './result-page.helpers'
 import type { PartTabProps } from './result-page.types'
@@ -49,18 +49,32 @@ export function StepTab({ view, result }: PartTabProps) {
       </div>
       <div className={styles.sides}>
         {sides.map(([name, when, step]) => (
-          <DatasetCard key={name} label={name} title={name} subtitle={when}>
-            {step ? (
-              <>
-                <div className={styles.facts}>
-                  <FactList gap={8} facts={factsOf(step)} />
-                </div>
-                {step.span.kind === 'model' && <pre className={styles.output}>{shown(step.span.output)}</pre>}
-              </>
-            ) : (
-              <p className={styles.small}>This side did not run the step.</p>
-            )}
-          </DatasetCard>
+          <Surface key={name} size="small">
+            <Section label={name} title={name} caption={when} captionTone="plain">
+              {step ? (
+                <>
+                  <div className={styles.facts}>
+                    <Details
+                      size="medium"
+                      gap={8}
+                      tabular
+                      items={factsOf(step).map(([term, value]) => ({ term, value }))}
+                    />
+                  </div>
+                  {step.span.kind === 'model' && (
+                    <TextBlock
+                      title="Output"
+                      size={`${step.suggestions.length} ${step.suggestions.length === 1 ? 'suggestion' : 'suggestions'}`}
+                      text={shown(step.span.output)}
+                      estimated={false}
+                    />
+                  )}
+                </>
+              ) : (
+                <p className={styles.small}>This side did not run the step.</p>
+              )}
+            </Section>
+          </Surface>
         ))}
       </div>
     </div>

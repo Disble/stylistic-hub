@@ -49,6 +49,11 @@ export const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2
   },
   code: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground1 },
+  note: {
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2
+  },
   context: {
     padding: '10px 14px',
     borderRadius: tokens.borderRadiusMedium,

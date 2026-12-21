@@ -1,4 +1,4 @@
-import { FactList } from '../../datasets/fact-list'
+import { Details } from '../../ui/layout'
 import { StatePill } from '../../ui/state-pill'
 import { TEST_PILLS, TestOutcome, changeLine, partsLine, usageLine } from '../test-card'
 import { isSpanTest, recordLabel } from '../test-verdict'
@@ -12,15 +12,20 @@ import type { CardContext, TestBodyProps } from './canvas-card.types'
 export function ReplayPlanBody({ test, starting }: TestBodyProps & Pick<CardContext, 'starting'>) {
   const styles = useStyles()
   const pill = TEST_PILLS[test.state]
+  const span = isSpanTest(test)
   return (
     <>
-      <FactList
+      <Details
+        size="medium"
         gap={6}
-        facts={[
-          isSpanTest(test) ? ['Replays', recordLabel(test)] : ['Parts', partsLine(test.parts)],
-          ['Change', changeLine(test.edits)],
-          ['Estimate', usageLine(test.estimate)],
-          ...(test.watchedSuggestionId ? [['Watched', test.watchedSuggestionId] as [string, string]] : [])
+        tabular
+        items={[
+          span
+            ? { term: 'Replays', value: recordLabel(test) }
+            : { term: 'Parts', value: partsLine(test.parts) },
+          { term: 'Change', value: changeLine(test.edits) },
+          { term: 'Estimate', value: usageLine(test.estimate) },
+          ...(test.watchedSuggestionId ? [{ term: 'Watched', value: test.watchedSuggestionId }] : [])
         ]}
       />
       {test.state === 'planned' ? (

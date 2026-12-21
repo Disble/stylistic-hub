@@ -1,8 +1,9 @@
 import { MessageBar, MessageBarBody, Text } from '@fluentui/react-components'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
+import { useListStyles } from '../../metrics/explore-view/explore-view.constants'
 import { DatasetHeader } from '../dataset-header'
 import { ServerWaiting } from '../../ui/server-waiting'
-import { useStyles, WAITING } from './list-screen.constants'
+import { WAITING } from './list-screen.constants'
 import type { ListScreenProps } from './list-screen.types'
 
 /**
@@ -11,7 +12,7 @@ import type { ListScreenProps } from './list-screen.types'
  */
 export function ListScreen(props: ListScreenProps) {
   const { load, loaded, isEmpty, empty, children } = props
-  const styles = useStyles()
+  const styles = useListStyles()
   const header = useHeaderStyles()
   if (load.waiting) return <ServerWaiting label={WAITING} />
   return (
@@ -33,9 +34,9 @@ export function ListScreen(props: ListScreenProps) {
             </div>
           ) : (
             <>
-              <div className={styles.small}>{props.summary}</div>
+              <div className={styles.summary}>{props.summary}</div>
               {children}
-              <p className={styles.small}>{props.foot}</p>
+              <p className={styles.summary}>{props.foot}</p>
             </>
           )}
         </div>

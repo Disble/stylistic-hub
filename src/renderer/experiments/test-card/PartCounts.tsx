@@ -1,4 +1,4 @@
-import { FactList } from '../../datasets/fact-list'
+import { Details } from '../../ui/layout'
 import { countsOf, partsLine } from './test-card.helpers'
 import { useStyles } from './test-card.constants'
 import type { PartCountsProps } from './test-card.types'
@@ -9,7 +9,12 @@ export function PartCounts({ result, named }: PartCountsProps) {
   return (
     <div className={styles.part}>
       {named && <span className={styles.partName}>{partsLine([result])}</span>}
-      <FactList facts={countsOf(result)} gap={8} />
+      <Details
+        size="medium"
+        gap={8}
+        tabular
+        items={countsOf(result).map(([term, value]) => ({ term, value }))}
+      />
     </div>
   )
 }

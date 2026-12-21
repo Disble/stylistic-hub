@@ -1,9 +1,8 @@
 import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { ObservabilityAnalysisDetail } from '../../../shared/bridge'
-import { DecisionMark } from '../../datasets/decision-mark'
-import { FactList } from '../../datasets/fact-list'
-import { MarkedText, Quote } from '../../datasets/marked-text'
+import { MarkedText } from '../../datasets/marked-text'
+import { SuggestionFacts } from '../../datasets/suggestion-facts'
 import { useServerLoad } from '../../server-ready'
 import { MADE_BY_UNKNOWN, NO_REASON, NOT_RECORDED, READING, useStyles } from './problem-step.constants'
 import { captionOf, findProblem, madeByOf } from './problem-step.helpers'
@@ -41,39 +40,28 @@ export function RecordedProblem({ problem, onOpenAnalysis }: RecordedProblemProp
           </div>
         )}
         <div className={styles.facts}>
-          <FactList
+          <SuggestionFacts
+            suggestion={suggestion}
             gap={6}
-            facts={[
-              ['Original', <Quote>{suggestion.anchor}</Quote>],
-              ...(suggestion.replacement === undefined
-                ? []
-                : [
-                    [
-                      'Replacement',
-                      <Quote key="replacement" strong>
-                        {suggestion.replacement}
-                      </Quote>
-                    ] as [string, ReactNode]
-                  ]),
-              ['Your decision', <DecisionMark decision={suggestion.decision} />],
+            extra={[
               ['Category', found.category],
-              ['Reason the model gave', suggestion.reason ?? NO_REASON],
-              [
-                'Made by',
-                made ? (
-                  <>
-                    {made.step}
-                    {made.version && (
-                      <>
-                        {' · prompt '}
-                        <code className={styles.code}>{made.version}</code>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  MADE_BY_UNKNOWN
-                )
-              ]
+              ['Reason the model gave', suggestion.reason ?? NO_REASON]
+            ]}
+            last={[
+              'Made by',
+              made ? (
+                <>
+                  {made.step}
+                  {made.version && (
+                    <>
+                      {' · prompt '}
+                      <code className={styles.code}>{made.version}</code>
+                    </>
+                  )}
+                </>
+              ) : (
+                MADE_BY_UNKNOWN
+              )
             ]}
           />
         </div>

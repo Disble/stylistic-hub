@@ -1,6 +1,6 @@
 import { Text } from '@fluentui/react-components'
-import { FactList } from '../../datasets/fact-list'
 import { formatMoment } from '../../metrics/format'
+import { Details } from '../../ui/layout'
 import { StatePill } from '../../ui/state-pill'
 import { TEST_PILLS, useStyles } from './test-card.constants'
 import { changeLine, partsLine, spanLabel, usageLine } from './test-card.helpers'
@@ -22,12 +22,16 @@ export function TestCard({ test, number, asked, onStart }: TestCardProps) {
           Planned {formatMoment(test.createdAt)}
         </Text>
       </div>
-      <FactList
+      <Details
+        size="medium"
         gap={8}
-        facts={[
-          test.spanId === undefined ? ['Parts', partsLine(test.parts)] : ['Replays', spanLabel(test)],
-          ['Change', changeLine(test.edits)],
-          ['Estimate', usageLine(test.estimate)]
+        tabular
+        items={[
+          test.spanId === undefined
+            ? { term: 'Parts', value: partsLine(test.parts) }
+            : { term: 'Replays', value: spanLabel(test) },
+          { term: 'Change', value: changeLine(test.edits) },
+          { term: 'Estimate', value: usageLine(test.estimate) }
         ]}
       />
       <TestOutcome test={test} asked={asked} onStart={onStart} />

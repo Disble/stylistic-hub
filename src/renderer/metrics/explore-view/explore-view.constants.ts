@@ -20,17 +20,8 @@ export const NOUNS: Record<ExploreList, [string, string]> = {
   suggestions: ['suggestion', 'suggestions']
 }
 
-/** Griffel classes: the screen of the mockup, a header band over a scrolling body. */
-export const useStyles = makeStyles({
-  description: { margin: 0, color: tokens.colorNeutralForeground2 },
-  control: {
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: '4px',
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
-    color: tokens.colorNeutralForeground2
-  },
+/** Griffel classes the list screens share: the notice of a failed read, the body under the band, the line over the table and what an empty list says. */
+export const useListStyles = makeStyles({
   body: {
     flex: '0 0 auto',
     display: 'flex',
@@ -38,11 +29,9 @@ export const useStyles = makeStyles({
     rowGap: '16px',
     padding: '20px 32px 32px'
   },
-  // The mockup's box is 32px of content inside its 1px border.
-  search: { height: '34px', '& .fui-Input__contentBefore': { paddingRight: '6px' } },
-  searchIcon: { width: '14px', height: '14px' },
   notices: { padding: '16px 32px 0' },
   summary: {
+    margin: 0,
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,
     color: tokens.colorNeutralForeground2
@@ -55,7 +44,23 @@ export const useStyles = makeStyles({
     padding: '48px 0',
     textAlign: 'center'
   },
-  emptyTitle: { fontWeight: tokens.fontWeightSemibold },
+  emptyTitle: { fontWeight: tokens.fontWeightSemibold }
+})
+
+/** Griffel classes: the screen of the mockup, a header band over a scrolling body. */
+export const useStyles = makeStyles({
+  description: { margin: 0, color: tokens.colorNeutralForeground2 },
+  control: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: '4px',
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground2
+  },
+  // The mockup's box is 32px of content inside its 1px border.
+  search: { height: '34px', '& .fui-Input__contentBefore': { paddingRight: '6px' } },
+  searchIcon: { width: '14px', height: '14px' },
   hint: { color: tokens.colorNeutralForeground2 },
   foot: {
     display: 'flex',

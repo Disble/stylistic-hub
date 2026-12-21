@@ -1,8 +1,7 @@
 import { MessageBar, MessageBarBody } from '@fluentui/react-components'
-import { DatasetCard } from '../../datasets/dataset-card'
 import { DatasetHeader } from '../../datasets/dataset-header'
-import { FactList } from '../../datasets/fact-list'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
+import { Details, Section, Surface } from '../../ui/layout'
 import { formatLocalDay, formatMoment } from '../../metrics/format'
 import { EXPECTS, NO_EXPECTS } from '../planned-tests/planned-tests.constants'
 import { changeLine, spanLabel } from '../test-card'
@@ -49,14 +48,34 @@ export function SpanResult({ experiment, test, nav }: SpanResultProps) {
             </p>
           </section>
           <div className={styles.sides}>
-            <DatasetCard label="Recorded" title="Recorded">
-              <FactList gap={8} facts={provenanceFacts(span.provenance.recorded)} />
-              <pre className={styles.output}>{answerText(span.before)}</pre>
-            </DatasetCard>
-            <DatasetCard label="Replay" title="Replay">
-              <FactList gap={8} facts={provenanceFacts(span.provenance.replay)} />
-              <pre className={styles.output}>{answerText(span.after)}</pre>
-            </DatasetCard>
+            <Surface size="small">
+              <Section label="Recorded" title="Recorded">
+                <Details
+                  size="medium"
+                  gap={8}
+                  tabular
+                  items={provenanceFacts(span.provenance.recorded).map(([term, value]) => ({
+                    term,
+                    value
+                  }))}
+                />
+                <pre className={styles.output}>{answerText(span.before)}</pre>
+              </Section>
+            </Surface>
+            <Surface size="small">
+              <Section label="Replay" title="Replay">
+                <Details
+                  size="medium"
+                  gap={8}
+                  tabular
+                  items={provenanceFacts(span.provenance.replay).map(([term, value]) => ({
+                    term,
+                    value
+                  }))}
+                />
+                <pre className={styles.output}>{answerText(span.after)}</pre>
+              </Section>
+            </Surface>
           </div>
           <p className={styles.small}>{SPAN_NO_VERDICT}</p>
         </div>

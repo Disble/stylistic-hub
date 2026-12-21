@@ -1,4 +1,3 @@
-import type { ColumnFlag, ExploreColumn } from '../../metrics/explore-view/explore-table'
 import type { CanvasCard, ExperimentTest } from '../../../shared/bridge'
 import { formatCost, formatMoment } from '../../metrics/format'
 
@@ -46,11 +45,4 @@ export function keptLine(headline: string): string {
 export function outcomeOf(conclusion: NonNullable<ReturnType<typeof conclusionOf>>): string {
   const kept = keptLine(conclusion.data.headline)
   return `${/[.!?]$/.test(kept) ? kept : `${kept}.`} ${conclusion.data.text}`
-}
-
-/** The columns of a table from one line each: key, title, share of the width, and the flag the column has, if any. */
-export function columnsOf(
-  specs: readonly (readonly [key: string, label: string, width: string, flag?: ColumnFlag])[]
-): ExploreColumn[] {
-  return specs.map(([key, label, width, flag]) => ({ key, label, width, flags: flag ? [flag] : [] }))
 }

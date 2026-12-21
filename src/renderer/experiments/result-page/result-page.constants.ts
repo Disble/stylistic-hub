@@ -1,4 +1,4 @@
-import { columnsOf } from '../experiment-figures'
+import { columnsOf } from '../../metrics/explore-view/explore-table'
 import { makeStyles, tokens } from '@fluentui/react-components'
 import { TEXT_FACE } from '../../datasets/recorded-parts'
 
