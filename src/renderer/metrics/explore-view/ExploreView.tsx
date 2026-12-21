@@ -5,9 +5,9 @@ import { ButtonGroup } from '../../ui/button-group'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { useHeaderStyles } from './header-styles'
 import { ExploreFilters, LIST_FIELDS, chipsFor, chipsFromFilter } from './explore-filters'
-import { LISTS, buildRows, columnsOf, type ExploreList } from './explore-lists'
-import { ExploreTable } from './explore-table'
-import { DESCRIPTION, EMPTY, WAITING, useStyles } from './explore-view.constants'
+import { LISTS, buildRows, type ExploreList } from './explore-lists'
+import { ExploreTable, columnsOf } from './explore-table'
+import { DESCRIPTION, EMPTY, WAITING, useListStyles, useStyles } from './explore-view.constants'
 import { initialList, summaryLine } from './explore-view.helpers'
 import type { ExploreViewProps } from './explore-view.types'
 import { useDebounced, useExploreList, useFilterOptions, type ExploreSort } from './use-explore'
@@ -18,6 +18,7 @@ import { useDebounced, useExploreList, useFilterOptions, type ExploreSort } from
  */
 export function ExploreView({ filter, list: opened, onBack, onOpenAnalysis }: ExploreViewProps) {
   const styles = useStyles()
+  const listStyles = useListStyles()
   const header = useHeaderStyles()
   const [now] = useState(() => new Date())
   const [list, setList] = useState(() => opened ?? initialList(filter))
@@ -62,13 +63,13 @@ export function ExploreView({ filter, list: opened, onBack, onOpenAnalysis }: Ex
         </div>
       </header>
       {failure && (
-        <div className={styles.notices}>
+        <div className={listStyles.notices}>
           <MessageBar intent="error">
             <MessageBarBody>{failure}</MessageBarBody>
           </MessageBar>
         </div>
       )}
-      <div className={styles.body}>
+      <div className={listStyles.body}>
         <ExploreFilters
           fields={LIST_FIELDS[list]}
           chips={chips}
@@ -86,10 +87,10 @@ export function ExploreView({ filter, list: opened, onBack, onOpenAnalysis }: Ex
             onChange={(_event, data) => setText(data.value)}
           />
         )}
-        {page && <div className={styles.summary}>{summaryLine(page, loaded.totals)}</div>}
+        {page && <div className={listStyles.summary}>{summaryLine(page, loaded.totals)}</div>}
         {page && page.items.length === 0 && (
-          <div role="status" className={styles.empty}>
-            <Text className={styles.emptyTitle}>{EMPTY.title}</Text>
+          <div role="status" className={listStyles.empty}>
+            <Text className={listStyles.emptyTitle}>{EMPTY.title}</Text>
             <Text className={styles.hint}>{EMPTY.hint}</Text>
           </div>
         )}

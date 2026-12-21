@@ -33,6 +33,16 @@ CREATE TABLE IF NOT EXISTS span (
   output VARCHAR
 )`
 
+/**
+ * Creates the side table that keeps whether a model request went with pictures, keeping the `span` table exactly as older
+ * servers write it; a span with no row here has unknown pictures (a local step, or one recorded before this existed).
+ */
+export const CREATE_SPAN_IMAGES_TABLE = `
+CREATE TABLE IF NOT EXISTS span_images (
+  span_id VARCHAR PRIMARY KEY,
+  images BOOLEAN
+)`
+
 /** Creates the `suggestion` table when the file has none: what a part saved, under the hub database's ids. */
 export const CREATE_SUGGESTION_TABLE = `
 CREATE TABLE IF NOT EXISTS suggestion (
@@ -76,3 +86,6 @@ INSERT INTO span VALUES (
   CAST($8 AS TIMESTAMPTZ), CAST($9 AS TIMESTAMPTZ), CAST($10 AS TIMESTAMPTZ),
   $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30
 )`
+
+/** Writes whether one span carried pictures, unless its span id is already there. */
+export const INSERT_SPAN_IMAGES = 'INSERT OR IGNORE INTO span_images VALUES ($1, $2)'

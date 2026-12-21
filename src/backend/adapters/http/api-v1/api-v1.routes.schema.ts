@@ -1,13 +1,15 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { conflictResponse, problemResponse } from '../problem'
 import { refused, security, STREAM_DESCRIPTION } from './api-v1.constants'
-import { documentBodyRoute, json, resourceRoute } from './api-v1.helpers'
+import { documentBodyRoute, json, resourceRoute, settingRoutes } from './api-v1.helpers'
 import {
+  AgentConnectionSchema,
   AnalysisRequestSchema,
   AnalysisSchema,
   ApplyFailureSchema,
   DocumentIdSchema,
   DocumentListSchema,
+  DeveloperSwitchesSchema,
   DocumentSchema,
   FastModeSchema,
   FeedbackRequestSchema,
@@ -22,10 +24,37 @@ import {
   RunningQuerySchema,
   ProfileSaveSchema,
   RenameSchema,
+  SaveDeveloperSwitchesSchema,
   SaveFastModeSchema,
   SavePreferencesSchema,
   StatusSchema
 } from './api-v1.schema'
+
+/** The standing correction instructions. */
+const preferences = settingRoutes('/preferences', PreferencesSchema, SavePreferencesSchema, {
+  read: 'The standing correction instructions',
+  save: 'Save the standing correction instructions; null or blank clears them',
+  answer: 'The preferences'
+})
+
+/** Fast mode, off by default. */
+const fastMode = settingRoutes('/preferences/fast-mode', FastModeSchema, SaveFastModeSchema, {
+  read: 'Whether model calls ask the provider for its faster tier, and whether the chosen model has one',
+  save: 'Turn fast mode on or off; off by default',
+  answer: 'The fast mode switch'
+})
+
+/** The developer switches, in no module scope: only the hub flips them. */
+const developerSwitches = settingRoutes(
+  '/developer/switches',
+  DeveloperSwitchesSchema,
+  SaveDeveloperSwitchesSchema,
+  {
+    read: 'The developer switches of the Settings screen; both off by default',
+    save: 'Turn the Metrics screen, or datasets and experiments, on or off; the switch left out stays as it was',
+    answer: 'The developer switches'
+  }
+)
 
 /** The routes of API v1, the contract the add-in's `HubAnalysisAdapter` is written against. */
 export const routes = {
@@ -187,44 +216,18 @@ export const routes = {
     description: 'The feedback',
     missing: 'No such feedback'
   }),
-  preferences: createRoute({
+  preferences: preferences.read,
+  savePreferences: preferences.save,
+  fastMode: fastMode.read,
+  saveFastMode: fastMode.save,
+  developerSwitches: developerSwitches.read,
+  saveDeveloperSwitches: developerSwitches.save,
+  agentConnection: createRoute({
     method: 'get',
-    path: '/preferences',
+    path: '/observability/agent',
     security,
-    summary: 'The standing correction instructions',
-    responses: { 200: json(PreferencesSchema, 'The preferences'), 401: refused[401] }
-  }),
-  savePreferences: createRoute({
-    method: 'put',
-    path: '/preferences',
-    security,
-    summary: 'Save the standing correction instructions; null or blank clears them',
-    request: {
-      body: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: SavePreferencesSchema
-          }
-        }
-      }
-    },
-    responses: { 200: json(PreferencesSchema, 'What was stored'), ...refused }
-  }),
-  fastMode: createRoute({
-    method: 'get',
-    path: '/preferences/fast-mode',
-    security,
-    summary: 'Whether model calls ask the provider for its faster tier, and whether the chosen model has one',
-    responses: { 200: json(FastModeSchema, 'The fast mode switch'), 401: refused[401] }
-  }),
-  saveFastMode: createRoute({
-    method: 'put',
-    path: '/preferences/fast-mode',
-    security,
-    summary: 'Turn fast mode on or off; off by default',
-    request: { body: { required: true, content: { 'application/json': { schema: SaveFastModeSchema } } } },
-    responses: { 200: json(FastModeSchema, 'What was stored'), ...refused }
+    summary: 'When an agent last called the MCP endpoint since the backend started',
+    responses: { 200: json(AgentConnectionSchema, 'The latest request'), 401: refused[401] }
   }),
   reportApplyFailure: createRoute({
     method: 'post',

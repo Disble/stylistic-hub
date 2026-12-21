@@ -1,19 +1,11 @@
 import { FluentProvider, mergeClasses, Tab, TabList } from '@fluentui/react-components'
 import { Fragment, useState } from 'react'
 import logo from '../assets/logo.png'
-import { HomeScreen } from '../home/HomeScreen'
-import { useLibrary, type Screen } from '../hub-state'
-import { LibraryScreen } from '../library/LibraryScreen'
-import { MetricsScreen } from '../metrics/MetricsScreen'
-import { ProviderScreen } from '../provider/ProviderScreen'
-import { ServerScreen } from '../server/ServerScreen'
+import { type Screen, useLibrary } from '../hub-state'
 import { stylisticTheme } from '../theme'
-import { ProfilesScreen } from '../profiles/ProfilesScreen'
-import { ProgressScreen } from '../progress/ProgressScreen'
-import { WordScreen } from '../word/WordScreen'
-import { WorkflowScreen } from '../workflow/WorkflowScreen'
-import { ObsidianScreen } from '../obsidian/ObsidianScreen'
-import { SCREEN_GROUPS, useStyles } from './app.constants'
+import { useDeveloperSwitches } from '../settings/use-developer-switches'
+import { FLUSH_SCREENS, SCREEN_GROUPS, useStyles } from './app.constants'
+import { ActiveScreen } from './ActiveScreen'
 import { installed } from './app.helpers'
 
 /**
@@ -23,18 +15,31 @@ import { installed } from './app.helpers'
 export function App() {
   const styles = useStyles()
   const [screen, setScreen] = useState<Screen>('home')
+  // An experiment the Datasets screen started in the hub: the Experiments screen opens at its page.
+  const [experimentToOpen, setExperimentToOpen] = useState<string>()
+  const openScreen = (next: Screen) => {
+    setExperimentToOpen(undefined)
+    setScreen(next)
+  }
+  const openExperiment = (experimentId: string) => {
+    setExperimentToOpen(experimentId)
+    setScreen('experiments')
+  }
   // The hub's own downloaded update waits for a restart; the server and modules update by themselves.
   const { library } = useLibrary()
+  // The developer switches belong to the hub server; the navigation and the Settings screen read the same ones.
+  const developer = useDeveloperSwitches()
   const updateReady = library?.components.some((component) => component.update?.state === 'ready') ?? false
   const groups = SCREEN_GROUPS.map((group) => ({
     ...group,
     // The open screen stays: Home's next step opens Word's screen to download the module it needs.
     screens: group.screens.filter(
-      (entry) => !entry.component || entry.value === screen || installed(library, entry.component)
+      (entry) =>
+        (!entry.component || entry.value === screen || installed(library, entry.component)) &&
+        (!entry.switch || developer.switches[entry.switch])
     )
   }))
-  const flush =
-    screen === 'profiles' || screen === 'progress' || screen === 'workflow' || screen === 'metrics'
+  const flush = FLUSH_SCREENS.has(screen)
 
   return (
     <FluentProvider theme={stylisticTheme}>
@@ -50,7 +55,7 @@ export function App() {
                 appearance="subtle"
                 aria-label={group.label}
                 selectedValue={screen}
-                onTabSelect={(_event, data) => setScreen(data.value as Screen)}
+                onTabSelect={(_event, data) => openScreen(data.value as Screen)}
               >
                 {group.screens.map(({ value, label, icon: Icon }) => (
                   <Tab
@@ -72,16 +77,13 @@ export function App() {
         </nav>
         <main className={mergeClasses(styles.surface, flush && styles.surfaceFlush)}>
           <div className={mergeClasses(styles.content, flush && styles.contentFlush)}>
-            {screen === 'home' && <HomeScreen onOpen={setScreen} />}
-            {screen === 'word' && <WordScreen />}
-            {screen === 'obsidian' && <ObsidianScreen />}
-            {screen === 'server' && <ServerScreen onOpen={setScreen} />}
-            {screen === 'provider' && <ProviderScreen onOpenWorkflow={() => setScreen('workflow')} />}
-            {screen === 'library' && <LibraryScreen />}
-            {screen === 'profiles' && <ProfilesScreen />}
-            {screen === 'workflow' && <WorkflowScreen onOpenProvider={() => setScreen('provider')} />}
-            {screen === 'progress' && <ProgressScreen onOpenMetrics={() => setScreen('metrics')} />}
-            {screen === 'metrics' && <MetricsScreen onOpenProgress={() => setScreen('progress')} />}
+            <ActiveScreen
+              screen={screen}
+              developer={developer}
+              onOpen={openScreen}
+              experimentToOpen={experimentToOpen}
+              onOpenExperiment={openExperiment}
+            />
           </div>
         </main>
       </div>

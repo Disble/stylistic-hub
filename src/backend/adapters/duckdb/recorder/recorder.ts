@@ -1,7 +1,13 @@
 import type { DuckDBValue } from '@duckdb/node-api'
 import type { DecisionRecord, Span, SuggestionRecord } from '../../../ports/recorder'
 import { createDuckDbFile } from '../file'
-import { INSERT_DECISION, INSERT_SPAN, INSERT_SUGGESTION } from './recorder.constants'
+import {
+  CREATE_SPAN_IMAGES_TABLE,
+  INSERT_DECISION,
+  INSERT_SPAN,
+  INSERT_SPAN_IMAGES,
+  INSERT_SUGGESTION
+} from './recorder.constants'
 import { decisionParameters, spanParameters, suggestionParameters } from './recorder.helpers'
 import type { DuckDbRecorder, DuckDbRecorderDeps } from './recorder.types'
 
@@ -21,6 +27,19 @@ export function createDuckDbRecorder({ path, log, history, file }: DuckDbRecorde
     log(`observability: not recording (${String(reason)})`)
   }
 
+  /** Creates the pictures side table on a file recorded before it, once, before the first span of this recorder. */
+  let picturesReady: Promise<void> | undefined
+  const preparePictures = (): Promise<void> =>
+    (picturesReady ??= (async () => {
+      if (stopped) return
+      try {
+        const { connection } = await shared.open()
+        await connection.run(CREATE_SPAN_IMAGES_TABLE)
+      } catch (error) {
+        stop(error)
+      }
+    })())
+
   /** Writes one row per list of parameters, opening the file first when it is not open. */
   async function write(insert: string, rows: DuckDBValue[][]): Promise<void> {
     if (stopped || rows.length === 0) return
@@ -33,7 +52,11 @@ export function createDuckDbRecorder({ path, log, history, file }: DuckDbRecorde
   }
 
   return {
-    recordSpan: (span: Span) => write(INSERT_SPAN, [spanParameters(span)]),
+    recordSpan: async (span: Span) => {
+      await preparePictures()
+      await write(INSERT_SPAN, [spanParameters(span)])
+      if (typeof span.images === 'boolean') await write(INSERT_SPAN_IMAGES, [[span.id, span.images]])
+    },
 
     recordSuggestions: (suggestions: SuggestionRecord[]) =>
       write(INSERT_SUGGESTION, suggestions.map(suggestionParameters)),

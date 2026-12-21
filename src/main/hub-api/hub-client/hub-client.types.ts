@@ -8,4 +8,9 @@ export interface HubClient {
   parse(response: HubResponse): unknown
   /** The body of a successful answer; anything else rejects with the problem's `detail`. */
   succeed<T>(response: HubResponse): T
+  /** Calls the API and returns its answer, which must be what `schema` says; anything else rejects with a sentence. */
+  read<T>(
+    call: HubCall,
+    schema: { safeParse(data: unknown): { success: true; data: T } | { success: false } }
+  ): Promise<T>
 }

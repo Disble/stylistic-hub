@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Replay result, text</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:20px;color:#201f1e}
+a{color:#115ea3;text-decoration:none}a:hover{color:#0f548c;text-decoration:underline}
+button{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0 !important}
+del{color:#b10e1c;text-decoration:line-through}
+ins{color:#0e700e;text-decoration:underline;font-weight:600}
+</style>
+</helmet>
+<div style="display: flex; min-height: 100vh; background: #f1efed">
+  <nav aria-label="Main" style="flex: 0 0 80px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0">
+    <div aria-hidden="true" style="width: 32px; height: 32px; border-radius: 8px; background: #0f6cbd; margin-bottom: 12px"></div>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"></path></svg>Home</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"></path></svg>Word</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v6H5zM5 14h14v6H5zM8 7h.01M8 17h.01"></path></svg>Server</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"></path></svg>Provider</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M9 4v16M13 5l5 15"></path></svg>Library</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c1-4 4-5 7-5s6 1 7 5"></path></svg>Profiles</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v5H4zM14 15h6v5h-6zM7 9v4a3 3 0 0 0 3 3h4"></path></svg>Workflow</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>Metrics</button>
+    <a href="Datasets.dc.html" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"></path></svg>Datasets</a>
+    <a href="Experiments.dc.html" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: #e6e3e0; color: #0f548c; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 600; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4v-5h4v-5h4V5h4"></path></svg>Experiments</a>
+    <a href="SettingsOn.dc.html" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box; margin-top: auto"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"></path></svg>Settings</a>
+  </nav>
+  <main style="flex: 1 1 0; min-width: 0; margin: 8px 8px 8px 0; background: #ffffff; border-radius: 8px; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); overflow: hidden">
+    <header style="position: relative; display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: flex-end; padding: 20px 32px; background: #fafafa; border-bottom: 1px solid #edebe9">
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 420px; max-width: 760px">
+        <div style="font-size: 12px; line-height: 16px; color: #4b4947"><a href="Experiments.dc.html">Experiments</a> <span aria-hidden="true">›</span> <a href="ExperimentClosed.dc.html">Dialogue dash after speech</a> <span aria-hidden="true">›</span> <a href="Result.dc.html">Test a41c9e2 · part 2</a> <span aria-hidden="true">›</span> Text</div>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 600">Test of Dec 19, part 2</h1>
+          <span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #fff9f5; color: #bc4b09; border: 1px solid #fdcfb4; font-size: 12px; line-height: 18px; font-weight: 600">Sample data</span>
+        </div>
+        <p style="margin: 0; color: #4b4947">Capítulo de prueba · recorded on Dec 17, 19:05 · tested on Dec 19, 10:14 · watching s-4f2a · changed: Correction, prompt 9d02b7f → a41c9e2</p>
+      </div>
+      
+      <div style="position: absolute; top: 20px; right: 32px"><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; background: #f1faf1; border: 1px solid #9fd89f; color: #0e700e; font-size: 12px; line-height: 20px; font-weight: 400; white-space: nowrap"><span aria-hidden="true" style="flex: 0 0 8px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: #0e700e"></span>Agent connected</span></div>
+    </header>
+    <nav aria-label="Result views" style="display: flex; flex-wrap: wrap; padding: 0 22px; border-bottom: 1px solid #e1dfdd">
+        <a href="Result.dc.html"  style="padding: 12px 10px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 14px; line-height: 20px; color: #4b4947; font-weight: 400; text-decoration: none">Result</a>
+        <a href="ResultText.dc.html" aria-current="page" style="padding: 12px 10px 10px; border-bottom: 2px solid #0f6cbd; margin-bottom: -1px; font-size: 14px; line-height: 20px; color: #201f1e; font-weight: 600; text-decoration: none">Text</a>
+        <a href="ResultStep.dc.html"  style="padding: 12px 10px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 14px; line-height: 20px; color: #4b4947; font-weight: 400; text-decoration: none">Step detail</a>
+    </nav>
+    <div style="padding: 20px 32px 32px; display: flex; flex-direction: column; gap: 16px">
+      <div role="group" aria-label="Show" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+        <span style="color: #4b4947; font-size: 12px; line-height: 16px">Mark in the text</span>
+        <button type="button" aria-pressed="true" style="min-height: 32px; padding: 0 12px; border: 1px solid #0f6cbd; border-radius: 16px; background: #ebf3fc; color: #201f1e; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px">Accepted and lost<span style="color: #4b4947; font-weight: 400; font-variant-numeric: tabular-nums">4</span></button>
+        <button type="button" aria-pressed="true" style="min-height: 32px; padding: 0 12px; border: 1px solid #0f6cbd; border-radius: 16px; background: #ebf3fc; color: #201f1e; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px">Rejected and back<span style="color: #4b4947; font-weight: 400; font-variant-numeric: tabular-nums">3</span></button>
+        <button type="button" aria-pressed="true" style="min-height: 32px; padding: 0 12px; border: 1px solid #0f6cbd; border-radius: 16px; background: #ebf3fc; color: #201f1e; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px">New<span style="color: #4b4947; font-weight: 400; font-variant-numeric: tabular-nums">2</span></button>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; border-radius: 4px; background: #ffffff; border: 1px solid #e1dfdd; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); overflow: hidden">
+        <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column">
+            <div style="padding: 10px 20px; border-bottom: 1px solid #edebe9; background: #fafafa"><span style="font-weight: 600">Before</span> <span style="color: #4b4947; font-size: 12px; line-height: 16px">recorded analysis · 24 suggestions</span></div>
+            <div style="padding: 20px 24px 24px; font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 30px; display: flex; flex-direction: column; gap: 14px"><p style="margin: 0">La lluvia había empezado antes del amanecer y el camino del molino estaba cubierto de barro. Irene <del>subió para arriba la cuesta</del><ins>subió la cuesta</ins> despacio, con la cesta apretada contra el pecho.</p>
+              <p style="margin: 0"><del>En el momento en que</del><ins>Cuando</ins> llegó a la puerta, oyó voces dentro. El molinero discutía con alguien sobre la harina que había desaparecido <del>el día de ayer</del><ins>ayer</ins>.</p>
+              <p style="margin: 0">—¿Quién anda ahí? —preguntó el molinero sin volverse.</p>
+              <p style="margin: 0">—No sé qué decirte<mark style="background: #fff4ce; color: inherit; padding: 1px 2px; border-radius: 2px; border-bottom: 2px solid #bc4b09"><del>. —Cerró</del><ins> —cerró</ins></mark><span style="margin-left: 4px; padding: 0 5px; border-radius: 3px; background: #fff4ce; border: 1px solid #bc4b09; color: #201f1e; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">Objective</span> el libro de cuentas y se levantó de la mesa.</p>
+              <p style="margin: 0">La reunión <del>dio comienzo</del><ins>comenzó</ins> sin ella. Sobre la mesa había un saco muy enorme, atado con una cuerda nueva, y nadie parecía dispuesto a abrirlo.</p></div>
+          </div>
+        <div aria-hidden="true" style="flex: 0 0 1px; background: #e1dfdd"></div>
+        <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column">
+            <div style="padding: 10px 20px; border-bottom: 1px solid #edebe9; background: #fafafa"><span style="font-weight: 600">Now</span> <span style="color: #4b4947; font-size: 12px; line-height: 16px">this replay · 19 suggestions</span></div>
+            <div style="padding: 20px 24px 24px; font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 30px; display: flex; flex-direction: column; gap: 14px"><p style="margin: 0">La lluvia había empezado antes del amanecer y el camino del molino estaba cubierto de barro. Irene <del>subió para arriba la cuesta</del><ins>subió la cuesta</ins> despacio, con la cesta apretada contra el pecho.</p>
+              <p style="margin: 0"><span style="border-bottom: 2px dashed #bc4b09; background: #fff9f5">En el momento en que</span><span style="margin-left: 4px; padding: 0 5px; border-radius: 3px; background: #fff9f5; border: 1px solid #f4bfab; color: #8a3707; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">Accepted and lost</span> llegó a la puerta, oyó voces dentro. El molinero discutía con alguien sobre la harina que había desaparecido el día de ayer.</p>
+              <p style="margin: 0">—¿Quién anda ahí? —preguntó el molinero sin volverse.</p>
+              <p style="margin: 0">—No sé qué decirte<mark style="background: #fff4ce; color: inherit; padding: 1px 2px; border-radius: 2px; border-bottom: 2px solid #bc4b09">. —Cerró</mark><span style="margin-left: 4px; padding: 0 5px; border-radius: 3px; background: #fff4ce; border: 1px solid #bc4b09; color: #201f1e; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">Objective</span> el libro de cuentas y se levantó de la mesa.</p>
+              <p style="margin: 0">La reunión <del>dio comienzo</del><ins>comenzó</ins><span style="margin-left: 4px; padding: 0 5px; border-radius: 3px; background: #fdf3f4; border: 1px solid #eeacb2; color: #b10e1c; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">Rejected and back</span> sin ella. Sobre la mesa había un saco <del>muy enorme</del><ins>enorme</ins><span style="margin-left: 4px; padding: 0 5px; border-radius: 3px; background: #ebf3fc; border: 1px solid #b4d6fa; color: #0f548c; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">New</span>, atado con una cuerda nueva, y nadie parecía dispuesto a abrirlo.</p></div>
+          </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; color: #4b4947; font-size: 12px; line-height: 16px">
+        <span><mark style="background: #fff4ce; color: inherit; padding: 1px 2px; border-radius: 2px; border-bottom: 2px solid #bc4b09">highlight</mark> <span style="padding: 0 5px; border-radius: 3px; background: #fff4ce; border: 1px solid #bc4b09; color: #201f1e; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">Objective</span> the watched point: a suggestion before, none now</span>
+        <span><span style="border-bottom: 2px dashed #bc4b09; background: #fff9f5">dashed underline</span> a suggestion you accepted that is no longer made</span>
+        <span><del>removed text</del><ins>added text</ins> without a tag: made before and now</span>
+      </div>
+      <p style="margin: 0; color: #4b4947; font-size: 12px; line-height: 16px">The first paragraphs of part 2 are shown; the part continues with the other suggestions.</p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":877}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

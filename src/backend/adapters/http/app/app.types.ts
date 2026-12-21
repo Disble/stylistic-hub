@@ -24,7 +24,7 @@ export interface HttpAppOptions {
   token: string
   /** stylistic-addon's build, served at the root of a trusted access when given. */
   addinDir?: string | undefined
-  /** A module's own token, derived from the hub token (src/shared/signing/module-token); passed in because adapters cannot import shared. */
+  /** A module's own token, derived from the hub token (src/shared/signing/module-token), passed in by the entry. */
   moduleToken: (id: string) => string
   /** The proof of a module token for a nonce (src/shared/signing/hub-proof), answered on an access that is not trusted. */
   hubProof: (moduleToken: string, nonce: string) => string
@@ -32,6 +32,8 @@ export interface HttpAppOptions {
   router: ReturnType<typeof apiV1>
   /** The agents' MCP endpoint over the observability record, served on a trusted access when given. */
   mcp?: ((request: Request) => Response | Promise<Response>) | undefined
+  /** Called for each authenticated request that reaches the MCP endpoint, before it is answered. */
+  onMcpRequest?: (() => void) | undefined
   /** Modules, each served at `/m/<id>/` like the add-in at the root, with the API scopes it declared. */
   modules: readonly {
     id: string

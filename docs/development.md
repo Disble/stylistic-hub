@@ -66,6 +66,8 @@ The window and the local server start independently, and the server restarts on 
 - **release-server** and **release-hub**: only on a push to `dev` (beta prereleases) or `main` (stable), after the two checks pass. They run `release:server` and `release:hub`; semantic-release decides from the commits whether there is anything to release, pushes the release commit and tag, and creates the GitHub Release (the hub's with its installer). The hub release builds the add-in from `Disble/stylistic-addon`'s `main` and is skipped with a notice while that branch has no `build:hub`.
 - **catalog-entry**: after **release-hub**, writes the released server and hub versions into `catalog/catalog.source.json` on `main` through one pull request per channel: the job merges a beta one and dispatches the Catalog workflow; a stable one waits for review ([signed releases](signed-releases.md#workflows-and-urls)).
 
+SonarCloud analyses the repository automatically through its GitHub app, and `design/` is excluded from it through `.sonarcloud.properties`.
+
 ## Find in the profile
 
 With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar built on CodeMirror's `@codemirror/search` (`src/renderer/profiles/find-bar/`; find only, no replace). Typing highlights every match and selects the first one at or after the cursor; Enter and Shift+Enter (or F3 and Ctrl+G) move between matches, the count reads "3 of 12" or "No matches", and Esc closes the bar and returns to the text.

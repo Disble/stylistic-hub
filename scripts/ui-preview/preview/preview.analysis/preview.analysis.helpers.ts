@@ -1,4 +1,5 @@
 import type { ObservabilityAnalysisDetail, ObservabilitySpan } from '../../../../src/shared/bridge'
+import { previewSpan } from '../preview.span.helpers'
 import {
   ANALYSIS_START,
   CALL_FIGURES,
@@ -65,38 +66,43 @@ function spanOf([step, part, from, seconds]: StepSample, index: number): Observa
   // The first correction asked at the fast tier, which failed, and asked again without it.
   const failed = step === 'correction' && part === 1 && from === 19
   const retried = step === 'correction' && part === 1 && from === 25
-  return {
-    id: `s${index}`,
-    kind: figures ? 'model' : 'local',
-    step,
-    part: part === 0 ? null : part - 1,
-    startedAt: new Date(started).toISOString(),
-    endedAt: new Date(started + seconds * 1000).toISOString(),
-    analysisId: 'an-preview',
-    chunkId: `c${part}`,
-    documentKey: '7f3a',
-    firstTokenAt: figures ? new Date(started + seconds * 50).toISOString() : null,
-    provider: figures ? 'anthropic' : null,
-    model: figures ? 'claude-sonnet-5-5' : null,
-    promptVersion: PROMPT_VERSIONS[step] ?? null,
-    responseId: figures ? `resp_01H${index}` : null,
-    stopReason: figures ? (failed ? 'error' : 'stop') : null,
-    error: failed ? FAST_TIER_ERROR : null,
-    system: figures ? SYSTEM_PROMPT : null,
-    input: figures ? PART_TEXT : (input ?? null),
-    output: figures && !failed ? answerOf(step, part, figures[4]) : figures ? null : (output ?? null),
-    inputTokens: figures ? (failed ? 0 : thousand(figures[0])) : null,
-    outputTokens: figures ? (failed ? 0 : thousand(figures[2])) : null,
-    cacheReadTokens: figures ? (failed ? 0 : thousand(figures[1])) : null,
-    cacheWriteTokens: figures ? 0 : null,
-    reasoningTokens: figures ? (failed ? 0 : thousand(figures[2] * 0.3)) : null,
-    cost: figures ? (failed ? 0 : figures[3]) : null,
-    inputCost: null,
-    outputCost: null,
-    cacheReadCost: null,
-    cacheWriteCost: null,
-    fastTier: figures ? !retried : null
-  }
+  const tokens = (count: number) => (failed ? 0 : thousand(count))
+  return previewSpan(
+    {
+      id: `s${index}`,
+      step,
+      part: part === 0 ? null : part - 1,
+      chunkId: `c${part}`,
+      analysisId: 'an-preview',
+      documentKey: '7f3a',
+      startedAt: new Date(started).toISOString(),
+      endedAt: new Date(started + seconds * 1000).toISOString()
+    },
+    {
+      promptVersion: PROMPT_VERSIONS[step] ?? null,
+      ...(failed && { error: FAST_TIER_ERROR }),
+      ...(input !== null && { input }),
+      ...(output !== null && { output }),
+      ...(figures && {
+        kind: 'model' as const,
+        firstTokenAt: new Date(started + seconds * 50).toISOString(),
+        provider: 'anthropic',
+        model: 'claude-sonnet-5-5',
+        responseId: `resp_01H${index}`,
+        stopReason: failed ? 'error' : 'stop',
+        system: SYSTEM_PROMPT,
+        input: PART_TEXT,
+        output: failed ? null : answerOf(step, part, figures[4]),
+        inputTokens: tokens(figures[0]),
+        outputTokens: tokens(figures[2]),
+        cacheReadTokens: tokens(figures[1]),
+        cacheWriteTokens: 0,
+        reasoningTokens: tokens(figures[2] * 0.3),
+        cost: failed ? 0 : figures[3],
+        fastTier: !retried
+      })
+    }
+  )
 }
 
 /** A finding of the static check the correction passed through as a suggestion of its own: a comment with no case. */

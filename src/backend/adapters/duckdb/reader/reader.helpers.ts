@@ -10,7 +10,10 @@ import {
   BREAKDOWN_SUM,
   CORRECTION_STEP,
   DIMENSION_COLUMNS,
-  FIRST_SEEN
+  FIRST_SEEN,
+  PICTURES,
+  PICTURES_KEPT,
+  PICTURES_UNKNOWN
 } from './reader.constants'
 import type { QueryValues } from './reader.types'
 
@@ -29,6 +32,11 @@ export function filterValues(filter: ObservabilityFilter): QueryValues {
     analysis: filter.analysis ?? null,
     correctionStep: CORRECTION_STEP
   }
+}
+
+/** The query of steps with `PICTURES` read from the file: the side table when the file has it, null when it does not. */
+export function stepsQuery(query: string, kept: boolean): string {
+  return query.replace(PICTURES, () => (kept ? PICTURES_KEPT : PICTURES_UNKNOWN))
 }
 
 /** Keeps the values the query names: DuckDB refuses a value for a parameter the query does not have. */

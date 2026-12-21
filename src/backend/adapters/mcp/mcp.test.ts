@@ -1,85 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { ObservabilityService } from '../../observability/observability-service'
-import { createObservabilityMcp } from './mcp'
-
-/** An analysis the stub knows. */
-const KNOWN = '9b34d854-0136-4120-bfe3-300a8ecbcc0e'
-/** An analysis it does not. */
-const UNKNOWN = '0f5c1c2e-7a1d-4a55-8d0f-6f1b2f8e9a10'
-
-/** The tools the endpoint offers, one per operation of the service. */
-const TOOLS = ['totals', 'breakdown', 'series', 'analyses', 'requests', 'suggestions', 'analysis', 'text']
-
-/** A step of the known analysis, with the three long texts the record keeps. */
-const STEP = {
-  id: 'span-1',
-  step: 'correction',
-  system: 'You correct.',
-  input: 'Había muchas razones.',
-  output: '[]'
-}
-
-/** A step that calls no model: it keeps no system prompt, and this one nothing else either. */
-const LOCAL = { id: 'span-2', step: 'save', system: null, input: null, output: null }
-
-/** A service that answers a fixed value to each operation, and remembers what it was asked. */
-function stubService() {
-  const page = { items: [], total: 0 }
-  const service = {
-    totals: vi.fn(async () => ({ requests: 3 })),
-    breakdown: vi.fn(async () => [{ key: 'm-big' }]),
-    series: vi.fn(async () => [{ day: '2026-12-10' }]),
-    analyses: vi.fn(async () => page),
-    requests: vi.fn(async () => page),
-    suggestions: vi.fn(async () => ({ ...page, requests: 0, analyses: 0 })),
-    analysis: vi.fn(async (id: string) =>
-      id === KNOWN ? { analysisId: KNOWN, spans: [STEP, LOCAL], suggestions: [{ id: 's-1' }] } : undefined
-    )
-  }
-  return { service, mcp: createObservabilityMcp(service as unknown as ObservabilityService) }
-}
-
-/** What an answer's message holds, as far as these tests read it. */
-interface McpMessage {
-  error?: unknown
-  result: {
-    serverInfo: { name: string }
-    capabilities: object
-    tools: {
-      name: string
-      description: string
-      annotations: { readOnlyHint: boolean }
-      inputSchema: { properties?: Record<string, unknown> }
-    }[]
-    isError?: boolean
-    content: { text: string }[]
-  }
-}
-
-/** Sends one JSON-RPC message to the endpoint, as an MCP client does, and returns the answer's message. */
-async function rpc(
-  mcp: (request: Request) => Promise<Response>,
-  method: string,
-  params: unknown = {}
-): Promise<{ status: number; message: McpMessage }> {
-  const response = await mcp(
-    new Request('https://localhost:3000/api/v1/observability/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-    })
-  )
-  const text = await response.text()
-  const data = text.split('\n').find((line) => line.startsWith('data:'))
-  return { status: response.status, message: JSON.parse(data ? data.slice(5) : text) }
-}
-
-/** What `initialize` sends. */
-const INITIALIZE = {
-  protocolVersion: '2025-06-18',
-  capabilities: {},
-  clientInfo: { name: 'test-agent', version: '1' }
-}
+import { describe, expect, it } from 'vitest'
+import {
+  answer,
+  EXPERIMENT_READS,
+  EXPERIMENT_WRITES,
+  INITIALIZE,
+  KNOWN,
+  rpc,
+  STEP,
+  stubExperiments,
+  stubService,
+  TOOLS,
+  UNATTACHED,
+  UNATTACHED_TEXT,
+  UNKNOWN
+} from './__tests__/mcp-harness'
 
 describe('createObservabilityMcp', () => {
   it('initializes with no session', async () => {
@@ -264,5 +198,397 @@ describe('createObservabilityMcp', () => {
       'the file is gone'
     ])
     expect(error.message.result.content[0]?.text).toBe('disk full')
+  })
+})
+
+describe('createObservabilityMcp with experiments', () => {
+  it('offers only the eight tools of the record while the experiments switch is off', async () => {
+    const { mcp } = stubExperiments(() => false)
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    expect(message.result.tools.map((tool) => tool.name).sort()).toEqual([...TOOLS].sort())
+  })
+
+  it('reads the switch for each request, so turning it on adds the experiment tools and off takes them away', async () => {
+    let on = false
+    const { mcp } = stubExperiments(() => on)
+    const names = async () =>
+      (await rpc(mcp, 'tools/list')).message.result.tools.map((tool) => tool.name).sort()
+
+    const before = await names()
+    on = true
+    const during = await names()
+    on = false
+    const after = await names()
+
+    expect(before).toEqual([...TOOLS].sort())
+    expect(during).toEqual([...TOOLS, ...EXPERIMENT_READS, ...EXPERIMENT_WRITES].sort())
+    expect(after).toEqual(before)
+  })
+
+  it('refuses a call to a write tool while the switch is off, and runs nothing', async () => {
+    const { mcp, service } = stubExperiments(() => false)
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'test_plan',
+      arguments: { experimentId: 'e1', analysisId: 'a1', parts: 'all' }
+    })
+
+    expect(JSON.stringify(message)).toMatch(/not found|unknown|error/i)
+    expect(service.plan).not.toHaveBeenCalled()
+  })
+
+  it('offers the experiment tools beside the eight of the record, the seven that change something with no read-only hint', async () => {
+    const { mcp } = stubExperiments()
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    const tools = message.result.tools
+    expect(tools.map((tool) => tool.name).sort()).toEqual(
+      [...TOOLS, ...EXPERIMENT_READS, ...EXPERIMENT_WRITES].sort()
+    )
+    for (const tool of tools) expect(tool.description.length).toBeGreaterThan(30)
+    for (const name of EXPERIMENT_READS)
+      expect(tools.find((tool) => tool.name === name)?.annotations.readOnlyHint).toBe(true)
+    for (const name of EXPERIMENT_WRITES)
+      expect(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint).toBeUndefined()
+  })
+
+  it('describes the plan as launching nothing, and says the user confirms in the hub and the agent reads the outcome', async () => {
+    const { mcp } = stubExperiments()
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    const description = (name: string) => message.result.tools.find((tool) => tool.name === name)?.description
+    expect(description('test_plan')).toContain('launches nothing')
+    expect(description('test_plan')).toContain('cost')
+    expect(description('test_plan')).toContain('`spanId`')
+    expect(description('test_plan')).toContain('confirms in the hub')
+    expect(description('test_plan')).toContain('`experiment`')
+    expect(description('test_repeat')).toContain('launches nothing')
+    expect(description('test_repeat')).toContain('confirms in the hub')
+    expect(description('experiment')).toContain('running')
+  })
+
+  it('does not offer a tool that starts a test, and refuses a call to one', async () => {
+    const { mcp, service } = stubExperiments()
+
+    const list = await rpc(mcp, 'tools/list')
+    const call = await rpc(mcp, 'tools/call', { name: 'test_run', arguments: { testId: 't1' } })
+
+    expect(list.message.result.tools.map((tool) => tool.name)).not.toContain('test_run')
+    expect(JSON.stringify(call.message)).toMatch(/not found|unknown|error/i)
+    expect(service.run).not.toHaveBeenCalled()
+  })
+
+  it('keeps exactly today’s tools when no experiments service is given', async () => {
+    const { mcp } = stubService()
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    expect(message.result.tools.map((tool) => tool.name).sort()).toEqual([...TOOLS].sort())
+  })
+
+  /** Asks the `text` tool with the arguments given. */
+  const textCall = (mcp: Parameters<typeof rpc>[0], args: Record<string, unknown>) =>
+    rpc(mcp, 'tools/call', { name: 'text', arguments: args })
+
+  it('answers an unattached step’s recorded text by its span id alone while the switch is on, and keeps the attached read as before', async () => {
+    const { mcp, service, canvas } = stubExperiments(() => true)
+
+    const alone = await textCall(mcp, { spanId: UNATTACHED, text: 'input' })
+    const attached = await textCall(mcp, { analysisId: KNOWN, spanId: 'span-1', text: 'input' })
+    const missing = await textCall(mcp, { analysisId: UNKNOWN, spanId: 'span-1', text: 'input' })
+
+    expect(alone.message.result.isError).toBeFalsy()
+    expect(alone.message.result.content[0]?.text).toBe(UNATTACHED_TEXT.input)
+    expect(service.recordedStepText).toHaveBeenCalledWith(UNATTACHED, 'input')
+    expect(service.recordedStepText).toHaveBeenCalledTimes(1)
+    expect(attached.message.result.content[0]?.text).toBe(STEP.input)
+    expect(missing.message.result.isError).toBe(true)
+    expect(missing.message.result.content[0]?.text).toContain(`No analysis ${UNKNOWN}`)
+    for (const call of Object.values(service))
+      if (call !== service.recordedStepText) expect(call).not.toHaveBeenCalled()
+    for (const call of Object.values(canvas)) expect(call).not.toHaveBeenCalled()
+  })
+
+  it('refuses a step read by its span id alone while the switch is off or there is no experiments service, reading nothing', async () => {
+    const off = stubExperiments(() => false)
+    const none = stubService()
+    const args = { spanId: UNATTACHED, text: 'input' }
+
+    const refused = [await textCall(off.mcp, args), await textCall(none.mcp, args)]
+
+    for (const answer of refused) {
+      expect(answer.message.result.isError).toBe(true)
+      expect(answer.message.result.content[0]?.text).toContain('experiments switch')
+    }
+    expect(off.service.recordedStepText).not.toHaveBeenCalled()
+    expect(none.service.analysis).not.toHaveBeenCalled()
+    expect(none.service.requests).not.toHaveBeenCalled()
+  })
+
+  it('answers what the experiments service refused, calling no write path', async () => {
+    const { mcp, service, canvas } = stubExperiments()
+    const message =
+      'Step m-profile belongs to analysis a1: read it with analysisId, this spanId and the text.'
+    service.recordedStepText.mockRejectedValueOnce(new Error(message))
+
+    const refused = await textCall(mcp, { spanId: 'm-profile', text: 'input' })
+
+    expect([refused.message.result.isError, refused.message.result.content[0]?.text]).toEqual([true, message])
+    for (const name of ['open', 'setQuestion', 'plan', 'run', 'repeat'] as const)
+      expect(service[name]).not.toHaveBeenCalled()
+    for (const call of Object.values(canvas)) expect(call).not.toHaveBeenCalled()
+  })
+
+  it('publishes the text tool with analysisId optional beside spanId and text, and describes the switch', async () => {
+    const { mcp } = stubExperiments()
+    const { message } = await rpc(mcp, 'tools/list')
+    const tool = message.result.tools.find((entry) => entry.name === 'text')
+
+    expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual(['analysisId', 'spanId', 'text'])
+    expect(tool?.inputSchema.properties?.['analysisId']).toMatchObject({ type: 'string', format: 'uuid' })
+    expect([...(tool?.inputSchema.required ?? [])].sort()).toEqual(['spanId', 'text'])
+    expect(tool?.description).toContain('`spanId` alone')
+    expect(tool?.description).toContain('experiments switch')
+    expect(tool?.annotations.readOnlyHint).toBe(true)
+  })
+
+  it('lists and reads experiments, answering their JSON as text', async () => {
+    const { mcp, service } = stubExperiments()
+
+    const list = await rpc(mcp, 'tools/call', { name: 'experiments', arguments: {} })
+    const one = await rpc(mcp, 'tools/call', { name: 'experiment', arguments: { id: 'e1' } })
+    const missing = await rpc(mcp, 'tools/call', { name: 'experiment', arguments: { id: 'nope' } })
+
+    expect(answer(list.message.result)).toEqual([{ id: 'e1', name: 'Voseo' }])
+    expect(answer(one.message.result)).toEqual({
+      id: 'e1',
+      name: 'Voseo',
+      tests: [{ id: 't1', state: 'planned' }]
+    })
+    expect(service.get).toHaveBeenCalledWith('e1')
+    expect(missing.message.result.isError).toBe(true)
+    expect(missing.message.result.content[0]?.text).toBe('No experiment nope.')
+  })
+
+  it('opens an experiment, with or without a suggestion', async () => {
+    const { mcp, service } = stubExperiments()
+
+    const plain = await rpc(mcp, 'tools/call', { name: 'experiment_open', arguments: { name: 'Voseo' } })
+    await rpc(mcp, 'tools/call', {
+      name: 'experiment_open',
+      arguments: { name: 'Voseo', suggestionId: 's1' }
+    })
+
+    expect(answer(plain.message.result)).toEqual({ id: 'e1', name: 'Voseo' })
+    expect(service.open).toHaveBeenNthCalledWith(1, { name: 'Voseo' })
+    expect(service.open).toHaveBeenNthCalledWith(2, { name: 'Voseo', suggestionId: 's1' })
+  })
+
+  it('opens an experiment with the question the agent asks, trimmed', async () => {
+    const { mcp, service } = stubExperiments()
+
+    await rpc(mcp, 'tools/call', {
+      name: 'experiment_open',
+      arguments: { name: 'Voseo', question: '  Does it keep the voseo? ' }
+    })
+
+    expect(service.open).toHaveBeenCalledWith({ name: 'Voseo', question: 'Does it keep the voseo?' })
+  })
+
+  it('sets the question of an experiment the hub opened, and answers the experiment', async () => {
+    const { mcp, service } = stubExperiments()
+
+    const set = await rpc(mcp, 'tools/call', {
+      name: 'experiment_question',
+      arguments: { experimentId: 'e1', question: 'Why does the dash stay? ' }
+    })
+
+    expect(answer(set.message.result)).toEqual({
+      id: 'e1',
+      name: 'Voseo',
+      question: 'Why does the dash stay?'
+    })
+    expect(service.setQuestion).toHaveBeenCalledWith({
+      experimentId: 'e1',
+      question: 'Why does the dash stay?'
+    })
+    expect(service.plan).not.toHaveBeenCalled()
+    expect(service.run).not.toHaveBeenCalled()
+  })
+
+  it('answers a tool error for the question of an experiment that is not there', async () => {
+    const { mcp } = stubExperiments()
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'experiment_question',
+      arguments: { experimentId: 'nope', question: 'x' }
+    })
+
+    expect(message.result.isError).toBe(true)
+    expect(message.result.content[0]?.text).toBe('No experiment nope.')
+  })
+
+  it('refuses to set a question while the switch is off, and sets nothing', async () => {
+    const { mcp, service } = stubExperiments(() => false)
+
+    const { message } = await rpc(mcp, 'tools/call', {
+      name: 'experiment_question',
+      arguments: { experimentId: 'e1', question: 'x' }
+    })
+
+    expect(JSON.stringify(message)).toMatch(/not found|unknown|error/i)
+    expect(service.setQuestion).not.toHaveBeenCalled()
+  })
+
+  it('describes the question and the expectation, which the hub shows the user', async () => {
+    const { mcp } = stubExperiments()
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    const tool = (name: string) => message.result.tools.find((entry) => entry.name === name)
+    expect(tool('experiment_open')?.description).toContain('`question`')
+    expect(tool('experiment_question')?.description).toContain('spends nothing')
+    expect(tool('test_plan')?.description).toContain('`expects`')
+    expect(Object.keys(tool('experiment_open')?.inputSchema.properties ?? {})).toContain('question')
+    expect(Object.keys(tool('test_plan')?.inputSchema.properties ?? {})).toContain('expects')
+  })
+
+  it('plans a test with what the agent expects of it, trimmed', async () => {
+    const { mcp, service } = stubExperiments()
+
+    await rpc(mcp, 'tools/call', {
+      name: 'test_plan',
+      arguments: { experimentId: 'e1', analysisId: 'a1', parts: 'all', expects: ' Fewer synonyms. ' }
+    })
+
+    expect(service.plan).toHaveBeenCalledWith({
+      experimentId: 'e1',
+      analysisId: 'a1',
+      parts: 'all',
+      expects: 'Fewer synonyms.'
+    })
+  })
+
+  it('plans a test, with the parts as a list or as `all`, and answers the estimate', async () => {
+    const { mcp, service } = stubExperiments()
+    const edits = [{ pass: 'correction', old: 'a', new: 'b' }]
+
+    const planned = await rpc(mcp, 'tools/call', {
+      name: 'test_plan',
+      arguments: {
+        experimentId: 'e1',
+        analysisId: 'a1',
+        parts: [{ chunkId: 'c1', part: 0 }],
+        edits,
+        watchedSuggestionId: 's1'
+      }
+    })
+    await rpc(mcp, 'tools/call', {
+      name: 'test_plan',
+      arguments: { experimentId: 'e1', analysisId: 'a1', parts: 'all' }
+    })
+
+    expect(answer(planned.message.result)).toEqual({
+      id: 't1',
+      state: 'planned',
+      estimate: { cost: 0.4, tokens: 900, requests: 3 }
+    })
+    expect(service.plan).toHaveBeenNthCalledWith(1, {
+      experimentId: 'e1',
+      analysisId: 'a1',
+      parts: [{ chunkId: 'c1', part: 0 }],
+      edits,
+      watchedSuggestionId: 's1'
+    })
+    expect(service.plan).toHaveBeenNthCalledWith(2, { experimentId: 'e1', analysisId: 'a1', parts: 'all' })
+  })
+
+  it('plans a test of one recorded model step by its span id, with edits that name no pass and what it expects', async () => {
+    const { mcp, service } = stubExperiments()
+    const edits = [{ old: 'a', new: 'b' }]
+    const expects = ' The profile keeps the voseo. '
+    const planned = await rpc(mcp, 'tools/call', {
+      name: 'test_plan',
+      arguments: { experimentId: 'e1', spanId: 'm-1', edits, expects }
+    })
+
+    expect(answer(planned.message.result)).toEqual({
+      id: 't1',
+      state: 'planned',
+      estimate: { cost: 0.4, tokens: 900, requests: 3 }
+    })
+    const trimmed = 'The profile keeps the voseo.'
+    expect(service.plan).toHaveBeenCalledWith({ experimentId: 'e1', spanId: 'm-1', edits, expects: trimmed })
+  })
+
+  it('repeats a test by its id as a planned test, and starts nothing', async () => {
+    const { mcp, service } = stubExperiments()
+
+    const repeat = await rpc(mcp, 'tools/call', { name: 'test_repeat', arguments: { testId: 't1' } })
+
+    expect(answer(repeat.message.result)).toEqual({ id: 't2', state: 'planned' })
+    expect(service.repeat).toHaveBeenCalledWith('t1')
+    expect(service.run).not.toHaveBeenCalled()
+  })
+
+  it('answers a tool error, with what the service said, when it refuses', async () => {
+    const { mcp, service } = stubExperiments()
+    service.repeat.mockRejectedValueOnce(new Error('No test t9.'))
+
+    const { message } = await rpc(mcp, 'tools/call', { name: 'test_repeat', arguments: { testId: 't9' } })
+
+    expect(message.result.isError).toBe(true)
+    expect(message.result.content[0]?.text).toBe('No test t9.')
+  })
+
+  const partPlan = { experimentId: 'e1', analysisId: 'a1', parts: 'all' }
+  const spanPlan = { experimentId: 'e1', spanId: 'm-1' }
+
+  it.each([
+    ['an experiment with no name', 'experiment_open', {}],
+    ['a plan with no parts', 'test_plan', { experimentId: 'e1', analysisId: 'a1' }],
+    ['a plan with an empty list of parts', 'test_plan', { ...partPlan, parts: [] }],
+    [
+      'a plan with a part that is no whole number',
+      'test_plan',
+      { ...partPlan, parts: [{ chunkId: 'c1', part: 1.5 }] }
+    ],
+    ['a plan with an unknown pass', 'test_plan', { ...partPlan, edits: [{ pass: 'x', old: 'a', new: 'b' }] }],
+    [
+      'a plan with an edit that replaces nothing',
+      'test_plan',
+      { ...partPlan, edits: [{ pass: 'correction', old: '', new: 'b' }] }
+    ],
+    ['a repeat with no test', 'test_repeat', {}],
+    ['an experiment with a blank question', 'experiment_open', { name: 'Voseo', question: '   ' }],
+    ['a question with no experiment', 'experiment_question', { question: 'Why?' }],
+    ['a question that is blank', 'experiment_question', { experimentId: 'e1', question: ' ' }],
+    ['a plan with a blank expectation', 'test_plan', { ...partPlan, expects: '  ' }],
+    ['a plan with no span id', 'test_plan', { experimentId: 'e1', spanId: '' }],
+    ['a plan with both a span and parts', 'test_plan', { ...spanPlan, analysisId: 'a1', parts: 'all' }],
+    ['a plan with a span and parts without an analysis', 'test_plan', { ...spanPlan, parts: 'all' }],
+    ['a plan with a span and a watched suggestion', 'test_plan', { ...spanPlan, watchedSuggestionId: 's1' }],
+    [
+      'a plan with a span edit that names a pass',
+      'test_plan',
+      { ...spanPlan, edits: [{ pass: 'correction', old: 'a', new: 'b' }] }
+    ],
+    [
+      'a plan with a part edit that names no pass',
+      'test_plan',
+      { ...partPlan, edits: [{ old: 'a', new: 'b' }] }
+    ]
+  ])('answers an MCP error, and calls nothing, for %s', async (_name, name, args) => {
+    const { mcp, service } = stubExperiments()
+
+    const { status, message } = await rpc(mcp, 'tools/call', { name, arguments: args })
+
+    expect(status).toBe(200)
+    expect(message.error ?? message.result.isError).toBeTruthy()
+    for (const call of Object.values(service)) expect(call).not.toHaveBeenCalled()
   })
 })

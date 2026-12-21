@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session report</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:20px;color:#201f1e}
+a{color:#115ea3;text-decoration:none}a:hover{color:#0f548c;text-decoration:underline}
+button{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0 !important}
+del{color:#b10e1c;text-decoration:line-through}
+ins{color:#0e700e;text-decoration:underline;font-weight:600}
+</style>
+</helmet>
+<div style="display: flex; min-height: 100vh; background: #f1efed">
+  <nav aria-label="Main" style="flex: 0 0 80px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0">
+    <div aria-hidden="true" style="width: 32px; height: 32px; border-radius: 8px; background: #0f6cbd; margin-bottom: 12px"></div>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"></path></svg>Home</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"></path></svg>Word</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v6H5zM5 14h14v6H5zM8 7h.01M8 17h.01"></path></svg>Server</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"></path></svg>Provider</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M9 4v16M13 5l5 15"></path></svg>Library</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c1-4 4-5 7-5s6 1 7 5"></path></svg>Profiles</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v5H4zM14 15h6v5h-6zM7 9v4a3 3 0 0 0 3 3h4"></path></svg>Workflow</button>
+    <button type="button" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>Metrics</button>
+    <a href="Datasets.dc.html" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"></path></svg>Datasets</a>
+    <a href="Experiments.dc.html" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: #e6e3e0; color: #0f548c; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 600; cursor: pointer; text-decoration: none; box-sizing: border-box"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4v-5h4v-5h4V5h4"></path></svg>Experiments</a>
+    <a href="SettingsOn.dc.html" style="width: 72px; min-height: 52px; white-space: nowrap; padding: 6px 0; border: 0; border-radius: 4px; background: transparent; color: #4b4947; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; font-weight: 400; cursor: pointer; text-decoration: none; box-sizing: border-box; margin-top: auto"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100"></path></svg>Settings</a>
+  </nav>
+  <main style="flex: 1 1 0; min-width: 0; margin: 8px 8px 8px 0; background: #ffffff; border-radius: 8px; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); overflow: hidden">
+    <header style="position: relative; display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: flex-end; padding: 20px 32px; background: #fafafa; border-bottom: 1px solid #edebe9">
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 420px; max-width: 760px">
+        <div style="font-size: 12px; line-height: 16px; color: #4b4947"><a href="Experiments.dc.html">Experiments</a> <span aria-hidden="true">›</span> <a href="ExperimentClosed.dc.html">Dialogue dash after speech</a> <span aria-hidden="true">›</span> Final report</div>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 600">Dialogue dash after speech</h1>
+          <span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #fff9f5; color: #bc4b09; border: 1px solid #fdcfb4; font-size: 12px; line-height: 18px; font-weight: 600">Sample data</span>
+        </div>
+        <p style="margin: 0; color: #4b4947">Closed · Dec 19 · 2 tests run on Capítulo de prueba, part 2 · $0.18 in total</p>
+      </div>
+      
+      <div style="position: absolute; top: 20px; right: 32px"><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; background: #f1faf1; border: 1px solid #9fd89f; color: #0e700e; font-size: 12px; line-height: 20px; font-weight: 400; white-space: nowrap"><span aria-hidden="true" style="flex: 0 0 8px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: #0e700e"></span>Agent connected</span></div>
+    </header>
+    <div style="padding: 20px 32px 32px; display: flex; flex-direction: column; gap: 16px">
+      <section style="padding: 20px; border-radius: 4px; background: #ffffff; border: 1px solid #e1dfdd; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Outcome</h2>
+        <p style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 600; max-width: 900px">Kept: Correction prompt a41c9e2. The failure did not repeat, and no clear damage shows in the rest.</p>
+        <div style="color: #4b4947; font-size: 12px; line-height: 16px">Sentence written by your agent, confirmed by you on Dec 19, 22:40. The numbers below come from the saved tests.</div>
+      </section>
+      <section style="padding: 20px 20px 10px; border-radius: 4px; background: #ffffff; border: 1px solid #e1dfdd; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 4px">
+        <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Requirements</h2>
+        <div>
+          <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid #edebe9"><span style="flex: 1 1 320px">No lowercase after a dialogue dash that ends a sentence</span><span style="flex: 0 0 90px"><span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="#0e700e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 14px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg>Met</span></span><span style="flex: 1 1 300px; color: #4b4947">The watched point got no suggestion in the kept test. One point, one run.</span></div>
+          <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid #edebe9"><span style="flex: 1 1 320px">Do not lose accepted suggestions beyond normal</span><span style="flex: 0 0 90px"><span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="#0e700e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 14px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg>Met</span></span><span style="flex: 1 1 300px; color: #4b4947">4 of 18 lost in the kept test; an unchanged flow can lose up to 5 of 18.</span></div>
+          <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; padding: 10px 0; "><span style="flex: 1 1 320px">Stay under $0.15 per part</span><span style="flex: 0 0 90px"><span style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="#0e700e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 14px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg>Met</span></span><span style="flex: 1 1 300px; color: #4b4947">$0.09 for part 2.</span></div>
+        </div>
+        <div style="color: #4b4947; font-size: 12px; line-height: 16px; padding-bottom: 10px">A requirement can end as Met, Not met or Not measured.</div>
+      </section>
+      <section style="padding: 20px 20px 8px; border-radius: 4px; background: #ffffff; border: 1px solid #e1dfdd; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); overflow-x: auto">
+        <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Tests of this session, in order</h2>
+        <table class="t" style="min-width: 940px; margin-top: 4px; font-variant-numeric: tabular-nums">
+          <thead>
+            <tr>
+              <th scope="col" style="text-align: left; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #e1dfdd; color: #4b4947; width: 24%">Attempt</th>
+              <th scope="col" style="text-align: left; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #e1dfdd; color: #4b4947; width: 20%">What changed</th>
+              <th scope="col" style="text-align: left; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #e1dfdd; color: #4b4947; ">Watched point</th>
+              <th scope="col" style="text-align: left; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #e1dfdd; color: #4b4947; width: 22%">Accepted lost</th>
+              <th scope="col" style="text-align: right; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #e1dfdd; color: #4b4947; ">Total suggestions</th>
+              <th scope="col" style="text-align: right; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #e1dfdd; color: #4b4947; ">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" style="text-align: left; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top">Starting point<div style="color: #4b4947; font-size: 12px; line-height: 16px; font-weight: 400">Recorded analysis, Dec 17, 19:05</div></th>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">Nothing<div style="color: #4b4947; font-size: 12px; line-height: 16px">Correction prompt 9d02b7f</div></td>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">Failure present</td>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; "><span style="color: #4b4947">Nothing to compare with</span></td>
+              <td style="text-align: right; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">23</td>
+              <td style="text-align: right; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; "><span style="color: #4b4947">Recorded</span></td>
+            </tr>
+            <tr>
+              <th scope="row" style="text-align: left; font-weight: 400; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top"><a href="#test-1">Test 5c81e03 · part 2</a><div style="color: #4b4947; font-size: 12px; line-height: 16px; font-weight: 400">Dec 18, 17:40</div></th>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">Correction prompt<br>9d02b7f → 5c81e03</td>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">Did not repeat</td>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; "><span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px">6 of 18 <span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; background: #fff9f5; border: 1px solid #fdcfb4; color: #bc4b09; font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap"><span aria-hidden="true" style="flex: 0 0 8px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.500px solid #bc4b09; background: linear-gradient(90deg, #bc4b09 50%, transparent 50%)"></span>Doubtful</span></span></td>
+              <td style="text-align: right; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">17</td>
+              <td style="text-align: right; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">$0.09</td>
+            </tr>
+            <tr style="background: #ebf3fc">
+              <th scope="row" style="text-align: left; font-weight: 600; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top"><a href="Result.dc.html">Test a41c9e2 · part 2</a> <span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; background: #0f6cbd; border: 1px solid #0f6cbd; color: #ffffff; font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap">Kept</span><div style="color: #4b4947; font-size: 12px; line-height: 16px; font-weight: 400">Dec 19, 10:14</div></th>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">Correction prompt<br>9d02b7f → a41c9e2</td>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">Did not repeat</td>
+              <td style="text-align: left; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; "><span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px">4 of 18 <span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; background: #f6f5f4; border: 1px solid #e1dfdd; color: #4b4947; font-size: 12px; line-height: 20px; font-weight: 400; white-space: nowrap"><span aria-hidden="true" style="flex: 0 0 8px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.500px solid #4b4947"></span>Within normal</span></span></td>
+              <td style="text-align: right; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">19</td>
+              <td style="text-align: right; padding: 12px 8px; border-bottom: 1px solid #edebe9; vertical-align: top; ">$0.09</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="color: #4b4947; font-size: 12px; line-height: 16px; padding: 8px 0">Each test opens its own result screen. Totals leave out the watched suggestion. Each test ran once.</div>
+      </section>
+      <section style="padding: 20px; border-radius: 4px; background: #ffffff; border: 1px solid #e1dfdd; box-shadow: 0 0 2px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 12px; max-width: 760px">
+        <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Accepted suggestions lost, of 18</h2>
+        <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 76px; font-size: 13px">5c81e03</span><span title="5c81e03: 6 of 18 accepted suggestions lost" style="flex: 1 1 0; position: relative; height: 16px; background: #f3f2f1; border-radius: 0 4px 4px 0"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 33.3%; background: #0f6cbd; border-radius: 0 4px 4px 0"></span><span aria-hidden="true" style="position: absolute; left: 27.8%; top: -4px; bottom: -4px; border-left: 2px dashed #201f1e"></span></span><span style="flex: 0 0 64px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">6 of 18</span></div>
+        <div style="display: flex; align-items: center; gap: 10px"><span style="flex: 0 0 76px; font-size: 13px">a41c9e2</span><span title="a41c9e2: 4 of 18 accepted suggestions lost" style="flex: 1 1 0; position: relative; height: 16px; background: #f3f2f1; border-radius: 0 4px 4px 0"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 22.2%; background: #0f6cbd; border-radius: 0 4px 4px 0"></span><span aria-hidden="true" style="position: absolute; left: 27.8%; top: -4px; bottom: -4px; border-left: 2px dashed #201f1e"></span></span><span style="flex: 0 0 64px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">4 of 18</span></div>
+        <div style="color: #4b4947; font-size: 12px; line-height: 16px">The dashed line marks 5 of 18: up to there is normal for an unchanged flow. Shorter is better. The starting point has no bar; it is what the tests are compared with.</div>
+      </section>
+      <div style="padding: 12px 16px; border-radius: 4px; background: #fafafa; border: 1px solid #e1dfdd; color: #4b4947; font-size: 12px; line-height: 16px"><span style="font-weight: 600; color: #201f1e">What these tests cannot tell you:</span> small worsening; whether new suggestions are good; the effect on other parts or documents; whether the change is what removed the failure, since each test was one run and the model varies.</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <a href="SessionCanvas.dc.html" style="height: 32px; padding: 0 12px; border: 1px solid #d1d1d1; border-radius: 4px; background: #ffffff; color: #201f1e; font-size: 14px; line-height: 30px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; box-sizing: border-box">Reopen session</a>
+        <button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #d1d1d1; border-radius: 4px; background: #ffffff; color: #201f1e; font-size: 14px; line-height: 30px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; box-sizing: border-box">Repeat a test</button>
+        <a href="Tests.dc.html" style="height: 32px; padding: 0 12px; border: 1px solid #d1d1d1; border-radius: 4px; background: #ffffff; color: #201f1e; font-size: 14px; line-height: 30px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; box-sizing: border-box">All tests of this experiment</a>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1234}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

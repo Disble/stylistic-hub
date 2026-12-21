@@ -265,9 +265,23 @@ FROM (QUERY)`
 /** How the suggestions list is ordered: the newest first, those with no time last. */
 export const SUGGESTIONS_ORDER = 'suggestedAt DESC NULLS LAST, id'
 
-/** Every step of one analysis, with every column, in time order. */
-export const ANALYSIS_SPANS = `
-SELECT sp.id AS id, sp.analysis_id AS analysisId, sp.chunk_id AS chunkId, sp.part AS part,
+/** The token the queries of steps leave for the expression that reads whether a step carried pictures. */
+export const PICTURES = 'PICTURES'
+
+/** What reads whether a step carried pictures from the side table, for a file that has it. */
+export const PICTURES_KEPT = '(SELECT si.images FROM span_images si WHERE si.span_id = sp.id)'
+
+/** What answers unknown pictures for a file recorded before the side table existed. */
+export const PICTURES_UNKNOWN = 'CAST(NULL AS BOOLEAN)'
+
+/**
+ * Whether the file has the side table the recorder keeps whether a request carried pictures in; a file recorded before it
+ * has none, and its steps answer null there.
+ */
+export const PICTURES_TABLE = `SELECT 1 FROM information_schema.tables WHERE table_name = 'span_images'`
+
+/** The columns of a step, every one the `span` table keeps; `PICTURES` stands for the expression that reads whether it carried pictures. */
+const SPAN_COLUMNS = `sp.id AS id, sp.analysis_id AS analysisId, sp.chunk_id AS chunkId, sp.part AS part,
   sp.document_key AS documentKey, sp.step AS step, sp.kind AS kind,
   strftime(sp.started_at AT TIME ZONE 'UTC', ${ISO}) AS startedAt, strftime(sp.ended_at AT TIME ZONE 'UTC', ${ISO}) AS endedAt,
   strftime(sp.first_token_at AT TIME ZONE 'UTC', ${ISO}) AS firstTokenAt, sp.provider AS provider, sp.model AS model,
@@ -275,8 +289,16 @@ SELECT sp.id AS id, sp.analysis_id AS analysisId, sp.chunk_id AS chunkId, sp.par
   sp.stop_reason AS stopReason, sp.error AS error, sp.input_tokens AS inputTokens,
   sp.output_tokens AS outputTokens, sp.cache_read_tokens AS cacheReadTokens,
   sp.cache_write_tokens AS cacheWriteTokens, sp.reasoning_tokens AS reasoningTokens, sp.cost AS cost, sp.input_cost AS inputCost, sp.output_cost AS outputCost,
-  sp.cache_read_cost AS cacheReadCost, sp.cache_write_cost AS cacheWriteCost, sp.system AS system, sp.input AS input, sp.output AS output
+  sp.cache_read_cost AS cacheReadCost, sp.cache_write_cost AS cacheWriteCost, sp.system AS system, sp.input AS input, sp.output AS output,
+  PICTURES AS images`
+
+/** Every step of one analysis, with every column, in time order. */
+export const ANALYSIS_SPANS = `SELECT ${SPAN_COLUMNS}
 FROM span sp WHERE sp.analysis_id = $analysisId ORDER BY sp.started_at, sp.id`
+
+/** The step with the id given, of any analysis or of none (a feedback or profile conversation belongs to none). */
+export const SPAN_BY_ID = `SELECT ${SPAN_COLUMNS}
+FROM span sp WHERE sp.id = $spanId`
 
 /** Every suggestion of one analysis, with the step that wrote it and the author's latest decision. */
 export const ANALYSIS_SUGGESTIONS = `

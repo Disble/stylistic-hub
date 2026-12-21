@@ -16,7 +16,8 @@ import { SqliteDocumentRepository } from '../../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
-import { apiV1 } from '../../api-v1'
+import { apiV1, createAgentActivity } from '../../api-v1'
+import { experimentsOver } from '../../api-v1/__tests__/experiments'
 import { createHttpApp } from '../app'
 import { servedModules } from '../app.helpers'
 import type { AccessPolicy, HttpAppOptions } from '../app.types'
@@ -66,6 +67,9 @@ function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folde
       preferences,
       effectiveModel: async () => null
     }),
+    agent: createAgentActivity(),
+    experiments: experimentsOver(db).service,
+    canvas: experimentsOver(db).canvas,
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
@@ -101,7 +105,7 @@ export function routerOf(modules: HttpAppOptions['modules'] = []) {
 /** One shell of the hub: `access` fixes its policy; the router is the one given, or a new one. */
 export function shell(
   access: AccessPolicy,
-  extra: Partial<Pick<HttpAppOptions, 'addinDir' | 'modules' | 'router'>> & {
+  extra: Partial<Pick<HttpAppOptions, 'addinDir' | 'modules' | 'router' | 'onMcpRequest'>> & {
     observabilityPath?: string
   } = {}
 ) {
@@ -114,6 +118,7 @@ export function shell(
     hubProof: proofOf,
     router: extra.router ?? apiV1({ ...api, modules: servedModules(modules) }),
     mcp: createObservabilityMcp(api.observability),
+    ...(extra.onMcpRequest !== undefined && { onMcpRequest: extra.onMcpRequest }),
     modules,
     ...(extra.addinDir !== undefined && { addinDir: extra.addinDir })
   })

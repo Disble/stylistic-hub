@@ -4,6 +4,8 @@ import {
   ArrowTrendingLines24Regular,
   DataBarVertical24Filled,
   DataBarVertical24Regular,
+  Database24Filled,
+  Database24Regular,
   Flowchart24Filled,
   Flowchart24Regular,
   Home24Filled,
@@ -14,16 +16,20 @@ import {
   PersonNote24Regular,
   Server24Filled,
   Server24Regular,
+  Settings24Filled,
+  Settings24Regular,
   Sparkle24Filled,
   Sparkle24Regular
 } from '@fluentui/react-icons'
-import { ObsidianMark, WordMark } from '../ui/brand-marks'
+import { ExperimentsMark, ObsidianMark, WordMark } from '../ui/brand-marks'
 import { screenEntry } from './app.helpers'
+import type { Screen } from '../hub-state'
 import type { ScreenEntry } from './app.types'
 
 /**
  * The navigation entries in two groups: the writer's screens at the top, the setup and the record at the bottom. An
- * entry with a `component` is that component's own screen, shown only while the component is installed.
+ * entry with a `component` is that component's own screen, shown only while the component is installed; one with a
+ * `switch` is shown only while that developer switch is on. Settings closes the bottom group.
  */
 export const SCREEN_GROUPS: {
   label: string
@@ -42,14 +48,36 @@ export const SCREEN_GROUPS: {
   {
     label: 'Setup',
     screens: [
-      screenEntry('metrics', 'Metrics', DataBarVertical24Filled, DataBarVertical24Regular),
+      {
+        ...screenEntry('metrics', 'Metrics', DataBarVertical24Filled, DataBarVertical24Regular),
+        switch: 'metrics'
+      },
+      {
+        ...screenEntry('datasets', 'Datasets', Database24Filled, Database24Regular),
+        switch: 'experiments'
+      },
+      {
+        ...screenEntry('experiments', 'Experiments', ExperimentsMark, ExperimentsMark),
+        switch: 'experiments'
+      },
       screenEntry('workflow', 'Workflow', Flowchart24Filled, Flowchart24Regular),
       screenEntry('provider', 'Provider', Sparkle24Filled, Sparkle24Regular),
       screenEntry('server', 'Server', Server24Filled, Server24Regular),
-      screenEntry('library', 'Library', Library24Filled, Library24Regular)
+      screenEntry('library', 'Library', Library24Filled, Library24Regular),
+      screenEntry('settings', 'Settings', Settings24Filled, Settings24Regular)
     ]
   }
 ]
+
+/** The screens that fill the surface edge to edge, with their own header band. */
+export const FLUSH_SCREENS: ReadonlySet<Screen> = new Set([
+  'profiles',
+  'progress',
+  'workflow',
+  'metrics',
+  'datasets',
+  'experiments'
+])
 
 /** Griffel classes from the Stylistic theme tokens. */
 export const useStyles = makeStyles({
@@ -67,7 +95,7 @@ export const useStyles = makeStyles({
     gap: '16px',
     padding: '16px 0',
     // Nine entries need some 635px; at the window's smallest (640px with its frame) the rail scrolls instead of
-    // cutting Library off, with no scroll bar over its 80px.
+    // cutting Settings off, with no scroll bar over its 80px.
     minHeight: 0,
     overflowY: 'auto',
     scrollbarWidth: 'none'
@@ -82,7 +110,7 @@ export const useStyles = makeStyles({
     border: 'none',
     backgroundColor: tokens.colorNeutralStroke1
   },
-  tab: { width: '64px', padding: '8px 0', justifyContent: 'center' },
+  tab: { width: '72px', padding: '8px 0', justifyContent: 'center' },
   // Inside the tab's content, as the canvas stacks the icon over the label; Fluent's own icon slot sits beside it.
   tabContent: {
     position: 'relative',

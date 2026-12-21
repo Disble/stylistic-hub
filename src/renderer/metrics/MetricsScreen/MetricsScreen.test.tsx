@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { recordedDetail } from '../../datasets/recorded-parts/recorded-parts.fixtures'
 import { analysisDetail } from '../analysis-view/analysis-view.fixtures'
 import { recordHub } from '../metrics-view/metrics-view.fixtures'
 import { MetricsScreen } from './MetricsScreen'
@@ -58,9 +59,9 @@ describe('the way into Explore and back', () => {
   })
 
   /** Opens the analysis of the only model call of an invented record, from Explore on the Correction step. */
-  async function openAnalysis() {
+  async function openAnalysis(detail = analysisDetail()) {
     recordHub({
-      analysis: async () => analysisDetail(),
+      analysis: async () => detail,
       requests: async () => ({
         items: [
           {
@@ -122,5 +123,45 @@ describe('the way into Explore and back', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Metrics' })).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1, name: /^Analysis of/ })).toBeNull()
+  })
+
+  it('offers Text beside Steps, opens on Steps, and shows the recorded parts and decisions with no Results tab', async () => {
+    await openAnalysis(recordedDetail())
+
+    expect(screen.getByRole('tab', { name: 'Steps' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('tab', { name: /Results/ })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+
+    const first = within(await screen.findByRole('region', { name: 'Text of part 1' }))
+    expect(first.getByText(/The rain began before dawn/)).toBeTruthy()
+    expect(first.getByText(/she reached the door/)).toBeTruthy()
+    expect(first.getByText('Accepted')).toBeTruthy()
+    expect(first.getByText('Rejected')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Part 1/ }).getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Part 2/ }))
+    const secondRegion = screen.getByRole('region', { name: 'Text of part 2' })
+    const second = within(secondRegion)
+    expect(secondRegion.textContent).toContain('A short')
+    expect(secondRegion.textContent).toContain('second part.')
+    expect(second.getByText('Undecided')).toBeTruthy()
+    expect(second.queryByText('Accepted')).toBeNull()
+    expect(second.queryByText('Rejected')).toBeNull()
+    expect(screen.getByRole('button', { name: /^Part 2/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('keeps the step picked in Steps after visiting Text', async () => {
+    await openAnalysis()
+    fireEvent.click(screen.getByRole('button', { name: /^Correction/ }))
+    const heading = () =>
+      within(screen.getByRole('region', { name: 'Selected step' })).getByRole('heading', { level: 2 })
+        .textContent
+    expect(heading()).toBe('Correction')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    await screen.findByRole('region', { name: 'Text of part 1' })
+    fireEvent.click(screen.getByRole('tab', { name: 'Steps' }))
+
+    expect(heading()).toBe('Correction')
   })
 })

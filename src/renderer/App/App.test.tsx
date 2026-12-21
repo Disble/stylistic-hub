@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { HubUpdateStatus, Library, LibraryComponent } from '../../shared/bridge'
 import { fakeHub } from '../fake-hub'
 import { recordHub } from '../metrics/metrics-view/metrics-view.fixtures'
+import { datasetsHub } from '../datasets/recorded-parts/recorded-parts.fixtures'
+import { experimentOf, experimentsHub } from '../experiments/ExperimentsScreen/experiments-screen.fixtures'
 
 /** A module installed at `installed`, or absent. */
 const module = (
@@ -37,6 +39,11 @@ const BOTH = libraryOf(module('stylistic-word-addin', '1.0.0'), module('stylisti
 const componentTabs = () =>
   ['Word', 'Obsidian'].filter((name) => screen.queryByRole('tab', { name, hidden: false }) !== null)
 
+beforeAll(() => {
+  // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
+  Object.defineProperty(Element.prototype, 'animate', { value: undefined, configurable: true })
+})
+
 describe('App', () => {
   beforeEach(() => {
     window.hub = fakeHub({ library: { list: async () => BOTH } })
@@ -59,11 +66,11 @@ describe('App', () => {
       'Obsidian',
       'Profiles',
       'Progress',
-      'Metrics',
       'Workflow',
       'Provider',
       'Server',
-      'Library'
+      'Library',
+      'Settings'
     ].entries())
       expect(within(navigation).getByRole('tab', { name })).toBe(tabs[index])
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeTruthy()
@@ -81,12 +88,103 @@ describe('App', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
       )
     expect(['Home', 'Word', 'Obsidian', 'Profiles', 'Progress'].every(before)).toBe(true)
-    expect(['Metrics', 'Workflow', 'Provider', 'Server', 'Library'].some(before)).toBe(false)
+    expect(['Workflow', 'Provider', 'Server', 'Library', 'Settings'].some(before)).toBe(false)
+  })
+
+  it('puts Settings last in the setup group, and keeps Metrics out of the navigation until its switch is on', async () => {
+    render(<App />)
+
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    expect(within(navigation).getAllByRole('tab').at(-1)).toBe(
+      within(navigation).getByRole('tab', { name: 'Settings' })
+    )
+    expect(within(navigation).queryByRole('tab', { name: 'Metrics' })).toBeNull()
+  })
+
+  it('shows Metrics, where it was, once its switch is on', async () => {
+    window.hub = fakeHub({
+      library: { list: async () => BOTH },
+      developer: { get: async () => ({ metrics: true, experiments: false }) }
+    })
+    render(<App />)
+
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    const metrics = await within(navigation).findByRole('tab', { name: 'Metrics' })
+    const tabs = within(navigation).getAllByRole('tab')
+    expect(tabs[tabs.indexOf(metrics) - 1]).toBe(within(navigation).getByRole('tab', { name: 'Progress' }))
+    expect(tabs[tabs.indexOf(metrics) + 1]).toBe(within(navigation).getByRole('tab', { name: 'Workflow' }))
+  })
+
+  it('keeps Datasets out of the navigation until its switch is on, then puts it right after Metrics and opens it', async () => {
+    datasetsHub()
+    window.hub.library.list = async () => BOTH
+    render(<App />)
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    expect(within(navigation).queryByRole('tab', { name: 'Datasets' })).toBeNull()
+
+    cleanup()
+    window.hub.developer.get = async () => ({ metrics: true, experiments: true })
+    render(<App />)
+    const rail = within(screen.getByRole('navigation', { name: 'Main' }))
+    const datasets = await rail.findByRole('tab', { name: 'Datasets' })
+    const tabs = rail.getAllByRole('tab')
+    expect(tabs[tabs.indexOf(datasets) - 1]).toBe(rail.getByRole('tab', { name: 'Metrics' }))
+    expect(tabs[tabs.indexOf(datasets) + 1]).toBe(rail.getByRole('tab', { name: 'Experiments' }))
+    expect(tabs[tabs.indexOf(datasets) + 2]).toBe(rail.getByRole('tab', { name: 'Workflow' }))
+    fireEvent.click(datasets)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Datasets' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Datasets', selected: true })).toBeTruthy()
+  })
+
+  it('keeps Experiments out of the navigation while its switch is off, then puts it right after Datasets and opens it', async () => {
+    experimentsHub([experimentOf([])])
+    window.hub.library.list = async () => BOTH
+    render(<App />)
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    await within(navigation).findByRole('tab', { name: 'Obsidian' })
+    expect(within(navigation).queryByRole('tab', { name: 'Experiments' })).toBeNull()
+
+    cleanup()
+    window.hub.developer.get = async () => ({ metrics: false, experiments: true })
+    render(<App />)
+    const rail = within(screen.getByRole('navigation', { name: 'Main' }))
+    const experiments = await rail.findByRole('tab', { name: 'Experiments' })
+    const tabs = rail.getAllByRole('tab')
+    expect(tabs[tabs.indexOf(experiments) - 1]).toBe(rail.getByRole('tab', { name: 'Datasets' }))
+    fireEvent.click(experiments)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Experiments' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Experiments', selected: true })).toBeTruthy()
+    expect(await screen.findByRole('table', { name: 'Experiments' })).toBeTruthy()
+  })
+
+  it('follows the Metrics switch of the Settings screen at once, in both directions', async () => {
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Metrics' }))
+    const metrics = await screen.findByRole('tab', { name: 'Metrics' })
+    expect(metrics).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Metrics' }))
+
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Metrics' })).toBeNull())
+  })
+
+  it('leaves Progress without its link to Metrics while the Metrics switch is off', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Progress' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Progress' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /is in Metrics/ })).toBeNull()
   })
 
   it('goes from Progress to Metrics and back by their links', async () => {
     // A record with analyses: an empty period shows no charts in Metrics, and no link with them.
     recordHub()
+    window.hub.developer.get = async () => ({ metrics: true, experiments: false })
     render(<App />)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Progress' }))
@@ -196,8 +294,10 @@ describe('App', () => {
     ['Profiles', 'Profiles'],
     ['Workflow', 'Workflow'],
     ['Progress', 'Progress'],
-    ['Metrics', 'Metrics']
+    ['Metrics', 'Metrics'],
+    ['Settings', 'Settings']
   ])('opens the %s screen from the navigation', async (tab, heading) => {
+    window.hub.developer.get = async () => ({ metrics: true, experiments: false })
     render(<App />)
 
     fireEvent.click(await screen.findByRole('tab', { name: tab }))
@@ -288,6 +388,52 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Workflow' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Workflow', selected: true })).toBeTruthy()
   })
+
+  // 40 s: this whole-app path measured 11-13 s of the 20 s hook budget (coverage suite run beside typecheck).
+  it('starts an experiment from a recorded suggestion in Datasets and opens its page waiting for the agent', async () => {
+    const { open } = experimentsHub([experimentOf([], { id: 'e-old', name: 'An older one' })])
+    window.hub.developer.get = async () => ({ metrics: true, experiments: true })
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Datasets' }))
+    await screen.findByRole('table', { name: 'Recorded analyses' })
+    const row = screen
+      .getAllByRole('row')
+      .find((entry) => within(entry).queryAllByText('Chapter notes').length > 0)!
+    fireEvent.click(within(row).getByRole('button', { name: 'Open' }))
+    const text = await screen.findByRole('region', { name: 'Text of part 1' })
+    fireEvent.click(within(text).getByRole('button', { name: /At the moment when/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'See why it was suggested' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start experiment' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Start an experiment' }))
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Dialogue dash' }
+    })
+    fireEvent.click(dialog.getByRole('button', { name: 'Start' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dialogue dash' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Experiments', selected: true })).toBeTruthy()
+    expect(open).toHaveBeenCalledWith('Dialogue dash', 's-2')
+    const problem = within(screen.getByRole('region', { name: 'Step 1: The problem' }))
+    // The suggestion's anchor shows twice: marked in its paragraph and as the Original fact beside it.
+    expect(await problem.findAllByText('At the moment when')).toHaveLength(2)
+    expect(problem.getByText('Original').nextElementSibling?.textContent).toBe('At the moment when')
+    const tests = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
+    expect(tests.getByText('Waiting for your agent')).toBeTruthy()
+    expect(tests.getByText('Work on the experiment "Dialogue dash" in Stylistic Hub.')).toBeTruthy()
+    fireEvent.click(tests.getByRole('button', { name: 'Copy message for your agent' }))
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Work on the experiment "Dialogue dash" in Stylistic Hub.')
+    )
+    fireEvent.click(problem.getByRole('button', { name: 'Why it was suggested' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Why it was suggested' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy reference for your agent' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start experiment' })).toBeNull()
+    expect(open).toHaveBeenCalledOnce()
+  }, 40_000)
 
   it('keeps popups from covering the window: their layer takes none of the window layout', async () => {
     window.hub = fakeHub({

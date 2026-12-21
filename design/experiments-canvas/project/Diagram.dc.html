@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Del lienzo al resultado guardado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:16px;line-height:24px;color:#201f1e}
+a{color:#115ea3;text-decoration:none}a:hover{color:#0f548c;text-decoration:underline}
+button{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0 !important}
+del{color:#b10e1c;text-decoration:line-through}
+ins{color:#0e700e;text-decoration:underline;font-weight:600}
+</style>
+</helmet>
+<div style="position: relative; width: 1152px; height: 552px; background: #ffffff">
+<svg role="img" aria-label="De El problema a Pruebas" width="63" height="8" viewBox="0 0 63 8" preserveAspectRatio="none" style="position: absolute; left: 352px; top: 208px; width: 63px; height: 8px; overflow: visible; fill: none; stroke: #605e5c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#605e5c" stroke="none" style="stroke: none; fill: #605e5c; fill: context-stroke"/></marker></defs><path d="M 0 4 L 59 4" marker-end="url(#dc-arrow-head-filled-1)"></path></svg>
+<svg role="img" aria-label="De Pruebas a Resultados" width="63" height="8" viewBox="0 0 63 8" preserveAspectRatio="none" style="position: absolute; left: 704px; top: 208px; width: 63px; height: 8px; overflow: visible; fill: none; stroke: #605e5c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#605e5c" stroke="none" style="stroke: none; fill: #605e5c; fill: context-stroke"/></marker></defs><path d="M 0 4 L 59 4" marker-end="url(#dc-arrow-head-filled-2)"></path></svg>
+<svg aria-hidden="true" width="8" height="48" viewBox="0 0 8 48" preserveAspectRatio="none" style="position: absolute; left: 908px; top: 288px; width: 8px; height: 48px; overflow: visible; fill: none; stroke: #605e5c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 4 0 L 4 48"></path></svg>
+<svg aria-hidden="true" width="352" height="8" viewBox="0 0 352 8" preserveAspectRatio="none" style="position: absolute; left: 560px; top: 332px; width: 352px; height: 8px; overflow: visible; fill: none; stroke: #605e5c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 352 4 L 0 4"></path></svg>
+<svg role="img" aria-label="De Resultados de vuelta a Pruebas: reabrir o repetir" width="8" height="47" viewBox="0 0 8 47" preserveAspectRatio="none" style="position: absolute; left: 556px; top: 289px; width: 8px; height: 47px; overflow: visible; fill: none; stroke: #605e5c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#605e5c" stroke="none" style="stroke: none; fill: #605e5c; fill: context-stroke"/></marker></defs><path d="M 4 47 L 4 4" marker-end="url(#dc-arrow-head-filled-3)"></path></svg>
+<div style="position: absolute; left: 64px; top: 64px; font-size: 24px; line-height: 32px; font-weight: 600">Del lienzo al resultado guardado</div>
+<div style="position: absolute; left: 64px; top: 136px; width: 288px; height: 152px; box-sizing: border-box; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; background: #ffffff; border: 1px solid #8a8886; border-radius: 6px; font-size: 16px; line-height: 24px"><span><b>1 El problema</b><br>pantallas fijas de inicio</span></div>
+<div style="position: absolute; left: 416px; top: 136px; width: 288px; height: 152px; box-sizing: border-box; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; background: #ffffff; border: 1px solid #8a8886; border-radius: 6px; font-size: 16px; line-height: 24px"><span><b>2 Pruebas</b><br>lienzo con el agente; sustituye a los formularios fijos de objetivo, preparación y avance</span></div>
+<div style="position: absolute; left: 768px; top: 136px; width: 288px; height: 152px; box-sizing: border-box; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; background: #ffffff; border: 1px solid #8a8886; border-radius: 6px; font-size: 16px; line-height: 24px"><span><b>3 Resultados</b><br>pantallas fijas de finalización</span></div>
+<div style="position: absolute; left: 656px; top: 348px; width: 160px; text-align: center; font-size: 13px; line-height: 16px; color: #4b4947">Reabrir o repetir</div>
+<div style="position: absolute; left: 64px; top: 400px">Solo cambió el tramo del medio: lo que era un formulario fijo ahora es el lienzo.</div>
+<div style="position: absolute; left: 64px; top: 432px">Cada prueba pertenece a la sesión de su experimento.</div>
+<div style="position: absolute; left: 64px; top: 464px">Los números de cada prueba viven en las pruebas guardadas.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1152,"height":552}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

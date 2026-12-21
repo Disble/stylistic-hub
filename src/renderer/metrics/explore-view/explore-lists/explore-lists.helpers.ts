@@ -5,9 +5,9 @@ import type {
   ObservabilityRequestItem,
   ObservabilitySuggestionItem
 } from '../../../../shared/bridge'
-import type { Cell, ChangeCell, ExploreColumn, ExploreRow, LinkCell } from '../explore-table'
+import type { Cell, ChangeCell, ExploreRow, LinkCell } from '../explore-table'
 import { BEFORE_RECORD, DECISIONS, NO_FIGURE, STATUSES } from './explore-lists.constants'
-import type { ColumnSample, ExplorePage, OpenAnalysis } from './explore-lists.types'
+import type { ExplorePage, OpenAnalysis } from './explore-lists.types'
 
 /** The first cell of a row: when it happened, opening its analysis when it has one. */
 function when(instant: string | null, analysisId: string | null, open: OpenAnalysis): LinkCell {
@@ -109,9 +109,4 @@ export function buildRows(page: ExplorePage, open: OpenAnalysis): ExploreRow[] {
 /** A page with the items of `next` after its own; `next` is the page that follows it in the same list. */
 export function appendPage(page: ExplorePage, next: ExplorePage): ExplorePage {
   return { ...next, items: [...page.items, ...next.items] } as ExplorePage
-}
-
-/** The columns of a list as the table draws them. */
-export function columnsOf(samples: ColumnSample[]): ExploreColumn[] {
-  return samples.map(([key, label, width, ...flags]) => ({ key, label, width, flags }))
 }

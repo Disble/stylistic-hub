@@ -1,5 +1,4 @@
 import {
-  Link,
   Table,
   TableBody,
   TableCell,
@@ -8,40 +7,22 @@ import {
   TableRow,
   mergeClasses
 } from '@fluentui/react-components'
-import { StatusMark } from '../status-mark'
+import { ExploreCell } from './ExploreCell'
 import { useStyles } from './explore-table.constants'
-import type { Cell, ColumnFlag, ExploreColumn, ExploreTableProps } from './explore-table.types'
+import type { ColumnFlag, ExploreColumn, ExploreTableProps } from './explore-table.types'
 
 /**
  * The table of one Explore list, inside the card of the mockup: a header whose sorted column is marked, and the rows
  * with their cells. What a cell holds is drawn here, so the three lists share one table.
  */
-export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTableProps) {
+export function ExploreTable({ label, columns, rows, sorted, onSort, inCard }: ExploreTableProps) {
   const styles = useStyles()
-  const draw = (cell: Cell) => {
-    if (typeof cell === 'string') return cell
-    if (cell.kind === 'link')
-      return cell.onOpen ? (
-        <Link as="button" onClick={cell.onOpen}>
-          {cell.text}
-        </Link>
-      ) : (
-        cell.text
-      )
-    if (cell.kind === 'change')
-      return (
-        <>
-          <span className={styles.from}>{cell.from}</span> → <span className={styles.to}>{cell.to}</span>
-        </>
-      )
-    return <StatusMark text={cell.text} tone={cell.tone} round={cell.round} />
-  }
   const has = (column: ExploreColumn, flag: ColumnFlag) => column.flags.includes(flag)
   const edges = (index: number) =>
     mergeClasses(index === 0 && styles.first, index === columns.length - 1 && styles.last)
 
   return (
-    <div className={styles.card}>
+    <div className={mergeClasses(styles.card, inCard && styles.bare)}>
       <Table aria-label={label} className={styles.table}>
         <TableHeader>
           <TableRow className={styles.head}>
@@ -66,7 +47,9 @@ export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTa
                       {title}
                     </button>
                   ) : (
-                    <span className={on ? styles.sorted : undefined}>{title}</span>
+                    <span className={has(column, 'hidden') ? styles.hidden : on ? styles.sorted : undefined}>
+                      {title}
+                    </span>
                   )}
                 </TableHeaderCell>
               )
@@ -89,7 +72,7 @@ export function ExploreTable({ label, columns, rows, sorted, onSort }: ExploreTa
                       edges(index)
                     )}
                   >
-                    {draw(cell)}
+                    <ExploreCell cell={cell} />
                   </TableCell>
                 )
               })}

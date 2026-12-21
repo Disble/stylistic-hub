@@ -18,3 +18,15 @@ export const PIPELINE_PATH = '/api/v1/pipeline'
 
 /** The analyses (`GET ?status=running` lists the running ones); a server from before it answers 404. */
 export const ANALYSES_PATH = '/api/v1/analyses'
+
+/** The developer switches (`GET` and `PUT`). */
+export const DEVELOPER_PATH = '/api/v1/developer/switches'
+
+/** When an agent last called the MCP endpoint (`GET`). */
+export const AGENT_PATH = '/api/v1/observability/agent'
+
+/** The agents' MCP endpoint, which the Settings screen gives to copy. */
+export const MCP_PATH = '/api/v1/observability/mcp'
+
+/** The experiments (`GET`), one experiment (`GET /{id}`) and the start of a planned test (`POST /tests/{id}/start`). */
+export const EXPERIMENTS_PATH = '/api/v1/experiments'

@@ -1,4 +1,5 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
+import type { ExperimentsBridge } from './bridge.experiments.types'
 import type {
   ObservabilityAnalysesQuery,
   ObservabilityAnalysisDetail,
@@ -270,6 +271,24 @@ export interface FastModeState {
   model: string | null
 }
 
+/** The two switches of the Settings screen's Developer section, as the server stores them (`GET /developer/switches`, docs/api.md). */
+export interface DeveloperSwitches {
+  /** Whether the Metrics screen is in the navigation. */
+  metrics: boolean
+  /** Whether datasets and experiments are on, with the MCP tools that run tests. */
+  experiments: boolean
+}
+
+/** How an agent reaches the hub over MCP, and when one last did. */
+export interface AgentConnection {
+  /** The MCP endpoint's address, with this hub's port. */
+  address: string
+  /** The file holding the token the agent sends. */
+  tokenFile: string
+  /** The instant of the latest authenticated request since the backend started, or null when there was none. */
+  lastRequestAt: string | null
+}
+
 /**
  * Where a step sits on the Workflow screen. A group this hub does not know comes from a newer server and is drawn
  * as a section of its own, not connected to the pipeline.
@@ -397,6 +416,15 @@ export interface HubBridge {
      */
     useModelEverywhere(provider: string, modelId: string): Promise<PipelineView | undefined>
   }
+  developer: {
+    /** The developer switches; both off until the user turns them on. */
+    get(): Promise<DeveloperSwitches>
+    /** Saves the switches given, leaves the other as it was, and returns both; rejects with the reason it could not. */
+    set(change: Partial<DeveloperSwitches>): Promise<DeveloperSwitches>
+    /** The agent connection: the address and token file to give an agent, and when one last called. */
+    agent(): Promise<AgentConnection>
+  }
+  experiments: ExperimentsBridge
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>

@@ -1,5 +1,8 @@
 import type { ObservabilityDetailSuggestion, ObservabilitySpan } from '../../../shared/bridge'
 
+/** The tab the analysis detail is on: the shared steps inspector first, or the recorded text. */
+export type DetailTab = 'steps' | 'text'
+
 /** What the analysis view needs from its screen. */
 export interface AnalysisViewProps {
   /** The analysis to show. */

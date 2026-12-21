@@ -1,0 +1,13 @@
+{
+  "title": "Update architecture",
+  "brief": "Component diagram of the update architecture: release pipeline, GitHub Releases, signed catalog, stable/beta channels, component install and hub self-update",
+  "artboards": [
+    {
+      "file": "01-components.html",
+      "title": "Component diagram",
+      "tradeoff": "Everything on one board; dense, but hovering a component highlights only its connections",
+      "width": 2050,
+      "height": 1110
+    }
+  ]
+}

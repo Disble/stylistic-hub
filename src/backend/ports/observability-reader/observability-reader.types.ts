@@ -307,4 +307,6 @@ export interface ObservabilityReader {
   ): Promise<SuggestionPage>
   /** One analysis with its steps and suggestions; nothing when the record has neither. */
   analysis(analysisId: string): Promise<RecordedAnalysisDetail | undefined>
+  /** One step by its own id, from any analysis or from none (a feedback or profile conversation carries no analysis); nothing when there is no such step. */
+  span(spanId: string): Promise<RecordedSpan | undefined>
 }

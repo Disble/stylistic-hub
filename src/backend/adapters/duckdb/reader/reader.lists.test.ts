@@ -371,7 +371,8 @@ describe('createDuckDbReader analysis', () => {
       cacheWriteCost: 0.02,
       system: 'system one',
       input: 'Ñandú come BAYAS. '.repeat(20),
-      output: '{"suggestions":[]}'
+      output: '{"suggestions":[]}',
+      images: null
     })
     expect(detail?.suggestions).toEqual([
       {

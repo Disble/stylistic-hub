@@ -1,4 +1,10 @@
-import type { ObservabilityAuthor, ObservabilityTotals, ServerStatus } from '../../shared/bridge'
+import type {
+  AgentConnection,
+  DeveloperSwitches,
+  ObservabilityAuthor,
+  ObservabilityTotals,
+  ServerStatus
+} from '../../shared/bridge'
 
 /** A running server, as most screen tests need it. */
 export const RUNNING: ServerStatus = {
@@ -13,6 +19,16 @@ export const STARTING: ServerStatus = { ...RUNNING, state: 'starting' }
 
 /** A server that exited and that the hub starts again. */
 export const RESTARTING: ServerStatus = { ...RUNNING, state: 'restarting', crashes: 1, restartInMs: 1000 }
+
+/** The developer switches of a hub nobody has set up: both off. */
+export const SWITCHES_OFF: DeveloperSwitches = { metrics: false, experiments: false }
+
+/** The agent connection of a hub no agent has called yet. */
+export const NO_AGENT: AgentConnection = {
+  address: 'https://localhost:41730/api/v1/observability/mcp',
+  tokenFile: 'C:\\Users\\Ana\\AppData\\Roaming\\stylistic-hub\\agent-token',
+  lastRequestAt: null
+}
 
 /** What the main process throws while the server does not listen, as the renderer receives it over IPC. */
 export const UNREACHABLE_MESSAGE =

@@ -20,6 +20,11 @@ function keeping() {
   return { spans, suggestions, recorder }
 }
 
+/** What the `save` step of a part was given, as recorded. */
+function savedInput(spans: Span[]): Record<string, unknown> {
+  return JSON.parse(spans.find((span) => span.step === 'save')?.input ?? '') as Record<string, unknown>
+}
+
 /** What the correction model answers in the suggestion tests: an error it declares, and a finding it passes on. */
 const declared = {
   suggestions: [
@@ -78,16 +83,39 @@ describe('analysis workflows, recording', () => {
       expect(Date.parse(span.endedAt)).toBeGreaterThanOrEqual(Date.parse(span.startedAt))
     }
     const [profile, check, save] = spans
-    expect(JSON.parse(profile?.input ?? '')).toEqual({ documentKey: DOC })
+    expect(JSON.parse(profile?.input ?? '')).toEqual({ documentKey: DOC, genre: 'general' })
     expect(JSON.parse(profile?.output ?? '')).toBe('# Perfil\n\nVoz sobria.')
     expect(JSON.parse(check?.input ?? '')).toEqual({ text: TEXT })
     expect(JSON.parse(check?.output ?? '')).toEqual([])
     const saved = JSON.parse(save?.output ?? '') as { suggestions: unknown[]; cleanPatterns: string[] }
     expect(saved.suggestions).toHaveLength(analysis?.chunks[0]?.suggestions.length ?? -1)
     expect(saved.cleanPatterns).toEqual(['tildes diacríticas'])
-    const given = JSON.parse(save?.input ?? '') as { suggestions: unknown[]; findings: unknown[] }
+    const given = JSON.parse(save?.input ?? '') as {
+      suggestions: unknown[]
+      findings: unknown[]
+      instructions: unknown
+    }
     expect(given.suggestions).toHaveLength(3)
     expect(given.findings).toEqual([])
+    expect(given.instructions).toBeNull()
+  })
+
+  it('keeps the correction instructions the part read with its last step', async () => {
+    const { spans, recorder } = keeping()
+    await setup({ recorder, instructions: 'Evita los gerundios.' }).run([{ id: 'c1', parts: [TEXT] }])
+
+    expect(savedInput(spans).instructions).toBe('Evita los gerundios.')
+  })
+
+  it('keeps no instructions for a correction OpenWorkflow answers from its store', async () => {
+    const { spans, recorder } = keeping()
+    await setup({
+      recorder,
+      instructions: 'Evita los gerundios.',
+      replayed: { 'correct-text': { suggestions: [], cleanPatterns: [], conventions: [] } }
+    }).run([{ id: 'c1', parts: [TEXT] }])
+
+    expect('instructions' in savedInput(spans)).toBe(false)
   })
 
   it('leaves no span for a step OpenWorkflow answers from its store', async () => {

@@ -42,6 +42,22 @@ export function createHubBridge(): HubBridge {
       useModelEverywhere: (provider, modelId) =>
         ipcRenderer.invoke('hub:pipeline:use-model-everywhere', provider, modelId)
     },
+    developer: {
+      get: () => ipcRenderer.invoke('hub:developer:get'),
+      set: (change) => ipcRenderer.invoke('hub:developer:set', change),
+      agent: () => ipcRenderer.invoke('hub:developer:agent')
+    },
+    experiments: {
+      open: (name, suggestionId) => ipcRenderer.invoke('hub:experiments:open', name, suggestionId),
+      list: () => ipcRenderer.invoke('hub:experiments:list'),
+      get: (experimentId) => ipcRenderer.invoke('hub:experiments:get', experimentId),
+      startTest: (testId) => ipcRenderer.invoke('hub:experiments:start-test', testId),
+      close: (experimentId) => ipcRenderer.invoke('hub:experiments:close', experimentId),
+      testRecord: (testId) => ipcRenderer.invoke('hub:experiments:test-record', testId),
+      canvas: (experimentId) => ipcRenderer.invoke('hub:experiments:canvas', experimentId),
+      choose: (cardId, choice) => ipcRenderer.invoke('hub:experiments:choose', cardId, choice),
+      comment: (cardId, comment) => ipcRenderer.invoke('hub:experiments:comment', cardId, comment)
+    },
     analyses: {
       running: () => ipcRenderer.invoke('hub:analyses:running')
     },

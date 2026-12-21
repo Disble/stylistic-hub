@@ -38,6 +38,8 @@ export interface Span {
   system?: string | null
   input?: string | null
   output?: string | null
+  /** Whether pictures went to the model with the prompt; null when the record did not keep it (before it did). */
+  images?: boolean | null
 }
 
 /** Where the backend leaves what it did, for later analysis. */

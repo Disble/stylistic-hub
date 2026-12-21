@@ -2,6 +2,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi'
 import type { z } from '@hono/zod-openapi'
 import { Problem } from '../../../analysis/errors'
 import { observabilityRoutes as routes } from './api-v1.observability.schema'
+import { routes as apiRoutes } from './api-v1.routes.schema'
 import type { ApiV1Options } from './api-v1.types'
 
 /** The query of the route `name`, validated: what its handler and the MCP tool of the same name receive. */
@@ -38,7 +39,7 @@ export function observabilityReads({ observability }: Pick<ApiV1Options, 'observ
 /** What the backend recorded of its work: its totals, breakdowns and series, its lists, and one analysis. */
 export function registerObservabilityRoutes(
   api: OpenAPIHono,
-  options: Pick<ApiV1Options, 'observability'>
+  options: Pick<ApiV1Options, 'observability' | 'agent'>
 ): void {
   const reads = observabilityReads(options)
 
@@ -52,4 +53,5 @@ export function registerObservabilityRoutes(
   api.openapi(routes.analysis, async (c) =>
     c.json(await reads.analysis(c.req.valid('param').analysisId), 200)
   )
+  api.openapi(apiRoutes.agentConnection, (c) => c.json({ lastRequestAt: options.agent.lastRequestAt() }, 200))
 }

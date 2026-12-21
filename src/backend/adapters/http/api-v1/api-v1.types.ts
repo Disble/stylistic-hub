@@ -1,5 +1,7 @@
 import type { z } from '@hono/zod-openapi'
 import type { AnalysisService } from '../../../analysis/analysis-service'
+import type { CanvasService } from '../../../experiments/canvas'
+import type { ExperimentsService } from '../../../experiments/experiments-service'
 import type { FeedbackService } from '../../../feedback/feedback-service'
 import type { AnalysisRepository, StoredSuggestion } from '../../../ports/analysis-repository'
 import type { DocumentRepository } from '../../../ports/document-repository'
@@ -8,6 +10,7 @@ import type { PipelineService } from '../../../pipeline/pipeline-service'
 import type { ProfileProposer } from '../../../profile/profile-proposal'
 import type { ProfileUpdater } from '../../../profile/profile-updater'
 import type { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
+import type { AgentActivity } from './agent-activity'
 import type { ApplyFailureSchema } from './api-v1.schema'
 
 /** What the API needs from the composition root. */
@@ -25,6 +28,12 @@ export interface ApiV1Options {
   pipeline: PipelineService
   /** What the backend recorded of its work, joined with the hub database's statuses and titles. */
   observability: ObservabilityService
+  /** The experiments the hub opens, lists and starts the tests of; the agent's tools plan them, only the hub starts. */
+  experiments: Pick<ExperimentsService, 'open' | 'list' | 'get' | 'run' | 'close' | 'record'>
+  /** The cards on an experiment's canvas, which the hub reads, and the choice the user makes on one. */
+  canvas: Pick<CanvasService, 'cards' | 'choose' | 'comment'>
+  /** When an agent last called the MCP endpoint, which the Settings screen shows. */
+  agent: Pick<AgentActivity, 'lastRequestAt'>
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */
   fastSupport: () => Promise<{ supported: boolean; model: string | null }>
   /** The stored suggestions an apply failure is joined with, and the running analyses the hub lists. */

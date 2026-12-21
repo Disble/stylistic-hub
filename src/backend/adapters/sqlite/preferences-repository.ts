@@ -44,4 +44,32 @@ export class SqlitePreferencesRepository {
       .run({ value: enabled ? 1 : 0 })
     return enabled
   }
+
+  /** The developer switches of the Settings screen; both off until the user switches them on, so also with no row yet. */
+  getDeveloperSwitches(): { metrics: boolean; experiments: boolean } {
+    const row = this.db
+      .prepare('SELECT developer_metrics, developer_experiments FROM preferences WHERE id = 1')
+      .get() as { developer_metrics: number; developer_experiments: number } | undefined
+    return { metrics: row?.developer_metrics === 1, experiments: row?.developer_experiments === 1 }
+  }
+
+  /** Saves the switches given, leaves the other as it was, and returns what is stored. */
+  setDeveloperSwitches(change: { metrics?: boolean | undefined; experiments?: boolean | undefined }): {
+    metrics: boolean
+    experiments: boolean
+  } {
+    const current = this.getDeveloperSwitches()
+    const next = {
+      metrics: change.metrics ?? current.metrics,
+      experiments: change.experiments ?? current.experiments
+    }
+    this.db
+      .prepare(
+        `INSERT INTO preferences (id, developer_metrics, developer_experiments) VALUES (1, :metrics, :experiments)
+         ON CONFLICT (id) DO UPDATE SET developer_metrics = excluded.developer_metrics,
+           developer_experiments = excluded.developer_experiments`
+      )
+      .run({ metrics: next.metrics ? 1 : 0, experiments: next.experiments ? 1 : 0 })
+    return next
+  }
 }

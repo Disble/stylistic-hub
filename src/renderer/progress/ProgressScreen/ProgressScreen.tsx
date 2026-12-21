@@ -30,9 +30,11 @@ export function ProgressScreen({ onOpenMetrics }: ProgressScreenProps) {
     >
       <div className={styles.body}>
         {author.value && <AuthorCharts author={author.value} against={comparedWith(range)} />}
-        <ScreenLink className={styles.toMetrics} onClick={onOpenMetrics}>
-          {TO_METRICS}
-        </ScreenLink>
+        {onOpenMetrics && (
+          <ScreenLink className={styles.toMetrics} onClick={onOpenMetrics}>
+            {TO_METRICS}
+          </ScreenLink>
+        )}
       </div>
     </RecordPage>
   )

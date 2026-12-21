@@ -1,4 +1,6 @@
 export * from './analyses-api'
+export * from './developer-api'
+export * from './experiments-api'
 export * from './fast-mode-api'
 export * from './hub-api.constants'
 export * from './hub-api.types'
