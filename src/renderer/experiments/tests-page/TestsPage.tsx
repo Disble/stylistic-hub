@@ -7,6 +7,7 @@ import { formatCost } from '../../metrics/format'
 import { useServerLoad } from '../../server-ready'
 import { ServerWaiting } from '../../ui/server-waiting'
 import { spentOf } from '../experiment-figures'
+import { isSpanTest } from '../test-verdict'
 import { useExperiment } from '../use-experiment'
 import { COLUMNS, DESCRIPTION, FOOT, WAITING, useStyles } from './tests-page.constants'
 import { rowsOf } from './tests-page.helpers'
@@ -18,7 +19,11 @@ export function TestsPage({ experimentId, nav }: TestsPageProps) {
   const header = useHeaderStyles()
   const { detail, load } = useExperiment(experimentId)
   const [read, setRead] = useState<{ ids: string; sources: Sources }>()
-  const analyses = [...new Set(detail?.tests.map(({ analysisId }) => analysisId))].sort().join(',')
+  const analyses = [
+    ...new Set(detail?.tests.filter((test) => !isSpanTest(test)).map(({ analysisId }) => analysisId))
+  ]
+    .sort()
+    .join(',')
   const reading = useServerLoad(
     useCallback(async () => {
       const ids = analyses === '' ? [] : analyses.split(',')

@@ -2,6 +2,9 @@ import { makeStyles, tokens } from '@fluentui/react-components'
 import type { ExperimentComparison, ExperimentTest } from '../../../shared/bridge'
 import type { StateTone } from '../../ui/state-pill'
 
+/** The model steps a test of one recorded step can send again, as the record names them. */
+export const RECORDED_STEPS = ['profile-update', 'feedback', 'profile-chat']
+
 /** How each state of a test reads on its pill. */
 export const TEST_PILLS: Record<ExperimentTest['state'], { text: string; tone: StateTone }> = {
   planned: { text: 'Planned', tone: 'neutral' },

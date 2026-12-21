@@ -5,7 +5,7 @@ import { rowName } from '../../metrics/metrics-breakdown'
 import { startedOf } from '../problem-analysis/problem-analysis.helpers'
 import { partLabel } from '../result-page/result-page.helpers'
 import { changeLine } from '../test-card'
-import { testVerdict } from '../test-verdict'
+import { isSpanTest, recordLabel, testVerdict } from '../test-verdict'
 import { MARKS } from './tests-page.constants'
 import type { Sources } from './tests-page.types'
 
@@ -15,8 +15,9 @@ function verdictCell(test: ExperimentTest): Cell {
   return { kind: 'status', text: sentence, ...MARKS[tone] }
 }
 
-/** Where a test's scope is: the part it replayed, with the suggestion it watched, or how many parts. */
+/** Where a test's scope is: the recorded step it sends again, or the part it replayed, with the suggestion it watched. */
 function scopeCell(test: ExperimentTest, sources: Sources): Cell {
+  if (isSpanTest(test)) return { kind: 'note', text: recordLabel(test) }
   const note = test.watchedSuggestionId ? `watching ${test.watchedSuggestionId.slice(0, 8)}` : 'no objective'
   const [first] = test.parts
   const source = sources[test.analysisId]
@@ -32,19 +33,22 @@ export function rowsOf(
   open: (experimentId: string, testId: string, part: number | 'all') => void
 ): ExploreRow[] {
   return [...tests].reverse().map((test) => {
-    const source = sources[test.analysisId]
+    const span = isSpanTest(test)
+    const source = span ? undefined : sources[test.analysisId]
     const started = source && startedOf(source)
     return {
       key: test.id,
       cells: [
         formatMoment(test.finishedAt ?? test.createdAt),
-        {
-          kind: 'note',
-          text: source
-            ? rowName('document', source.documentKey, source.documentTitle)
-            : 'Analysis not in the record',
-          ...(started && { note: `analysis of ${formatMoment(started)}` })
-        },
+        span
+          ? { kind: 'note', text: '—' }
+          : {
+              kind: 'note',
+              text: source
+                ? rowName('document', source.documentKey, source.documentTitle)
+                : 'Analysis not in the record',
+              ...(started && { note: `analysis of ${formatMoment(started)}` })
+            },
         scopeCell(test, sources),
         changeLine(test.edits),
         verdictCell(test),

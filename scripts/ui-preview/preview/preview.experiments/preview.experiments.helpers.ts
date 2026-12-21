@@ -14,6 +14,7 @@ import {
   EXPERIMENTS_SCENES,
   FIRST,
   PROBLEM,
+  SPAN,
   START_SCENES
 } from './preview.experiments.constants'
 import { synonymsExperiment } from './preview.experiments.synonyms.helpers'
@@ -29,6 +30,8 @@ export function experimentsOf(scene: ExperimentsScene): ExperimentDetail[] {
   // The start scenes begin with an empty list: the experiment is opened from a dataset, in the hub.
   if (START_SCENES.includes(scene)) return []
   if (scene === 'planned-changes') return [synonymsExperiment(), ...others()]
+  if (scene === 'span-planned' || scene === 'span-result')
+    return [spanExperiment(scene === 'span-result'), ...others()]
   const tests = testsOf(scene)
   const first: ExperimentDetail = {
     ...FIRST,
@@ -349,7 +352,14 @@ function cardOf(
  * number on them comes from the tests, so a scene with other tests shows other numbers.
  */
 export function cardsOf(scene: ExperimentsScene): CanvasCard[] {
-  if (scene === 'canvas-empty' || scene === 'planned-changes' || START_SCENES.includes(scene)) return []
+  if (
+    scene === 'canvas-empty' ||
+    scene === 'planned-changes' ||
+    scene === 'span-planned' ||
+    scene === 'span-result' ||
+    START_SCENES.includes(scene)
+  )
+    return []
   const rows = testsOf(scene).map((test, row) => {
     const y = row * 388
     return [
@@ -444,6 +454,60 @@ function wholeOf(test: ExperimentTest): ExperimentTest {
       { chunkId: PROBLEM.chunkId, part: PROBLEM.part }
     ],
     result: { ...test.result!, parts: [second, first!] }
+  }
+}
+
+/** A planned test of one recorded feedback request. */
+function spanTestOf(id: string, rest: Partial<ExperimentTest> = {}): ExperimentTest {
+  return {
+    id,
+    experimentId: SPAN.id,
+    analysisId: '',
+    parts: [],
+    spanId: SPAN.spanId,
+    edits: [{ pass: SPAN.step, old: SPAN.edit.old, new: SPAN.edit.new }],
+    watchedSuggestionId: null,
+    expects: SPAN.expects,
+    state: 'planned',
+    estimate: SPAN.estimate,
+    result: null,
+    error: null,
+    createdAt: '2026-12-20T10:20:00',
+    finishedAt: null,
+    ...rest
+  }
+}
+
+/** A finished test of that request: both answers stored, with no verdict. */
+function spanDoneOf(id: string): ExperimentTest {
+  return spanTestOf(id, {
+    state: 'done',
+    finishedAt: '2026-12-20T10:30:00',
+    result: {
+      ...SPAN.estimate,
+      parts: [],
+      span: {
+        spanId: SPAN.spanId,
+        step: SPAN.step,
+        before: SPAN.before,
+        after: SPAN.after,
+        provenance: SPAN.provenance
+      }
+    }
+  })
+}
+
+/** The experiment of the span scenes: one planned or finished test of a recorded feedback request, with no cards. */
+function spanExperiment(closed: boolean): ExperimentDetail {
+  return {
+    id: SPAN.id,
+    name: SPAN.name,
+    state: closed ? 'closed' : 'open',
+    problem: null,
+    question: null,
+    createdAt: '2026-12-20T10:05:00',
+    updatedAt: '2026-12-20T10:30:00',
+    tests: [closed ? spanDoneOf('t-span') : spanTestOf('t-span')]
   }
 }
 

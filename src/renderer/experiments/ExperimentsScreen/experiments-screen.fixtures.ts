@@ -59,6 +59,60 @@ export function doneTest(id: string): ExperimentTest {
   })
 }
 
+/** A planned test of one recorded model step, named by its span id and a change to that step's text. */
+export function spanTestOf(id: string, rest: Partial<ExperimentTest> = {}): ExperimentTest {
+  return testOf(id, {
+    analysisId: '',
+    parts: [],
+    spanId: 'span-feedback-1',
+    edits: [
+      { pass: 'feedback', old: 'Explain the original justification.', new: 'Explain the concrete issue.' }
+    ],
+    watchedSuggestionId: null,
+    expects: 'The feedback stops rewriting the author’s sentences.',
+    estimate: { cost: 0.02, tokens: 1300, requests: 1 },
+    ...rest
+  })
+}
+
+/** A finished test of one recorded model step: the answer the record kept and the answer sent again, with both models. */
+export function spanDoneTest(id: string): ExperimentTest {
+  return spanTestOf(id, {
+    state: 'done',
+    finishedAt: '2026-12-19T22:10:00.000Z',
+    result: {
+      cost: 0.02,
+      tokens: 1200,
+      requests: 1,
+      parts: [],
+      span: {
+        spanId: 'span-feedback-1',
+        step: 'feedback',
+        before: {
+          status: 'updated',
+          decisionSummary: 'The author prefers the adverb removed.',
+          profileMarkdown: '# Perfil\n- Prefiere frases sin adverbios.'
+        },
+        after: { status: 'ignored', decisionSummary: 'Sin cambios en el perfil.' },
+        provenance: {
+          recorded: {
+            provider: 'anthropic',
+            model: 'claude-sonnet-5-5',
+            fastTier: false,
+            promptVersion: 'a1b2c3d'
+          },
+          replay: {
+            provider: 'openai',
+            model: 'gpt-5-mini',
+            fastTier: true,
+            promptVersion: 'e5f6a7b'
+          }
+        }
+      }
+    }
+  })
+}
+
 /** The experiment the agent opened from the rejected suggestion of the invented analysis. */
 export function experimentOf(
   tests: ExperimentTest[],

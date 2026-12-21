@@ -3,7 +3,7 @@ import { FactList } from '../../datasets/fact-list'
 import { formatMoment } from '../../metrics/format'
 import { StatePill } from '../../ui/state-pill'
 import { TEST_PILLS, useStyles } from './test-card.constants'
-import { changeLine, partsLine, usageLine } from './test-card.helpers'
+import { changeLine, partsLine, spanLabel, usageLine } from './test-card.helpers'
 import { TestOutcome } from './TestOutcome'
 import type { TestCardProps } from './test-card.types'
 
@@ -25,7 +25,7 @@ export function TestCard({ test, number, asked, onStart }: TestCardProps) {
       <FactList
         gap={8}
         facts={[
-          ['Parts', partsLine(test.parts)],
+          test.spanId === undefined ? ['Parts', partsLine(test.parts)] : ['Replays', spanLabel(test)],
           ['Change', changeLine(test.edits)],
           ['Estimate', usageLine(test.estimate)]
         ]}

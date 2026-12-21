@@ -16,6 +16,8 @@ export const EXPERIMENTS_SCENES: readonly ExperimentsScene[] = [
   'result-text',
   'result-step',
   'result-all',
+  'span-planned',
+  'span-result',
   'start-suggestion',
   'start-dialog',
   'started',
@@ -52,7 +54,8 @@ export const CLOSED_SCENES: readonly ExperimentsScene[] = [
   'result',
   'result-text',
   'result-step',
-  'result-all'
+  'result-all',
+  'span-result'
 ]
 
 /** The clicks, after the experiment is open, that reach each scene's screen: a selector and the text of what is clicked. */
@@ -78,6 +81,10 @@ export const SCENE_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [s
   'result-all': [
     ['button', 'Open report'],
     ['button', 'Test 1 · 2 parts']
+  ],
+  'span-result': [
+    ['button', 'Open report'],
+    ['button', 'Test 1']
   ]
 }
 
@@ -156,6 +163,43 @@ export const SYNONYM_LINES = {
     7: 'Señala las palabras repetidas o poco precisas.',
     8: 'No reescribas frases enteras.'
   } as Record<number, string>
+}
+
+/**
+ * The span scenes: one recorded feedback request of the hub, invented, with the answer the record kept and the answer
+ * sent again, and the model, tier and prompt version each side ran with.
+ */
+export const SPAN = {
+  id: '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a0a',
+  name: 'Feedback after the chapter',
+  spanId: 'span-feedback-0',
+  step: 'feedback',
+  expects: 'The feedback ignores deliberate choices and keeps its one useful note.',
+  estimate: { cost: 0.02, tokens: 1300, requests: 1 },
+  edit: {
+    old: 'Explain the original justification.',
+    new: 'Explain the concrete issue and skip deliberate choices.'
+  },
+  before: {
+    status: 'updated',
+    decisionSummary: 'The author prefers the adverb removed.',
+    profileMarkdown: '# Perfil\n- Prefiere frases sin adverbios.'
+  },
+  after: { status: 'ignored', decisionSummary: 'Sin cambios en el perfil.' },
+  provenance: {
+    recorded: {
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      fastTier: false,
+      promptVersion: 'a1b2c3d'
+    },
+    replay: {
+      provider: 'openai',
+      model: 'gpt-5-mini',
+      fastTier: true,
+      promptVersion: 'e5f6a7b'
+    }
+  }
 }
 
 /** How long a test started in the preview runs before it ends. */

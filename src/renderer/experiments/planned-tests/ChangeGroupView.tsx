@@ -35,8 +35,13 @@ export function ChangeGroupView({ group }: ChangeGroupProps) {
         <div key={change.number} className={styles.change}>
           <div className={styles.changeHead}>
             <span>
-              <span className={styles.name}>Change {change.number}</span>{' '}
-              <span className={styles.quiet}>{whereLine(change)}</span>
+              <span className={styles.name}>Change {change.number}</span>
+              {group.located !== false && (
+                <>
+                  {' '}
+                  <span className={styles.quiet}>{whereLine(change)}</span>
+                </>
+              )}
             </span>
             {change.text !== null && (
               <Link

@@ -1,7 +1,19 @@
 import type { ExperimentComparison, ExperimentPartResult, ExperimentTest } from '../../../shared/bridge'
 import type { StateTone } from '../../ui/state-pill'
-import { NO_NUMBERS, REST_WORDS } from './test-verdict.constants'
+import { spanLabel } from '../test-card'
+import { NO_NUMBERS, NO_SPAN_VERDICT, REST_WORDS } from './test-verdict.constants'
 import type { PartTotals, Verdict } from './test-verdict.types'
+
+/** Whether a test sends one recorded model step again rather than parts of an analysis. */
+export function isSpanTest(test: ExperimentTest): boolean {
+  return test.spanId !== undefined || (test.result?.span !== undefined && test.result.span !== null)
+}
+
+/** How a test of one recorded step is named: the result's step when it kept one, else the stored plan's label. */
+export function recordLabel(test: ExperimentTest): string {
+  const step = test.result?.span?.step
+  return step === undefined ? spanLabel(test) : `recorded step ${step}`
+}
 
 /** The first letter of `text` in capitals. */
 function sentenceCase(text: string): string {
@@ -49,6 +61,7 @@ export function totalsOf(parts: ExperimentPartResult[]): PartTotals {
 export function testVerdict(test: ExperimentTest): Verdict {
   if (test.state !== 'done' || !test.result)
     return { sentence: NO_NUMBERS[test.state === 'done' ? 'failed' : test.state], tone: 'plain' }
+  if (isSpanTest(test)) return { sentence: NO_SPAN_VERDICT, tone: 'plain' }
   const { parts } = test.result
   if (parts.length === 1) return verdictOf(parts[0]!)
   const labels = parts.map(({ comparison }) => comparison.label)

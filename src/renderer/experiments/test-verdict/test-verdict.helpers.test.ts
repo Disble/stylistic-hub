@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExperimentPartResult } from '../../../shared/bridge'
-import { doneTest } from '../ExperimentsScreen/experiments-screen.fixtures'
+import { doneTest, spanDoneTest, spanTestOf } from '../ExperimentsScreen/experiments-screen.fixtures'
 import { testVerdict, totalsOf, verdictOf } from './test-verdict.helpers'
 
 /** A replayed part with the comparison fields a verdict reads. */
@@ -77,6 +77,14 @@ describe('testVerdict', () => {
     expect(testVerdict(several(['normal', null])).sentence).toBe('No clear damage shows in any part.')
     expect(testVerdict(several(['normal', 'doubtful'])).tone).toBe('doubtful')
     expect(testVerdict(several(['doubtful', 'worse'])).tone).toBe('bad')
+  })
+
+  it('gives a test of one recorded step no automatic verdict, keeping its state while it has no result', () => {
+    expect(testVerdict(spanDoneTest('t'))).toEqual({
+      sentence: 'No automatic verdict: the two answers are yours to compare.',
+      tone: 'plain'
+    })
+    expect(testVerdict({ ...spanTestOf('t'), state: 'running', result: null }).sentence).toBe('Running')
   })
 
   it('says where a test stands while it has no result', () => {

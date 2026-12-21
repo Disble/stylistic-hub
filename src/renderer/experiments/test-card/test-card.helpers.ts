@@ -6,7 +6,19 @@ import type {
 } from '../../../shared/bridge'
 import { formatCost, formatCount, formatTokens } from '../../metrics/format'
 import { stepLabel } from '../../datasets/recorded-parts'
-import { FROM_CURRENT, LABEL_TEXT } from './test-card.constants'
+import { FROM_CURRENT, LABEL_TEXT, RECORDED_STEPS } from './test-card.constants'
+
+/** The recorded step a test of one step names in its stored edits; nothing when they name no known step. */
+function spanStepOf(edits: ExperimentTest['edits']): string | undefined {
+  const pass = edits[0]?.pass
+  return pass !== undefined && RECORDED_STEPS.includes(pass) ? pass : undefined
+}
+
+/** How a test of one recorded step is named: its step when the stored plan carries it, else its recorded request id. */
+export function spanLabel(test: Pick<ExperimentTest, 'edits' | 'spanId'>): string {
+  const step = spanStepOf(test.edits)
+  return step === undefined ? `recorded request ${test.spanId}` : `recorded step ${step}`
+}
 
 /** `$0.40 · 900 tokens · 3 requests`: what a test spent or is estimated to spend. */
 export function usageLine({ cost, tokens, requests }: ExperimentUsage): string {

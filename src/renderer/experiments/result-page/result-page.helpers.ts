@@ -19,7 +19,7 @@ import { formatCost } from '../../metrics/format'
 import type { ExploreRow } from '../../metrics/explore-view/explore-table'
 import { READING_WORDS, readingToneOf, totalsOf } from '../test-verdict'
 import { MOVED_ROWS, OUTPUT_LIMIT, STEP_FACTS, STEP_STATES, TABS } from './result-page.constants'
-import type { StepEntry, TestView, TrailInput, TrailStep } from './result-page.types'
+import type { SpanProvenance, StepEntry, TestView, TrailInput, TrailStep } from './result-page.types'
 
 /** Where a part is: the chunk and its number in it. */
 type PartRef = Pick<ExperimentPartResult, 'chunkId' | 'part'>
@@ -254,6 +254,20 @@ export function wholeRows({ test, recorded }: TestView, onPart: (part: number) =
       ]
     }
   ]
+}
+
+/** The model, tier and prompt version a side of a replayed step ran with, and nothing for what the record does not hold. */
+export function provenanceFacts({ model, fastTier, promptVersion }: SpanProvenance): [string, string][] {
+  return [
+    ...(model === null ? [] : [['Model', model] as [string, string]]),
+    ...(fastTier === null ? [] : [['Fast tier', fastTier ? 'used' : 'not used'] as [string, string]]),
+    ...(promptVersion === null ? [] : [['Prompt version', promptVersion] as [string, string]])
+  ]
+}
+
+/** An answer of a recorded step as the record kept it, written out in full. */
+export function answerText(answer: Record<string, unknown>): string {
+  return JSON.stringify(answer, null, 2)
 }
 
 /** The answer of a step as text, cut where it is long. */

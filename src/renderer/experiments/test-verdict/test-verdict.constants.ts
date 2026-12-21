@@ -15,6 +15,9 @@ export const READING_WORDS: Record<NonNullable<ExperimentComparison['label']>, s
   worse: 'Clear worsening'
 }
 
+/** Said in place of a verdict for a test of one recorded step: the two answers are compared by the author, never scored. */
+export const NO_SPAN_VERDICT = 'No automatic verdict: the two answers are yours to compare.'
+
 /** Said of a test that is not done: it has no numbers to read. */
 export const NO_NUMBERS = {
   planned: 'Waiting for your OK',

@@ -45,6 +45,18 @@ export interface VerdictBoxProps {
   children?: ReactNode
 }
 
+/** What the record kept of one side of a replayed step: the model, tier and prompt version it ran with. */
+export type SpanProvenance = NonNullable<
+  NonNullable<ExperimentTest['result']>['span']
+>['provenance']['recorded']
+
+/** What the result of a test of one recorded step needs: its experiment, the test and where to go. */
+export interface SpanResultProps {
+  experiment: ExperimentDetail
+  test: ExperimentTest
+  nav: ExperimentNav
+}
+
 /** What a finished test's screens need: its experiment, the test and where to go. */
 export interface TestResultProps {
   experiment: ExperimentDetail

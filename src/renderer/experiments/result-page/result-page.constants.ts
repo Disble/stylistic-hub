@@ -8,6 +8,13 @@ export const WAITING = 'Starting the hub server…'
 /** Said when the test cannot be shown: it has no numbers until it is done. */
 export const NOT_DONE = 'This test has no result yet. Its numbers appear here once it is done.'
 
+/** Said when a finished test of one recorded step kept no answer. */
+export const SPAN_MISSING = 'The record kept no answer of this recorded step.'
+
+/** Said under the two answers of a test of one recorded step: the author compares them, with no verdict or score. */
+export const SPAN_NO_VERDICT =
+  'No verdict or score is drawn here: the two answers are side by side for you to compare.'
+
 /** The tabs of one part's result, in order. */
 export const TABS = [
   ['result', 'Result'],
@@ -92,6 +99,7 @@ export const useStyles = makeStyles({
   body: { display: 'flex', flexDirection: 'column', rowGap: '20px', padding: '24px 32px 36px' },
   notices: { padding: '16px 32px 0' },
   line: { margin: 0, color: tokens.colorNeutralForeground2 },
+  missing: { margin: 0, color: tokens.colorNeutralForeground3, fontStyle: 'italic' },
   heading: {
     margin: 0,
     fontSize: tokens.fontSizeBase400,

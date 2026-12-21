@@ -63,7 +63,10 @@ export function experimentsPreview(scene: ExperimentsScene): Pick<HubBridge, 'de
         const test = stored.flatMap(({ tests }) => tests).find(({ id }) => id === testId)!
         test.state = 'running'
         setTimeout(() => {
-          const done = experimentsOf('done')[0]!.tests[1]!
+          const done =
+            test.spanId === undefined
+              ? experimentsOf('done')[0]!.tests[1]!
+              : experimentsOf('span-result')[0]!.tests[0]!
           Object.assign(test, { state: 'done', result: done.result, finishedAt: new Date().toISOString() })
         }, RUN_MS)
         return structuredClone(test)

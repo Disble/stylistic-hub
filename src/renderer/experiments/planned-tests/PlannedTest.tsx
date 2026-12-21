@@ -4,10 +4,10 @@ import type { ObservabilityAnalysisDetail } from '../../../shared/bridge'
 import { useServerLoad } from '../../server-ready'
 import { StatePill } from '../../ui/state-pill'
 import { openedOf } from '../problem-analysis/problem-analysis.helpers'
-import { START, TEST_PILLS } from '../test-card'
+import { START, TEST_PILLS, spanLabel } from '../test-card'
 import { ChangeGroupView } from './ChangeGroupView'
 import { EXPECTS, NO_EXPECTS, useStyles } from './planned-tests.constants'
-import { costLine, groupsOf, introOf, replayedParts } from './planned-tests.helpers'
+import { costLine, groupsOf, introOf, replayedParts, spanIntroOf } from './planned-tests.helpers'
 import type { PlannedTestProps } from './planned-tests.types'
 
 /**
@@ -16,14 +16,18 @@ import type { PlannedTestProps } from './planned-tests.types'
  */
 export function PlannedTest({ test, number, asked, onStart, onOpenPart }: PlannedTestProps) {
   const styles = useStyles()
+  const span = test.spanId !== undefined
   const [detail, setDetail] = useState<ObservabilityAnalysisDetail>()
   useServerLoad(
-    useCallback(() => window.hub.observability.analysis(test.analysisId), [test.analysisId]),
+    useCallback(
+      async () => (span ? undefined : window.hub.observability.analysis(test.analysisId)),
+      [span, test.analysisId]
+    ),
     setDetail
   )
-  const groups = useMemo(() => groupsOf(test, detail), [test, detail])
-  const intro = introOf(groups, test.parts.length)
-  const opened = detail && openedOf(detail)
+  const groups = useMemo(() => groupsOf(test, span ? undefined : detail), [span, test, detail])
+  const intro = span ? spanIntroOf(groups) : introOf(groups, test.parts.length)
+  const opened = !span && detail ? openedOf(detail) : undefined
   const pill = TEST_PILLS[test.state]
   return (
     <section aria-label={`Test ${number}`} className={styles.card}>
@@ -34,7 +38,7 @@ export function PlannedTest({ test, number, asked, onStart, onOpenPart }: Planne
           </Text>
           <StatePill text={pill.text} tone={pill.tone} />
           <span className={styles.quiet}>
-            Replays {replayedParts(test.parts, detail)}
+            {span ? `Replays ${spanLabel(test)}` : `Replays ${replayedParts(test.parts, detail)}`}
             {opened && (
               <>
                 {' of '}
@@ -47,7 +51,7 @@ export function PlannedTest({ test, number, asked, onStart, onOpenPart }: Planne
         </span>
         <span className={styles.actions}>
           <span className={styles.quiet}>{costLine(test.estimate)}</span>
-          <Button onClick={onOpenPart}>Open the part</Button>
+          {!span && <Button onClick={onOpenPart}>Open the part</Button>}
           <Button appearance="primary" disabled={asked} onClick={onStart}>
             {asked ? START.asked : START.ready}
           </Button>

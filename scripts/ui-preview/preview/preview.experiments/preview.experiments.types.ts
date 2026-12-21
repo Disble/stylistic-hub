@@ -20,6 +20,8 @@ export type ExperimentsScene =
   | 'result-text'
   | 'result-step'
   | 'result-all'
+  | 'span-planned'
+  | 'span-result'
   | 'start-suggestion'
   | 'start-dialog'
   | 'started'

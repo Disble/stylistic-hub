@@ -47,6 +47,8 @@ export interface ChangeGroup {
   /** The recorded part or parts of this source when more than one part is replayed; null otherwise. */
   part: string | null
   changes: PromptChange[]
+  /** False for a test of one recorded step, whose recorded text is not read here, so no place is claimed. */
+  located?: boolean
 }
 
 /** What a test's changes come to, said above them. */

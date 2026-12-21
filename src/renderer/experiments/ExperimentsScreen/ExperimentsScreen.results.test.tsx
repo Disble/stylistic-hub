@@ -1,8 +1,17 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { formatLocalDay } from '../../metrics/format'
 import { ExperimentsScreen } from './ExperimentsScreen'
-import { cardOf, doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
+import {
+  cardOf,
+  doneTest,
+  experimentOf,
+  experimentsHub,
+  spanDoneTest,
+  spanTestOf,
+  testOf
+} from './experiments-screen.fixtures'
 
 beforeAll(() => {
   // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
@@ -303,5 +312,139 @@ describe('the result of a test with several parts', () => {
     fireEvent.click(table.getByRole('button', { name: 'Part 2' }))
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/part 2$/))
     expect(await screen.findAllByText('Clear worsening')).not.toHaveLength(0)
+  })
+})
+
+describe('the result of a test of one recorded step', () => {
+  /** The day the invented span test finished, as the screen writes it. */
+  const DAY = formatLocalDay('2026-12-19T22:10:00.000Z')
+
+  /** Opens the closed experiment, its report and the result of its one span test. */
+  async function openSpanResult(test = spanDoneTest('t-1')) {
+    const hub = await openClosed([experimentOf([test], { state: 'closed' })], [])
+    await openReport()
+    fireEvent.click(screen.getByRole('button', { name: 'Test 1' }))
+    await screen.findByRole('region', { name: 'Expectation' })
+    return hub
+  }
+
+  /** The name and value of every fact a card lists. */
+  const factsOf = (element: HTMLElement) =>
+    Object.fromEntries(
+      within(element)
+        .queryAllByRole('term')
+        .map((term) => [term.textContent, term.nextElementSibling?.textContent])
+    )
+
+  it('shows both answers exactly with the expectation and each side’s model, tier and version, and no verdict', async () => {
+    const hub = await openSpanResult()
+    const span = spanDoneTest('t-1').result!.span!
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: `Test of ${DAY}, recorded step feedback` })
+    ).toBeTruthy()
+    const expectation = within(screen.getByRole('region', { name: 'Expectation' }))
+    expect(expectation.getByText('Your agent expects')).toBeTruthy()
+    expect(expectation.getByText('The feedback stops rewriting the author’s sentences.')).toBeTruthy()
+
+    const recorded = screen.getByRole('region', { name: 'Recorded' })
+    const replay = screen.getByRole('region', { name: 'Replay' })
+    expect(factsOf(recorded)).toEqual({
+      Model: 'claude-sonnet-5-5',
+      'Fast tier': 'not used',
+      'Prompt version': 'a1b2c3d'
+    })
+    expect(factsOf(replay)).toEqual({
+      Model: 'gpt-5-mini',
+      'Fast tier': 'used',
+      'Prompt version': 'e5f6a7b'
+    })
+    expect(recorded.querySelector('pre')?.textContent).toBe(JSON.stringify(span.before, null, 2))
+    expect(replay.querySelector('pre')?.textContent).toBe(JSON.stringify(span.after, null, 2))
+
+    expect(screen.queryByRole('region', { name: 'Verdict' })).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByText(/failure did not repeat|Clear worsening|No clear damage/)).toBeNull()
+    expect(hub.testRecord).not.toHaveBeenCalled()
+    expect(window.hub.observability.analysis).not.toHaveBeenCalledWith('')
+  })
+
+  it('shows only the model, tier and version the record kept, and says when the agent gave no expectation', async () => {
+    const test = spanDoneTest('t-1')
+    test.expects = null
+    test.result!.span!.provenance.recorded = {
+      provider: null,
+      model: null,
+      fastTier: null,
+      promptVersion: null
+    }
+    await openSpanResult(test)
+
+    expect(
+      within(screen.getByRole('region', { name: 'Expectation' })).getByText(
+        'Your agent did not say what it expects.'
+      )
+    ).toBeTruthy()
+    expect(factsOf(screen.getByRole('region', { name: 'Recorded' }))).toEqual({})
+    expect(factsOf(screen.getByRole('region', { name: 'Replay' }))).toEqual({
+      Model: 'gpt-5-mini',
+      'Fast tier': 'used',
+      'Prompt version': 'e5f6a7b'
+    })
+    expect(screen.getByRole('region', { name: 'Recorded' }).querySelector('pre')?.textContent).toBe(
+      JSON.stringify(test.result!.span!.before, null, 2)
+    )
+  })
+
+  it('says the record kept no answer when a finished span test has none', async () => {
+    const test = spanTestOf('t-1', {
+      state: 'done',
+      finishedAt: '2026-12-19T22:10:00.000Z',
+      result: { cost: 0.02, tokens: 0, requests: 1, parts: [] }
+    })
+    await openClosed([experimentOf([test], { state: 'closed' })], [])
+    await openReport()
+    fireEvent.click(screen.getByRole('button', { name: 'Test 1' }))
+
+    expect(await screen.findByText('The record kept no answer of this recorded step.')).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { level: 1, name: `Test of ${DAY}, recorded step feedback` })
+    ).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Verdict' })).toBeNull()
+  })
+})
+
+describe('the report rows of a span test', () => {
+  it('shows the recorded step with placeholders in shared counts and keeps the part row and the link to the span result', async () => {
+    await openClosed([experimentOf([doneTest('t-1'), spanDoneTest('t-2')], { state: 'closed' })], [])
+    await openReport()
+    const rows = within(screen.getByRole('table', { name: 'Tests of this session' }))
+      .getAllByRole('row')
+      .slice(1)
+    const [partRow, spanRow] = rows
+
+    expect(spanRow!.textContent).not.toContain('0 of 0')
+    expect(spanRow!.textContent).not.toContain('No watched point')
+    expect(
+      within(partRow!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual([
+      'Test 1',
+      expect.stringContaining('Correction prompt, 1 edit'),
+      'Did not repeat',
+      expect.stringContaining('1 of 3'),
+      '4',
+      '$0.05'
+    ])
+    expect(
+      within(spanRow!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual(['Test 2', expect.stringContaining('recorded step feedback · 1 edit'), '—', '—', '—', '$0.02'])
+
+    fireEvent.click(within(spanRow!).getByRole('button', { name: 'Test 2' }))
+
+    expect(await screen.findByRole('region', { name: 'Expectation' })).toBeTruthy()
   })
 })

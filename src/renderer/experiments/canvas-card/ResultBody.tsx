@@ -1,6 +1,6 @@
 import { StatePill } from '../../ui/state-pill'
 import { TEST_PILLS } from '../test-card'
-import { testVerdict } from '../test-verdict'
+import { isSpanTest, recordLabel, testVerdict } from '../test-verdict'
 import { CANNOT_TELL_SHORT, NOT_FINISHED, useStyles } from './canvas-card.constants'
 import type { TestBodyProps } from './canvas-card.types'
 import { PartFigures } from './PartFigures'
@@ -23,6 +23,13 @@ export function ResultBody({ test }: TestBodyProps) {
       </>
     )
   }
+  if (isSpanTest(test))
+    return (
+      <>
+        <div className={styles.strong}>{recordLabel(test)}</div>
+        <p className={styles.quiet}>{testVerdict(test).sentence}</p>
+      </>
+    )
   return (
     <>
       <div className={styles.strong}>{testVerdict(test).sentence}</div>

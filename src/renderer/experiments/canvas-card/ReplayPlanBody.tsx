@@ -1,6 +1,7 @@
 import { FactList } from '../../datasets/fact-list'
 import { StatePill } from '../../ui/state-pill'
 import { TEST_PILLS, TestOutcome, changeLine, partsLine, usageLine } from '../test-card'
+import { isSpanTest, recordLabel } from '../test-verdict'
 import { useStyles } from './canvas-card.constants'
 import type { CardContext, TestBodyProps } from './canvas-card.types'
 
@@ -16,7 +17,7 @@ export function ReplayPlanBody({ test, starting }: TestBodyProps & Pick<CardCont
       <FactList
         gap={6}
         facts={[
-          ['Parts', partsLine(test.parts)],
+          isSpanTest(test) ? ['Replays', recordLabel(test)] : ['Parts', partsLine(test.parts)],
           ['Change', changeLine(test.edits)],
           ['Estimate', usageLine(test.estimate)],
           ...(test.watchedSuggestionId ? [['Watched', test.watchedSuggestionId] as [string, string]] : [])
