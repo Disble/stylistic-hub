@@ -1,5 +1,23 @@
 # Local server changelog
 
+## [server-v1.8.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.8.0-beta.1...server-v1.8.0-beta.2) (2026-12-21)
+
+### Features
+
+* **api:** developer switches gate the agent's experiment tools ([5de7aff](https://github.com/Disble/stylistic-hub/commit/5de7aff4e52777a250cb5cea3fbbb9d5a40c0edb))
+* **api:** open experiments from recorded suggestions ([1385391](https://github.com/Disble/stylistic-hub/commit/1385391c4e426ef88fbf27cad74a4686efbd5e90))
+* **api:** the agent builds a card and reads the user's comment on it ([27eeb29](https://github.com/Disble/stylistic-hub/commit/27eeb298ad2a228bd29770e3b9183bb58a36e072))
+* **api:** the agent places cards on an experiment's canvas ([eea4cc0](https://github.com/Disble/stylistic-hub/commit/eea4cc006e83363ab99ca2e2fa96e34c89592351))
+* **api:** the hub closes an experiment and reads a test's record ([817ffd5](https://github.com/Disble/stylistic-hub/commit/817ffd5fe1c8360393079d7c5b02bfc18c823246))
+* **api:** the hub starts a planned test, the agent only plans ([b35e9b7](https://github.com/Disble/stylistic-hub/commit/b35e9b7150904a2eb273cc76d3984632d4994a9a))
+* **experiments:** persist experiment questions and test expectations ([4ea301b](https://github.com/Disble/stylistic-hub/commit/4ea301b55dc0d36a695e3d63487723803d304932))
+* **experiments:** replay recorded model steps outside analysis parts ([949f273](https://github.com/Disble/stylistic-hub/commit/949f273d0a9c99f64df99b4f22a271c25d17d5d0))
+* **experiments:** replay recorded parts, compare them and run tests over MCP ([c1fb64b](https://github.com/Disble/stylistic-hub/commit/c1fb64b94bbc910ba8abb62079091bb563f71a2e))
+
+### Bug Fixes
+
+* **experiments:** refuse a test whose change or watched point would be dropped ([0b3f6a7](https://github.com/Disble/stylistic-hub/commit/0b3f6a7d50dc821b5b3c0b0effc6121fa0333233))
+
 ## [server-v1.8.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.7.0...server-v1.8.0-beta.1) (2026-12-19)
 
 ### Features
