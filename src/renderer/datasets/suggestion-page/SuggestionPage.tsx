@@ -9,6 +9,7 @@ import { MarkedText } from '../marked-text'
 import { stepLabel } from '../recorded-parts'
 import { SuggestionFacts } from '../suggestion-facts'
 import {
+  AGENT_DESCRIPTION,
   COPIED_REFERENCE,
   COPY_REFERENCE,
   DESCRIPTION,
@@ -53,11 +54,15 @@ export function SuggestionPage({
           { label: `Suggestion in ${part.label.toLowerCase()}` }
         ]}
         title="Why it was suggested"
-        description={DESCRIPTION}
+        description={onStartExperiment ? DESCRIPTION : AGENT_DESCRIPTION}
         action={
           <div className={styles.action}>
             <span className={styles.buttons}>
-              <Button className={styles.copy} onClick={() => void copy()}>
+              <Button
+                appearance={onStartExperiment ? 'secondary' : 'primary'}
+                className={onStartExperiment ? styles.copy : styles.copyAlone}
+                onClick={() => void copy()}
+              >
                 {copied ? COPIED_REFERENCE : COPY_REFERENCE}
               </Button>
               {onStartExperiment && (

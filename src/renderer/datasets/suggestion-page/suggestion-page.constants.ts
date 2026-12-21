@@ -1,9 +1,13 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 import { TEXT_FACE } from '../recorded-parts'
 
-/** What the screen is for, under its title. */
+/** What the screen is for, under its title, when an experiment can be started from the suggestion. */
 export const DESCRIPTION =
   'The step that produced this suggestion, what that step received and what it answered. To test a change against it, start an experiment from it.'
+
+/** What the screen is for when an agent alone takes the suggestion, as on the screen an experiment opens it from. */
+export const AGENT_DESCRIPTION =
+  'The step that produced this suggestion, what that step received and what it answered. To test a change against it, give its reference to your agent.'
 
 /** What the copy button says. */
 export const COPY_REFERENCE = 'Copy reference for your agent'
@@ -37,6 +41,8 @@ export const useStyles = makeStyles({
   action: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', rowGap: '4px' },
   buttons: { display: 'inline-flex', columnGap: '8px' },
   copy: { height: '32px', fontWeight: tokens.fontWeightSemibold },
+  // Beside Start the copy keeps that button's height; alone it stands taller, as the mockup drew it.
+  copyAlone: { height: '44px', fontWeight: tokens.fontWeightSemibold },
   reference: {
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,

@@ -389,6 +389,7 @@ describe('App', () => {
     expect(screen.getByRole('tab', { name: 'Workflow', selected: true })).toBeTruthy()
   })
 
+  // 40 s: this whole-app path measured 11-13 s of the 20 s hook budget (coverage suite run beside typecheck).
   it('starts an experiment from a recorded suggestion in Datasets and opens its page waiting for the agent', async () => {
     const { open } = experimentsHub([experimentOf([], { id: 'e-old', name: 'An older one' })])
     window.hub.developer.get = async () => ({ metrics: true, experiments: true })
@@ -432,7 +433,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Copy reference for your agent' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Start experiment' })).toBeNull()
     expect(open).toHaveBeenCalledOnce()
-  })
+  }, 40_000)
 
   it('keeps popups from covering the window: their layer takes none of the window layout', async () => {
     window.hub = fakeHub({
