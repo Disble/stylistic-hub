@@ -14,6 +14,4 @@ export interface CanvasScreenProps {
   onList: () => void
   /** The author asked for the experiment's page. */
   onBack: () => void
-  /** The author ended the session: the hub closed the experiment. */
-  onFinished: () => void
 }

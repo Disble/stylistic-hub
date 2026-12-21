@@ -9,12 +9,9 @@ export const QUESTION = { label: 'Question', missing: 'Your agent writes it when
 /** Where the breadcrumb leads back to. */
 export const LIST_CRUMB = 'Experiments'
 
-/** Said under the results while the experiment is open: what the step will hold. */
+/** Said under the results until the first test finishes: what the step will hold. */
 export const RESULTS_PENDING =
-  'Filled when you finish the session on the canvas: what was kept, each requirement with its result and every test with its numbers.'
-
-/** Said under the results of a closed experiment whose canvas holds no Conclusion card. */
-export const RESULTS_CLOSED = 'Closed. Nothing is recorded as kept: your agent placed no Conclusion card.'
+  'Filled once the first test finishes: what was kept, each requirement with its result and every test with its numbers.'
 
 /** Griffel classes: the steps under the band, and the question and the meta line in it. */
 export const useStyles = makeStyles({
@@ -50,5 +47,6 @@ export const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold
   },
   buttons: { display: 'flex', columnGap: '8px', marginTop: '12px' },
+  results: { display: 'flex', flexDirection: 'column', rowGap: '20px' },
   notices: { padding: '16px 32px 0' }
 })

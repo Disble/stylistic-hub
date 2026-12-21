@@ -323,15 +323,18 @@ describe('a planned test in step 2', () => {
     expect(await screen.findByRole('region', { name: 'Test 1' })).toBeTruthy()
   })
 
-  it('keeps the tests already run beside the planned one, in the list the canvas step shows', async () => {
+  it('keeps the tests already run in the same list as the planned one, in their original order', async () => {
     await openWith(experimentOf([doneTest('t-0'), testOf('t-1')]))
 
-    expect(await screen.findByRole('region', { name: 'Test 2' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /^Show all tests/ }))
-    expect(within(screen.getByRole('region', { name: 'Test 1' })).getByText('Done')).toBeTruthy()
+    const done = await screen.findByRole('region', { name: 'Test 1' })
+    const planned = screen.getByRole('region', { name: 'Test 2' })
+    expect(within(done).getByText('Done')).toBeTruthy()
+    expect(within(planned).getByText('Planned')).toBeTruthy()
+    expect(done.compareDocumentPosition(planned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Show all tests|Hide all tests/ })).toBeNull()
   })
 
-  it('keeps the original ordinals across planned cards and the run disclosure, and starts only the requested plan', async () => {
+  it('keeps the original ordinals of every test in the list, and starts only the requested plan', async () => {
     const { startTest } = await openWith(
       experimentOf([
         testOf('t-1', { edits: [{ pass: 'correction', old: 'Fix spelling', new: 'Fix all spelling' }] }),
@@ -344,7 +347,6 @@ describe('a planned test in step 2', () => {
     expect(within(screen.getByRole('region', { name: 'Test 1' })).getByText('Planned')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Test 3' })).getByText('Planned')).toBeTruthy()
     expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(2)
-    fireEvent.click(step.getByRole('button', { name: /^Show all tests/ }))
 
     expect(screen.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
     const running = within(screen.getByRole('region', { name: 'Test 2' }))
@@ -515,8 +517,6 @@ describe('a planned test in step 2', () => {
     const step = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
 
     expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
-    fireEvent.click(step.getByRole('button', { name: /^Show all tests/ }))
-    expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
     const done = within(screen.getByRole('region', { name: 'Test 1' }))
     expect(done.getByText('Done')).toBeTruthy()
     expect(done.queryByRole('button', { name: 'Start test' })).toBeNull()
@@ -527,8 +527,6 @@ describe('a planned test in step 2', () => {
     await waitFor(() => expect(startTest).toHaveBeenCalledOnce())
     expect(startTest).toHaveBeenCalledWith('t-1')
     await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
-    const all = screen.queryByRole('button', { name: /^Show all tests/ })
-    if (all) fireEvent.click(all)
     await within(screen.getByRole('region', { name: 'Test 2' })).findByText(/Running now/)
   })
 })

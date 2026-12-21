@@ -23,8 +23,8 @@ export interface ExperimentPageProps {
   onOpenAnalysis: (suggestion: boolean) => void
   /** The author wants the recorded analysis at the part a planned test replays. */
   onOpenPart: (testId: string) => void
-  /** The author opened the final report. */
-  onOpenReport: () => void
+  /** The author opened the result of a finished test from the results step. */
+  onOpenResult: (testId: string, part: number | 'all') => void
   /** The author asked for every test of the experiment. */
   onOpenTests: () => void
 }

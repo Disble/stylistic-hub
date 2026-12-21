@@ -58,34 +58,26 @@ export const CLOSED_SCENES: readonly ExperimentsScene[] = [
   'span-result'
 ]
 
-/** The clicks, after the experiment is open, that reach each scene's screen: a selector and the text of what is clicked. */
+/**
+ * The clicks, after the experiment is open, that reach each scene's screen: a selector and the text of what is
+ * clicked. `report` has none: it is the closed experiment's page, whose Results step shows the sections inline like
+ * `closed`, and the result scenes open from a finished test's link in that table.
+ */
 export const SCENE_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [string, string])[]>> = {
   canvas: [['button', 'Open canvas']],
   'canvas-empty': [['button', 'Open canvas']],
-  report: [['button', 'Open report']],
   tests: [['button', 'All tests of this experiment']],
-  result: [
-    ['button', 'Open report'],
-    ['button', 'Test 1']
-  ],
+  result: [['button', 'Test 1']],
   'result-text': [
-    ['button', 'Open report'],
     ['button', 'Test 1'],
     ['[role=tab]', 'Text']
   ],
   'result-step': [
-    ['button', 'Open report'],
     ['button', 'Test 1'],
     ['[role=tab]', 'Step detail']
   ],
-  'result-all': [
-    ['button', 'Open report'],
-    ['button', 'Test 1 · 2 parts']
-  ],
-  'span-result': [
-    ['button', 'Open report'],
-    ['button', 'Test 1']
-  ]
+  'result-all': [['button', 'Test 1 · 2 parts']],
+  'span-result': [['button', 'Test 1']]
 }
 
 /** The author's text of the problem part and the suggestion in it, invented; the mockup quotes the same words. */

@@ -20,13 +20,12 @@ afterEach(() => {
 /** The place of the one closed experiment of these tests. */
 const CLOSED = experimentOf([doneTest('t-1')], { state: 'closed' })
 
-/** Opens the closed experiment, goes to its report and into the result of its test. */
+/** Opens the closed experiment and goes into the result of its test from its results step. */
 async function openResult() {
   const hub = experimentsHub([CLOSED])
   render(<ExperimentsScreen />)
   await screen.findByRole('table', { name: 'Experiments' })
   fireEvent.click(screen.getByRole('button', { name: 'Open' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Open report' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Test 1' }))
   await screen.findByRole('region', { name: 'Verdict' })
   return hub
@@ -48,7 +47,7 @@ describe('the breadcrumbs of the results screens', () => {
     expect(await screen.findByRole('region', { name: 'Step 3: Results' })).toBeTruthy()
   })
 
-  it('lead from the report and from the list of tests back to the experiment, and from a result to the list', async () => {
+  it('lead from the results and from the list of tests back to the experiment, and from a result to the list', async () => {
     await openResult()
     fireEvent.click(crumb('Experiments'))
     expect(await screen.findByRole('table', { name: 'Experiments' })).toBeTruthy()
@@ -57,10 +56,8 @@ describe('the breadcrumbs of the results screens', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'All tests of this experiment' }))
     await screen.findByRole('table', { name: 'Tests' })
     fireEvent.click(crumb('Dialogue dash after speech'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }))
-    await screen.findByRole('region', { name: 'Outcome' })
-    fireEvent.click(crumb('Dialogue dash after speech'))
     expect(await screen.findByRole('region', { name: 'Step 3: Results' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Outcome' })).toBeTruthy()
   })
 
   it('lead from a part of a test of several back to the table of every part', async () => {
@@ -75,7 +72,6 @@ describe('the breadcrumbs of the results screens', () => {
     render(<ExperimentsScreen />)
     await screen.findByRole('table', { name: 'Experiments' })
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }))
     fireEvent.click(await screen.findByRole('button', { name: /Test 1 · 2 parts/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Part 2' }))
     await screen.findByRole('region', { name: 'Verdict' })
@@ -99,7 +95,6 @@ describe('the step detail', () => {
     render(<ExperimentsScreen />)
     await screen.findByRole('table', { name: 'Experiments' })
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Open report' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Test 1' }))
     await screen.findByRole('region', { name: 'Verdict' })
     fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
@@ -117,7 +112,6 @@ describe('a result that cannot be shown', () => {
   const nav: ExperimentNav = {
     list: vi.fn(),
     page: vi.fn(),
-    report: vi.fn(),
     tests: vi.fn(),
     result: vi.fn()
   }
@@ -161,7 +155,6 @@ describe('a result over a thin record', () => {
   const nav: ExperimentNav = {
     list: vi.fn(),
     page: vi.fn(),
-    report: vi.fn(),
     tests: vi.fn(),
     result: vi.fn()
   }

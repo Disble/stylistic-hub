@@ -3,28 +3,23 @@ import { DatasetHeader } from '../../datasets/dataset-header'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
 import { StatePill } from '../../ui/state-pill'
 import { ServerWaiting } from '../../ui/server-waiting'
-import { conclusionOf, outcomeOf } from '../experiment-figures'
 import { ExperimentStep } from '../experiment-step'
 import { ProblemStep } from '../problem-step'
+import { ReportSections } from '../report-page'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
+import { useFinishSession } from '../use-finish-session'
 import { useStartTest } from '../use-start-test'
-import {
-  LIST_CRUMB,
-  QUESTION,
-  RESULTS_CLOSED,
-  RESULTS_PENDING,
-  WAITING,
-  useStyles
-} from './experiment-page.constants'
+import { LIST_CRUMB, QUESTION, RESULTS_PENDING, WAITING, useStyles } from './experiment-page.constants'
 import { metaOf } from './experiment-page.helpers'
 import type { ExperimentPageProps } from './experiment-page.types'
 import { TestsContent } from './TestsContent'
 
 /**
  * One experiment as three steps: the problem it starts from, its tests (the canvas the agent places its cards on, and
- * where the author starts each planned test) and its results. Everything is read from the server, and read again while a test runs, so leaving and coming back finds
- * the experiment as it was.
+ * where the author starts each planned test) and its results, shown from the first finished test on and where the
+ * session is closed. Everything is read from the server, and read again while a test runs, so leaving and coming back
+ * finds the experiment as it was.
  */
 export function ExperimentPage({
   id,
@@ -32,7 +27,7 @@ export function ExperimentPage({
   onOpenCanvas,
   onOpenAnalysis,
   onOpenPart,
-  onOpenReport,
+  onOpenResult,
   onOpenTests
 }: ExperimentPageProps) {
   const styles = useStyles()
@@ -40,6 +35,7 @@ export function ExperimentPage({
   const { detail, load } = useExperiment(id)
   const starting = useStartTest(load.retry)
   const { cards } = useCanvas(id, false)
+  const ending = useFinishSession(id, load.retry)
   if (load.waiting) return <ServerWaiting label={WAITING} />
   if (!detail)
     return (
@@ -54,7 +50,12 @@ export function ExperimentPage({
     )
 
   const closed = detail.state === 'closed'
-  const conclusion = conclusionOf(cards)
+  const results = closed || detail.tests.some(({ state }) => state === 'done')
+  const closing = closed ? undefined : (
+    <Button appearance="primary" disabled={ending.finishing} onClick={ending.finish}>
+      Finish session
+    </Button>
+  )
   return (
     <div className={header.screen}>
       <DatasetHeader
@@ -88,19 +89,27 @@ export function ExperimentPage({
             onOpenPart={onOpenPart}
           />
         </ExperimentStep>
-        <ExperimentStep number={3} title="Results" status={closed ? 'done' : 'pending'} last>
-          {closed ? (
-            <>
-              <p className={styles.kept}>{conclusion ? outcomeOf(conclusion) : RESULTS_CLOSED}</p>
-              <div className={styles.buttons}>
-                <Button appearance="primary" onClick={onOpenReport}>
-                  Open report
-                </Button>
-                <Button onClick={onOpenTests}>All tests of this experiment</Button>
-              </div>
-            </>
+        <ExperimentStep number={3} title="Results" status={results ? 'done' : 'pending'} last>
+          {results ? (
+            <div className={styles.results}>
+              <ReportSections
+                detail={detail}
+                cards={cards}
+                onOpenTest={onOpenResult}
+                onOpenTests={onOpenTests}
+                actions={closing}
+              />
+            </div>
           ) : (
-            <p className={styles.quiet}>{RESULTS_PENDING}</p>
+            <>
+              <p className={styles.quiet}>{RESULTS_PENDING}</p>
+              {closing && <div className={styles.buttons}>{closing}</div>}
+            </>
+          )}
+          {ending.error && (
+            <MessageBar intent="error">
+              <MessageBarBody>{ending.error}</MessageBarBody>
+            </MessageBar>
           )}
         </ExperimentStep>
       </div>

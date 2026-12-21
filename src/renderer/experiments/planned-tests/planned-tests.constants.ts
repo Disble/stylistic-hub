@@ -33,10 +33,7 @@ export const NO_EXPECTS = 'Your agent did not say what it expects.'
 /** The link to the whole recorded text of a change. */
 export const WHOLE_PROMPT = 'See the whole prompt'
 
-/** Said beside the way to the canvas under the planned tests. */
-export const CANVAS_NOTE = "Your agent's own cards, if it places any, are on the canvas."
-
-/** Griffel classes: a planned test as mockup 6d draws it, its changes and the lines of each. */
+/** Griffel classes: a test as mockup 6d draws it, its changes and the lines of each. */
 export const useStyles = makeStyles({
   list: { display: 'flex', flexDirection: 'column', rowGap: '16px' },
   card: {
@@ -107,7 +104,6 @@ export const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold
   },
   missing: { color: tokens.colorNeutralForeground3, fontStyle: 'italic' },
-  canvas: { display: 'flex', alignItems: 'center', columnGap: '12px' },
   dialog: { maxWidth: '880px', width: 'calc(100vw - 64px)' },
   wholeText: { maxHeight: '60vh', overflowY: 'auto' }
 })

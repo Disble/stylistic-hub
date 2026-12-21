@@ -9,7 +9,6 @@ import {
   experimentsHub,
   testOf
 } from '../ExperimentsScreen/experiments-screen.fixtures'
-import { CanvasPreview } from '../canvas-preview'
 import { POLL_MS } from '../use-poll'
 import { canvasMetaOf } from './canvas-screen.helpers'
 
@@ -41,7 +40,7 @@ const card = (title: string) => within(screen.getByRole('region', { name: title 
 const zoom = () => screen.getByLabelText('Zoom level').textContent
 
 describe('the tests step with a canvas', () => {
-  it('shows the canvas in small with the button that opens it, and keeps the tests already run behind one more button', async () => {
+  it('lists every test, planned and run, with one way to the canvas after them and no canvas in small', async () => {
     experimentsHub(
       [experimentOf([testOf('t-1'), doneTest('t-2')])],
       [cardOf('c-1', { kind: 'requirements', data: { items: [{ text: 'a' }] } })]
@@ -52,24 +51,17 @@ describe('the tests step with a canvas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     const step = within(await screen.findByRole('region', { name: 'Step 2: Tests' }))
 
-    expect(step.getByRole('img', { name: 'The canvas in small' })).toBeTruthy()
-    expect(step.getByText(/^The only free-form step\./)).toBeTruthy()
-    expect(step.getByRole('button', { name: 'Open canvas' })).toBeTruthy()
-    expect(step.getByText('1 test is waiting for your OK.')).toBeTruthy()
-    // The planned test is shown in full above the canvas step (mockup 6d); the one already run waits behind the button.
-    expect(step.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
-    expect(within(step.getByRole('region', { name: 'Test 1' })).getByText('Planned')).toBeTruthy()
+    expect(step.queryByRole('img', { name: 'The canvas in small' })).toBeNull()
+    const planned = step.getByRole('region', { name: 'Test 1' })
+    const done = step.getByRole('region', { name: 'Test 2' })
+    expect(within(planned).getByText('Planned')).toBeTruthy()
+    expect(within(done).getByText('Done')).toBeTruthy()
+    expect(planned.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
-    expect(step.queryByRole('region', { name: 'Test 2' })).toBeNull()
-    fireEvent.click(step.getByRole('button', { name: 'Show all tests (2)' }))
-    expect(step.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
-    expect(within(step.getByRole('region', { name: 'Test 1' })).getByText('Planned')).toBeTruthy()
-    expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
-    expect(step.getByRole('region', { name: 'Test 2' })).toBeTruthy()
-    fireEvent.click(step.getByRole('button', { name: 'Hide all tests (2)' }))
-    expect(step.getAllByRole('region', { name: 'Test 1' })).toHaveLength(1)
-    expect(step.getAllByRole('button', { name: 'Start test' })).toHaveLength(1)
-    expect(step.queryByRole('region', { name: 'Test 2' })).toBeNull()
+    expect(step.queryByRole('button', { name: /Show all tests|Hide all tests/ })).toBeNull()
+    const canvas = step.getAllByRole('button', { name: 'Open canvas' })
+    expect(canvas).toHaveLength(1)
+    expect(done.compareDocumentPosition(canvas[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('opens the canvas and leads back to the experiment and to the list', async () => {
@@ -451,13 +443,7 @@ describe('cards whose data does not fit what is stored', () => {
   })
 })
 
-describe('the small canvas and the line under the title', () => {
-  it('draws no cards when it is given none yet', () => {
-    render(<CanvasPreview cards={undefined} />)
-
-    expect(screen.getByRole('img', { name: 'The canvas in small' }).querySelectorAll('div')).toHaveLength(0)
-  })
-
+describe('the line under the title', () => {
   it('says a closed experiment’s canvas without its step, and an empty one that nothing is placed', () => {
     const closed = experimentOf([doneTest('t-1')], { state: 'closed' })
 
@@ -531,44 +517,14 @@ describe('the rows of cards', () => {
   })
 })
 
-describe('finishing the session', () => {
-  it('closes the experiment from the button in the band and leads to its final report', async () => {
-    const hub = await openCanvas(
-      [experimentOf([doneTest('t-1')])],
-      [
-        cardOf('c-end', {
-          kind: 'conclusion',
-          data: { headline: 'Kept: today’s prompt', text: 'Why.', testIds: ['t-1'] }
-        })
-      ]
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Finish session' }))
-
-    expect(await screen.findByRole('region', { name: 'Outcome' })).toBeTruthy()
-    expect(hub.close).toHaveBeenCalledWith('e-1')
-    expect(hub.stored[0]?.state).toBe('closed')
-  })
-
-  it('keeps the canvas, says why and lets the author try again when the hub refuses', async () => {
-    const hub = await openCanvas([experimentOf([])])
-    hub.close.mockRejectedValueOnce(new Error('Experiment e-1 is already closed.'))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Finish session' }))
-
-    expect(await screen.findByText('Experiment e-1 is already closed.')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Canvas' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Finish session' }))
-    expect(await screen.findByRole('region', { name: 'Outcome' })).toBeTruthy()
-  })
-
-  it('has no button once the experiment is closed, and the canvas of a closed experiment still reads', async () => {
+describe('closing the session', () => {
+  it('has no close button on the canvas, and the canvas of a closed experiment still reads', async () => {
     await openCanvas(
       [experimentOf([], { state: 'closed' })],
       [cardOf('c-1', { kind: 'requirements', data: { items: [{ text: 'A requirement' }] } })]
     )
 
     expect(screen.queryByRole('button', { name: 'Finish session' })).toBeNull()
-    expect(screen.getByText('A requirement')).toBeTruthy()
+    expect(card('Requirements').getByText('A requirement')).toBeTruthy()
   })
 })

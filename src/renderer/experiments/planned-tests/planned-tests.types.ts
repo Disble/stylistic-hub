@@ -56,19 +56,16 @@ export interface Intro {
   text: string | undefined
 }
 
-/** What the planned tests of step 2 need. */
+/** What the list of tests of step 2 needs. */
 export interface PlannedTestsProps {
-  /** Every test of the experiment: the planned ones are shown, numbered among all of them. */
+  /** Every test of the experiment, in the order it was planned. */
   tests: ExperimentTest[]
   starting: StartTest
-  /** Whether to end with the way to the canvas: not when the canvas step is shown below. */
-  canvasLink: boolean
-  onOpenCanvas: () => void
   /** The author wants the recorded analysis at the part a test replays. */
   onOpenPart: (testId: string) => void
 }
 
-/** What one planned test needs. */
+/** What one test card needs. */
 export interface PlannedTestProps {
   test: ExperimentTest
   /** Its place among the experiment's tests, from 1. */

@@ -8,7 +8,6 @@ import { CanvasLinks } from '../canvas-links'
 import { boundsOf, CanvasSurface } from '../canvas-surface'
 import { useCanvas } from '../use-canvas'
 import { useExperiment } from '../use-experiment'
-import { useFinishSession } from '../use-finish-session'
 import { useStartTest } from '../use-start-test'
 import { WAITING, useStyles } from './canvas-screen.constants'
 import { canvasMetaOf, rowLabelsOf } from './canvas-screen.helpers'
@@ -20,7 +19,7 @@ import { EmptyCanvas } from './EmptyCanvas'
  * experiment and its cards again every few seconds, so a card the agent places or changes appears by itself, and a
  * test the user starts from a card shows its progress on its cards.
  */
-export function CanvasScreen({ id, onList, onBack, onFinished }: CanvasScreenProps) {
+export function CanvasScreen({ id, onList, onBack }: CanvasScreenProps) {
   const styles = useStyles()
   const header = useHeaderStyles()
   const { detail, load } = useExperiment(id, true)
@@ -28,7 +27,6 @@ export function CanvasScreen({ id, onList, onBack, onFinished }: CanvasScreenPro
   // The card whose comment box is open: one at a time.
   const [commenting, setCommenting] = useState<string>()
   const starting = useStartTest(load.retry)
-  const ending = useFinishSession(id, onFinished)
   const { cards } = canvas
   const tests = detail?.tests
   const labels = useMemo(() => (cards && tests ? rowLabelsOf(cards, tests) : []), [cards, tests])
@@ -51,7 +49,7 @@ export function CanvasScreen({ id, onList, onBack, onFinished }: CanvasScreenPro
       </div>
     )
 
-  const notice = canvas.error ?? starting.error ?? ending.error
+  const notice = canvas.error ?? starting.error
   return (
     <div className={header.screen}>
       <DatasetHeader
@@ -65,11 +63,6 @@ export function CanvasScreen({ id, onList, onBack, onFinished }: CanvasScreenPro
         action={
           <div className={styles.actions}>
             <Button onClick={onBack}>Back to experiment</Button>
-            {detail.state === 'open' && (
-              <Button appearance="primary" disabled={ending.finishing} onClick={ending.finish}>
-                Finish session
-              </Button>
-            )}
           </div>
         }
       />

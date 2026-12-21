@@ -1,24 +1,17 @@
-import type { CanvasCard, ExperimentTest } from '../../../shared/bridge'
+import type { ExperimentTest } from '../../../shared/bridge'
 import type { StartTest } from '../use-start-test'
 
-/** What the tests step needs: the tests it lists, the count shown beside them, the way to start one, and its canvas. */
+/** What the tests step needs: every test it lists, the way to start one, the canvas and the part one replays. */
 export interface TestsStepProps {
-  /** The tests listed behind the button: the ones already started, in their original order. */
+  /** Every test of the experiment, in the order it was planned. */
   tests: ExperimentTest[]
-  /** The experiment's tests waiting for the author's OK: shown in full above this step, so counted but not listed here. */
-  planned: number
-  /** The original ordinal of each test among every test of the experiment, when only some are listed. */
-  numbers?: ReadonlyMap<string, number>
-  /** When the experiment last changed. */
-  updatedAt: string
+  /** The experiment's name, which the message for the agent names while there are no tests. */
+  name: string
+  /** Whether the experiment just started with no tests and its canvas no cards, so the step waits for the agent. */
+  waiting: boolean
   starting: StartTest
-  /** The cards of the experiment's canvas, for its miniature; undefined until they are read. */
-  cards: CanvasCard[] | undefined
   /** The author asked for the canvas. */
   onOpenCanvas: () => void
-}
-
-/** What the wait for the agent needs: the experiment's name, which its message names, and the canvas. */
-export interface WaitingForAgentProps extends Pick<TestsStepProps, 'cards' | 'onOpenCanvas'> {
-  name: string
+  /** The author wants the recorded analysis at the part a test replays. */
+  onOpenPart: (testId: string) => void
 }

@@ -55,15 +55,14 @@ async function openClosed(experiments = [CLOSED], cards = CARDS) {
   return hub
 }
 
-/** Follows the button of the results step into the final report. */
-async function openReport() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Open report' }))
+/** Waits for the results sections of the experiment page, which a finished test fills. */
+async function showResults() {
   await screen.findByRole('region', { name: 'Outcome' })
 }
 
-/** Opens the result of the finished test from the report, and waits for its verdict. */
+/** Opens the result of the finished test from the results step, and waits for its verdict. */
 async function openResult() {
-  await openReport()
+  await showResults()
   fireEvent.click(screen.getByRole('button', { name: 'Test 1' }))
   await screen.findByRole('region', { name: 'Verdict' })
 }
@@ -90,20 +89,150 @@ describe('the list of a closed experiment', () => {
 })
 
 describe('the results step of a closed experiment', () => {
-  it('shows what was kept with the buttons into the report and every test', async () => {
+  it('shows what was kept with the way into every test and no separate report gate', async () => {
     await openClosed()
 
     const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
-    expect(results.getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
-    expect(results.getByRole('button', { name: 'Open report' })).toBeTruthy()
+    expect(await results.findByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(results.queryByRole('button', { name: 'Open report' })).toBeNull()
     expect(results.getByRole('button', { name: 'All tests of this experiment' })).toBeTruthy()
   })
 
-  it('keeps saying the results are filled at the end while the experiment is open', async () => {
-    await openClosed([{ ...CLOSED, state: 'open' }])
+  it('keeps saying the results are filled from the first finished test while none has finished', async () => {
+    await openClosed([experimentOf([testOf('t-1')])], [])
 
-    expect(screen.getByText(/Filled when you finish the session on the canvas/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Open report' })).toBeNull()
+    const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    expect(results.getByText('Pending')).toBeTruthy()
+    expect(results.getByText(/Filled once the first test finishes/)).toBeTruthy()
+    expect(results.queryByRole('button', { name: 'Open report' })).toBeNull()
+  })
+})
+
+describe('the results of an experiment still open', () => {
+  /** Opens the experiment of the list at its page and waits for its three steps. */
+  async function openExperiment(experiments = [experimentOf([doneTest('t-1')])], cards = CARDS) {
+    const hub = experimentsHub(experiments, cards)
+    render(<ExperimentsScreen />)
+    await screen.findByRole('table', { name: 'Experiments' })
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await screen.findByRole('region', { name: 'Step 2: Tests' })
+    return hub
+  }
+
+  it('shows the outcome, the requirements and every test from the first finished test, and opens its result before closing', async () => {
+    await openExperiment([experimentOf([doneTest('t-1'), testOf('t-2')])])
+
+    const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    expect(await results.findByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    const requirements = within(results.getByRole('table', { name: 'Requirements' }))
+    const requirement = (text: string) => within(requirements.getByText(text).closest('tr')!)
+    expect(requirement('No lowercase after a dash').getByText('Met')).toBeTruthy()
+    expect(requirement('Lose nothing beyond normal').getByText('Not met')).toBeTruthy()
+    expect(requirement('Stay under $0.15 per part').getByText('Not measured')).toBeTruthy()
+    const tests = within(results.getByRole('table', { name: 'Tests of this session' }))
+    const [done, planned] = tests.getAllByRole('row').slice(1)
+    expect(
+      within(done!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    ).toEqual([
+      'Test 1',
+      expect.stringContaining('Correction prompt, 1 edit'),
+      'Did not repeat',
+      expect.stringContaining('1 of 3'),
+      '4',
+      '$0.05'
+    ])
+    expect(within(planned!).queryByRole('button', { name: 'Test 2' })).toBeNull()
+    expect(results.queryByRole('button', { name: 'Open report' })).toBeNull()
+
+    fireEvent.click(tests.getByRole('button', { name: 'Test 1' }))
+
+    expect(await screen.findByRole('region', { name: 'Verdict' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: /^Test of .*, part 1$/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dialogue dash after speech' }))
+    expect(await screen.findByRole('region', { name: 'Step 3: Results' })).toBeTruthy()
+    expect(await screen.findByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+  })
+
+  it('keeps saying the results are filled from the first finished test while none has finished', async () => {
+    await openExperiment([experimentOf([testOf('t-1')])], [])
+
+    const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    expect(results.getByText('Pending')).toBeTruthy()
+    expect(
+      results.getByText(
+        'Filled once the first test finishes: what was kept, each requirement with its result and every test with its numbers.'
+      )
+    ).toBeTruthy()
+    expect(results.queryByRole('region', { name: 'Outcome' })).toBeNull()
+    expect(results.queryByRole('table')).toBeNull()
+    expect(results.getByRole('button', { name: 'Finish session' })).toBeTruthy()
+  })
+
+  it('says nothing was recorded as kept while no Conclusion card is on the canvas, keeping the finished test', async () => {
+    await openExperiment([experimentOf([doneTest('t-1')])], [])
+
+    const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    expect(await results.findByText(/Nothing was recorded as kept/)).toBeTruthy()
+    expect(results.queryByRole('table', { name: 'Requirements' })).toBeNull()
+    expect(results.getByRole('table', { name: 'Tests of this session' })).toBeTruthy()
+  })
+
+  it('closes from the results step and stays there with the same results, showing the experiment closed', async () => {
+    const hub = await openExperiment()
+    await screen.findByText('Kept: today’s prompt. The failure did not repeat.')
+    const results = () => within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    const before = results().getByRole('table', { name: 'Tests of this session' }).textContent
+    let release!: () => void
+    const closing = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const close = hub.close.getMockImplementation()!
+    hub.close.mockImplementationOnce(async (id: string) => {
+      await closing
+      return close(id)
+    })
+
+    fireEvent.click(results().getByRole('button', { name: 'Finish session' }))
+
+    expect((results().getByRole('button', { name: 'Finish session' }) as HTMLButtonElement).disabled).toBe(
+      true
+    )
+    expect(results().getByRole('table', { name: 'Tests of this session' }).textContent).toBe(before)
+    release()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Finish session' })).toBeNull())
+
+    expect(hub.close).toHaveBeenCalledWith('e-1')
+    expect(hub.stored[0]?.state).toBe('closed')
+    expect(screen.getByRole('heading', { level: 1, name: 'Dialogue dash after speech' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Step 2: Tests' })).toBeTruthy()
+    expect(results().getByText('Done')).toBeTruthy()
+    expect(results().getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(results().getByRole('table', { name: 'Tests of this session' }).textContent).toBe(before)
+    expect(screen.queryByRole('region', { name: 'Canvas' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Final report' })).toBeNull()
+  })
+
+  it('keeps the results and says why when the hub refuses to close, and lets the author try again', async () => {
+    const hub = await openExperiment()
+    await screen.findByText('Kept: today’s prompt. The failure did not repeat.')
+    const results = () => within(screen.getByRole('region', { name: 'Step 3: Results' }))
+    const before = results().getByRole('table', { name: 'Tests of this session' }).textContent
+    hub.close.mockRejectedValueOnce(new Error('Experiment e-1 is already closed.'))
+
+    fireEvent.click(results().getByRole('button', { name: 'Finish session' }))
+
+    expect(await screen.findByText('Experiment e-1 is already closed.')).toBeTruthy()
+    expect(results().getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(results().getByRole('table', { name: 'Tests of this session' }).textContent).toBe(before)
+    expect(hub.stored[0]?.state).toBe('open')
+    const again = results().getByRole('button', { name: 'Finish session' }) as HTMLButtonElement
+    expect(again.disabled).toBe(false)
+
+    fireEvent.click(again)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Finish session' })).toBeNull())
+    expect(hub.stored[0]?.state).toBe('closed')
   })
 })
 
@@ -125,14 +254,14 @@ describe('the problem step', () => {
   })
 })
 
-describe('the final report', () => {
+describe('the results sections', () => {
   it('shows what was kept, each requirement with its result and every test with its numbers', async () => {
     await openClosed()
-    await openReport()
+    await showResults()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Dialogue dash after speech' })).toBeTruthy()
     const outcome = within(screen.getByRole('region', { name: 'Outcome' }))
-    expect(outcome.getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(await outcome.findByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
     const requirements = within(screen.getByRole('table', { name: 'Requirements' }))
     expect(
       within(requirements.getByText('No lowercase after a dash').closest('tr')!).getByText('Met')
@@ -163,7 +292,7 @@ describe('the final report', () => {
 
   it('says nothing was kept, and leaves out the requirements, when the canvas holds neither card', async () => {
     await openClosed([CLOSED], [])
-    await openReport()
+    await showResults()
 
     expect(screen.getByText(/Nothing was recorded as kept/)).toBeTruthy()
     expect(screen.queryByRole('table', { name: 'Requirements' })).toBeNull()
@@ -171,7 +300,7 @@ describe('the final report', () => {
 
   it('leads into the list of every test, with the verdict of each and the button that opens its result', async () => {
     await openClosed()
-    await openReport()
+    await showResults()
 
     fireEvent.click(screen.getByRole('button', { name: 'All tests of this experiment' }))
 
@@ -300,7 +429,7 @@ describe('the result of a test with several parts', () => {
 
   it('opens at the table of every part, with their totals, and each part leads into its own result', async () => {
     await openClosed([experimentOf([several()], { state: 'closed' })])
-    await openReport()
+    await showResults()
 
     fireEvent.click(screen.getByRole('button', { name: /Test 1 · 2 parts/ }))
 
@@ -319,10 +448,10 @@ describe('the result of a test of one recorded step', () => {
   /** The day the invented span test finished, as the screen writes it. */
   const DAY = formatLocalDay('2026-12-19T22:10:00.000Z')
 
-  /** Opens the closed experiment, its report and the result of its one span test. */
+  /** Opens the closed experiment, its results and the result of its one span test. */
   async function openSpanResult(test = spanDoneTest('t-1')) {
     const hub = await openClosed([experimentOf([test], { state: 'closed' })], [])
-    await openReport()
+    await showResults()
     fireEvent.click(screen.getByRole('button', { name: 'Test 1' }))
     await screen.findByRole('region', { name: 'Expectation' })
     return hub
@@ -403,7 +532,7 @@ describe('the result of a test of one recorded step', () => {
       result: { cost: 0.02, tokens: 0, requests: 1, parts: [] }
     })
     await openClosed([experimentOf([test], { state: 'closed' })], [])
-    await openReport()
+    await showResults()
     fireEvent.click(screen.getByRole('button', { name: 'Test 1' }))
 
     expect(await screen.findByText('The record kept no answer of this recorded step.')).toBeTruthy()
@@ -417,7 +546,7 @@ describe('the result of a test of one recorded step', () => {
 describe('the report rows of a span test', () => {
   it('shows the recorded step with placeholders in shared counts and keeps the part row and the link to the span result', async () => {
     await openClosed([experimentOf([doneTest('t-1'), spanDoneTest('t-2')], { state: 'closed' })], [])
-    await openReport()
+    await showResults()
     const rows = within(screen.getByRole('table', { name: 'Tests of this session' }))
       .getAllByRole('row')
       .slice(1)

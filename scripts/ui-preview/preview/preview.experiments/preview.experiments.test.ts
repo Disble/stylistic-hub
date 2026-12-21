@@ -4,7 +4,7 @@ import {
   groupsOf,
   whereLine
 } from '../../../../src/renderer/experiments/planned-tests/planned-tests.helpers'
-import { PROBLEM, SYNONYMS } from './preview.experiments.constants'
+import { CLOSED_SCENES, PROBLEM, SCENE_PATHS, SYNONYMS } from './preview.experiments.constants'
 import { experimentsPreview } from './preview.experiments'
 import { startAnalysis } from './preview.experiments.helpers'
 
@@ -58,6 +58,37 @@ describe('the span scenes of the Experiments preview', () => {
 
     expect(detail.state).toBe('closed')
     expect(test).toMatchObject({ state: 'done', parts: [], result: { parts: [] } })
+  })
+})
+
+describe('the report alias and the result scenes of the Experiments preview', () => {
+  it('keeps report on the closed experiment whose finished tests already fill the Results step', async () => {
+    const preview = experimentsPreview('report')
+
+    const [first] = await preview.experiments.list()
+    const detail = await preview.experiments.get(first!.id)
+
+    expect(CLOSED_SCENES).toContain('report')
+    expect(detail.state).toBe('closed')
+    expect(detail.tests.filter(({ state }) => state === 'done')).toHaveLength(2)
+  })
+
+  it('opens every result scene from a real test link in Results, with no retired report button in any path', () => {
+    expect(SCENE_PATHS.report).toBeUndefined()
+    expect(SCENE_PATHS.result).toEqual([['button', 'Test 1']])
+    expect(SCENE_PATHS['result-text']).toEqual([
+      ['button', 'Test 1'],
+      ['[role=tab]', 'Text']
+    ])
+    expect(SCENE_PATHS['result-step']).toEqual([
+      ['button', 'Test 1'],
+      ['[role=tab]', 'Step detail']
+    ])
+    expect(SCENE_PATHS['result-all']).toEqual([['button', 'Test 1 · 2 parts']])
+    expect(SCENE_PATHS['span-result']).toEqual([['button', 'Test 1']])
+    for (const path of Object.values(SCENE_PATHS)) {
+      expect(path).not.toContainEqual(['button', 'Open report'])
+    }
   })
 })
 

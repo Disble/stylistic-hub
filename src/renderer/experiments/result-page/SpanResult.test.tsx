@@ -16,7 +16,6 @@ describe('SpanResult', () => {
     const nav: ExperimentNav = {
       list: vi.fn(),
       page: vi.fn(),
-      report: vi.fn(),
       tests: vi.fn(),
       result: vi.fn()
     }

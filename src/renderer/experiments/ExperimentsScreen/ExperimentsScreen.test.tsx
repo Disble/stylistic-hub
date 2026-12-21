@@ -31,13 +31,6 @@ async function list(...experiments: Parameters<typeof experimentsHub>[0]) {
 
 /** Opens the experiment `name` from the list and waits for its three steps, with its tests listed. */
 async function open(name: string) {
-  await openPage(name)
-  const all = screen.queryByRole('button', { name: /^Show all tests/ })
-  if (all) fireEvent.click(all)
-}
-
-/** Opens the experiment `name` from the list and waits for its three steps, as they first show. */
-async function openPage(name: string) {
   fireEvent.click(within(row(name)).getByRole('button', { name: 'Open' }))
   await screen.findByRole('region', { name: 'Step 2: Tests' })
 }
@@ -122,7 +115,7 @@ describe('ExperimentsScreen: one experiment', () => {
     ).toBeTruthy()
     const results = screen.getByRole('region', { name: 'Step 3: Results' })
     expect(within(results).getByText('Pending')).toBeTruthy()
-    expect(within(results).getByText(/Filled when you finish the session on the canvas/)).toBeTruthy()
+    expect(within(results).getByText(/Filled once the first test finishes/)).toBeTruthy()
   })
 
   it('shows a planned test with what it replays, changes and costs, and the button that starts it', async () => {
@@ -138,6 +131,28 @@ describe('ExperimentsScreen: one experiment', () => {
     expect(within(test).getByRole('button', { name: 'Start test' })).toBeTruthy()
   })
 
+  it('lists every test in its original order, with no toggle and one secondary Open canvas after them', async () => {
+    await list(experimentOf([doneTest('t-1'), testOf('t-2')]))
+    await open('Dialogue dash after speech')
+    const step = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
+
+    const done = screen.getByRole('region', { name: 'Test 1' })
+    const planned = screen.getByRole('region', { name: 'Test 2' })
+    expect(within(done).getByText('Done')).toBeTruthy()
+    expect(within(planned).getByText('Planned')).toBeTruthy()
+    expect(done.compareDocumentPosition(planned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Show all tests|Hide all tests/ })).toBeNull()
+
+    const canvas = step.getAllByRole('button', { name: 'Open canvas' })
+    expect(canvas).toHaveLength(1)
+    expect(planned.compareDocumentPosition(canvas[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The way to the canvas is a secondary action, not the primary one: it looks as the other secondary buttons do.
+    const secondary = step.getAllByRole('button', { name: 'Open the part' })[0]!
+    const start = step.getByRole('button', { name: 'Start test' })
+    expect(canvas[0]!.className).toBe(secondary.className)
+    expect(canvas[0]!.className).not.toBe(start.className)
+  })
+
   it('starts a planned test with one call to the bridge, however often the button is pressed, and then shows it running', async () => {
     const { startTest, get } = await list(experimentOf([testOf('t-1')]))
     await open('Dialogue dash after speech')
@@ -148,13 +163,51 @@ describe('ExperimentsScreen: one experiment', () => {
     fireEvent.click(start)
     fireEvent.click(start)
 
-    // Once running, the test leaves the planned ones and is listed with the others behind the canvas step.
-    fireEvent.click(await screen.findByRole('button', { name: /^Show all tests/ }))
+    // The test stays in its own card, which says it is starting and then that it runs.
     await within(screen.getByRole('region', { name: 'Test 1' })).findByText(/Running now/)
     expect(startTest).toHaveBeenCalledOnce()
     expect(startTest).toHaveBeenCalledWith('t-1')
     expect(get.mock.calls.length).toBeGreaterThan(1)
     expect(screen.queryByRole('button', { name: /Start test|Starting/ })).toBeNull()
+  })
+
+  it('keeps a started test in the same card, saying it is starting, then running, then how it ended', async () => {
+    // Only the interval is faked, so the screen's own waiting for the server runs on the real clock.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const { stored } = await list(experimentOf([testOf('t-1')]))
+    await open('Dialogue dash after speech')
+    const first = screen.getByRole('region', { name: 'Test 1' })
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Start test' }))
+    expect(within(first).getByRole('button', { name: 'Starting…' })).toBeTruthy()
+    await within(first).findByText(/Running now/)
+    expect(screen.getByRole('region', { name: 'Test 1' })).toBe(first)
+
+    stored[0]!.tests[0] = doneTest('t-1')
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS)))
+
+    expect(await within(first).findByText('Spent $0.05 · 400 tokens · 2 requests')).toBeTruthy()
+    expect(within(first).getByText('Done')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Test 1' })).toBe(first)
+  })
+
+  it('shows the error of a failed test in the same card it was planned in', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const { stored } = await list(experimentOf([testOf('t-1')]))
+    await open('Dialogue dash after speech')
+    const first = screen.getByRole('region', { name: 'Test 1' })
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Start test' }))
+    await within(first).findByText(/Running now/)
+
+    stored[0]!.tests[0] = testOf('t-1', { state: 'failed', error: 'The model request failed: 429.' })
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS)))
+
+    expect(await within(first).findByText('The model request failed: 429.')).toBeTruthy()
+    expect(within(first).getByText('Failed')).toBeTruthy()
+    expect(within(first).getByText(/A failed test is not run again/)).toBeTruthy()
+    expect(within(first).queryByRole('button', { name: 'Start test' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Test 1' })).toBe(first)
   })
 
   it('says why the server refused to start a test, and lets the author try again', async () => {
@@ -186,6 +239,38 @@ describe('ExperimentsScreen: one experiment', () => {
     const calls = get.mock.calls.length
     await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS * 3)))
     expect(get.mock.calls.length).toBe(calls)
+  })
+
+  it('shows only the real spend on a finished test, and the estimate while nothing is spent yet', async () => {
+    await list(
+      experimentOf([
+        doneTest('t-1'),
+        testOf('t-2'),
+        testOf('t-3', { state: 'running' }),
+        testOf('t-4', { state: 'failed', error: 'The model request failed: 400.' }),
+        testOf('t-5', { state: 'done' })
+      ])
+    )
+    await open('Dialogue dash after speech')
+
+    const done = within(screen.getByRole('region', { name: 'Test 1' }))
+    expect(done.getByText('Spent $0.05 · 400 tokens · 2 requests')).toBeTruthy()
+    expect(done.queryByText(/^About \$/)).toBeNull()
+
+    const planned = within(screen.getByRole('region', { name: 'Test 2' }))
+    expect(planned.getByText('About $0.40 · 3 model requests')).toBeTruthy()
+
+    const running = within(screen.getByRole('region', { name: 'Test 3' }))
+    expect(running.getByText('About $0.40 · 3 model requests')).toBeTruthy()
+
+    const failed = within(screen.getByRole('region', { name: 'Test 4' }))
+    expect(failed.getByText('The model request failed: 400.')).toBeTruthy()
+    expect(failed.getByText('About $0.40 · 3 model requests')).toBeTruthy()
+    expect(failed.queryByText(/^Spent /)).toBeNull()
+
+    const unsettled = within(screen.getByRole('region', { name: 'Test 5' }))
+    expect(unsettled.getByText('About $0.40 · 3 model requests')).toBeTruthy()
+    expect(unsettled.queryByText(/^Spent /)).toBeNull()
   })
 
   it('shows the counts of a finished test as the service stores them', async () => {
@@ -248,26 +333,29 @@ describe('ExperimentsScreen: one experiment', () => {
     await open('Settled')
 
     expect(within(screen.getByRole('region', { name: 'Step 3: Results' })).getByText('Done')).toBeTruthy()
-    expect(screen.getByText(/Nothing is recorded as kept/)).toBeTruthy()
+    expect(screen.getByText(/Nothing was recorded as kept/)).toBeTruthy()
     expect(screen.getByText(/1 test run · \$0\.05 in total/)).toBeTruthy()
   })
 
-  it('waits for the agent in step 2 with the message to copy while it has no tests and its canvas no cards', async () => {
+  it('waits for the agent in step 2 with the message to copy in the list’s place, while it has no tests and its canvas no cards', async () => {
     const writeText = vi.fn(async () => undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await list(experimentOf([], { id: 'e-3', name: 'Empty one' }))
     await open('Empty one')
 
     const tests = within(screen.getByRole('region', { name: 'Step 2: Tests' }))
-    expect(tests.getByText('Waiting for your agent')).toBeTruthy()
+    expect(tests.queryByRole('region', { name: /^Test / })).toBeNull()
+    expect(tests.queryByRole('img', { name: 'The canvas in small' })).toBeNull()
+    const waiting = tests.getByText('Waiting for your agent')
     expect(
       tests.getByText(
         'Tell your agent to work on this experiment. It reads the problem in step 1, then plans tests and places its cards on the canvas. Nothing runs until you start a test here.'
       )
     ).toBeTruthy()
-    expect(tests.getByText('No cards yet')).toBeTruthy()
     expect(tests.getByText('Work on the experiment "Empty one" in Stylistic Hub.')).toBeTruthy()
-    expect(tests.getByRole('button', { name: 'Open canvas' })).toBeTruthy()
+    const canvas = tests.getAllByRole('button', { name: 'Open canvas' })
+    expect(canvas).toHaveLength(1)
+    expect(waiting.compareDocumentPosition(canvas[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(tests.getByRole('button', { name: 'Copy message for your agent' }))
 
     await waitFor(() =>

@@ -4,7 +4,7 @@ import type { ObservabilityAnalysisDetail } from '../../../shared/bridge'
 import { useServerLoad } from '../../server-ready'
 import { StatePill } from '../../ui/state-pill'
 import { openedOf } from '../problem-analysis/problem-analysis.helpers'
-import { START, TEST_PILLS, spanLabel } from '../test-card'
+import { START, TEST_PILLS, TestOutcome, spanLabel } from '../test-card'
 import { isSpanTest } from '../test-verdict'
 import { ChangeGroupView } from './ChangeGroupView'
 import { EXPECTS, NO_EXPECTS, useStyles } from './planned-tests.constants'
@@ -12,8 +12,9 @@ import { costLine, groupsOf, introOf, replayedParts } from './planned-tests.help
 import type { PlannedTestProps } from './planned-tests.types'
 
 /**
- * A planned test as the author weighs it before starting it: the part it replays and what that costs, every change it
- * makes grouped by step and text, placed in the recorded prompt where the record holds it, and what the agent expects.
+ * One test of step 2 in every state: the part it replays and what that costs, every change it makes grouped by step and
+ * text, placed in the recorded prompt where the record holds it, and what the agent expects; while it is planned the
+ * button that starts it, and once started whether it runs and what it came to.
  */
 export function PlannedTest({ test, number, asked, onStart, onOpenPart }: PlannedTestProps) {
   const styles = useStyles()
@@ -30,6 +31,9 @@ export function PlannedTest({ test, number, asked, onStart, onOpenPart }: Planne
   const intro = introOf(groups, span ? undefined : test.parts.length)
   const opened = !span && detail ? openedOf(detail) : undefined
   const pill = TEST_PILLS[test.state]
+  const planned = test.state === 'planned'
+  /** A finished test shows what it really spent, and only then in place of the estimate its plan gave. */
+  const spent = test.state === 'done' && test.result !== null
   return (
     <section aria-label={`Test ${number}`} className={styles.card}>
       <div className={styles.head}>
@@ -51,13 +55,16 @@ export function PlannedTest({ test, number, asked, onStart, onOpenPart }: Planne
           </span>
         </span>
         <span className={styles.actions}>
-          <span className={styles.quiet}>{costLine(test.estimate)}</span>
+          {!spent && <span className={styles.quiet}>{costLine(test.estimate)}</span>}
           {!span && <Button onClick={onOpenPart}>Open the part</Button>}
-          <Button appearance="primary" disabled={asked} onClick={onStart}>
-            {asked ? START.asked : START.ready}
-          </Button>
+          {planned && (
+            <Button appearance="primary" disabled={asked} onClick={onStart}>
+              {asked ? START.asked : START.ready}
+            </Button>
+          )}
         </span>
       </div>
+      {!planned && <TestOutcome test={test} asked={asked} onStart={onStart} />}
       <div className={styles.intro}>
         <span className={styles.name}>{intro.title}</span>
         {intro.text && <span className={styles.quiet}>{intro.text}</span>}
