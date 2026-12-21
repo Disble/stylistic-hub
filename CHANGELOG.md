@@ -1,5 +1,44 @@
 # Stylistic Hub changelog
 
+## [1.15.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.0-beta.1...hub-v1.15.0-beta.2) (2026-12-21)
+
+### Features
+
+* **api:** developer switches gate the agent's experiment tools ([5de7aff](https://github.com/Disble/stylistic-hub/commit/5de7aff4e52777a250cb5cea3fbbb9d5a40c0edb))
+* **api:** open experiments from recorded suggestions ([1385391](https://github.com/Disble/stylistic-hub/commit/1385391c4e426ef88fbf27cad74a4686efbd5e90))
+* **api:** the agent builds a card and reads the user's comment on it ([27eeb29](https://github.com/Disble/stylistic-hub/commit/27eeb298ad2a228bd29770e3b9183bb58a36e072))
+* **api:** the agent places cards on an experiment's canvas ([eea4cc0](https://github.com/Disble/stylistic-hub/commit/eea4cc006e83363ab99ca2e2fa96e34c89592351))
+* **api:** the hub closes an experiment and reads a test's record ([817ffd5](https://github.com/Disble/stylistic-hub/commit/817ffd5fe1c8360393079d7c5b02bfc18c823246))
+* **api:** the hub starts a planned test, the agent only plans ([b35e9b7](https://github.com/Disble/stylistic-hub/commit/b35e9b7150904a2eb273cc76d3984632d4994a9a))
+* **bridge:** a card's comment reaches the hub server ([f5a7a51](https://github.com/Disble/stylistic-hub/commit/f5a7a51f50e7c8de9e802ce36989938e2af75a8e))
+* **bridge:** closing an experiment and a test's record reach the renderer ([87917c0](https://github.com/Disble/stylistic-hub/commit/87917c0f6c90b11a63530f6183f89f8c9a935d8d))
+* **bridge:** developer switches and the agent status reach the renderer ([4d6ea15](https://github.com/Disble/stylistic-hub/commit/4d6ea15695aa794340a8cbb6b61185b48eac49de))
+* **bridge:** experiments reach the renderer ([9ac2328](https://github.com/Disble/stylistic-hub/commit/9ac2328d15462ac76804175401cf17e97aa02c80))
+* **bridge:** the canvas and the user's choice reach the renderer ([00ad884](https://github.com/Disble/stylistic-hub/commit/00ad88474946434e5d6aa8789593c43d7076f1d8))
+* **datasets:** browse recorded analyses, their suggestions and one suggestion ([6b1e570](https://github.com/Disble/stylistic-hub/commit/6b1e570ed0830dc5bb20344d1e250ce6aabf466a))
+* **experiments:** draw agent-built cards in a sandboxed frame ([56d5f64](https://github.com/Disble/stylistic-hub/commit/56d5f64074b7b40504ea46ed2fcd0ce041627e3a))
+* **experiments:** finish an experiment and read its report and results ([0d9478a](https://github.com/Disble/stylistic-hub/commit/0d9478a4f67b6876ee46edadaf10e31e2b90d6a2))
+* **experiments:** list experiments and follow one through its three steps ([b6a40c7](https://github.com/Disble/stylistic-hub/commit/b6a40c7f9a53c7a2337b9893ccb5183f8952fc80))
+* **experiments:** persist experiment questions and test expectations ([4ea301b](https://github.com/Disble/stylistic-hub/commit/4ea301b55dc0d36a695e3d63487723803d304932))
+* **experiments:** replay recorded model steps outside analysis parts ([949f273](https://github.com/Disble/stylistic-hub/commit/949f273d0a9c99f64df99b4f22a271c25d17d5d0))
+* **experiments:** replay recorded parts, compare them and run tests over MCP ([c1fb64b](https://github.com/Disble/stylistic-hub/commit/c1fb64b94bbc910ba8abb62079091bb563f71a2e))
+* **experiments:** show an experiment's canvas with its cards ([1ef8a5b](https://github.com/Disble/stylistic-hub/commit/1ef8a5b4d28260a19cb5ecc2b537471ff8a63d2a))
+* **experiments:** show planned changes before test execution ([902fd17](https://github.com/Disble/stylistic-hub/commit/902fd17382c6ae91a32c9b2f1c46d965f025378b))
+* **experiments:** show recorded-step tests and their outputs ([a69dee8](https://github.com/Disble/stylistic-hub/commit/a69dee84a214d6749325869ffb41ba6d95475688))
+* **experiments:** show tests and cards in list and canvas tabs ([60f9e67](https://github.com/Disble/stylistic-hub/commit/60f9e677c695bc65a5e3a376877f23c6d4d21184))
+* **experiments:** start from a dataset suggestion ([edf1abc](https://github.com/Disble/stylistic-hub/commit/edf1abce93ca9227a5566df617547605da184632))
+* **experiments:** unify tests and show results before closing ([371f9d1](https://github.com/Disble/stylistic-hub/commit/371f9d1b1c89833057b4114d929d00aacb552ff9))
+* **metrics:** reuse the annotated analysis text viewer ([9139563](https://github.com/Disble/stylistic-hub/commit/9139563c79c28a0d9327781ff7c3857020a83ed9))
+* **settings:** add the Developer switches and the agent connection ([667e1cc](https://github.com/Disble/stylistic-hub/commit/667e1ccf061b19bb67363722fce7c4505961539f))
+
+### Bug Fixes
+
+* **experiments:** keep the agent wording on suggestions opened from an experiment ([fa86ea1](https://github.com/Disble/stylistic-hub/commit/fa86ea1bde1996296c619337a7d9194cb5345f17))
+* **experiments:** mark open results as available with neutral outcome copy ([f5f5dc9](https://github.com/Disble/stylistic-hub/commit/f5f5dc99a4d280576c914623deaa4ab07ec62856))
+* **experiments:** refuse a test whose change or watched point would be dropped ([0b3f6a7](https://github.com/Disble/stylistic-hub/commit/0b3f6a7d50dc821b5b3c0b0effc6121fa0333233))
+* **experiments:** require a destination before opening an experiment ([e9c378b](https://github.com/Disble/stylistic-hub/commit/e9c378b7f8c9d1fda9f55e7515a77bdea49782ad))
+* **experiments:** size the embedded canvas viewport ([94509bc](https://github.com/Disble/stylistic-hub/commit/94509bca04bf27f7d34f9a3292fdda1d2e1d2ce2))
+
 ## [1.15.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0...hub-v1.15.0-beta.1) (2026-12-19)
 
 ### Features
