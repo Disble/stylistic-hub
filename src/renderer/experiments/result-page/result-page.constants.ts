@@ -66,27 +66,19 @@ export const LEGEND = [
   ['worse', 'Clear worsening', 'twice the normal loss or more']
 ] as const
 
-/** What the Step detail tab says of a step, by where it ran. */
-export const STEP_STATES = {
-  reused: 'Reused',
-  ran: 'Ran',
-  changed: 'Ran: prompt changed',
-  only: 'Test only',
-  none: 'Not run'
+/** The two saved records the Step detail tab reads a part's steps from, the replay first. */
+export const STEP_SOURCES = [
+  ['replay', 'Replay'],
+  ['recorded', 'Recorded']
+] as const
+
+/** What each record of the Step detail tab says when it holds no step of the part. */
+export const STEP_EMPTY = {
+  replay: 'This replay recorded no steps of this part.',
+  recorded: 'The recorded analysis holds no steps of this part.'
 } as const
 
-/** The facts of a step's two sides that the Step detail tab keeps, in the order the mockup lists them. */
-export const STEP_FACTS = [
-  'Model',
-  'Prompt version',
-  'Input tokens',
-  'Output tokens',
-  'Cost',
-  'Duration',
-  'Suggestions'
-]
-
-/** The most characters of a step's answer the Step detail tab prints. */
+/** The most characters of a step's answer that the recorded-step result prints. */
 export const OUTPUT_LIMIT = 1500
 
 /** Griffel classes the result screens share: their body, cards, tables and the verdict. */
@@ -234,25 +226,7 @@ export const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase400,
     lineHeight: '28px'
   },
-  steps: { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px' },
-  stepButton: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    rowGap: '2px',
-    padding: '10px 14px',
-    textAlign: 'left',
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-    fontSize: tokens.fontSizeBase300,
-    color: tokens.colorNeutralForeground1,
-    borderRadius: tokens.borderRadiusMedium,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    backgroundColor: tokens.colorNeutralBackground1
-  },
-  stepOn: { border: `1px solid ${tokens.colorBrandStroke1}`, backgroundColor: tokens.colorBrandBackground2 },
-  // The values of a step's facts sit against the right edge, as the mockup sets them.
-  facts: { '& dd': { textAlign: 'right' } },
+  sources: { padding: '16px 32px 0' },
   sides: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', alignItems: 'start' },
   output: {
     margin: 0,

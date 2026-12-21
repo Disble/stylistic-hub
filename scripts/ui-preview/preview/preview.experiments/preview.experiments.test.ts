@@ -6,7 +6,7 @@ import {
 } from '../../../../src/renderer/experiments/planned-tests/planned-tests.helpers'
 import { CLOSED_SCENES, PROBLEM, SCENE_PATHS, SYNONYMS } from './preview.experiments.constants'
 import { experimentsPreview } from './preview.experiments'
-import { startAnalysis } from './preview.experiments.helpers'
+import { replayOf, startAnalysis } from './preview.experiments.helpers'
 
 describe('the planned-changes scene of the Experiments preview (mockup 6d)', () => {
   it('opens on the experiment with its question and one planned test whose three changes the record places as drawn', async () => {
@@ -82,13 +82,33 @@ describe('the report alias and the result scenes of the Experiments preview', ()
     ])
     expect(SCENE_PATHS['result-step']).toEqual([
       ['button', 'Test 1'],
-      ['[role=tab]', 'Step detail']
+      ['[role=tab]', 'Step detail'],
+      ['button', 'Correction']
     ])
     expect(SCENE_PATHS['result-all']).toEqual([['button', 'Test 1 · 2 parts']])
     expect(SCENE_PATHS['span-result']).toEqual([['button', 'Test 1']])
     for (const path of Object.values(SCENE_PATHS)) {
       expect(path).not.toContainEqual(['button', 'Open report'])
     }
+  })
+})
+
+describe('the step detail scene of the Experiments preview', () => {
+  it('opens the shared inspector on a replay step of the problem part, with the input, output and suggestions the record holds', () => {
+    const replay = replayOf('t-1')
+    const correction = replay.spans.find(
+      ({ step, part, chunkId }) =>
+        step === 'correction' && part === PROBLEM.part && chunkId === PROBLEM.chunkId
+    )
+
+    expect(correction).toMatchObject({
+      kind: 'model',
+      promptVersion: 'e5f6a7b',
+      system: expect.any(String),
+      input: PROBLEM.text,
+      output: expect.any(String)
+    })
+    expect(replay.suggestions.map(({ spanId }) => spanId)).toEqual([correction?.id])
   })
 })
 

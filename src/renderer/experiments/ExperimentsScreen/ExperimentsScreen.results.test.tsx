@@ -386,24 +386,6 @@ describe('the result of one part', () => {
     expect(now.queryByText('Accepted')).toBeNull()
     expect(hub.testRecord).toHaveBeenCalledWith('t-1')
   })
-
-  it('compares each step on both sides, saying which the test ran again and which it changed', async () => {
-    await openClosed()
-    await openResult()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
-
-    const strip = await screen.findByRole('button', { name: /3\. Correction/ })
-    expect(strip.textContent).toContain('Ran: prompt changed')
-    expect(screen.getByRole('button', { name: /1\. Load profile/ }).textContent).toContain('Reused')
-    expect(screen.getByRole('button', { name: /4\. Save/ }).textContent).toContain('Test only')
-    const recorded = within(screen.getByRole('region', { name: 'Recorded' }))
-    const now = within(screen.getByRole('region', { name: 'Now' }))
-    expect(recorded.getByText('correction · a1b2c3d')).toBeTruthy()
-    expect(now.getByText('correction · e5f6a7b')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /2\. Quick checks/ }))
-    expect(within(screen.getByRole('region', { name: 'Now' })).queryByText('Model')).toBeNull()
-  })
 })
 
 describe('the result of a test with several parts', () => {

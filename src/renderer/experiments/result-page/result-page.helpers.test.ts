@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { recordedDetail } from '../../datasets/recorded-parts/recorded-parts.fixtures'
-import { doneTest, replayRecord, testOf } from '../ExperimentsScreen/experiments-screen.fixtures'
-import { addedParagraph, describedBy, partIn, stepEntries, stepOf, wholeRows } from './result-page.helpers'
+import { doneTest, replayRecord } from '../ExperimentsScreen/experiments-screen.fixtures'
+import { addedParagraph, describedBy, wholeRows } from './result-page.helpers'
 
 /** The analysis as the author's record holds it. */
 const recorded = recordedDetail()
@@ -26,47 +26,6 @@ describe('addedParagraph', () => {
 
   it('shows the suggestion alone when its sentence does not hold its words', () => {
     expect(addedParagraph({ anchor: 'x', suggestedText: 'y', context: 'nothing like it' }, 1)).toHaveLength(1)
-  })
-})
-
-describe('stepEntries', () => {
-  it('lists the steps either side ran, reused ones and the model steps the replay ran again', () => {
-    const entries = stepEntries(
-      testOf('t', { edits: [{ pass: 'correction', old: 'a', new: 'b' }] }),
-      partIn(recorded, { chunkId: 'c-1', part: 0 }),
-      partIn(replay, { chunkId: 'c-1', part: 0 })
-    )
-
-    expect(entries.map(({ label, state }) => [label, state])).toEqual([
-      ['Load profile', 'Reused'],
-      ['Quick checks', 'Reused'],
-      ['Correction', 'Ran: prompt changed'],
-      ['Save', 'Test only']
-    ])
-  })
-
-  it('says a model step ran, without a change, when no edit is for it, and not run when the replay lacks it', () => {
-    const none = stepEntries(
-      testOf('t', { edits: [] }),
-      partIn(recorded, { chunkId: 'c-1', part: 0 }),
-      undefined
-    )
-
-    expect(none.find(({ key }) => key === 'correction')?.state).toBe('Not run')
-    const ran = stepEntries(
-      testOf('t', { edits: [] }),
-      partIn(recorded, { chunkId: 'c-1', part: 0 }),
-      partIn(replay, { chunkId: 'c-1', part: 0 })
-    )
-    expect(ran.find(({ key }) => key === 'correction')?.state).toBe('Ran')
-  })
-})
-
-describe('stepOf', () => {
-  it('finds the step of a part on each side, and nothing on a side that has no steps', () => {
-    expect(stepOf(recorded, { chunkId: 'c-1', part: 0 }, 'correction')?.span.promptVersion).toBe('a1b2c3d')
-    expect(stepOf(replay, { chunkId: 'c-1', part: 0 }, 'correction')?.span.promptVersion).toBe('e5f6a7b')
-    expect(stepOf({ ...replay, spans: [] }, { chunkId: 'c-1', part: 0 }, 'correction')).toBeUndefined()
   })
 })
 

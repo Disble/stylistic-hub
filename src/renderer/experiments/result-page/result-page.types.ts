@@ -32,13 +32,6 @@ export interface PartTabProps {
   result: ExperimentPartResult
 }
 
-/** One row of the strip of steps: the step, and what the replay did with it. */
-export interface StepEntry {
-  key: string
-  label: string
-  state: string
-}
-
 /** What the verdict box needs: the verdict, and what backs it. */
 export interface VerdictBoxProps {
   verdict: Verdict
@@ -67,6 +60,9 @@ export interface TestResultProps {
 
 /** The key of one tab of a part's result. */
 export type TabKey = 'result' | 'text' | 'step'
+
+/** The saved record the Step detail tab is showing: the replay the test recorded, or the analysis it replayed. */
+export type StepSource = 'replay' | 'recorded'
 
 /** What the tabs of one part need besides the part: the tab the author is on and how to change it. */
 export interface PartTabsProps extends PartTabProps {

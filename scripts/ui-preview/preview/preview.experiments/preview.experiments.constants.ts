@@ -74,7 +74,8 @@ export const SCENE_PATHS: Partial<Record<ExperimentsScene, readonly (readonly [s
   ],
   'result-step': [
     ['button', 'Test 1'],
-    ['[role=tab]', 'Step detail']
+    ['[role=tab]', 'Step detail'],
+    ['button', 'Correction']
   ],
   'result-all': [['button', 'Test 1 · 2 parts']],
   'span-result': [['button', 'Test 1']]

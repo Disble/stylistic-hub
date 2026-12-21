@@ -85,13 +85,22 @@ describe('the breadcrumbs of the results screens', () => {
 })
 
 describe('the step detail', () => {
-  it('says what a side that did not run the step lacks, and shows both sides of one that ran', async () => {
-    const hub = await openResult()
-    hub.testRecord.mockImplementation(async (testId: string) => {
-      const record = replayRecord(testId)
-      return { ...record, spans: record.spans.filter(({ step }) => step !== 'correction') }
-    })
-    cleanup()
+  it('says the replay holds no step of the part, never passing the recorded analysis off as it, and keeps the recorded analysis one tab away', async () => {
+    const hub = experimentsHub([CLOSED])
+    hub.testRecord.mockImplementation(async (testId: string) => ({
+      ...replayRecord(testId),
+      spans: [],
+      suggestions: []
+    }))
+    const recorded = recordedDetail()
+    const correction = recorded.spans.find(({ step, part }) => step === 'correction' && part === 0)!
+    window.hub.observability.analysis = vi.fn(async () => ({
+      ...recorded,
+      spans: [
+        ...recorded.spans,
+        { ...correction, id: 'other-chunk-fix', chunkId: 'c-2', promptVersion: 'c2c2c2c' }
+      ]
+    }))
     render(<ExperimentsScreen />)
     await screen.findByRole('table', { name: 'Experiments' })
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
@@ -99,11 +108,101 @@ describe('the step detail', () => {
     await screen.findByRole('region', { name: 'Verdict' })
     fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
 
-    fireEvent.click(await screen.findByRole('button', { name: /Correction/ }))
+    expect(await screen.findByText('This replay recorded no steps of this part.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Selected step' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Correction/ })).toBeNull()
 
-    expect(screen.getAllByText('This side did not run the step.')).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: /Quick checks/ }))
-    expect(screen.queryByText('This side did not run the step.')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Recorded' }))
+    expect(await screen.findAllByRole('button', { name: /^Correction/ })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /^Correction/ }))
+    const selected = within(screen.getByRole('region', { name: 'Selected step' }))
+    expect(selected.getByRole('heading', { level: 2 }).textContent).toBe('Correction')
+    expect(selected.getByText('correction · a1b2c3d')).toBeTruthy()
+    expect(selected.queryByText('correction · c2c2c2c')).toBeNull()
+  })
+
+  it('shows the replay of the part in the shared Metrics steps inspector, with a step’s details, input, output and suggestions', async () => {
+    const hub = await openResult()
+    fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
+
+    const timeline = within(await screen.findByRole('region', { name: 'Steps' }))
+    expect(timeline.getAllByTestId('row').map((row) => row.querySelector('span')?.textContent)).toEqual([
+      'Analysis',
+      'Part 1',
+      'Load profile',
+      'Static check',
+      'Correction',
+      'Save'
+    ])
+    const firstStep = within(screen.getByRole('region', { name: 'Selected step' }))
+    expect(firstStep.getByRole('heading', { level: 2 }).textContent).toBe('Load profile')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Correction/ }))
+    const selected = () => within(screen.getByRole('region', { name: 'Selected step' }))
+    expect(selected().getByRole('heading', { level: 2 }).textContent).toBe('Correction')
+    expect(selected().getByText('Part 1 · model call')).toBeTruthy()
+    const detailOf = (name: string) =>
+      selected()
+        .getAllByRole('term')
+        .find((term) => term.textContent === name)?.nextElementSibling?.textContent
+    expect(detailOf('Prompt version')).toBe('correction · e5f6a7b')
+    expect(detailOf('Prompt version')).not.toContain('a1b2c3d')
+
+    fireEvent.click(selected().getByRole('tab', { name: 'Input' }))
+    expect(selected().getByText('System prompt')).toBeTruthy()
+    expect(selected().getByText('You are a careful copy editor.')).toBeTruthy()
+    expect(selected().getByText('Static check findings')).toBeTruthy()
+    expect(selected().getByText('Text of the part')).toBeTruthy()
+    expect(selected().getByText(/The rain began before dawn/)).toBeTruthy()
+
+    fireEvent.click(selected().getByRole('tab', { name: 'Output' }))
+    expect(selected().getByText('Answer')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Selected step' }).querySelector('pre')?.textContent).toContain(
+      '"original": "climbed up the hill"'
+    )
+
+    fireEvent.click(selected().getByRole('tab', { name: 'Suggestions' }))
+    expect(
+      selected()
+        .getAllByRole('listitem')
+        .map((card) => card.textContent)
+    ).toEqual([
+      'No casePendingclimbed up the hill → climbed the hillUp is already in the verb.',
+      'No casePendingbegan before dawn → began at dawnShorter.'
+    ])
+    expect(screen.queryByRole('region', { name: 'Recorded' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Now' })).toBeNull()
+    expect(screen.queryByText('Ran: prompt changed')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^3\. Correction/ })).toBeNull()
+    expect(hub.testRecord).toHaveBeenCalledWith('t-1')
+  })
+
+  it('switches the same shared inspector to the recorded analysis, with only the part’s own recorded steps', async () => {
+    await openResult()
+    fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
+    await screen.findByRole('region', { name: 'Steps' })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Recorded' }))
+
+    expect(screen.getAllByRole('region', { name: 'Steps' })).toHaveLength(1)
+    expect(
+      within(screen.getByRole('region', { name: 'Selected step' })).getByRole('heading', { level: 2 })
+        .textContent
+    ).toBe('Load profile')
+    expect(within(screen.getByRole('region', { name: 'Steps' })).queryByText('Part 2')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Correction/ }))
+    const selected = () => within(screen.getByRole('region', { name: 'Selected step' }))
+    expect(selected().getByText('correction · a1b2c3d')).toBeTruthy()
+    fireEvent.click(selected().getByRole('tab', { name: 'Suggestions' }))
+    expect(
+      selected()
+        .getAllByRole('listitem')
+        .map((card) => card.textContent)
+    ).toEqual([
+      'No caseAcceptedclimbed up the hill → climbed the hillUp is already in the verb.',
+      'No caseRejectedAt the moment when → WhenA shorter form.'
+    ])
   })
 })
 
@@ -174,7 +273,7 @@ describe('a result over a thin record', () => {
     expect(await screen.findByText(/had no objective/)).toBeTruthy()
   })
 
-  it('shows empty sides when the record holds nothing of the part, and a test that never recorded its end', async () => {
+  it('shows empty records honestly when the record holds nothing of the part, and a test that never recorded its end', async () => {
     const hub = experimentsHub([experimentOf([{ ...doneTest('t-1'), finishedAt: null }])])
     hub.testRecord.mockImplementation(async (testId: string) => ({
       ...replayRecord(testId),
@@ -192,7 +291,10 @@ describe('a result over a thin record', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
     expect(await screen.findByText(/this replay · 0/)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Step detail' }))
-    expect(await screen.findByText('The record holds no step of this part.')).toBeTruthy()
+    expect(await screen.findByText('This replay recorded no steps of this part.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Recorded' }))
+    expect(await screen.findByText('The recorded analysis holds no steps of this part.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Selected step' })).toBeNull()
   })
 
   it('shows the Datasets screen of the problem, and says why when the analysis cannot be read', async () => {

@@ -205,6 +205,8 @@ export function startItem(): ObservabilityAnalysisItem {
 
 /** The analysis the problem was found in: two parts, the second with the suggestion the author rejected. */
 export function dashAnalysis(): ObservabilityAnalysisDetail {
+  const answer = (suggestion: boolean) =>
+    JSON.stringify({ suggestions: suggestion ? [{ type: 'track-change', anchor: PROBLEM.anchor }] : [] })
   return {
     analysisId: PROBLEM.analysisId,
     status: 'completed',
@@ -213,8 +215,16 @@ export function dashAnalysis(): ObservabilityAnalysisDetail {
     spans: [
       spanOf('static-check', 0, PROBLEM.first),
       spanOf('static-check', 1, PROBLEM.text),
-      correctionOf(0, 'a1b2c3d', 1900),
-      correctionOf(1, 'a1b2c3d', 2100)
+      correctionOf(0, 'a1b2c3d', 1900, {
+        system: SYSTEM_PROMPT,
+        input: PROBLEM.first,
+        output: answer(false)
+      }),
+      correctionOf(1, 'a1b2c3d', 2100, {
+        system: SYSTEM_PROMPT,
+        input: PROBLEM.text,
+        output: answer(true)
+      })
     ],
     suggestions: [
       {

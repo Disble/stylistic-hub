@@ -8,18 +8,16 @@ import {
   type Paragraph,
   type PartSuggestion,
   type RecordedPart,
-  PART_STEPS,
   partsOf,
   stepLabel
 } from '../../datasets/recorded-parts'
 import { formatLocalDay, formatMoment } from '../../metrics/format'
-import { fieldsOf, stepsOf, type Step } from '../../metrics/analysis-view'
 import { rowName } from '../../metrics/metrics-breakdown'
 import { formatCost } from '../../metrics/format'
 import type { ExploreRow } from '../../metrics/explore-view/explore-table'
 import { READING_WORDS, readingToneOf, totalsOf } from '../test-verdict'
-import { MOVED_ROWS, OUTPUT_LIMIT, STEP_FACTS, STEP_STATES, TABS } from './result-page.constants'
-import type { SpanProvenance, StepEntry, TestView, TrailInput, TrailStep } from './result-page.types'
+import { MOVED_ROWS, OUTPUT_LIMIT, TABS } from './result-page.constants'
+import type { SpanProvenance, TestView, TrailInput, TrailStep } from './result-page.types'
 
 /** Where a part is: the chunk and its number in it. */
 type PartRef = Pick<ExperimentPartResult, 'chunkId' | 'part'>
@@ -116,50 +114,6 @@ export function addedParagraph(added: Record<string, unknown>, index: number): P
     { kind: 'text', text: context.slice(at + anchor.length) }
   ]
   return pieces.filter((segment) => segment.kind === 'suggestion' || segment.text !== '')
-}
-
-/** The steps of the part the strip lists: those either side ran, each with what the replay did with it. */
-export function stepEntries(
-  test: ExperimentTest,
-  recorded: RecordedPart | undefined,
-  replay: RecordedPart | undefined
-): StepEntry[] {
-  const ran = (part: RecordedPart | undefined, key: string) =>
-    part?.spans.some((span) => span.step === key) ?? false
-  return PART_STEPS.filter(({ key }) => ran(recorded, key) || ran(replay, key)).map(({ key, label }) => {
-    const model = [recorded, replay].some((part) =>
-      part?.spans.some((span) => span.step === key && span.kind === 'model')
-    )
-    const state = !model
-      ? key === 'save'
-        ? STEP_STATES.only
-        : STEP_STATES.reused
-      : !ran(replay, key)
-        ? STEP_STATES.none
-        : test.edits.some(({ pass }) => pass === key)
-          ? STEP_STATES.changed
-          : STEP_STATES.ran
-    return { key, label, state }
-  })
-}
-
-/** The step of `detail` that is `key` in the part `ref`; nothing when that side did not run it. */
-export function stepOf(detail: ObservabilityAnalysisDetail, ref: PartRef, key: string): Step | undefined {
-  return detail.spans.length === 0
-    ? undefined
-    : stepsOf(detail).find(
-        ({ span }) => span.step === key && span.chunkId === ref.chunkId && span.part === ref.part
-      )
-}
-
-/** The facts of a step the Step detail tab lists for one side, in the order the mockup lists them. */
-export function factsOf(step: Step | undefined): [string, string][] {
-  if (!step) return []
-  const fields = fieldsOf(step)
-  return STEP_FACTS.flatMap((name) => {
-    const field = fields.find(([label]) => label === name)
-    return field ? [[field[0], field[1]] as [string, string]] : []
-  })
 }
 
 /** What the counts of a part are about: how many suggestions it had, what is left out and what the author did with the rest. */
