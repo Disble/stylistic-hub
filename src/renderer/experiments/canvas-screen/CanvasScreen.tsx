@@ -11,7 +11,8 @@ import { EmptyCanvas } from './EmptyCanvas'
  * The canvas view of the tests step: the cards its agent placed, on a surface the user pans and zooms, and a
  * display-only card for each test the agent placed no card for, so every test of the experiment is on the canvas. The
  * tests and cards are read by the page, which reads them again every few seconds while this view is open, so a card
- * the agent places appears by itself and a test the user starts shows its progress on its cards.
+ * the agent places appears by itself and a test the user starts shows its progress on its cards. Its frame gives the
+ * surface a responsive height of its own, because the step that embeds it sizes its children by content.
  */
 export function StepCanvas({ tests, cards, context, commenting, onSelect }: StepCanvasProps) {
   const styles = useStyles()
@@ -29,7 +30,7 @@ export function StepCanvas({ tests, cards, context, commenting, onSelect }: Step
   )
   const empty = cards.length === 0 && fallbacks.length === 0
   return (
-    <>
+    <div className={styles.canvas}>
       {!empty && <p className={styles.hint}>{HOW_TO_MOVE}</p>}
       <CanvasSurface bounds={bounds} empty={empty && <EmptyCanvas />}>
         <CanvasLinks cards={cards} />
@@ -59,6 +60,6 @@ export function StepCanvas({ tests, cards, context, commenting, onSelect }: Step
           />
         ))}
       </CanvasSurface>
-    </>
+    </div>
   )
 }

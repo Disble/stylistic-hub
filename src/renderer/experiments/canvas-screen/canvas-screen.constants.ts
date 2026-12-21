@@ -21,8 +21,15 @@ export const FALLBACK_HEIGHT = 160
 /** The space around the display-only cards of the tests with no agent card, and between them. */
 export const FALLBACK_GAP = 24
 
-/** Griffel classes: the empty canvas's message, the hint over the surface and the row labels. */
+/** Griffel classes: the frame the embedded canvas fills, the empty canvas's message, the hint and the row labels. */
 export const useStyles = makeStyles({
+  canvas: {
+    display: 'flex',
+    flexDirection: 'column',
+    // A share of the window with a floor and a ceiling, so the embedded surface never collapses to its content height.
+    minHeight: 'clamp(320px, 55vh, 640px)',
+    minWidth: 0
+  },
   empty: {
     display: 'flex',
     flexDirection: 'column',
