@@ -3,6 +3,7 @@ import type { StepStatus } from './experiment-step.types'
 
 /** What each status says beside the title of its step. */
 export const STATUS_TEXT: Record<StepStatus, string> = {
+  available: 'Results available',
   done: 'Done',
   current: 'Current step',
   pending: 'Pending'
@@ -33,6 +34,7 @@ export const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase300,
     fontWeight: tokens.fontWeightSemibold
   },
+  available: { backgroundColor: tokens.colorBrandBackground2, color: tokens.colorBrandForeground1 },
   done: { backgroundColor: tokens.colorPaletteGreenForeground1, color: tokens.colorNeutralForegroundOnBrand },
   current: { backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand },
   pending: { backgroundColor: tokens.colorNeutralStroke2, color: tokens.colorNeutralForeground2 },

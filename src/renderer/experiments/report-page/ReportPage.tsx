@@ -5,6 +5,7 @@ import { conclusionOf, outcomeOf, requirementsOf } from '../experiment-figures'
 import {
   CANNOT_TELL_NOTE,
   NO_CONCLUSION,
+  NO_OUTCOME_NOTE,
   OUTCOME_NOTE,
   REQUIREMENTS_NOTE,
   REQUIREMENT_COLUMNS,
@@ -30,7 +31,7 @@ export function ReportSections({ detail, cards, onOpenTest, onOpenTests, actions
       <Surface size="small">
         <Section label="Outcome" title="Outcome">
           <p className={styles.headline}>{conclusion ? outcomeOf(conclusion) : NO_CONCLUSION}</p>
-          <p className={styles.small}>{OUTCOME_NOTE}</p>
+          <p className={styles.small}>{conclusion ? OUTCOME_NOTE : NO_OUTCOME_NOTE}</p>
         </Section>
       </Surface>
       {requirements && (

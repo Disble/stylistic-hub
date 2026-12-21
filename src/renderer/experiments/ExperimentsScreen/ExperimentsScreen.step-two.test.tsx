@@ -305,7 +305,7 @@ describe('step 2: the List and Canvas views', () => {
     await open([experimentOf([doneTest('t-1')])])
     const results = within(screen.getByRole('region', { name: 'Step 3: Results' }))
 
-    expect(await results.findByText('Done')).toBeTruthy()
+    expect(await results.findByText('Results available')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Canvas' })).toBeNull()
     fireEvent.click(await results.findByRole('button', { name: 'Test 1' }))
 

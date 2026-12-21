@@ -97,7 +97,12 @@ export function ExperimentPage({
             onOpenPart={onOpenPart}
           />
         </ExperimentStep>
-        <ExperimentStep number={3} title="Results" status={results ? 'done' : 'pending'} last>
+        <ExperimentStep
+          number={3}
+          title="Results"
+          status={closed ? 'done' : results ? 'available' : 'pending'}
+          last
+        >
           {results ? (
             <div className={styles.results}>
               <ReportSections

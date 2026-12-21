@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-/** Where a step of an experiment is: finished, the one the author is at, or not reached. */
-export type StepStatus = 'done' | 'current' | 'pending'
+/** Where a step of an experiment is: readable before closing, finished, the one the author is at, or not reached. */
+export type StepStatus = 'available' | 'done' | 'current' | 'pending'
 
 /** What one step of the experiment page needs. */
 export interface ExperimentStepProps {

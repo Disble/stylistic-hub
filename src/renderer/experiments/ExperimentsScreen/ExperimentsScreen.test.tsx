@@ -5,7 +5,7 @@ import { fakeHub } from '../../fake-hub'
 import { formatLocalDay, formatMoment } from '../../metrics/format'
 import { POLL_MS } from '../use-poll'
 import { ExperimentsScreen } from './ExperimentsScreen'
-import { doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
+import { cardOf, doneTest, experimentOf, experimentsHub, testOf } from './experiments-screen.fixtures'
 
 beforeAll(() => {
   // happy-dom cancels Web Animations on unmount and reports it; Fluent skips motion without `animate`.
@@ -403,5 +403,63 @@ describe('ExperimentsScreen: one experiment', () => {
 
     expect(await screen.findByText('No experiment e-1.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Experiments' })).toBeTruthy()
+  })
+
+  /** A Conclusion card the agent placed on the canvas of the invented experiment. */
+  const conclusion = [
+    cardOf('c-end', {
+      kind: 'conclusion',
+      data: { headline: 'Kept: today’s prompt', text: 'The failure did not repeat.', testIds: ['t-1'] }
+    })
+  ]
+
+  /** Shows the hub with these cards and opens its one experiment, returning the Results step. */
+  async function openResults(
+    experiment: ReturnType<typeof experimentOf>,
+    cards: Parameters<typeof experimentsHub>[1] = []
+  ) {
+    experimentsHub([experiment], cards)
+    render(<ExperimentsScreen />)
+    await screen.findByRole('table', { name: 'Experiments' })
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await screen.findByRole('region', { name: 'Step 2: Tests' })
+    return within(screen.getByRole('region', { name: 'Step 3: Results' }))
+  }
+
+  it('says Results are available, not done, while open and describes a missing outcome without agent or canvas wording', async () => {
+    const results = await openResults(experimentOf([doneTest('t-1')]))
+
+    expect(await results.findByText('Results available')).toBeTruthy()
+    expect(results.queryByText('Done')).toBeNull()
+    const outcome = within(await results.findByRole('region', { name: 'Outcome' }))
+    expect(outcome.getByText('Nothing was recorded as kept.')).toBeTruthy()
+    expect(outcome.getByText('The numbers below come from the saved tests.')).toBeTruthy()
+    expect(outcome.queryByText(/Sentence written by your agent/)).toBeNull()
+    expect(outcome.queryByText(/canvas|Conclusion card/i)).toBeNull()
+  })
+
+  it('says Results are available while open and keeps what the agent wrote as the outcome sentence', async () => {
+    const results = await openResults(experimentOf([doneTest('t-1')]), conclusion)
+
+    expect(await results.findByText('Results available')).toBeTruthy()
+    expect(results.queryByText('Done')).toBeNull()
+    const outcome = within(await results.findByRole('region', { name: 'Outcome' }))
+    expect(outcome.getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(
+      outcome.getByText('Sentence written by your agent. The numbers below come from the saved tests.')
+    ).toBeTruthy()
+    expect(outcome.queryByText('Nothing was recorded as kept.')).toBeNull()
+  })
+
+  it('says Done once closed and keeps the agent’s outcome sentence', async () => {
+    const results = await openResults(experimentOf([doneTest('t-1')], { state: 'closed' }), conclusion)
+
+    expect(await results.findByText('Done')).toBeTruthy()
+    expect(results.queryByText('Results available')).toBeNull()
+    const outcome = within(await results.findByRole('region', { name: 'Outcome' }))
+    expect(outcome.getByText('Kept: today’s prompt. The failure did not repeat.')).toBeTruthy()
+    expect(
+      outcome.getByText('Sentence written by your agent. The numbers below come from the saved tests.')
+    ).toBeTruthy()
   })
 })

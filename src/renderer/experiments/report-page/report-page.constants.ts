@@ -5,11 +5,13 @@ import { makeStyles, tokens } from '@fluentui/react-components'
 export const WAITING = 'Starting the hub server…'
 
 /** Said in the outcome when no Conclusion card was placed. */
-export const NO_CONCLUSION =
-  'Nothing was recorded as kept. Your agent places a Conclusion card on the canvas when it knows.'
+export const NO_CONCLUSION = 'Nothing was recorded as kept.'
+
+/** Said under the outcome when no Conclusion card was placed: only where the numbers come from. */
+export const NO_OUTCOME_NOTE = 'The numbers below come from the saved tests.'
 
 /** Said under the outcome's sentence: who wrote it and where the numbers come from. */
-export const OUTCOME_NOTE = 'Sentence written by your agent. The numbers below come from the saved tests.'
+export const OUTCOME_NOTE = `Sentence written by your agent. ${NO_OUTCOME_NOTE}`
 
 /** Said under the requirements. */
 export const REQUIREMENTS_NOTE = 'A requirement can end as Met, Not met or Not measured.'
