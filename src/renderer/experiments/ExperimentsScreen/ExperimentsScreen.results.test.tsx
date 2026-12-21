@@ -8,6 +8,7 @@ import {
   doneTest,
   experimentOf,
   experimentsHub,
+  replayRecord,
   spanDoneTest,
   spanTestOf,
   testOf
@@ -371,16 +372,30 @@ describe('the result of one part', () => {
     expect(screen.queryByText('This replay')).toBeNull()
   })
 
-  it('shows the text before, with the decisions, and now, with the replay’s own suggestions', async () => {
+  it('shows the text before, with the decisions and watched highlight, and now, with its own paragraphs and suggestions', async () => {
     const hub = await openClosed()
+    const alternate =
+      'The rain began before dawn. Irene climbed up the hill slowly.\nA different replay paragraph arrived.'
+    hub.testRecord.mockImplementation(async (testId) => ({
+      ...replayRecord(testId),
+      spans: replayRecord(testId).spans.map((span) =>
+        span.step === 'static-check' ? { ...span, input: JSON.stringify({ text: alternate }) } : span
+      )
+    }))
     await openResult()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
 
-    const before = within(await screen.findByRole('region', { name: 'Before' }))
-    const now = within(screen.getByRole('region', { name: 'Now' }))
+    const beforeRegion = await screen.findByRole('region', { name: 'Before' })
+    const nowRegion = screen.getByRole('region', { name: 'Now' })
+    const before = within(beforeRegion)
+    const now = within(nowRegion)
     expect(before.getByText('Accepted')).toBeTruthy()
     expect(before.getByText('Rejected')).toBeTruthy()
+    expect(beforeRegion.textContent).toContain('she reached the door')
+    expect(before.getByText('At the moment when').parentElement?.className ?? '').not.toBe('')
+    expect(before.getByText('climbed up the hill').parentElement?.className ?? '').toBe('')
+    expect(nowRegion.textContent).toContain('A different replay paragraph arrived.')
     expect(now.getByText('climbed up the hill')).toBeTruthy()
     expect(now.getByText('began at dawn')).toBeTruthy()
     expect(now.queryByText('Accepted')).toBeNull()

@@ -1,6 +1,6 @@
-import { Tab, TabList } from '@fluentui/react-components'
+import { ViewTabs } from '../../ui/view-tabs'
 import { TABS, useStyles } from './result-page.constants'
-import type { PartTabsProps, TabKey } from './result-page.types'
+import type { PartTabsProps } from './result-page.types'
 import { ResultTab } from './ResultTab'
 import { StepDetailTab } from './StepDetailTab'
 import { TextTab } from './TextTab'
@@ -10,17 +10,7 @@ export function PartTabs({ view, result, tab, onTab }: PartTabsProps) {
   const styles = useStyles()
   return (
     <>
-      <TabList
-        className={styles.tabs}
-        selectedValue={tab}
-        onTabSelect={(_event, data) => onTab(data.value as TabKey)}
-      >
-        {TABS.map(([value, title]) => (
-          <Tab key={value} value={value}>
-            {title}
-          </Tab>
-        ))}
-      </TabList>
+      <ViewTabs className={styles.tabs} tabs={TABS} selected={tab} onSelect={onTab} />
       {tab === 'result' && <ResultTab view={view} result={result} />}
       {tab === 'text' && <TextTab view={view} result={result} />}
       {tab === 'step' && <StepDetailTab view={view} result={result} />}

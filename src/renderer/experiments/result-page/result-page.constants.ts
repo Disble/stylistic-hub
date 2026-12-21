@@ -203,29 +203,7 @@ export const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     boxShadow: tokens.shadow2
   },
-  pane: { display: 'flex', flexDirection: 'column', minWidth: 0 },
   paneRight: { borderLeft: `1px solid ${tokens.colorNeutralStroke2}` },
-  paneHead: {
-    padding: '12px 20px',
-    fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2,
-    backgroundColor: tokens.colorNeutralBackground2,
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`
-  },
-  paneName: {
-    fontSize: tokens.fontSizeBase300,
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1
-  },
-  paneText: {
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: '14px',
-    padding: '20px 24px',
-    fontFamily: TEXT_FACE,
-    fontSize: tokens.fontSizeBase400,
-    lineHeight: '28px'
-  },
   sources: { padding: '16px 32px 0' },
   sides: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', alignItems: 'start' },
   output: {

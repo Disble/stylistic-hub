@@ -7,6 +7,12 @@ export const WAITING = 'Starting the hub server…'
 /** Shown in place of the steps when the record holds none for the analysis. */
 export const NO_STEPS = 'This analysis recorded no steps.'
 
+/** The readings of one analysis, in order: its steps first, then the recorded text. */
+export const DETAIL_TABS = [
+  ['steps', 'Steps'],
+  ['text', 'Text']
+] as const
+
 /** The step whose model call writes the suggestions. */
 export const CORRECTION_STEP = 'correction'
 
@@ -23,7 +29,7 @@ export const ENDED: Record<NonNullable<ObservabilityAnalysisDetail['status']>, s
 }
 
 /** Griffel classes: the screen of the mockup, a header band over the steps and the selected step side by side. */
-export const useStyles = makeStyles({
+export const useAnalysisViewStyles = makeStyles({
   line: { margin: 0, color: tokens.colorNeutralForeground2 },
   tiles: { margin: 0, display: 'flex', columnGap: '28px' },
   tileLabel: {
@@ -38,6 +44,7 @@ export const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold
   },
   notices: { padding: '16px 32px 0' },
+  tabs: { padding: '0 32px', borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
   body: {
     flex: '1 1 0',
     minHeight: '480px',

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnalysisTimeline } from '../analysis-timeline'
-import { NO_STEPS, useStyles } from '../analysis-view.constants'
+import { NO_STEPS, useAnalysisViewStyles } from '../analysis-view.constants'
 import { rowsOf, stepsOf, totalMs } from '../analysis-view.helpers'
 import type { StepsInspectorProps } from './steps-inspector.types'
 import { StepPanel } from '../step-panel'
@@ -11,7 +11,7 @@ import { StepPanel } from '../step-panel'
  * surrounds it.
  */
 export function StepsInspector({ detail, empty = NO_STEPS }: StepsInspectorProps) {
-  const styles = useStyles()
+  const styles = useAnalysisViewStyles()
   const [picked, setPicked] = useState<string>()
   const steps = useMemo(() => stepsOf(detail), [detail])
   const rows = useMemo(() => rowsOf(steps), [steps])

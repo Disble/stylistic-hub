@@ -1,6 +1,6 @@
-import { Tab, TabList } from '@fluentui/react-components'
 import { useState } from 'react'
 import { StepsInspector } from '../../metrics/analysis-view'
+import { ViewTabs } from '../../ui/view-tabs'
 import { partIn } from './result-page.helpers'
 import { STEP_EMPTY, STEP_SOURCES, useStyles } from './result-page.constants'
 import type { PartTabProps, StepSource } from './result-page.types'
@@ -16,17 +16,7 @@ export function StepDetailTab({ view, result }: PartTabProps) {
   const record = { ...detail, spans: partIn(detail, result)?.spans ?? [] }
   return (
     <>
-      <TabList
-        className={styles.sources}
-        selectedValue={source}
-        onTabSelect={(_event, data) => setSource(data.value as StepSource)}
-      >
-        {STEP_SOURCES.map(([value, title]) => (
-          <Tab key={value} value={value}>
-            {title}
-          </Tab>
-        ))}
-      </TabList>
+      <ViewTabs className={styles.sources} tabs={STEP_SOURCES} selected={source} onSelect={setSource} />
       <StepsInspector detail={record} empty={STEP_EMPTY[source]} />
     </>
   )

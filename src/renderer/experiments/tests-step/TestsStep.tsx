@@ -1,13 +1,14 @@
-import { Button, MessageBar, MessageBarBody, Tab, TabList } from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { useMemo, useState } from 'react'
 import { useCopy } from '../../ui/copy-button'
+import { ViewTabs } from '../../ui/view-tabs'
 import { CanvasCardView } from '../canvas-card'
 import type { CardContext } from '../canvas-card'
 import { StepCanvas } from '../canvas-screen'
 import { PlannedTests } from '../planned-tests'
 import { NO_TESTS, TABS, WAITING_FOR_AGENT, useStyles } from './tests-step.constants'
 import { agentMessage, stepEntriesOf } from './tests-step.helpers'
-import type { StepView, TestsStepProps } from './tests-step.types'
+import type { TestsStepProps } from './tests-step.types'
 
 /**
  * The tests step: two views of the same tests and the agent's cards, the list (the one it opens on) and the canvas,
@@ -44,17 +45,7 @@ export function TestsStep({
           <MessageBarBody>{notice}</MessageBarBody>
         </MessageBar>
       )}
-      <TabList
-        className={styles.tabs}
-        selectedValue={view}
-        onTabSelect={(_event, data) => onView(data.value as StepView)}
-      >
-        {TABS.map(([value, title]) => (
-          <Tab key={value} value={value}>
-            {title}
-          </Tab>
-        ))}
-      </TabList>
+      <ViewTabs className={styles.tabs} tabs={TABS} selected={view} onSelect={onView} />
       {view === 'list' ? (
         <div className={styles.view}>
           {tests.length === 0 &&

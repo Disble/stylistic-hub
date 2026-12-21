@@ -465,4 +465,32 @@ describe('AnalysisView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Explore' }))
     expect(onOpenExplore).toHaveBeenCalledOnce()
   })
+
+  it('says in Text when the analysis recorded no parts, and still opens on Steps', async () => {
+    const detail = analysisDetail()
+    detail.spans = []
+    detail.suggestions = []
+    await open(detail, 'This analysis recorded no steps.')
+
+    expect(screen.getByRole('tab', { name: 'Steps' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+
+    expect(await screen.findByText('This analysis recorded no parts.')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /^Text of/ })).toBeNull()
+  })
+
+  it('says in Text when the recorded part holds no text, keeping its picker', async () => {
+    const detail = analysisDetail()
+    detail.spans = detail.spans.map((span) =>
+      span.step === 'static-check' ? { ...span, input: null } : span
+    )
+    detail.suggestions = []
+    await open(detail)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+
+    expect(await screen.findByText('This analysis recorded no text of this part.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Part 1/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('region', { name: /^Text of/ })).toBeNull()
+  })
 })
