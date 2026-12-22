@@ -1,5 +1,12 @@
 # Stylistic Hub changelog
 
+## [1.15.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.0-beta.2...hub-v1.15.0-beta.3) (2026-12-22)
+
+### Bug Fixes
+
+* **hub:** keep Windows sign-in in the tray ([0187734](https://github.com/Disble/stylistic-hub/commit/01877346caac59a9a15381c8f1befaf790204c84))
+* **hub:** persist Windows startup opt-out atomically ([693ae47](https://github.com/Disble/stylistic-hub/commit/693ae47db33988a60eefc39ecf742260e73c66ce))
+
 ## [1.15.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.0-beta.1...hub-v1.15.0-beta.2) (2026-12-21)
 
 ### Features
