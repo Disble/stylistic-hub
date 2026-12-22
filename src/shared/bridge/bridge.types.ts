@@ -425,6 +425,12 @@ export interface HubBridge {
     agent(): Promise<AgentConnection>
   }
   experiments: ExperimentsBridge
+  startup: {
+    /** Whether the hub starts with Windows, in the background, while Stylistic is connected to Word; on until the user turns it off. */
+    get(): Promise<boolean>
+    /** Saves the choice, applies it at once and returns it; rejects with the reason it could not. */
+    set(on: boolean): Promise<boolean>
+  }
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>

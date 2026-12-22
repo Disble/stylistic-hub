@@ -6,6 +6,8 @@ import { EMPTY_AUTHOR, EMPTY_TOTALS, NO_AGENT, RUNNING, SWITCHES_OFF } from './f
 export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[K]> } = {}): HubBridge {
   /** The developer switches this hub keeps, so a switch saved is read back as saved. */
   let switches: DeveloperSwitches = SWITCHES_OFF
+  /** Whether this hub starts with Windows, so a choice saved is read back as saved. */
+  let startAtLogin = true
   return {
     versions: { electron: '44.7.2', node: '24.21.0', ...overrides.versions },
     provider: {
@@ -40,6 +42,11 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       set: async (change) => (switches = { ...switches, ...change }),
       agent: async () => NO_AGENT,
       ...overrides.developer
+    },
+    startup: {
+      get: async () => startAtLogin,
+      set: async (on) => (startAtLogin = on),
+      ...overrides.startup
     },
     experiments: {
       open: async () => {
