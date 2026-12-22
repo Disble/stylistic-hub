@@ -1,8 +1,25 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStartAtLogin } from './start-at-login'
+
+/** When set, the next rename fails, as a full disk or a lock would. */
+const failRename = vi.hoisted(() => ({ next: false }))
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    rename: async (...args: Parameters<typeof actual.rename>) => {
+      if (failRename.next) {
+        failRename.next = false
+        throw new Error('EBUSY: rename failed')
+      }
+      return actual.rename(...args)
+    }
+  }
+})
 
 /** A fresh temporary directory for each test, removed afterwards. */
 let dir: string
@@ -10,6 +27,7 @@ let dir: string
 let file: string
 
 beforeEach(() => {
+  failRename.next = false
   dir = mkdtempSync(join(tmpdir(), 'start-at-login-'))
   file = join(dir, 'startup.json')
 })
@@ -54,14 +72,43 @@ describe('createStartAtLogin', () => {
     await expect(createStartAtLogin({ file, apply: vi.fn() }).get()).resolves.toBe(true)
   })
 
-  it('only saves a choice made before the Word status is known', async () => {
+  it('turns it off at once while the Word status is unknown and does not undo the opt-out later', async () => {
     const apply = vi.fn()
     const startup = createStartAtLogin({ file, apply })
 
-    await startup.set(false)
-    expect(apply).not.toHaveBeenCalled()
+    await expect(startup.set(false)).resolves.toBe(false)
+    expect(apply).toHaveBeenCalledExactlyOnceWith(false)
     startup.wordNeedsHub(true)
     expect(apply).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('turns it off at startup when the saved choice is off, before Word answers', async () => {
+    writeFileSync(file, JSON.stringify({ startAtLogin: false }))
+    const apply = vi.fn()
+    const startup = createStartAtLogin({ file, apply })
+
+    expect(apply).toHaveBeenCalledExactlyOnceWith(false)
+    await expect(startup.get()).resolves.toBe(false)
+    startup.wordNeedsHub(true)
+    expect(apply).toHaveBeenCalledExactlyOnceWith(false)
+    startup.wordNeedsHub(false)
+    expect(apply).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('rejects a replacement it cannot rename, keeps the previous file and applies nothing', async () => {
+    const apply = vi.fn()
+    const startup = createStartAtLogin({ file, apply })
+    startup.wordNeedsHub(true)
+    await startup.set(false)
+    apply.mockClear()
+    failRename.next = true
+
+    await expect(startup.set(true)).rejects.toThrow('EBUSY')
+
+    expect(apply).not.toHaveBeenCalled()
+    await expect(startup.get()).resolves.toBe(false)
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ startAtLogin: false })
+    expect(readdirSync(dir)).toEqual(['startup.json'])
   })
 
   it.each(['not json', 'false', 'null', '{}'])(

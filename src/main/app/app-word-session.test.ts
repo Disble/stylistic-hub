@@ -120,10 +120,13 @@ describe('Word loader lifecycle', () => {
 
     expect(hub.session.start).toHaveBeenCalledTimes(enabled ? 1 : 0)
     expect(hub.session.stop).toHaveBeenCalledTimes(enabled ? 0 : 1)
-    expect(hub.login).toHaveBeenCalledExactlyOnceWith({
-      openAtLogin: enabled,
-      args: ['--background']
-    })
+    // The initial status already applied the connection state; only turning it off writes the entry again.
+    if (enabled) expect(hub.login).not.toHaveBeenCalled()
+    else
+      expect(hub.login).toHaveBeenCalledExactlyOnceWith({
+        openAtLogin: false,
+        args: ['--background']
+      })
   })
 
   it('keeps an unregistered add-in disabled and preserves explicit connect and disconnect', async () => {

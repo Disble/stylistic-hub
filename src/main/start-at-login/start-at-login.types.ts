@@ -10,7 +10,7 @@ export interface StartAtLoginOptions {
 export interface StartAtLogin {
   /** The user's choice; on until they turn it off. */
   get(): Promise<boolean>
-  /** Saves the choice and applies it at once when the Word status is known; rejects when it cannot be saved. */
+  /** Saves the choice atomically and applies it at once when disabled; rejects without applying when it cannot be saved. */
   set(on: boolean): Promise<boolean>
   /** Whether Word needs the hub (the add-in is connected); the hub starts with Windows only while it does and the user wants it. */
   wordNeedsHub(needed: boolean): void

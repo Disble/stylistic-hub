@@ -118,6 +118,64 @@ describe('Windows startup', () => {
     expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN]])
   })
 
+  it('turns the current entry off before Word answers when the saved choice is off', async () => {
+    tempUserData('{"startAtLogin":false}')
+    let finishStatus: (value: { available: boolean; addinRegistered: boolean }) => void = () => undefined
+    hub.word.status.mockReturnValue(
+      new Promise((resolve) => {
+        finishStatus = resolve
+      })
+    )
+    await boot()
+
+    expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN], [currentLogin(false)]])
+
+    hub.release()
+    await settle()
+    expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN], [currentLogin(false)]])
+
+    finishStatus({ available: true, addinRegistered: true })
+    await settle()
+    expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN], [currentLogin(false)]])
+  })
+
+  it('turns the current entry off at startup when saved off even if Word status fails', async () => {
+    tempUserData('{"startAtLogin":false}')
+    const error = new Error('Word is unavailable')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    hub.word.status.mockRejectedValue(error)
+    await boot()
+
+    expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN], [currentLogin(false)]])
+
+    hub.release()
+    await settle()
+    expect(log).toHaveBeenCalledWith('Could not read Word status:', error)
+    expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN], [currentLogin(false)]])
+  })
+
+  it('turns the current entry off at once while the Word status is still pending', async () => {
+    tempUserData()
+    let finishStatus: (value: { available: boolean; addinRegistered: boolean }) => void = () => undefined
+    hub.word.status.mockReturnValue(
+      new Promise((resolve) => {
+        finishStatus = resolve
+      })
+    )
+    await boot()
+    hub.release()
+    await settle()
+    expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN]])
+    hub.login.mockClear()
+
+    await expect(startupSource().set(false)).resolves.toBe(false)
+    expect(hub.login).toHaveBeenCalledExactlyOnceWith(currentLogin(false))
+
+    finishStatus({ available: true, addinRegistered: true })
+    await settle()
+    expect(hub.login).toHaveBeenCalledExactlyOnceWith(currentLogin(false))
+  })
+
   it('does not touch either entry when the hub is not packaged', async () => {
     hub.flags.isPackaged = false
     await bootConnected()
