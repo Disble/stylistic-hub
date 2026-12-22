@@ -20,6 +20,11 @@ function source() {
   }
 }
 
+/** The start-at-login source, answering with its own names too. */
+function startup() {
+  return { get: vi.fn(async () => true), set: vi.fn(async (on: boolean) => on) }
+}
+
 /** Calls a registered channel the way the renderer's `invoke` does. */
 const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)?.({}, ...args)
 
@@ -28,7 +33,7 @@ beforeEach(() => handlers.clear())
 describe('registerPreferencesIpc', () => {
   it('reads the developer switches and the agent connection from the source', async () => {
     const developer = source()
-    registerPreferencesIpc(developer)
+    registerPreferencesIpc(developer, startup())
 
     await expect(invoke('hub:developer:get')).resolves.toBe('get')
     await expect(invoke('hub:developer:agent')).resolves.toBe('agent')
@@ -39,10 +44,27 @@ describe('registerPreferencesIpc', () => {
 
   it('passes the change to the source and answers what it answers', async () => {
     const developer = source()
-    registerPreferencesIpc(developer)
+    registerPreferencesIpc(developer, startup())
 
     await expect(invoke('hub:developer:set', { experiments: true })).resolves.toBe('set')
 
     expect(developer.set).toHaveBeenCalledWith({ experiments: true })
+  })
+
+  it('reads and saves whether the hub starts with Windows', async () => {
+    const start = startup()
+    registerPreferencesIpc(source(), start)
+
+    await expect(invoke('hub:startup:get')).resolves.toBe(true)
+    await expect(invoke('hub:startup:set', false)).resolves.toBe(false)
+    expect(start.set).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('refuses a start-at-login value that is not a boolean', async () => {
+    const start = startup()
+    registerPreferencesIpc(source(), start)
+
+    await expect(invoke('hub:startup:set', 'no')).rejects.toThrow()
+    expect(start.set).not.toHaveBeenCalled()
   })
 })

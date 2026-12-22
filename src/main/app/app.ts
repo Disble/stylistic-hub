@@ -49,6 +49,7 @@ import { createPiProvider } from '../pi-provider'
 import { createModuleSwitch, moduleDirFlags, wordTriggerOf } from '../module-switch'
 import { createServerStatus } from '../server-status'
 import { createServerSwitch, serverDirFlag } from '../server-switch'
+import { createStartAtLogin } from '../start-at-login'
 import { createUpdateNotifier, trayLook } from '../update-notice'
 import { channelControls } from '../updates/channels'
 import { startUpdateChecks } from '../updates/schedule'
@@ -57,7 +58,7 @@ import { createWordIntegration } from '../word-integration'
 import { createWordSession } from '../word-session'
 import { createTranscriber, createVoiceModel, IDLE_MS, PARAKEET_MANIFEST, registerVoiceIpc } from '../voice'
 import { VOICE_WORKER_ENTRY } from '../voice/worker-path.constants'
-import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, WORD_DIR } from './app.constants'
+import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, LEGACY_STARTUP_NAME, WORD_DIR } from './app.constants'
 import { createWindow } from './app.helpers'
 
 /** False when another hub is already running for this Windows user; this one then quits. */
@@ -84,11 +85,16 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus()
   }
 
-  app.on('second-instance', showWindow)
+  // Windows may start the hub again while it runs; only a start by the user shows the window.
+  app.on('second-instance', (_event, argv) => {
+    if (!argv.includes(BACKGROUND_FLAG)) showWindow()
+  })
 
   void app.whenReady().then(async () => {
     // Windows shows a toast only for an app with a user model id: the installed app's `appId` in electron-builder.yml.
     app.setAppUserModelId('com.disble.stylistic-hub')
+    // Earlier hubs left their own Windows startup entry under Electron's default name; remove it on every start.
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false, name: LEGACY_STARTUP_NAME })
     const userData = app.getPath('userData')
     const paths = hubPaths(userData)
     const token = loadOrCreateHubToken(paths.token)
@@ -254,12 +260,19 @@ if (!app.requestSingleInstanceLock()) {
     app.on('will-quit', () => wordSession.stop())
     // Invalidate old status reads when a newer read or an explicit Word action takes precedence.
     let wordSessionRevision = 0
-    // While Stylistic is in Word, the hub starts with Windows and keeps loading it into every Word session.
+    // While Stylistic is in Word, the hub starts with Windows (in the tray, unless the user turned that off in
+    // Settings) and keeps loading it into every Word session.
+    const startAtLogin = createStartAtLogin({
+      file: paths.startup,
+      apply: (openAtLogin) => {
+        if (app.isPackaged) app.setLoginItemSettings({ openAtLogin, args: [BACKGROUND_FLAG] })
+      }
+    })
     const keepInWord = (enabled: boolean) => {
       wordSessionRevision++
       if (enabled) wordSession.start()
       else wordSession.stop()
-      if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: enabled, args: [BACKGROUND_FLAG] })
+      startAtLogin.wordNeedsHub(enabled)
     }
     const restoreWordSession = () => {
       const revision = ++wordSessionRevision
@@ -357,7 +370,7 @@ if (!app.requestSingleInstanceLock()) {
     registerPipelineIpc(createPipelineApi(hubConnection), piProvider)
     registerAnalysesIpc(createAnalysesApi(hubConnection))
     registerObservabilityIpc(createObservabilityApi(hubConnection))
-    registerPreferencesIpc(createDeveloperApi(hubConnection, paths.agentToken))
+    registerPreferencesIpc(createDeveloperApi(hubConnection, paths.agentToken), startAtLogin)
     registerExperimentsIpc(createExperimentsApi(hubConnection))
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.

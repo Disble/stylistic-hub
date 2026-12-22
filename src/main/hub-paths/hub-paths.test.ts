@@ -15,7 +15,8 @@ describe('hubPaths', () => {
       token: join(userData, 'hub-token'),
       agentToken: join(userData, 'agent-token'),
       voiceModels: join(userData, 'voice', 'models'),
-      languageTool: join(userData, 'languagetool')
+      languageTool: join(userData, 'languagetool'),
+      startup: join(userData, 'startup.json')
     })
   })
 })

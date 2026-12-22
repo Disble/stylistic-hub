@@ -18,4 +18,6 @@ export interface HubPaths {
   voiceModels: string
   /** The Java runtime and LanguageTool for the static checks, one folder per pinned pair; downloaded at launch, never bundled. */
   languageTool: string
+  /** The user's choice of starting the hub with Windows, from the Settings screen. */
+  startup: string
 }

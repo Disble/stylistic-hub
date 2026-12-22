@@ -84,6 +84,50 @@ describe('SettingsScreen', () => {
     expect(isOn(await toggle('Metrics'))).toBe(false)
   })
 
+  it('has a Startup section whose Start with Windows switch is on by default', async () => {
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Startup' })).toBeTruthy()
+    await waitFor(async () => expect(isOn(await toggle('Start with Windows'))).toBe(true))
+    expect(
+      screen.getByText(
+        'While Stylistic is connected to Word, the hub starts in the tray when you sign in to Windows, so Word finds it. The window does not open by itself.'
+      )
+    ).toBeTruthy()
+  })
+
+  it('saves Start with Windows turned off, and a reload shows it off', async () => {
+    const first = render(<App />)
+    const startup = await toggle('Start with Windows')
+    await waitFor(() => expect(isOn(startup)).toBe(true))
+    fireEvent.click(startup)
+
+    await waitFor(async () => expect(isOn(await toggle('Start with Windows'))).toBe(false))
+    expect(await window.hub.startup.get()).toBe(false)
+    first.unmount()
+    render(<App />)
+
+    await waitFor(async () => expect(isOn(await toggle('Start with Windows'))).toBe(false))
+  })
+
+  it('puts Start with Windows back and shows why when it cannot be saved', async () => {
+    window.hub = fakeHub({
+      startup: {
+        set: async () => {
+          throw new Error('The settings file is read-only.')
+        }
+      }
+    })
+    render(<App />)
+    const startup = await toggle('Start with Windows')
+    await waitFor(() => expect(isOn(startup)).toBe(true))
+
+    fireEvent.click(startup)
+
+    expect(await screen.findByText('The settings file is read-only.')).toBeTruthy()
+    expect(isOn(await toggle('Start with Windows'))).toBe(true)
+  })
+
   it('shows the agent connection once the datasets and experiments are on: the address to copy, the token file and No agent yet', async () => {
     window.hub = fakeHub({ developer: { get: async () => ({ metrics: false, experiments: true }) } })
     render(<App />)

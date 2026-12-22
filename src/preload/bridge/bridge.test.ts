@@ -160,6 +160,16 @@ describe('preload bridge', () => {
     ])
   })
 
+  it('exposes whether the hub starts with Windows on its own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.startup.get()
+    await hub.startup.set(false)
+
+    expect(electron.invoked).toEqual([['hub:startup:get'], ['hub:startup:set', false]])
+  })
+
   it('exposes the experiments on their own channels', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -276,6 +286,7 @@ describe('preload bridge', () => {
       'profiles',
       'provider',
       'server',
+      'startup',
       'versions',
       'voice',
       'word'
