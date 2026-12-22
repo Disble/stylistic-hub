@@ -19,7 +19,7 @@
   "scripts": {
     "build:cli": "bun build src/cli/main.ts --compile --outfile out/stylistic-lint",
     "build:cli:win": "bun build src/cli/main.ts --compile --target=bun-windows-x64 --outfile out/stylistic-lint.exe",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "bun check --no-script",
     "test": "vitest run",
     "test:watch": "vitest",
     "corpus": "bun scripts/corpus-report.ts",
