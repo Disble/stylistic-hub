@@ -238,6 +238,27 @@ describe('the module Word gets by what modules declare', () => {
     expect([...registry]).toEqual([[officeId(LEGACY), manifestOf(LEGACY)]])
   })
 
+  it('stays out of Word when the user removes it while a sync is running', async () => {
+    const registry = new Map([[officeId(WORD_MODULE_ID), manifestOf(WORD_MODULE_ID)]])
+    const { run, word } = wordWith(CURRENT, [WORD_MODULE_ID], [undeclared], registry)
+    let answerBuild: () => void = () => undefined
+    const buildAsked = new Promise<void>((resolve) => (answerBuild = resolve))
+    run.mockImplementation(async (command, args) => {
+      if (command === 'powershell') await buildAsked
+      return fakeCommand(CURRENT, registry, command, args)
+    })
+
+    const sync = word.sync()
+    await vi.waitFor(() => expect(run).toHaveBeenCalledWith('powershell', expect.anything()))
+    const removal = word.disconnect()
+    // Long enough for a removal that does not wait for the sync to finish first.
+    await new Promise((resolve) => setImmediate(resolve))
+    answerBuild()
+    await Promise.all([sync, removal])
+
+    expect([...registry]).toEqual([])
+  })
+
   it('tells the Word build it read, for the Library to judge the cards', async () => {
     expect(await wordWith(OLD, [], []).word.build()).toBe(OLD)
     expect(await wordWith(undefined, [], []).word.build()).toBeUndefined()

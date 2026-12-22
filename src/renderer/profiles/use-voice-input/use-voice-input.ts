@@ -18,6 +18,8 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; limit?: ReturnType<typeof setTimeout> }>({})
   /** True while a click is being answered, so a second click cannot start a second recording. */
   const busy = useRef(false)
+  /** True once the user left the screen: a microphone opened from then on would record with nothing shown. */
+  const left = useRef(false)
   const transcript = useLatest(onTranscript)
 
   const stopTimers = () => {
@@ -43,13 +45,17 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   }
 
   const record = async () => {
+    if (left.current) return
+    let opened: VoiceCapture
     try {
-      capture.current = await startVoiceCapture({
+      opened = await startVoiceCapture({
         onLevel: (level) => setLevels((previous) => [...previous.slice(1 - WAVE_BARS), level])
       })
     } catch (error) {
       return fail(problemOf(error))
     }
+    if (left.current) return opened.cancel()
+    capture.current = opened
     const began = Date.now()
     setLevels([])
     setElapsedMs(0)
@@ -116,14 +122,15 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   }, [cancelRef])
 
   // Leaving the screen ends a recording the user never finished.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
       capture.current?.cancel()
       clearInterval(timers.current.tick)
       clearTimeout(timers.current.limit)
-    },
-    []
-  )
+    }
+  }, [])
 
   return {
     phase,

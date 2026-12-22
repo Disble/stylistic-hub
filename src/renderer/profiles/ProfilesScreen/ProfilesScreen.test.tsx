@@ -180,11 +180,16 @@ describe('ProfilesScreen: documents', () => {
 })
 
 describe('ProfilesScreen: editing', () => {
-  it('flags unsaved changes, saves against the loaded update time and confirms', async () => {
-    const save = vi.fn(async (id: string, markdown: string) => ({
-      status: 'saved' as const,
-      document: { ...HOUSE, id, profile: { markdown, updatedAt: REWRITTEN } }
-    }))
+  it('flags unsaved changes, saves against the loaded update time and confirms, keeping what is typed meanwhile', async () => {
+    let answer: () => void = () => undefined
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    const save = vi.fn(async (id: string, markdown: string) => {
+      await answered
+      return {
+        status: 'saved' as const,
+        document: { ...HOUSE, id, profile: { markdown, updatedAt: REWRITTEN } }
+      }
+    })
     await open([HOUSE], { save })
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('Unsaved changes')).toBeNull()
@@ -192,9 +197,17 @@ describe('ProfilesScreen: editing', () => {
     type('- 🟡 Vocativos: separar con comas.\n')
     expect(screen.getByText('Unsaved changes')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(save).toHaveBeenCalledWith('d1', `${MARKDOWN}- 🟡 Vocativos: separar con comas.\n`, WRITTEN)
+
+    type('- Typed while saving.\n')
+    await act(async () => answer())
+    const both = `${MARKDOWN}- 🟡 Vocativos: separar con comas.\n- Typed while saving.\n`
+    expect(editorView().state.doc.toString()).toBe(both)
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Saved · used by the next analysis')).toBeTruthy()
-    expect(save).toHaveBeenCalledWith('d1', `${MARKDOWN}- 🟡 Vocativos: separar con comas.\n`, WRITTEN)
+    expect(save).toHaveBeenLastCalledWith('d1', both, REWRITTEN)
     expect(screen.queryByText('Unsaved changes')).toBeNull()
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
     // The picker shows the new update time.

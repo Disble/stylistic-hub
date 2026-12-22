@@ -28,12 +28,15 @@ export function useProfileDocument(
     setNewer(undefined)
   }, [])
   const onSaved = useCallback(
-    (document: ProfileDocument) => {
-      adopt(document)
+    (document: ProfileDocument, sent: string) => {
+      setLoaded(document)
+      // What the user typed while the save ran stays, as unsaved edits over the text just stored.
+      setText((current) => (current === sent ? document.profile.markdown : current))
+      setNewer(undefined)
       setSaved(true)
       onStored(document)
     },
-    [adopt, onStored]
+    [onStored]
   )
 
   const loadError = useProfileLoad(id, adopt)

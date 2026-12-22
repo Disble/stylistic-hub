@@ -111,13 +111,26 @@ describe('PiComposer voice input', () => {
     expect(box().value).toBe('')
   })
 
-  it('ends a recording the user leaves the screen with', async () => {
+  it('ends a recording the user leaves the screen with, also when the microphone is still opening', async () => {
     open()
     await startRecording()
 
     cleanup()
 
     expect(capture.cancel).toHaveBeenCalledOnce()
+
+    let openMicrophone: () => void = () => undefined
+    vi.mocked(startVoiceCapture).mockImplementation(
+      () => new Promise((resolve) => (openMicrophone = () => resolve(capture)))
+    )
+    open()
+    fireEvent.click(mic())
+    await waitFor(() => expect(startVoiceCapture).toHaveBeenCalledTimes(2))
+
+    cleanup()
+    await act(async () => openMicrophone())
+
+    expect(capture.cancel).toHaveBeenCalledTimes(2)
   })
 
   it('offers the one-time download first, and records once the model is ready', async () => {
@@ -150,7 +163,7 @@ describe('PiComposer voice input', () => {
     expect(startVoiceCapture).toHaveBeenCalledOnce()
   })
 
-  it('lets the user decline the download, and cancel it while it runs', async () => {
+  it('lets the user decline the download, and cancel it or leave the screen while it runs', async () => {
     const cancelDownload = vi.fn(async () => undefined)
     let finish: (status: VoiceStatus) => void = () => undefined
     open(
@@ -169,6 +182,12 @@ describe('PiComposer voice input', () => {
     await act(async () => finish({ state: 'absent' }))
 
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+
+    fireEvent.click(mic())
+    fireEvent.click(await screen.findByRole('button', { name: 'Download' }))
+    await screen.findByText(/Downloading the speech model/)
+    cleanup()
+    await act(async () => finish({ state: 'ready' }))
     expect(startVoiceCapture).not.toHaveBeenCalled()
   })
 

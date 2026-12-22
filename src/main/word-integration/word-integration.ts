@@ -154,6 +154,15 @@ export function createWordIntegration({
     for (const { name, path } of await listed()) if (ours(path) && !wanted.includes(path)) await remove(name)
   }
 
+  /** The tail of the chain of changes to Word: a removal and a sync never read and write the list at the same time. */
+  let queue: Promise<unknown> = Promise.resolve()
+  /** Runs `change` once the changes asked for before it have ended. */
+  const inTurn = (change: () => Promise<void>): Promise<void> => {
+    const next = queue.then(change)
+    queue = next.catch(() => undefined)
+    return next
+  }
+
   return {
     moduleId,
 
@@ -182,22 +191,25 @@ export function createWordIntegration({
       }
     },
 
-    async connect(): Promise<void> {
-      if (served().length === 0) throw notDownloaded()
-      if (!existsSync(caFile))
-        throw new Error('The local server has not started yet, so there is no certificate for Word to trust')
-      // Read again on each connect, so a Word updated while the hub runs gets the other module.
-      await readBuild()
-      await choose()
-      if (targets().length === 0) throw notDownloaded()
-      if (
-        !(await caTrusted()) &&
-        (await run('certutil', ['-user', '-addstore', 'Root', caFile])).code !== 0
-      ) {
-        throw new Error('Windows did not trust the hub certificate, so Word cannot open Stylistic')
-      }
-      await registerTargets(true)
-    },
+    connect: (): Promise<void> =>
+      inTurn(async () => {
+        if (served().length === 0) throw notDownloaded()
+        if (!existsSync(caFile))
+          throw new Error(
+            'The local server has not started yet, so there is no certificate for Word to trust'
+          )
+        // Read again on each connect, so a Word updated while the hub runs gets the other module.
+        await readBuild()
+        await choose()
+        if (targets().length === 0) throw notDownloaded()
+        if (
+          !(await caTrusted()) &&
+          (await run('certutil', ['-user', '-addstore', 'Root', caFile])).code !== 0
+        ) {
+          throw new Error('Windows did not trust the hub certificate, so Word cannot open Stylistic')
+        }
+        await registerTargets(true)
+      }),
 
     /**
      * After the served modules changed (module-switch.ts): while Stylistic is in Word, registers each module
@@ -206,27 +218,29 @@ export function createWordIntegration({
      * leaves a live registration alone until a module is served again. Adds nothing while Stylistic is not
      * in Word.
      */
-    async sync(): Promise<void> {
-      const values = await listed()
-      if (!values.some(({ path }) => ours(path))) return
-      await knownBuild()
-      await choose()
-      const wanted = targets()
-      if (wanted.length === 0) {
-        for (const { name, path } of values) if (ours(path) && !existsSync(path)) await remove(name)
-        return
-      }
-      await registerTargets(false)
-    },
+    sync: (): Promise<void> =>
+      inTurn(async () => {
+        const values = await listed()
+        if (!values.some(({ path }) => ours(path))) return
+        await knownBuild()
+        await choose()
+        const wanted = targets()
+        if (wanted.length === 0) {
+          for (const { name, path } of values) if (ours(path) && !existsSync(path)) await remove(name)
+          return
+        }
+        await registerTargets(false)
+      }),
 
-    async disconnect(): Promise<void> {
-      const values = await listed()
-      for (const file of known(served())) await remove(addinId(file))
-      // A stale entry names a file that is gone, so its id cannot be read back: remove it by its listed name.
-      for (const { name, path } of values) if (ours(path)) await remove(name)
-      // `reg delete` also fails when the value is already gone, so check the outcome instead.
-      if ((await listed()).some(({ path }) => ours(path)))
-        throw new Error('Could not remove Stylistic from Word')
-    }
+    disconnect: (): Promise<void> =>
+      inTurn(async () => {
+        const values = await listed()
+        for (const file of known(served())) await remove(addinId(file))
+        // A stale entry names a file that is gone, so its id cannot be read back: remove it by its listed name.
+        for (const { name, path } of values) if (ours(path)) await remove(name)
+        // `reg delete` also fails when the value is already gone, so check the outcome instead.
+        if ((await listed()).some(({ path }) => ours(path)))
+          throw new Error('Could not remove Stylistic from Word')
+      })
   }
 }
