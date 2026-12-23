@@ -20,3 +20,9 @@ export const LEGACY_ADDIN_MANIFEST = app.isPackaged
 
 /** Windows starts the hub with this flag at sign-in; it then runs in the tray without opening a window. */
 export const BACKGROUND_FLAG = '--background'
+
+/**
+ * The name Electron gave the hub's Windows startup entry before the app set its own user model id: earlier hubs
+ * left it beside the current entry, and Windows started the hub twice at sign-in.
+ */
+export const LEGACY_STARTUP_NAME = 'electron.app.Stylistic Hub'

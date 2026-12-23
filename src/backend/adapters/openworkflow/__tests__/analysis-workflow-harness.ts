@@ -7,6 +7,7 @@ import { SqliteAnalysisRepository } from '../../sqlite/analysis-repository'
 import { openDatabase } from '../../sqlite/database'
 import { SqliteDocumentRepository } from '../../sqlite/document-repository'
 import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../ports/llm'
+import type { Recorder } from '../../../ports/recorder'
 import type { Step, WorkflowBody } from '../../../ports/workflow-engine'
 import { INITIAL_STYLE_PROFILE } from '../../../profile/document-context'
 import { createProfileUpdater } from '../../../profile/profile-updater'
@@ -97,7 +98,8 @@ export function setup({
   progress = [],
   replayed = {},
   staticChecks,
-  answer
+  answer,
+  recorder
 }: {
   instructions?: string
   profile?: string
@@ -112,6 +114,8 @@ export function setup({
   staticChecks?: StaticChecks
   /** Replaces the correction model's answer for a prompt, for tests that need another one. */
   answer?: (prompt: string) => unknown
+  /** Where the workflows record their local steps; nowhere when omitted. */
+  recorder?: Recorder
 } = {}) {
   const documents = new SqliteDocumentRepository(db)
   documents.resolve({ documentKey: DOC })
@@ -143,7 +147,8 @@ export function setup({
     analyses,
     profile: createProfileUpdater(documents),
     correctionInstructions: async () => instructions,
-    staticChecks
+    staticChecks,
+    recorder
   }
   const bodies: Record<string, WorkflowBody> = {
     [ANALYSIS_WORKFLOW]: analysisWorkflow(deps),

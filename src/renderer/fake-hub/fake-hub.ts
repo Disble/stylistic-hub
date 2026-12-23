@@ -1,8 +1,13 @@
 import type { HubBridge } from '../../shared/bridge'
-import { RUNNING } from './fake-hub.constants'
+import type { DeveloperSwitches } from '../../shared/bridge'
+import { EMPTY_AUTHOR, EMPTY_TOTALS, NO_AGENT, RUNNING, SWITCHES_OFF } from './fake-hub.constants'
 
 /** A `window.hub` for renderer tests: every call answers with an empty, healthy hub unless overridden. */
 export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[K]> } = {}): HubBridge {
+  /** The developer switches this hub keeps, so a switch saved is read back as saved. */
+  let switches: DeveloperSwitches = SWITCHES_OFF
+  /** Whether this hub starts with Windows, so a choice saved is read back as saved. */
+  let startAtLogin = true
   return {
     versions: { electron: '44.7.2', node: '24.21.0', ...overrides.versions },
     provider: {
@@ -32,9 +37,59 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       useModelEverywhere: async () => undefined,
       ...overrides.pipeline
     },
+    developer: {
+      get: async () => switches,
+      set: async (change) => (switches = { ...switches, ...change }),
+      agent: async () => NO_AGENT,
+      ...overrides.developer
+    },
+    startup: {
+      get: async () => startAtLogin,
+      set: async (on) => (startAtLogin = on),
+      ...overrides.startup
+    },
+    experiments: {
+      open: async () => {
+        throw new Error('This fake hub has no experiment to open.')
+      },
+      list: async () => [],
+      get: async () => {
+        throw new Error('This fake hub has no experiment.')
+      },
+      startTest: async () => {
+        throw new Error('This fake hub has no test to start.')
+      },
+      close: async () => {
+        throw new Error('This fake hub has no experiment to close.')
+      },
+      testRecord: async () => {
+        throw new Error('This fake hub has no test record.')
+      },
+      canvas: async () => [],
+      choose: async () => {
+        throw new Error('This fake hub has no card to choose on.')
+      },
+      comment: async () => {
+        throw new Error('This fake hub has no card to comment on.')
+      },
+      ...overrides.experiments
+    },
     analyses: {
       running: async () => [],
       ...overrides.analyses
+    },
+    observability: {
+      totals: async () => EMPTY_TOTALS,
+      breakdown: async () => [],
+      series: async () => [],
+      author: async () => EMPTY_AUTHOR,
+      analyses: async () => ({ items: [], total: 0 }),
+      requests: async () => ({ items: [], total: 0, cost: 0, tokens: 0, suggestions: 0, rejected: 0 }),
+      suggestions: async () => ({ items: [], total: 0, requests: 0, analyses: 0 }),
+      analysis: async () => {
+        throw new Error('This fake hub has no analysis.')
+      },
+      ...overrides.observability
     },
     server: {
       status: async () => RUNNING,

@@ -106,6 +106,87 @@ export const MIGRATIONS: readonly Migration[] = [
     value TEXT NOT NULL,
     PRIMARY KEY (step, option)
   ) STRICT`
+  },
+  // Experiments and their tests (odd/tasks/experiments.md S10): a test keeps its definition, its estimate and its
+  // result as JSON, so it can be run later and repeated. Expand: new tables that schema-7 servers never read, so they
+  // can still open the database (minReaderSchema stays 3).
+  {
+    kind: 'expand',
+    sql: `CREATE TABLE experiment (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+    suggestion_id TEXT,
+    analysis_id TEXT,
+    chunk_id TEXT,
+    part INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE experiment_test (
+    id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL REFERENCES experiment (id),
+    analysis_id TEXT NOT NULL,
+    parts TEXT NOT NULL CHECK (json_valid(parts)),
+    edits TEXT NOT NULL CHECK (json_valid(edits)),
+    watched_suggestion_id TEXT,
+    state TEXT NOT NULL CHECK (state IN ('planned', 'running', 'done', 'failed')),
+    estimate TEXT NOT NULL CHECK (json_valid(estimate)),
+    result TEXT CHECK (result IS NULL OR json_valid(result)),
+    error TEXT,
+    created_at TEXT NOT NULL,
+    finished_at TEXT
+  ) STRICT;
+  CREATE INDEX experiment_test_by_experiment ON experiment_test (experiment_id, created_at)`
+  },
+  // The developer switches of the Settings screen (odd/tasks/experiments.md S6): the Metrics screen, and the datasets and
+  // experiments with their MCP tools. Off by default, also for the row that already exists. Expand: new columns with a
+  // default that schema-8 servers never read, and whose inserts (id and another column only) still succeed.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE preferences ADD COLUMN developer_metrics INTEGER NOT NULL DEFAULT 0 CHECK (developer_metrics IN (0, 1));
+  ALTER TABLE preferences ADD COLUMN developer_experiments INTEGER NOT NULL DEFAULT 0 CHECK (developer_experiments IN (0, 1))`
+  },
+  // The cards of an experiment's canvas (odd/tasks/experiments.md S9, S10): a kind, a place and size, and the data the
+  // kind draws, as JSON; `choice` is what the user picked on a "Choose one" card. Expand: a new table that schema-9
+  // servers never read, so they can still open the database (minReaderSchema stays 3).
+  {
+    kind: 'expand',
+    sql: `CREATE TABLE canvas_card (
+    id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL REFERENCES experiment (id),
+    kind TEXT NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    w REAL NOT NULL,
+    h REAL NOT NULL,
+    data TEXT NOT NULL CHECK (json_valid(data)),
+    choice TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX canvas_card_by_experiment ON canvas_card (experiment_id, created_at)`
+  },
+  // What the user wrote on a card for the agent (odd/tasks/experiments.md T8): one comment per card, any kind. Expand: a
+  // nullable column that schema-10 servers never read, so they can still open the database.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE canvas_card ADD COLUMN comment TEXT`
+  },
+  // What the agent asks with an experiment and what it expects of a test (odd/tasks/experiments.md S14): null when it gave
+  // neither, as every row stored before. Expand: nullable columns that schema-11 servers never read, and whose inserts
+  // (which name their columns) still succeed.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE experiment ADD COLUMN question TEXT;
+  ALTER TABLE experiment_test ADD COLUMN expects TEXT`
+  },
+  // The recorded model step a test sends again (odd/tasks/experiments.md S15): null for a test of parts, as every row
+  // stored before. Expand: a nullable column that schema-12 servers never read, and whose inserts (which name their
+  // columns) still succeed.
+  {
+    kind: 'expand',
+    sql: 'ALTER TABLE experiment_test ADD COLUMN span_id TEXT'
   }
 ]
 

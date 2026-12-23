@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fromPeer, moduleToken, shell, token, trusted } from './__tests__/shells'
 
 /** Port the app under test serves on. */
@@ -53,6 +53,32 @@ describe('createHttpApp', () => {
 
   it('accepts the IPv6 loopback peer', async () => {
     expect((await health({}, '::1')).status).toBe(200)
+  })
+
+  it('answers a read of the record that fails as a 500 problem, not as an empty answer', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hub-app-'))
+    const path = join(dir, 'observability.duckdb')
+    writeFileSync(path, 'this is not a DuckDB file, and it is long enough to be read as a header '.repeat(40))
+    const failing = shell(trusted, { observabilityPath: path })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await failing.request(
+      '/api/v1/observability/totals',
+      {
+        headers: {
+          host: `localhost:${port}`,
+          origin: `https://localhost:${port}`,
+          authorization: `Bearer ${token}`
+        }
+      },
+      fromPeer('127.0.0.1')
+    )
+
+    expect(response.status).toBe(500)
+    expect(response.headers.get('content-type')).toBe('application/problem+json')
+    expect(await response.json()).toMatchObject({ code: 'internal_error' })
+    logged.mockRestore()
+    rmSync(dir, { recursive: true, force: true })
   })
 
   it('requires the hub token on the API', async () => {
@@ -281,7 +307,8 @@ describe('createHttpApp', () => {
     const scoped = shell(trusted, {
       modules: [
         { id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status', 'analyses'] },
-        { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules', 'diagnostics'] }
+        { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules', 'diagnostics'] },
+        { id: 'module-obs', dir: tmpdir(), version: '1.0.0.0', scopes: ['observability'] }
       ]
     })
     /** A request to the API with `bearer`, from the task pane. */
@@ -331,6 +358,11 @@ describe('createHttpApp', () => {
       ['the list of running analyses, which is in no scope', '/api/v1/analyses?status=running'],
       ['the feedback scope', '/api/v1/feedback/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'],
       ['the diagnostics scope', '/api/v1/diagnostics/apply-failures'],
+      ['the observability scope', '/api/v1/observability/totals'],
+      [
+        'the observability scope, on one analysis',
+        '/api/v1/observability/analyses/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b'
+      ],
       ['the OpenAPI document, which is in no scope', '/api/v1/openapi.json'],
       ['a path outside API v1', '/api/health']
     ])(
@@ -373,6 +405,31 @@ describe('createHttpApp', () => {
       expect(response.status).toBe(202)
     })
 
+    it('lets a module that declared the observability scope read the record, and nothing else', async () => {
+      const bearer = moduleToken('module-obs')
+
+      const totals = await call('/api/v1/observability/totals', bearer)
+      const missing = await call(
+        '/api/v1/observability/analyses/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b',
+        bearer
+      )
+      const start = await call(`/api/v1/documents/${documentId}/analyses`, bearer, {
+        method: 'POST',
+        body: '{}'
+      })
+
+      expect(totals.status).toBe(200)
+      expect(missing.status).toBe(404)
+      expect(start.status).toBe(401)
+      for (const path of ['/api/v1/status', '/api/v1/modules', '/api/v1/pipeline', '/api/v1/preferences'])
+        expect((await call(path, bearer)).status).toBe(401)
+    })
+
+    it('refuses a module token without the observability scope on its routes', async () => {
+      expect((await call('/api/v1/observability/totals', moduleToken('module-a'))).status).toBe(401)
+      expect((await call('/api/v1/observability/totals', moduleToken('module-b'))).status).toBe(401)
+    })
+
     it('refuses the token of a module the hub does not serve', async () => {
       expect((await call('/api/v1/status', moduleToken('module-c'))).status).toBe(401)
     })
@@ -383,6 +440,7 @@ describe('createHttpApp', () => {
         '/api/v1/modules',
         '/api/v1/preferences',
         '/api/v1/pipeline',
+        '/api/v1/observability/totals',
         '/api/v1/openapi.json'
       ]) {
         expect((await call(path, token)).status).toBe(200)

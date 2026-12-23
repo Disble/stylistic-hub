@@ -1,4 +1,21 @@
 import type { LoginAuthType, LoginEvent } from '../login/login'
+import type { ExperimentsBridge } from './bridge.experiments.types'
+import type {
+  ObservabilityAnalysesQuery,
+  ObservabilityAnalysisDetail,
+  ObservabilityAnalysisItem,
+  ObservabilityBreakdownQuery,
+  ObservabilityBreakdownRow,
+  ObservabilityFilter,
+  ObservabilityPage,
+  ObservabilityRequestPage,
+  ObservabilityRequestsQuery,
+  ObservabilityAuthor,
+  ObservabilitySeriesRow,
+  ObservabilitySuggestionPage,
+  ObservabilitySuggestionsQuery,
+  ObservabilityTotals
+} from './bridge.observability.types'
 
 /** A Pi provider as the Provider screen shows it. */
 export interface ProviderSummary {
@@ -142,6 +159,8 @@ export interface LibraryComponent {
   buildRange?: string
   /** A Word module that does not work with the Word installed on this computer; absent when it does or the build is unknown. */
   notForThisWord?: true
+  /** The Obsidian plugin, when Obsidian is not on this computer; absent when it is or that is unknown. */
+  obsidianMissing?: true
   /** Hub card only: where the hub's own update stands, once a catalog check verified. */
   update?: HubUpdateStatus
   /** The newest history lines first. */
@@ -250,6 +269,24 @@ export interface FastModeState {
   supported: boolean
   /** The current default model as `provider/id`, or null when none is chosen. */
   model: string | null
+}
+
+/** The two switches of the Settings screen's Developer section, as the server stores them (`GET /developer/switches`, docs/api.md). */
+export interface DeveloperSwitches {
+  /** Whether the Metrics screen is in the navigation. */
+  metrics: boolean
+  /** Whether datasets and experiments are on, with the MCP tools that run tests. */
+  experiments: boolean
+}
+
+/** How an agent reaches the hub over MCP, and when one last did. */
+export interface AgentConnection {
+  /** The MCP endpoint's address, with this hub's port. */
+  address: string
+  /** The file holding the token the agent sends. */
+  tokenFile: string
+  /** The instant of the latest authenticated request since the backend started, or null when there was none. */
+  lastRequestAt: string | null
 }
 
 /**
@@ -379,9 +416,42 @@ export interface HubBridge {
      */
     useModelEverywhere(provider: string, modelId: string): Promise<PipelineView | undefined>
   }
+  developer: {
+    /** The developer switches; both off until the user turns them on. */
+    get(): Promise<DeveloperSwitches>
+    /** Saves the switches given, leaves the other as it was, and returns both; rejects with the reason it could not. */
+    set(change: Partial<DeveloperSwitches>): Promise<DeveloperSwitches>
+    /** The agent connection: the address and token file to give an agent, and when one last called. */
+    agent(): Promise<AgentConnection>
+  }
+  experiments: ExperimentsBridge
+  startup: {
+    /** Whether the hub starts with Windows, in the background, while Stylistic is connected to Word; on until the user turns it off. */
+    get(): Promise<boolean>
+    /** Saves the choice, applies it at once and returns it; rejects with the reason it could not. */
+    set(on: boolean): Promise<boolean>
+  }
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>
+  }
+  observability: {
+    /** What the model requests of a period used, and the suggestions they produced. */
+    totals(filter: ObservabilityFilter): Promise<ObservabilityTotals>
+    /** One row per value of one dimension, with the period just before. */
+    breakdown(query: ObservabilityBreakdownQuery): Promise<ObservabilityBreakdownRow[]>
+    /** Tokens and cost per day, oldest first. */
+    series(filter: ObservabilityFilter): Promise<ObservabilitySeriesRow[]>
+    /** The suggestions per week, analysis and category, over the period and document, with the period before. */
+    author(filter: ObservabilityFilter): Promise<ObservabilityAuthor>
+    /** The analyses, newest first. */
+    analyses(query: ObservabilityAnalysesQuery): Promise<ObservabilityPage<ObservabilityAnalysisItem>>
+    /** The requests to the model, newest first unless sorted by duration. */
+    requests(query: ObservabilityRequestsQuery): Promise<ObservabilityRequestPage>
+    /** The suggestions, newest first, with the author's latest decision. */
+    suggestions(query: ObservabilitySuggestionsQuery): Promise<ObservabilitySuggestionPage>
+    /** One analysis with its steps and suggestions; rejects when neither the record nor the hub knows it. */
+    analysis(analysisId: string): Promise<ObservabilityAnalysisDetail>
   }
   server: {
     status(): Promise<ServerStatus>

@@ -9,6 +9,8 @@ import {
   registerPreferenceRoutes,
   registerStatusRoutes
 } from './api-v1.routes.helpers'
+import { registerExperimentRoutes } from './api-v1.experiments.helpers'
+import { registerObservabilityRoutes } from './api-v1.observability.helpers'
 import { registerPipelineRoutes } from './api-v1.pipeline.helpers'
 import { registerProposalRoutes } from './api-v1.proposal.helpers'
 import type { ApiV1Options } from './api-v1.types'
@@ -46,6 +48,8 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
   registerAnalysisRoutes(api, options)
   registerPreferenceRoutes(api, options)
   registerPipelineRoutes(api, options)
+  registerObservabilityRoutes(api, options)
+  registerExperimentRoutes(api, options)
 
   api.openAPIRegistry.registerComponent('securitySchemes', 'Bearer', {
     type: 'http',

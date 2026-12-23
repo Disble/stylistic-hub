@@ -1,16 +1,23 @@
 import { createHmac } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createAnalysisService } from '../../../../analysis/analysis-service'
 import { createFeedbackService } from '../../../../feedback/feedback-service'
+import { createObservabilityService } from '../../../../observability/observability-service'
 import type { WorkflowEngine } from '../../../../ports/workflow-engine'
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
+import { createDuckDbFile } from '../../../duckdb/file'
+import { createDuckDbReader } from '../../../duckdb/reader'
+import { createObservabilityMcp } from '../../../mcp'
 import { SqliteAnalysisRepository } from '../../../sqlite/analysis-repository'
 import { openDatabase } from '../../../sqlite/database'
 import { SqliteDocumentRepository } from '../../../sqlite/document-repository'
 import { SqliteFeedbackRepository } from '../../../sqlite/feedback-repository'
 import { SqlitePreferencesRepository } from '../../../sqlite/preferences-repository'
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
-import { apiV1 } from '../../api-v1'
+import { apiV1, createAgentActivity } from '../../api-v1'
+import { experimentsOver } from '../../api-v1/__tests__/experiments'
 import { createHttpApp } from '../app'
 import { servedModules } from '../app.helpers'
 import type { AccessPolicy, HttpAppOptions } from '../app.types'
@@ -27,8 +34,8 @@ export const trusted: AccessPolicy = { scheme: 'https', port: 3000, trusted: tru
 /** The untrusted local access of the tests. */
 export const local: AccessPolicy = { scheme: 'http', port: 3001, trusted: false }
 
-/** The API's dependencies over an in-memory database and an engine that runs nothing. */
-function services() {
+/** The API's dependencies over an in-memory database and an engine that runs nothing; the observability record is the file at `observabilityPath`, absent unless a test writes one. */
+function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folder', 'observability.duckdb')) {
   const db = openDatabase(':memory:')
   const documents = new SqliteDocumentRepository(db)
   const analyses = new SqliteAnalysisRepository(db)
@@ -60,9 +67,20 @@ function services() {
       preferences,
       effectiveModel: async () => null
     }),
+    agent: createAgentActivity(),
+    experiments: experimentsOver(db).service,
+    canvas: experimentsOver(db).canvas,
     fastSupport: async () => ({ supported: false, model: null }),
     suggestions: analyses,
-    reportApplyFailure: () => {}
+    reportApplyFailure: () => {},
+    observability: createObservabilityService({
+      reader: createDuckDbReader({
+        path: observabilityPath,
+        file: createDuckDbFile({ path: observabilityPath })
+      }),
+      analyses,
+      documents
+    })
   }
 }
 
@@ -87,15 +105,20 @@ export function routerOf(modules: HttpAppOptions['modules'] = []) {
 /** One shell of the hub: `access` fixes its policy; the router is the one given, or a new one. */
 export function shell(
   access: AccessPolicy,
-  extra: Partial<Pick<HttpAppOptions, 'addinDir' | 'modules' | 'router'>> = {}
+  extra: Partial<Pick<HttpAppOptions, 'addinDir' | 'modules' | 'router' | 'onMcpRequest'>> & {
+    observabilityPath?: string
+  } = {}
 ) {
   const modules = extra.modules ?? []
+  const api = services(extra.observabilityPath)
   return createHttpApp({
     access,
     token,
     moduleToken,
     hubProof: proofOf,
-    router: extra.router ?? routerOf(modules),
+    router: extra.router ?? apiV1({ ...api, modules: servedModules(modules) }),
+    mcp: createObservabilityMcp(api.observability),
+    ...(extra.onMcpRequest !== undefined && { onMcpRequest: extra.onMcpRequest }),
     modules,
     ...(extra.addinDir !== undefined && { addinDir: extra.addinDir })
   })

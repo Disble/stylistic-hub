@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartas prehechas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:20px;color:#201f1e}
+a{color:#115ea3;text-decoration:none}a:hover{color:#0f548c;text-decoration:underline}
+button{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0 !important}
+del{color:#b10e1c;text-decoration:line-through}
+ins{color:#0e700e;text-decoration:underline;font-weight:600}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 32px 40px 40px; background: #ffffff; display: flex; flex-direction: column; gap: 24px">
+  <div>
+    <h1 style="margin: 0; font-size: 32px; line-height: 40px; font-weight: 600">Cartas prehechas</h1>
+    <p style="margin: 6px 0 0; color: #4b4947; font-size: 16px; line-height: 24px">Las once cartas que el hub ya trae hechas, en pequeño. Todas usan el mismo marco que las vistas que construye el agente.</p>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 20px; align-items: start">
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Suggestion" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Suggestion</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 30px; font-size: 14px; line-height: 22px"><del>. —Cerró</del><ins> —cerró</ins><span style="margin-left: 4px; padding: 0 5px; border-radius: 3px; background: #fdf3f4; border: 1px solid #eeacb2; color: #b10e1c; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; vertical-align: 2px">Rejected</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Step</span><span style="text-align: right">Correction · 9d02b7f</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Received</span><span style="text-align: right">text of part 2</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Answered</span><span style="text-align: right">18 suggestions</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Cuando se pregunta por qué falló una sugerencia: el paso, lo que recibió y lo que respondió.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Replay plan" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Replay plan</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="font-weight: 600">Part 2 · about $0.09</div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Reused</span><span style="text-align: right">3 steps</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Runs</span><span style="text-align: right">Correction</span></div><div style="display: flex; gap: 6px"><span style="height: 24px; padding: 0 12px; border-radius: 4px; background: #0f6cbd; color: #ffffff; font-size: 12px; line-height: 24px; font-weight: 600">Run</span><span style="height: 24px; padding: 0 10px; border-radius: 4px; border: 1px solid #d1d1d1; font-size: 12px; line-height: 22px; font-weight: 600; box-sizing: border-box">Cancel</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Antes de lanzar: qué se reutiliza, qué se ejecuta, el alcance y el coste, con Run y Cancel.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Progress" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Progress</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: 0 0 18px; height: 18px; border-radius: 50%; background: #0e700e; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 10px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg></span><span style="flex: 1 1 0">Load profile</span><span style="color: #4b4947">Reused</span></div><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: 0 0 18px; height: 18px; border-radius: 50%; background: #0e700e; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 10px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg></span><span style="flex: 1 1 0">Quick checks</span><span style="color: #4b4947">Reused</span></div><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: 0 0 18px; height: 18px; border-radius: 50%; background: #0e700e; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 10px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg></span><span style="flex: 1 1 0">Preferences pass</span><span style="color: #4b4947">Reused</span></div><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: 0 0 18px; height: 18px; border-radius: 50%; border: 3px solid #b4d6fa; border-top-color: #0f6cbd; box-sizing: border-box"></span><span style="flex: 1 1 0">Correction</span><span style="color: #4b4947">Running</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Mientras corre la prueba: los pasos según terminan.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Result" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Result</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="font-weight: 600">The failure did not repeat in this run…</div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Before</span><span style="text-align: right">A suggestion touched it</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Now</span><span style="text-align: right">No suggestion</span></div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">Accepted and lost 4 of 18 <span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 4px; background: #f6f5f4; border: 1px solid #e1dfdd; color: #4b4947; font-size: 12px; line-height: 20px; font-weight: 400; white-space: nowrap"><span aria-hidden="true" style="flex: 0 0 8px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.500px solid #4b4947"></span>Within normal</span></div><div style="color: #4b4947; font-size: 12px; line-height: 16px">What this test cannot tell you…</div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Al terminar: el objetivo antes, ahora y esperado, la frase de veredicto, las cuentas con su etiqueta y el pie.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Text before and now" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Text before and now</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; flex-wrap: wrap; gap: 4px"><span style="height: 24px; padding: 0 10px; border: 1px solid #0f6cbd; border-radius: 12px; background: #ebf3fc; font-size: 12px; line-height: 22px; font-weight: 600; white-space: nowrap; box-sizing: border-box">Lost <span style="font-weight: 400; color: #4b4947">4</span></span><span style="height: 24px; padding: 0 10px; border: 1px solid #0f6cbd; border-radius: 12px; background: #ebf3fc; font-size: 12px; line-height: 22px; font-weight: 600; white-space: nowrap; box-sizing: border-box">Back <span style="font-weight: 400; color: #4b4947">3</span></span><span style="height: 24px; padding: 0 10px; border: 1px solid #0f6cbd; border-radius: 12px; background: #ebf3fc; font-size: 12px; line-height: 22px; font-weight: 600; white-space: nowrap; box-sizing: border-box">New <span style="font-weight: 400; color: #4b4947">2</span></span></div><div style="font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 30px; font-size: 14px; line-height: 22px"><span style="border-bottom: 2px dashed #bc4b09; background: #fff9f5">En el momento en que</span> llegó…</div><div style="font-family: Georgia, 'Times New Roman', serif; font-size: 16px; line-height: 30px; font-size: 14px; line-height: 22px">un saco <del>muy enorme</del><ins>enorme</ins></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Para ver en el texto qué sugerencias se perdieron, volvieron o son nuevas, con sus filtros.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Step detail" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Step detail</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Recorded</span><span style="text-align: right">9d02b7f · 18 suggestions</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Now</span><span style="text-align: right">a41c9e2 · 13 suggestions</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Model</span><span style="text-align: right">claude-sonnet-5-5</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Cost</span><span style="text-align: right">$0.09 · $0.09</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Para leer la entrada y la salida de un paso, lo registrado y lo de ahora.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Whole analysis" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Whole analysis</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Part 1</span><span style="text-align: right">3 of 16 lost</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Part 2</span><span style="text-align: right">4 of 18 lost</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Part 3</span><span style="text-align: right">2 of 15 lost</span></div><div style="color: #4b4947; font-size: 12px; line-height: 16px">3 more parts</div><div style="display: flex; justify-content: space-between; gap: 8px; font-weight: 600; padding-top: 6px; border-top: 1px solid #e1dfdd"><span>All 6 parts</span><span>20 of 97 lost</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Cuando la prueba cubre el análisis entero: la tabla por partes con sus totales.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Two tests compared" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Two tests compared</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947"></span><span style="text-align: right"><span style="font-weight: 600">Today · Yesterday</span></span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Accepted and lost</span><span style="text-align: right">4 of 18 · 6 of 18</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">Total</span><span style="text-align: right">19 · 17</span></div><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #4b4947">New</span><span style="text-align: right">2 · 3</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Para poner dos pruebas guardadas una al lado de la otra.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Conclusion" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Conclusion</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="font-weight: 600">Kept: Correction prompt a41c9e2</div><div>Fewer accepted suggestions lost.</div><div style="display: flex; flex-wrap: wrap; gap: 4px"><span style="height: 24px; padding: 0 10px; border: 1px solid #0f6cbd; border-radius: 12px; background: #ebf3fc; font-size: 12px; line-height: 22px; font-weight: 600; white-space: nowrap; box-sizing: border-box">Dec 19 <span style="font-weight: 400; color: #4b4947">part 2</span></span><span style="height: 24px; padding: 0 10px; border: 1px solid #0f6cbd; border-radius: 12px; background: #ebf3fc; font-size: 12px; line-height: 22px; font-weight: 600; white-space: nowrap; box-sizing: border-box">Dec 18 <span style="font-weight: 400; color: #4b4947">part 2</span></span></div><div style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#0e700e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 12px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg>Saved to Results</div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Al cerrar una sesión: qué se quedó, por qué en una línea y en qué pruebas se apoya.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Requirements" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Requirements</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: flex-start; gap: 8px"><span aria-hidden="true" style="flex: 0 0 14px; height: 14px; margin-top: 2px; border: 1px solid #0e700e; background: #0e700e; border-radius: 2px; box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 10px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg></span><span>No lowercase after a dialogue dash that ends a sentence</span></div><div style="display: flex; align-items: flex-start; gap: 8px"><span aria-hidden="true" style="flex: 0 0 14px; height: 14px; margin-top: 2px; border: 1px solid #0e700e; background: #0e700e; border-radius: 2px; box-sizing: border-box; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 10px"><path d="M2.500 6.200l2.300 2.300 4.700-5"></path></svg></span><span>Do not lose accepted suggestions beyond normal</span></div><div style="display: flex; align-items: flex-start; gap: 8px"><span aria-hidden="true" style="flex: 0 0 14px; height: 14px; margin-top: 2px; border: 1px solid #605e5c; background: #ffffff; border-radius: 2px; box-sizing: border-box; display: flex; align-items: center; justify-content: center"></span><span>Stay under $0.15 per part</span></div></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Al empezar: lo que el cambio debe lograr, como lista corta que se marca al medir cada punto.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <section aria-label="Choose one" style="border-radius: 6px; border: 1px solid #c8c6c4; background: #ffffff; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #e1dfdd">
+          <span style="font-weight: 600">Choose one</span>
+          <span style="height: 20px; padding: 0 8px; border-radius: 10px; border: 1px solid #c8c6c4; background: #ffffff; font-size: 12px; line-height: 18px; color: #4b4947; white-space: nowrap">Hub card</span>
+        </div>
+        <div style="padding: 12px; display: flex; flex-direction: column; gap: 12px"><div style="font-size: 13px; line-height: 18px; display: flex; flex-direction: column; gap: 8px"><div>Which prompt to keep?</div><span style="height: 28px; border-radius: 4px; background: #0f6cbd; color: #ffffff; font-size: 12px; line-height: 28px; font-weight: 600; text-align: center">Keep today's prompt</span><span style="height: 28px; border-radius: 4px; border: 1px solid #d1d1d1; font-size: 12px; line-height: 26px; font-weight: 600; text-align: center; box-sizing: border-box">Go back to yesterday's</span><span style="height: 28px; border-radius: 4px; border: 1px solid #d1d1d1; font-size: 12px; line-height: 26px; font-weight: 600; text-align: center; box-sizing: border-box">Try another change</span></div></div>
+      </section>
+      <p style="margin: 0; font-size: 14px; line-height: 20px; color: #201f1e">Cuando hay que decidir entre varias opciones: un botón por opción.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":976}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

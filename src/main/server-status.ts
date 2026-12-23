@@ -22,6 +22,7 @@ export function createServerStatus({
 
   return {
     get: (): ServerStatus => status,
+    /** The backend accepts connections (not merely forked): the screens ask the moment they see it. */
     started() {
       const next: ServerStatus = { ...status, state: 'running' }
       delete next.restartInMs

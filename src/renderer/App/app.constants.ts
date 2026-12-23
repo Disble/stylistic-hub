@@ -1,8 +1,11 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
 import {
-  bundleIcon,
-  DocumentText24Filled,
-  DocumentText24Regular,
+  ArrowTrendingLines24Filled,
+  ArrowTrendingLines24Regular,
+  DataBarVertical24Filled,
+  DataBarVertical24Regular,
+  Database24Filled,
+  Database24Regular,
   Flowchart24Filled,
   Flowchart24Regular,
   Home24Filled,
@@ -13,22 +16,68 @@ import {
   PersonNote24Regular,
   Server24Filled,
   Server24Regular,
+  Settings24Filled,
+  Settings24Regular,
   Sparkle24Filled,
-  Sparkle24Regular,
-  type FluentIcon
+  Sparkle24Regular
 } from '@fluentui/react-icons'
+import { ExperimentsMark, ObsidianMark, WordMark } from '../ui/brand-marks'
+import { screenEntry } from './app.helpers'
 import type { Screen } from '../hub-state'
+import type { ScreenEntry } from './app.types'
 
-/** The navigation entries, in the canvas's order. */
-export const SCREENS: { value: Screen; label: string; icon: FluentIcon }[] = [
-  { value: 'home', label: 'Home', icon: bundleIcon(Home24Filled, Home24Regular) },
-  { value: 'word', label: 'Word', icon: bundleIcon(DocumentText24Filled, DocumentText24Regular) },
-  { value: 'server', label: 'Server', icon: bundleIcon(Server24Filled, Server24Regular) },
-  { value: 'provider', label: 'Provider', icon: bundleIcon(Sparkle24Filled, Sparkle24Regular) },
-  { value: 'library', label: 'Library', icon: bundleIcon(Library24Filled, Library24Regular) },
-  { value: 'profiles', label: 'Profiles', icon: bundleIcon(PersonNote24Filled, PersonNote24Regular) },
-  { value: 'workflow', label: 'Workflow', icon: bundleIcon(Flowchart24Filled, Flowchart24Regular) }
+/**
+ * The navigation entries in two groups: the writer's screens at the top, the setup and the record at the bottom. An
+ * entry with a `component` is that component's own screen, shown only while the component is installed; one with a
+ * `switch` is shown only while that developer switch is on. Settings closes the bottom group.
+ */
+export const SCREEN_GROUPS: {
+  label: string
+  screens: ScreenEntry[]
+}[] = [
+  {
+    label: 'Writing',
+    screens: [
+      screenEntry('home', 'Home', Home24Filled, Home24Regular),
+      { ...screenEntry('word', 'Word', WordMark, WordMark), component: 'word' },
+      { ...screenEntry('obsidian', 'Obsidian', ObsidianMark, ObsidianMark), component: 'obsidian' },
+      screenEntry('profiles', 'Profiles', PersonNote24Filled, PersonNote24Regular),
+      screenEntry('progress', 'Progress', ArrowTrendingLines24Filled, ArrowTrendingLines24Regular)
+    ]
+  },
+  {
+    label: 'Setup',
+    screens: [
+      {
+        ...screenEntry('metrics', 'Metrics', DataBarVertical24Filled, DataBarVertical24Regular),
+        switch: 'metrics'
+      },
+      {
+        ...screenEntry('datasets', 'Datasets', Database24Filled, Database24Regular),
+        switch: 'experiments'
+      },
+      {
+        ...screenEntry('experiments', 'Experiments', ExperimentsMark, ExperimentsMark),
+        switch: 'experiments'
+      },
+      screenEntry('workflow', 'Workflow', Flowchart24Filled, Flowchart24Regular),
+      screenEntry('provider', 'Provider', Sparkle24Filled, Sparkle24Regular),
+      screenEntry('server', 'Server', Server24Filled, Server24Regular),
+      screenEntry('library', 'Library', Library24Filled, Library24Regular),
+      screenEntry('settings', 'Settings', Settings24Filled, Settings24Regular)
+    ]
+  }
 ]
+
+/** The screens that fill the surface edge to edge, with their own header band. */
+export const FLUSH_SCREENS: ReadonlySet<Screen> = new Set([
+  'profiles',
+  'progress',
+  'workflow',
+  'metrics',
+  'datasets',
+  'experiments'
+])
 
 /** Griffel classes from the Stylistic theme tokens. */
 export const useStyles = makeStyles({
@@ -44,10 +93,24 @@ export const useStyles = makeStyles({
     flexDirection: 'column',
     alignItems: 'center',
     gap: '16px',
-    padding: '16px 0'
+    padding: '16px 0',
+    // Nine entries need some 635px; at the window's smallest (640px with its frame) the rail scrolls instead of
+    // cutting Settings off, with no scroll bar over its 80px.
+    minHeight: 0,
+    overflowY: 'auto',
+    scrollbarWidth: 'none'
   },
   logo: { width: '32px', height: '32px', display: 'block' },
-  tab: { width: '64px', padding: '8px 0', justifyContent: 'center' },
+  // The line over the setup group, which the free space of the rail pushes to the bottom.
+  separator: {
+    flex: '0 0 auto',
+    marginTop: 'auto',
+    width: '32px',
+    height: '1px',
+    border: 'none',
+    backgroundColor: tokens.colorNeutralStroke1
+  },
+  tab: { width: '72px', padding: '8px 0', justifyContent: 'center' },
   // Inside the tab's content, as the canvas stacks the icon over the label; Fluent's own icon slot sits beside it.
   tabContent: {
     position: 'relative',

@@ -120,6 +120,83 @@ describe('preload bridge', () => {
     ])
   })
 
+  it('exposes the seven reads of the observability record on their own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.observability.totals({ model: 'm' })
+    await hub.observability.breakdown({ by: 'step' })
+    await hub.observability.series({})
+    await hub.observability.author({ documentKey: 'd' })
+    await hub.observability.analyses({ limit: 5 })
+    await hub.observability.requests({ sort: 'duration' })
+    await hub.observability.suggestions({ decision: 'none' })
+    await hub.observability.analysis('a1')
+
+    expect(electron.invoked).toEqual([
+      ['hub:observability:totals', { model: 'm' }],
+      ['hub:observability:breakdown', { by: 'step' }],
+      ['hub:observability:series', {}],
+      ['hub:observability:author', { documentKey: 'd' }],
+      ['hub:observability:analyses', { limit: 5 }],
+      ['hub:observability:requests', { sort: 'duration' }],
+      ['hub:observability:suggestions', { decision: 'none' }],
+      ['hub:observability:analysis', 'a1']
+    ])
+  })
+
+  it('exposes the developer switches and the agent connection on their own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.developer.get()
+    await hub.developer.set({ metrics: true })
+    await hub.developer.agent()
+
+    expect(electron.invoked).toEqual([
+      ['hub:developer:get'],
+      ['hub:developer:set', { metrics: true }],
+      ['hub:developer:agent']
+    ])
+  })
+
+  it('exposes whether the hub starts with Windows on its own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.startup.get()
+    await hub.startup.set(false)
+
+    expect(electron.invoked).toEqual([['hub:startup:get'], ['hub:startup:set', false]])
+  })
+
+  it('exposes the experiments on their own channels', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.experiments.open('Dialogue dash', 's-1')
+    await hub.experiments.list()
+    await hub.experiments.get('e1')
+    await hub.experiments.startTest('t1')
+    await hub.experiments.close('e1')
+    await hub.experiments.testRecord('t1')
+    await hub.experiments.canvas('e1')
+    await hub.experiments.choose('c1', 'Today')
+    await hub.experiments.comment('c1', 'Why?')
+
+    expect(electron.invoked).toEqual([
+      ['hub:experiments:open', 'Dialogue dash', 's-1'],
+      ['hub:experiments:list'],
+      ['hub:experiments:get', 'e1'],
+      ['hub:experiments:start-test', 't1'],
+      ['hub:experiments:close', 'e1'],
+      ['hub:experiments:test-record', 't1'],
+      ['hub:experiments:canvas', 'e1'],
+      ['hub:experiments:choose', 'c1', 'Today'],
+      ['hub:experiments:comment', 'c1', 'Why?']
+    ])
+  })
+
   it('exposes the running analyses on their own channel', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -199,13 +276,17 @@ describe('preload bridge', () => {
 
     expect(Object.keys(hub).sort()).toEqual([
       'analyses',
+      'developer',
+      'experiments',
       'languageTool',
       'library',
+      'observability',
       'obsidian',
       'pipeline',
       'profiles',
       'provider',
       'server',
+      'startup',
       'versions',
       'voice',
       'word'

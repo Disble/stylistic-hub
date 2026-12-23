@@ -157,6 +157,26 @@ export const FastModeSchema = z
   })
   .openapi('FastMode')
 
+/** The developer switches of the Settings screen. */
+export const DeveloperSwitchesSchema = z
+  .object({
+    metrics: z.boolean().openapi({ description: 'Whether the Metrics screen is in the hub’s navigation.' }),
+    experiments: z.boolean().openapi({
+      description: 'Whether datasets and experiments are on, with the MCP tools that run tests.'
+    })
+  })
+  .openapi('DeveloperSwitches')
+
+/** What the hub knows of its agents: when the latest one called the MCP endpoint. */
+export const AgentConnectionSchema = z
+  .object({
+    lastRequestAt: z.string().nullable().openapi({
+      description:
+        'The instant of the latest authenticated request to the MCP endpoint since the backend started, or null.'
+    })
+  })
+  .openapi('AgentConnection')
+
 /** The id the add-in writes into Word for a suggestion. */
 const SuggestionIdSchema = z.string().regex(/^[0-9a-f]{16}$/)
 
@@ -329,6 +349,11 @@ export const RenameSchema = z
 
 /** The fast mode switch to store; unknown fields are refused. */
 export const SaveFastModeSchema = z.object({ enabled: z.boolean() }).strict()
+
+/** The developer switches to store, one or both; unknown fields are refused. */
+export const SaveDeveloperSwitchesSchema = z
+  .object({ metrics: z.boolean().optional(), experiments: z.boolean().optional() })
+  .strict()
 
 /** The standing correction instructions to store; unknown fields are refused. */
 export const SavePreferencesSchema = z

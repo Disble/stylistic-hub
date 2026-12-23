@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi'
 import type { StoredDocument } from '../../../ports/document-repository'
 import type { AnalysisRepository } from '../../../ports/analysis-repository'
 import { CORRECTION_INSTRUCTIONS_MAX_LENGTH } from '../../../profile/preferences'
-import { type conflictResponse, problemResponse } from '../problem'
+import { conflictResponse, problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
 import { DocumentIdSchema } from './api-v1.schema'
 import type { JoinedSuggestion } from './api-v1.types'
@@ -10,6 +10,73 @@ import type { JoinedSuggestion } from './api-v1.types'
 /** JSON content of a schema. */
 export function json<T extends z.ZodType>(schema: T, description: string) {
   return { description, content: { 'application/json': { schema } } }
+}
+
+/** The fields `keys` as nullable `type`s, so a schema of many of one kind states them once. */
+export function nullableOf<T extends z.ZodType, K extends string>(type: T, keys: readonly K[]) {
+  return Object.fromEntries(keys.map((key) => [key, type.nullable()])) as Record<K, z.ZodNullable<T>>
+}
+
+/** A page of a list: `total` is how many rows the filters leave in all. */
+export function pageOf<T extends z.ZodType, E extends z.ZodRawShape = Record<never, never>>(
+  item: T,
+  name: string,
+  extra?: E
+) {
+  return z.object({ items: z.array(item), total: z.number().int(), ...(extra ?? ({} as E)) }).openapi(name)
+}
+
+/** A read over a query: it answers `200` with `schema`, or `400` for a query that does not fit. */
+export function readRoute<T extends z.ZodType, Q extends z.ZodObject>(read: {
+  path: string
+  summary: string
+  query: Q
+  schema: T
+  description: string
+}) {
+  return createRoute({
+    method: 'get',
+    path: read.path,
+    security,
+    summary: read.summary,
+    request: { query: read.query },
+    responses: { 200: json(read.schema, read.description), ...refused }
+  })
+}
+
+/**
+ * The two routes of one stored setting at `path`: `read` answers it, and `save` stores it from a JSON `body` and
+ * answers what was stored.
+ */
+export function settingRoutes<T extends z.ZodType, B extends z.ZodType>(
+  path: string,
+  schema: T,
+  body: B,
+  words: { read: string; save: string; answer: string }
+) {
+  const request = { body: { required: true, content: { 'application/json': { schema: body } } } }
+  return {
+    read: createRoute({
+      method: 'get',
+      path,
+      security,
+      summary: words.read,
+      responses: { 200: json(schema, words.answer), 401: refused[401] }
+    }),
+    save: createRoute({
+      method: 'put',
+      path,
+      security,
+      summary: words.save,
+      request,
+      responses: { 200: json(schema, 'What was stored'), ...refused }
+    })
+  }
+}
+
+/** A required JSON request body of the given shape. */
+function jsonBody<T extends z.ZodType>(schema: T) {
+  return { required: true as const, content: { 'application/json': { schema } } }
 }
 
 /** A route on one resource named by a UUID, answering it or a `not_found` problem. */
@@ -29,6 +96,30 @@ export function resourceRoute<K extends string, T extends z.ZodType>(route: {
     summary: route.summary,
     request: { params: z.object({ [route.param]: z.uuid() } as Record<K, z.ZodUUID>) },
     responses: { 200: json(route.schema, route.description), ...refused, 404: problemResponse(route.missing) }
+  })
+}
+
+/** A route the user's choice or comment on one card goes through: its JSON body, and the card it answers. */
+export function cardRoute<B extends z.ZodType, A extends z.ZodType>(route: {
+  path: string
+  summary: string
+  body: B
+  answerSchema: A
+  answer: string
+  conflict?: string
+}) {
+  return createRoute({
+    method: 'post',
+    path: route.path,
+    security,
+    summary: route.summary,
+    request: { params: z.object({ cardId: z.uuid() }), body: jsonBody(route.body) },
+    responses: {
+      200: json(route.answerSchema, route.answer),
+      ...refused,
+      404: problemResponse('No such card'),
+      ...(route.conflict && { 409: conflictResponse(route.conflict) })
+    }
   })
 }
 

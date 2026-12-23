@@ -95,6 +95,29 @@ describe('createFeedbackService', () => {
     expect(started).toEqual([])
   })
 
+  it('leaves the decision in the record, saying whether it came with a comment', async () => {
+    const { suggestionId } = setup()
+    const decisions: unknown[] = []
+    const recording = createFeedbackService({
+      analyses: new SqliteAnalysisRepository(db),
+      feedback: new SqliteFeedbackRepository(db),
+      engine: { start: async () => 'run', get: async () => undefined, cancel: async () => undefined },
+      recorder: {
+        recordSpan: async () => {},
+        recordSuggestions: async () => {},
+        recordDecision: async (decision) => void decisions.push(decision)
+      }
+    })
+
+    const plain = await recording.submit({ suggestionId, action: 'accept' })
+    const commented = await recording.submit({ suggestionId, action: 'reject', comment: 'No aplica.' })
+
+    expect(decisions).toEqual([
+      { id: plain.id, suggestionId, action: 'accept', hasComment: false, createdAt: plain.createdAt },
+      { id: commented.id, suggestionId, action: 'reject', hasComment: true, createdAt: commented.createdAt }
+    ])
+  })
+
   it('fails the feedback with the error when the engine cannot start it', async () => {
     const { suggestionId } = setup()
     const failing = createFeedbackService({

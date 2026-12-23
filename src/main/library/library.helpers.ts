@@ -14,6 +14,14 @@ export function hubReplaces(version: string, current: string, channel: Channel):
   )
 }
 
+/** The Obsidian plugin's card, marked `obsidianMissing` when Obsidian is known not to be on this computer. */
+export function obsidianFacts(
+  declared: WordCandidate | undefined,
+  obsidianFound: boolean | undefined
+): Pick<LibraryComponent, 'obsidianMissing'> {
+  return declared?.kind === 'obsidian-plugin' && obsidianFound === false ? { obsidianMissing: true } : {}
+}
+
 /** The card kind of component `id`. */
 export function kindOf(id: string): LibraryComponent['kind'] {
   if (id === 'server') return 'server'

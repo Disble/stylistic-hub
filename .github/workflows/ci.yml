@@ -16,7 +16,7 @@ permissions:
 env:
   # The lefthook hooks call the local-only dharness binary; CI runs the same checks as steps instead.
   LEFTHOOK: '0'
-  BUN_VERSION: 1.4.1
+  BUN_VERSION: 1.5.0
 
 jobs:
   check:

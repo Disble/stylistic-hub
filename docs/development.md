@@ -3,7 +3,7 @@
 ## Requirements
 
 - Windows 10/11 x64
-- [Bun](https://bun.com) 1.4+ (package manager and script runner)
+- [Bun](https://bun.com) 1.5+ (package manager and script runner; `lint` and `typecheck` use the `bun lint` and `bun check` built into 1.5)
 - Node 24.15+ only for tooling that shells out to `node`; the app runs on Electron's bundled Node
 
 The Electron binary downloads on first run (`bunx electron --version`).
@@ -22,6 +22,8 @@ The Electron binary downloads on first run (`bunx electron --version`).
 | `bun run ui:preview` | Serve the real renderer over invented data at `http://localhost:5199/` (`scripts/ui-preview/`); scenarios are query parameters, listed at the top of `preview.tsx` |
 | `bun run ui:review --out <dir> [--query "tab=Workflow&real=1"] [--viewport 1440x900]` | With the preview running, click every control of a screen with real mouse input in Microsoft Edge (Playwright), fail on a covering layer, an exception, a console error or a blank screen, and save a screenshot per state into `<dir>`, which must be inside the system temp folder. Local only, never CI. Steps: the `ui-review` skill |
 | `bun run check` | Format check, lint, typecheck and tests — run before every push |
+| `bun run lint` | Lint with Bun's built-in `bun lint`, which reads `eslint.config.js` as it is ([Lint and typecheck](#lint-and-typecheck)) |
+| `bun run typecheck` | Type check both projects with Bun's built-in `bun check`, which follows the references of `tsconfig.json` in one run ([Lint and typecheck](#lint-and-typecheck)) |
 | `bun run test` | Unit tests (vitest) |
 | `bun run addin:bundle [path]` | Builds an add-in checkout (default `../stylistic-addon`) with its `build:hub` script, or `build` when it has none, checks the build against [the add-in contract](addin-contract.md), points its manifest at the hub and copies its `dist/` into `resources/addin`, plus `Stylistic.docx`. Development only: the installer ships no add-in, and Word registers the downloaded module, not this copy; the backend still serves this folder at `https://localhost:41730` when it exists |
 | `bun scripts/stage-word.ts [dir]` | Stages the Word directory into `dir` (default `out/word`, gitignored): the session loader plus its trigger document with the production add-in id, outside any content bundle. Run it once for development; `bun run dist` runs it before packaging |
@@ -66,6 +68,8 @@ The window and the local server start independently, and the server restarts on 
 - **release-server** and **release-hub**: only on a push to `dev` (beta prereleases) or `main` (stable), after the two checks pass. They run `release:server` and `release:hub`; semantic-release decides from the commits whether there is anything to release, pushes the release commit and tag, and creates the GitHub Release (the hub's with its installer). The hub release builds the add-in from `Disble/stylistic-addon`'s `main` and is skipped with a notice while that branch has no `build:hub`.
 - **catalog-entry**: after **release-hub**, writes the released server and hub versions into `catalog/catalog.source.json` on `main` through one pull request per channel: the job merges a beta one and dispatches the Catalog workflow; a stable one waits for review ([signed releases](signed-releases.md#workflows-and-urls)).
 
+SonarCloud analyses the repository automatically through its GitHub app, and `design/` is excluded from it through `.sonarcloud.properties`.
+
 ## Find in the profile
 
 With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar built on CodeMirror's `@codemirror/search` (`src/renderer/profiles/find-bar/`; find only, no replace). Typing highlights every match and selects the first one at or after the cursor; Enter and Shift+Enter (or F3 and Ctrl+G) move between matches, the count reads "3 of 12" or "No matches", and Esc closes the bar and returns to the text.
@@ -91,7 +95,7 @@ The server runs only while analyses need it (`src/main/languagetool-host/`): the
 src/
   main/       # Electron main process: window, tray, supervisor (desktop shell); index.ts only re-exports app.ts
   preload/    # contextBridge API exposed to the renderer as window.hub
-  renderer/   # React + Fluent UI v9 screens (Home, Word, Server, Provider, Library, Profiles); main.tsx is the entry
+  renderer/   # React + Fluent UI v9 screens (Home, Word, Obsidian, Profiles, Progress, Metrics, Workflow, Provider, Server, Library); main.tsx is the entry
   backend/    # local server in a utilityProcess; hexagonal, see architecture.md
   shared/     # types shared across processes
 packages/
@@ -101,6 +105,14 @@ packages/
 The repository is a Bun monorepo (`"workspaces": ["packages/*"]`; no Turborepo or Nx). The hub consumes a workspace package from its TypeScript source as a `devDependency` (`"workspace:*"`), so Vite bundles it into `out/server/entry.js` and nothing is published. The root's typecheck, ESLint, Prettier, Vitest, coverage tiers and fallow cover `packages/*/src` like `src/`; each package also has its own `check`, which CI runs (`bun run --filter stylistic-lint check`). `bunfig.toml` keeps installs hoisted: with workspaces Bun would default to isolated installs, whose symlinked `node_modules` neither electron-builder nor the server zip can pack.
 
 Every module follows dharness strict-colocation, which ESLint enforces with no suppression baseline: a module file holds only its exported functions and classes, and its types, constants, schemas and helpers live in role files beside it (`x.types.ts`, `x.constants.ts`, `x.schema.ts`, `x.helpers.ts`). A split module lives in its own folder `x/` with its tests, and its `index.ts` only re-exports, so importers keep `./x`. An entry script keeps its path and calls one exported function; its role files sit in a sibling folder named after it.
+
+## Lint and typecheck
+
+`bun run lint` and `bun run typecheck` run Bun 1.5's built-in `bun lint` and `bun check`; `bun run check` keeps its name and still runs the whole gate.
+
+- `lint` is `bun lint`: it reads `eslint.config.js` as it is, so typescript-eslint, the dharness rules and react-hooks apply unchanged, and the problem list matches `eslint .` exactly (same files, rules and positions). Bun runs 102 of the rules natively and the rest in JavaScript (`bun lint --no-script --doctor`). `dharness check` still runs its own ESLint.
+- `typecheck` is `bun check --no-script`, one run over the `tsconfig.json` references instead of `tsc --noEmit` twice. **`bun check` applies TypeScript 7.1 semantics**, while editors (and `dharness`, electron-vite and vitest) keep using the installed `typescript` package (5.9.3), so an editor may still report something `bun run typecheck` accepts or the reverse. Pass `--no-script` (as the script does) because `package.json` has a `check` script that runs the whole gate.
+- `eslint` and `typescript` stay in `devDependencies`: `dharness check` runs ESLint, `dharness-eslint-plugin` and typescript-eslint load them, and the editor and the build tooling use the installed TypeScript. Nothing else is added: the built-ins need no `[lint]` section in `bunfig.toml` and write no `tsbuildinfo` (no `--incremental`).
 
 ## Pinned toolchain
 

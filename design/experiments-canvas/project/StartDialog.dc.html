@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start an experiment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:14px;line-height:20px;color:#201f1e}
+a{color:#115ea3;text-decoration:none}a:hover{color:#0f548c;text-decoration:underline}
+button{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;width:100%}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0 !important}
+del{color:#b10e1c;text-decoration:line-through}
+ins{color:#0e700e;text-decoration:underline;font-weight:600}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.4)">
+  <div role="dialog" aria-labelledby="start-title" style="width: 480px; box-sizing: border-box; padding: 24px; border-radius: 8px; background: #ffffff; box-shadow: 0 0 8px rgba(0,0,0,.12), 0 32px 64px rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 16px">
+    <h2 id="start-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Start an experiment</h2>
+    <div style="color: #4b4947">It starts from this suggestion: «. —Cerró» → « —cerró», rejected in part 2 of Capítulo de prueba. Your agent plans the tests; nothing runs until you start one.</div>
+    <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600">Name</span><input type="text" value="Dialogue dash after speech" style="height: 32px; padding: 0 10px; border: 1px solid #d1d1d1; border-bottom-color: #616161; border-radius: 4px; font: inherit; color: #201f1e; box-sizing: border-box"></label>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px"><a href="Suggestion.dc.html" style="height: 32px; padding: 0 12px; border: 1px solid #d1d1d1; border-radius: 4px; background: #ffffff; color: #201f1e; font-size: 14px; line-height: 30px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; box-sizing: border-box">Cancel</a><a href="ExperimentStarted.dc.html" style="height: 32px; padding: 0 16px; border: 1px solid #0f6cbd; border-radius: 4px; background: #0f6cbd; color: #ffffff; font-size: 14px; line-height: 30px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box">Start</a></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

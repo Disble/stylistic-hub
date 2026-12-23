@@ -19,6 +19,17 @@ import {
   REAL_PROVIDERS,
   RUNNING_ANALYSIS
 } from './preview.constants'
+import { analysisPreview } from './preview.analysis'
+import { EXPLORE_ENTRIES, explorePreview } from './preview.explore'
+import {
+  experimentsPreview,
+  FIRST,
+  SCENE_PATHS,
+  sceneOf,
+  START_PATHS,
+  START_SCENES
+} from './preview.experiments'
+import { metricsPreview } from './preview.metrics'
 
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
 export function plain<T>(value: T): T {
@@ -41,6 +52,28 @@ export async function click(find: () => Element | undefined | null): Promise<voi
 /** Finds the first element matching `selector` whose text contains `text`. */
 export function byText(selector: string, text: string): () => Element | undefined {
   return () => [...document.querySelectorAll(selector)].find((e) => e.textContent?.includes(text))
+}
+
+/** Types `value` into the input matching `selector` the way a controlled field takes it; marks the page title when it never appears. */
+export async function fill(selector: string, value: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const input = document.querySelector(selector) as HTMLInputElement | null
+    if (input) {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return
+    }
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  document.title = 'MISSING ' + selector
+}
+
+/** The time link of the first row of an Explore table: a button written as a day and a time, which the header's buttons are not. */
+function firstRowTime(): Element | undefined {
+  return [...document.querySelectorAll('table button')].find((button) =>
+    /^[A-Z][a-z]{2} \d+, \d{2}:\d{2}$/.test(button.textContent ?? '')
+  )
 }
 
 /** The spelling and grammar side of `lt=<state>`; its retry shows the download for a moment, then finishes. */
@@ -128,7 +161,12 @@ export function mountPreview(): void {
     effectiveModel: (chosen) => Promise.resolve(chosen ?? global)
   })
 
+  const metrics = metricsPreview()
+  // `exp=<scene>` shows the Experiments screens: the developer switch on and invented experiments.
+  const experiments = sceneOf(params.get('exp') ?? null)
+  const shown = experiments && experimentsPreview(experiments)
   window.hub = fakeHub({
+    ...(shown && { developer: shown.developer, experiments: shown.experiments }),
     provider: {
       list: () => Promise.resolve(providers),
       listModels: () => Promise.resolve(models),
@@ -149,6 +187,13 @@ export function mountPreview(): void {
     library: libraryScene(params.get('library')),
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
+    },
+    observability: {
+      ...metrics,
+      ...explorePreview(metrics.totals),
+      ...analysisPreview(),
+      ...(shown && { analysis: shown.analysis }),
+      ...(shown?.analyses && { analyses: shown.analyses })
     }
   })
 
@@ -205,8 +250,32 @@ export function mountPreview(): void {
   createRoot(document.getElementById('root')!).render(createElement(StrictMode, null, createElement(App)))
 
   void (async () => {
-    const tab = params.get('tab') ?? (scene ? 'Workflow' : null)
+    // The analysis detail is reached as the author reaches it: Explore on the analyses, then a row's time.
+    const opened = params.get('analysis') !== null
+    const entry = EXPLORE_ENTRIES[opened ? 'analyses' : (params.get('explore') ?? '')]
+    const starting = experiments !== undefined && START_SCENES.includes(experiments)
+    const tab =
+      params.get('tab') ??
+      (starting ? 'Datasets' : experiments ? 'Experiments' : entry ? 'Metrics' : scene ? 'Workflow' : null)
     if (tab) await click(byText('[role=tab]', tab))
+    if (experiments && experiments !== 'list') await click(byText('table button', 'Open'))
+    if (starting && experiments) {
+      for (const [selector, text] of START_PATHS[experiments] || []) await click(byText(selector, text))
+      // The dialog names the experiment as the user typed it; the Start button, enabled by that name, opens it.
+      if (experiments === 'start-dialog' || experiments === 'started')
+        await fill('[role=dialog] input', FIRST.name)
+      if (experiments === 'started') await click(byText('[role=dialog] button', 'Start'))
+    } else {
+      for (const [selector, text] of (experiments && SCENE_PATHS[experiments]) || [])
+        await click(byText(selector, text))
+    }
+    if (entry?.split) await click(byText('[role=tab]', entry.split))
+    if (entry) await click(byText('button', entry.row))
+    if (opened) await click(firstRowTime)
+    const step = params.get('step')
+    if (step) await click(byText('button', step))
+    const view = params.get('view')
+    if (view) await click(byText('[role=tab]', view))
     const card = params.get('card')
     if (card) await click(byText('button', card))
     if (params.get('edit')) await click(byText('button', 'Change for this step'))

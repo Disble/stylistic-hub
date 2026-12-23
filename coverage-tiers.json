@@ -21,6 +21,21 @@
           "reason": "Glue to Pi, OpenWorkflow, node:sqlite and Hono, including the HTTP security guards"
         },
         {
+          "path": "src/backend/adapters/duckdb/",
+          "tier": "important",
+          "reason": "The observability file: the author never sees it, but a recorder that throws or blocks would change an analysis, so its never-reject contract is tested against a real file"
+        },
+        {
+          "path": "src/backend/experiments/",
+          "tier": "important",
+          "reason": "Developer tool behind a switch: replays a recorded part and stores tests; the author's analyses never depend on it"
+        },
+        {
+          "path": "src/backend/experiments/comparison/",
+          "tier": "core",
+          "reason": "The counts a test is judged by: a wrong count fails silently and decides whether a prompt change is kept"
+        },
+        {
           "path": "src/backend/profile/",
           "tier": "core",
           "reason": "Per-document style profile read and written by both workflows"
@@ -34,6 +49,11 @@
           "path": "src/backend/feedback/",
           "tier": "core",
           "reason": "The feedback workflows and service that turn the author's comments into profile changes"
+        },
+        {
+          "path": "src/backend/observability/",
+          "tier": "important",
+          "reason": "Joins the record of the backend's work with the hub database's statuses and titles for the observability routes; a wrong join shows the author a wrong status or title"
         },
         {
           "path": "src/backend/pipeline/",

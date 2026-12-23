@@ -40,5 +40,13 @@ export function createHubClient(connection: HubConnection): HubClient {
     throw new Error(detail ?? `The hub server answered ${response.status}.`)
   }
 
-  return { send, parse, succeed }
+  const read: HubClient['read'] = async (call, schema) => {
+    const response = await send(call)
+    succeed(response)
+    const parsed = schema.safeParse(parse(response))
+    if (!parsed.success) throw new Error('The hub server answered something this hub does not understand.')
+    return parsed.data
+  }
+
+  return { send, parse, succeed, read }
 }

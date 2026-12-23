@@ -83,4 +83,46 @@ describe('SqlitePreferencesRepository', () => {
     expect(repository.getCorrectionInstructions()).toBeNull()
     db.close()
   })
+
+  it('has both developer switches off until they are switched on, with no preferences row yet', () => {
+    const { db, repository } = open()
+
+    expect(repository.getDeveloperSwitches()).toEqual({ metrics: false, experiments: false })
+    db.close()
+  })
+
+  it('keeps each developer switch across connections, changing one without touching the other', () => {
+    const first = open()
+    first.repository.setCorrectionInstructions('Respeta el voseo')
+    first.repository.setFastMode(true)
+    expect(first.repository.setDeveloperSwitches({ metrics: true })).toEqual({
+      metrics: true,
+      experiments: false
+    })
+    first.db.close()
+
+    const second = open()
+    expect(second.repository.getDeveloperSwitches()).toEqual({ metrics: true, experiments: false })
+    expect(second.repository.setDeveloperSwitches({ experiments: true })).toEqual({
+      metrics: true,
+      experiments: true
+    })
+    expect(second.repository.setDeveloperSwitches({ metrics: false })).toEqual({
+      metrics: false,
+      experiments: true
+    })
+    expect(second.repository.getCorrectionInstructions()).toBe('Respeta el voseo')
+    expect(second.repository.getFastMode()).toBe(true)
+    second.db.close()
+  })
+
+  it('saves a developer switch before any instructions exist, leaving them empty', () => {
+    const { db, repository } = open()
+
+    repository.setDeveloperSwitches({ experiments: true })
+
+    expect(repository.getCorrectionInstructions()).toBeNull()
+    expect(repository.getFastMode()).toBe(false)
+    db.close()
+  })
 })

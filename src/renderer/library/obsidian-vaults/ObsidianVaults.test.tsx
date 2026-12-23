@@ -5,6 +5,7 @@ import type { Library, LibraryComponent, ObsidianVault } from '../../../shared/b
 import { fakeHub } from '../../fake-hub'
 import { WORD_MODULE_ID } from '../../hub-state'
 import { LibraryScreen } from '../LibraryScreen/LibraryScreen'
+import { ObsidianVaults } from './ObsidianVaults'
 
 afterEach(cleanup)
 
@@ -33,23 +34,21 @@ function card(id: string, installed: string | null): LibraryComponent {
   }
 }
 
-/** Renders the Library with the Obsidian module installed (or not) and the Word module, over `vaults`. */
-async function renderObsidian(
+/** The Library with the Word module and the Obsidian module installed. */
+const LIBRARY: Library = {
+  firstRun: false,
+  catalog: true,
+  components: [card(WORD_MODULE_ID, '1.2.0'), card(OBSIDIAN_ID, '0.1.0')]
+}
+
+/** Renders the vaults of the Obsidian module over `vaults`, as the Obsidian screen shows them. */
+function renderObsidian(
   vaults: ObsidianVault[],
-  {
-    installed = '0.1.0',
-    obsidian = {}
-  }: { installed?: string | null; obsidian?: Partial<Window['hub']['obsidian']> } = {}
+  { obsidian = {} }: { obsidian?: Partial<Window['hub']['obsidian']> } = {}
 ) {
-  const library: Library = {
-    firstRun: false,
-    catalog: true,
-    components: [card(WORD_MODULE_ID, '1.2.0'), card(OBSIDIAN_ID, installed)]
-  }
   const list = vi.fn(async () => vaults)
-  window.hub = fakeHub({ library: { list: async () => library }, obsidian: { vaults: list, ...obsidian } })
-  render(<LibraryScreen />)
-  const article = await screen.findByRole('article', { name: 'Stylistic for Obsidian' })
+  window.hub = fakeHub({ library: { list: async () => LIBRARY }, obsidian: { vaults: list, ...obsidian } })
+  const { container: article } = render(<ObsidianVaults moduleId={OBSIDIAN_ID} />)
   return { article, list }
 }
 
@@ -58,23 +57,9 @@ function row(name: string): HTMLElement {
   return screen.getByText(name).closest('li')!
 }
 
-describe('the Obsidian card', () => {
-  it('is named and described like the other cards', async () => {
-    const { article } = await renderObsidian([], { installed: null })
-
-    expect(within(article).getByText('The Stylistic pane in Obsidian.')).toBeTruthy()
-  })
-
-  it('shows no vaults section, and asks Obsidian for nothing, until the module is installed', async () => {
-    const { article, list } = await renderObsidian([NOVEL], { installed: null })
-
-    expect(within(article).queryByText('Your Obsidian vaults')).toBeNull()
-    expect(within(article).getByRole('button', { name: 'Install' })).toBeTruthy()
-    expect(list).not.toHaveBeenCalled()
-  })
-
+describe('the Obsidian vaults', () => {
   it('lists each vault with its folder name, its full path and whether Stylistic is added', async () => {
-    const { article, list } = await renderObsidian([NOVEL, STORIES])
+    const { article, list } = renderObsidian([NOVEL, STORIES])
 
     expect(await within(article).findByRole('heading', { name: 'Your Obsidian vaults' })).toBeTruthy()
     expect(
@@ -95,14 +80,14 @@ describe('the Obsidian card', () => {
   })
 
   it('names a vault by its last folder, whichever way the path is spelled', async () => {
-    await renderObsidian([{ path: 'C:/Users/Ana/Novel/', installed: false }])
+    renderObsidian([{ path: 'C:/Users/Ana/Novel/', installed: false }])
 
     expect(await screen.findByText('Novel')).toBeTruthy()
   })
 
   it('adds Stylistic to the vault, then says the one step left in Obsidian right under that vault', async () => {
     const install = vi.fn(async () => undefined)
-    const { article, list } = await renderObsidian([NOVEL, STORIES], { obsidian: { install } })
+    const { article, list } = renderObsidian([NOVEL, STORIES], { obsidian: { install } })
     await screen.findByText('Novel')
     list.mockResolvedValue([{ ...NOVEL, installed: true }, STORIES])
 
@@ -125,7 +110,7 @@ describe('the Obsidian card', () => {
   it('does not show the step again on a later visit to the screen', async () => {
     const install = vi.fn(async () => undefined)
     const vaults = [NOVEL]
-    const { list } = await renderObsidian(vaults, { obsidian: { install } })
+    const { list } = renderObsidian(vaults, { obsidian: { install } })
     fireEvent.click(
       await within(await screen.findByText('Novel').then(() => row('Novel'))).findByRole('button', {
         name: 'Add Stylistic'
@@ -135,7 +120,7 @@ describe('the Obsidian card', () => {
     await screen.findByText('One step left')
 
     cleanup()
-    await renderObsidian([{ ...NOVEL, installed: true }])
+    renderObsidian([{ ...NOVEL, installed: true }])
 
     expect(await screen.findByText('Added')).toBeTruthy()
     expect(screen.queryByText('One step left')).toBeNull()
@@ -144,7 +129,7 @@ describe('the Obsidian card', () => {
   it('removes Stylistic from a vault, then reads the vaults again and drops its step', async () => {
     const remove = vi.fn(async () => undefined)
     const install = vi.fn(async () => undefined)
-    const { list } = await renderObsidian([NOVEL], { obsidian: { install, remove } })
+    const { list } = renderObsidian([NOVEL], { obsidian: { install, remove } })
     fireEvent.click(
       await within(await screen.findByText('Novel').then(() => row('Novel'))).findByRole('button', {
         name: 'Add Stylistic'
@@ -162,7 +147,7 @@ describe('the Obsidian card', () => {
   })
 
   it('says there are no vaults, and nothing else, when Obsidian lists none', async () => {
-    const { article } = await renderObsidian([])
+    const { article } = renderObsidian([])
 
     expect(
       await within(article).findByText(
@@ -175,7 +160,7 @@ describe('the Obsidian card', () => {
 
   it('shows a vault whose folder is gone in the warning colour, with only Remove, which forgets it', async () => {
     const remove = vi.fn(async () => undefined)
-    const { list } = await renderObsidian([STORIES, GONE], { obsidian: { remove } })
+    const { list } = renderObsidian([STORIES, GONE], { obsidian: { remove } })
     const gone = await screen.findByText('Old drafts').then(() => row('Old drafts'))
 
     expect(within(gone).getByText(GONE.path)).toBeTruthy()
@@ -193,7 +178,7 @@ describe('the Obsidian card', () => {
     const install = vi.fn(async () => {
       throw new SyntaxError('Unexpected token } in JSON at position 4')
     })
-    const { article } = await renderObsidian([NOVEL, STORIES], { obsidian: { install } })
+    const { article } = renderObsidian([NOVEL, STORIES], { obsidian: { install } })
 
     fireEvent.click(
       await within(await screen.findByText('Novel').then(() => row('Novel'))).findByRole('button', {
@@ -213,7 +198,7 @@ describe('the Obsidian card', () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new SyntaxError('bad'))
       .mockResolvedValue(undefined)
-    await renderObsidian([NOVEL], { obsidian: { install } })
+    renderObsidian([NOVEL], { obsidian: { install } })
     const add = async () =>
       fireEvent.click(
         await within(await screen.findByText('Novel').then(() => row('Novel'))).findByRole('button', {
@@ -232,7 +217,7 @@ describe('the Obsidian card', () => {
     const remove = vi.fn(async () => {
       throw new Error('disk is read-only')
     })
-    const { article } = await renderObsidian([STORIES], { obsidian: { remove } })
+    const { article } = renderObsidian([STORIES], { obsidian: { remove } })
     fireEvent.click(
       await within(await screen.findByText('Short stories').then(() => row('Short stories'))).findByRole(
         'button',
@@ -243,7 +228,7 @@ describe('the Obsidian card', () => {
     expect(await within(article).findByText('disk is read-only')).toBeTruthy()
 
     cleanup()
-    const failing = await renderObsidian([], {
+    const failing = renderObsidian([], {
       obsidian: {
         vaults: async () => {
           throw new Error('Obsidian list unreadable')
@@ -254,17 +239,15 @@ describe('the Obsidian card', () => {
   })
 })
 
-describe('the Word card', () => {
-  it('renders as before: no vaults section, and no question to Obsidian', async () => {
-    const { list } = await renderObsidian([NOVEL])
-    const word = screen.getByRole('article', { name: 'Stylistic for Word' })
+describe('the Library', () => {
+  it('shows the Obsidian card like the other cards, with no vaults and no question to Obsidian', async () => {
+    const list = vi.fn(async () => [NOVEL])
+    window.hub = fakeHub({ library: { list: async () => LIBRARY }, obsidian: { vaults: list } })
+    render(<LibraryScreen />)
+    const article = await screen.findByRole('article', { name: 'Stylistic for Obsidian' })
 
-    expect(within(word).getByText('The Stylistic pane in Word.')).toBeTruthy()
-    expect(word.textContent).toBe(
-      'Stylistic for WordThe Stylistic pane in Word.Installed1.2.0Stable channel0.1.0Beta channel0.1.0ChannelStableBetaUninstall'
-    )
-    expect(within(word).queryByText('Your Obsidian vaults')).toBeNull()
-    await within(screen.getByRole('article', { name: 'Stylistic for Obsidian' })).findByText('Novel')
-    expect(list).toHaveBeenCalledTimes(1)
+    expect(within(article).getByText('The Stylistic pane in Obsidian.')).toBeTruthy()
+    expect(screen.queryByText('Your Obsidian vaults')).toBeNull()
+    expect(list).not.toHaveBeenCalled()
   })
 })

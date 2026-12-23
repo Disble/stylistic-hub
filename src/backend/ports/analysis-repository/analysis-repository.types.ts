@@ -31,14 +31,17 @@ export interface AnalysisRepository {
   runId(id: string): string | undefined
   /** Marks a chunk running; false when the analysis was canceled and the part must not run. */
   startChunk(id: string, chunkId: string): boolean
-  /** Records one part's suggestions under new ids; the chunk completes with its last part. */
+  /**
+   * Records one part's suggestions under new ids and returns them in order; the chunk completes with its
+   * last part. A part already recorded, or one of an analysis no longer running, records nothing.
+   */
   completePart(
     id: string,
     chunkId: string,
     part: number,
     suggestions: WorkflowSuggestion[],
     dropped: number
-  ): void
+  ): string[]
   /** Records where a part is now, for the live progress of a running analysis; kept in memory only. */
   setProgress(id: string, chunkId: string, part: number, progress: AnalysisProgress): void
   /** Forgets a part's progress once it saved or failed. */

@@ -1,6 +1,7 @@
 import type { AnalysisRepository } from '../../ports/analysis-repository'
 import type { DocumentRepository } from '../../ports/document-repository'
 import type { LlmPort } from '../../ports/llm'
+import type { Recorder } from '../../ports/recorder'
 import type { DocumentGenre } from '../../profile/document-context'
 import type { ProfileUpdater } from '../../profile/profile-updater'
 import type { WorkflowSuggestion } from '../schemas'
@@ -56,4 +57,6 @@ export interface AnalysisWorkflowDeps {
   correctionInstructions(): Promise<string | undefined>
   /** The part's static checks; without them the `static-check` step records no findings. */
   staticChecks?: StaticChecks | undefined
+  /** Where the steps that call no model are kept, with what went in and out; without it nothing is kept. */
+  recorder?: Recorder | undefined
 }

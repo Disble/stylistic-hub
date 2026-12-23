@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeHub } from './fake-hub'
-import { RUNNING } from './fake-hub.constants'
+import { EMPTY_TOTALS, RUNNING } from './fake-hub.constants'
 
 describe('fakeHub', () => {
   it('answers every area with an empty, healthy hub', async () => {
@@ -17,6 +17,36 @@ describe('fakeHub', () => {
     expect(await hub.profiles.list()).toEqual([])
     expect(await hub.voice.status()).toEqual({ state: 'absent' })
     expect(await hub.languageTool.status()).toEqual({ state: 'absent' })
+  })
+
+  it('keeps the developer switches off until one is saved, reads a saved one back and has seen no agent', async () => {
+    const hub = fakeHub()
+
+    expect(await hub.developer.get()).toEqual({ metrics: false, experiments: false })
+    expect(await hub.developer.set({ metrics: true })).toEqual({ metrics: true, experiments: false })
+    expect(await hub.developer.get()).toEqual({ metrics: true, experiments: false })
+    expect(await hub.developer.agent()).toMatchObject({ lastRequestAt: null })
+    expect(await fakeHub().developer.get()).toEqual({ metrics: false, experiments: false })
+  })
+
+  it('answers the observability area with an empty record, and has no analysis to give', async () => {
+    const hub = fakeHub()
+
+    expect(await hub.observability.totals({})).toEqual(EMPTY_TOTALS)
+    expect(await hub.observability.breakdown({ by: 'step' })).toEqual([])
+    expect(await hub.observability.series({})).toEqual([])
+    expect((await hub.observability.author({})).weeks).toEqual([])
+    expect(await hub.observability.analyses({})).toEqual({ items: [], total: 0 })
+    expect(await hub.observability.requests({})).toEqual({
+      items: [],
+      total: 0,
+      cost: 0,
+      tokens: 0,
+      suggestions: 0,
+      rejected: 0
+    })
+    expect(await hub.observability.suggestions({})).toEqual({ items: [], total: 0, requests: 0, analyses: 0 })
+    await expect(hub.observability.analysis('a1')).rejects.toThrow('This fake hub has no analysis.')
   })
 
   it('answers the remaining calls with nothing to do', async () => {

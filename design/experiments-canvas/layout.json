@@ -1,0 +1,101 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "01-main.html": {
+      "x": 0,
+      "y": 51
+    },
+    "02-settings-on.html": {
+      "x": 1636,
+      "y": 0
+    },
+    "03-settings-no-agent.html": {
+      "x": 2996,
+      "y": 0
+    },
+    "04-datasets.html": {
+      "x": 4676,
+      "y": 0
+    },
+    "05-analysis.html": {
+      "x": 6036,
+      "y": 0
+    },
+    "06-suggestion.html": {
+      "x": 276,
+      "y": 890
+    },
+    "07-start-dialog.html": {
+      "x": 1636,
+      "y": 890
+    },
+    "08-experiment-started.html": {
+      "x": 2996,
+      "y": 890
+    },
+    "09-experiment-planned.html": {
+      "x": 4676,
+      "y": 890
+    },
+    "10-experiment.html": {
+      "x": 6036,
+      "y": 890
+    },
+    "11-experiment-closed.html": {
+      "x": 276,
+      "y": 2400
+    },
+    "12-experiments.html": {
+      "x": 1636,
+      "y": 2400
+    },
+    "13-session-canvas.html": {
+      "x": 2996,
+      "y": 2400
+    },
+    "14-session.html": {
+      "x": 4676,
+      "y": 2400
+    },
+    "15-agent-window.html": {
+      "x": 6036,
+      "y": 2400
+    },
+    "16-session-report.html": {
+      "x": 276,
+      "y": 3475
+    },
+    "17-tests.html": {
+      "x": 1636,
+      "y": 3475
+    },
+    "18-result.html": {
+      "x": 2996,
+      "y": 3475
+    },
+    "19-result-text.html": {
+      "x": 4676,
+      "y": 3475
+    },
+    "20-result-step.html": {
+      "x": 6036,
+      "y": 3475
+    },
+    "21-result-all.html": {
+      "x": 276,
+      "y": 5179
+    },
+    "22-cards.html": {
+      "x": 1636,
+      "y": 5179
+    },
+    "23-guidelines.html": {
+      "x": 2996,
+      "y": 5179
+    },
+    "24-diagram.html": {
+      "x": 4676,
+      "y": 5179
+    }
+  }
+}

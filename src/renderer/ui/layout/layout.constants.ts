@@ -34,6 +34,7 @@ export const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold
   },
   caption: { color: tokens.colorNeutralForeground3 },
+  captionPlain: { color: tokens.colorNeutralForeground2 },
   details: {
     margin: 0,
     display: 'grid',
@@ -42,7 +43,10 @@ export const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200
   },
+  tabular: { fontVariantNumeric: 'tabular-nums' },
+  detailsMedium: { fontSize: tokens.fontSizeBase300, lineHeight: tokens.lineHeightBase300 },
   term: { color: tokens.colorNeutralForeground3 },
+  termPlain: { color: tokens.colorNeutralForeground2 },
   value: { margin: 0, minWidth: 0, overflowWrap: 'anywhere' },
   mono: { fontFamily: tokens.fontFamilyMonospace },
   surface: {
@@ -55,5 +59,6 @@ export const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     boxShadow: tokens.shadow2,
     minWidth: 0
-  }
+  },
+  surfaceSmall: { gap: '12px', padding: '16px 20px' }
 })

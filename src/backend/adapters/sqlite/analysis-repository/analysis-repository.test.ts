@@ -120,11 +120,14 @@ describe('SqliteAnalysisRepository', () => {
   ])('records a part completed twice only once, %s', (_case, suggestions, dropped) => {
     const { db, analyses } = open()
     analyses.create({ id: 'a1', documentId: DOC, chunks: [{ id: '0', parts: 2 }] })
-    analyses.completePart('a1', '0', 0, suggestions, dropped)
+    const ids = analyses.completePart('a1', '0', 0, suggestions, dropped)
     const first = analyses.get('a1')
 
-    analyses.completePart('a1', '0', 0, suggestions, dropped)
+    const again = analyses.completePart('a1', '0', 0, suggestions, dropped)
 
+    // The ids of what it stored, in order; nothing the second time.
+    expect(ids).toEqual(first?.chunks[0]?.suggestions.map((s) => s.id))
+    expect(again).toEqual([])
     expect(analyses.get('a1')).toEqual(first)
     expect(first?.chunks[0]).toMatchObject({ status: 'running', dropped })
     expect(first?.chunks[0]?.suggestions).toHaveLength(suggestions.length)
