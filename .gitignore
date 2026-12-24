@@ -39,5 +39,8 @@ Thumbs.db
 # Local agent state (skill registry)
 .atl/
 
+# Local MCP servers of the Pi agent
+.pi/mcp.json
+
 # Word loader probe output
 scripts/word-probe/out/
