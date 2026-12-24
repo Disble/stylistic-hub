@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   errorMessage,
+  isWordModule,
+  onThisComputer,
   providerReady,
   useLanguageToolStatus,
   useLibrary,
@@ -16,6 +18,7 @@ import { Page, Section } from '../../ui/layout'
 import { StepList } from '../../StepList'
 import { useWordSwitch } from '../../word/use-word-switch'
 import { languageToolStep } from '../language-tool-step'
+import { ModuleCard } from '../module-card'
 import { NextStepCard, nextStep } from '../next-step-card'
 import { ServerCard } from '../server-card'
 import { ServerPill } from '../server-pill'
@@ -35,6 +38,10 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
   const [installError, setInstallError] = useState<string | undefined>()
   const inWord = wordReady(word)
   const withModel = providerReady(provider)
+  // The Word card stands for every Word module, and the server has its own.
+  const otherModules = (library?.components ?? []).filter(
+    (component) => component.kind === 'module' && onThisComputer(component) && !isWordModule(component)
+  )
 
   /** Requests the same catalog installation as the Library screen; nothing is installed automatically. */
   const installWord = () => {
@@ -82,6 +89,9 @@ export function HomeScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
             wordSwitch={wordSwitch}
             onOpen={onOpen}
           />
+          {otherModules.map((module) => (
+            <ModuleCard key={module.id} module={module} catalog={Boolean(library?.catalog)} onOpen={onOpen} />
+          ))}
           <ServerCard server={server} onOpen={onOpen} />
         </div>
       </Section>

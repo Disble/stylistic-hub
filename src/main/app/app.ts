@@ -214,6 +214,7 @@ if (!app.requestSingleInstanceLock()) {
       hubVersion: app.getVersion(),
       hubUpdate: selfUpdate,
       wordBuild: () => word.build(),
+      installedModules: () => moduleSwitch.declarations(),
       obsidianFound: () => obsidianFound(obsidianConfigFile(app.getPath('appData')))
     })
     const serverSwitch = createServerSwitch({
