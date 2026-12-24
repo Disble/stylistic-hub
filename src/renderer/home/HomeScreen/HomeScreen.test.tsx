@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LibraryComponent, ModelSummary, ProviderSummary } from '../../../shared/bridge'
 import { WORD_MODULE_ID } from '../../hub-state'
 import { fakeHub, RUNNING } from '../../fake-hub'
+import { OBSIDIAN_MODULE_ID } from '../../library/library-card/library-card.constants'
 import { HomeScreen } from './HomeScreen'
 
 afterEach(cleanup)
@@ -130,6 +131,65 @@ describe('HomeScreen', () => {
     fireEvent.click(within(server).getByRole('button', { name: 'Manage server' }))
 
     expect(onOpen.mock.calls).toEqual([['word'], ['server']])
+  })
+
+  it('shows a card for every other module on this computer and opens where it is managed', async () => {
+    const onOpen = vi.fn()
+    const components = [
+      wordModule({ installed: '2.0.0' }),
+      wordModule({ id: LEGACY_ID, worksWith: 'Word before 2024', installed: '0.3.0' }),
+      wordModule({ id: OBSIDIAN_MODULE_ID, installed: '0.1.0', available: '0.1.0' }),
+      wordModule({ id: 'glossary', requested: true })
+    ]
+    window.hub = fakeHub({
+      library: { list: async () => ({ firstRun: false, catalog: true, components }) }
+    })
+    render(<HomeScreen onOpen={onOpen} />)
+
+    const obsidian = await screen.findByRole('article', { name: 'Stylistic for Obsidian' })
+    expect(obsidian.textContent).toContain('0.1.0')
+    expect(obsidian.textContent).toContain('Up to date')
+    const glossary = screen.getByRole('article', { name: 'glossary' })
+    expect(glossary.textContent).toContain('Install requested')
+    // The Word card stands for every Word module.
+    expect(screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'))).toEqual([
+      'Word add-in',
+      'Stylistic for Obsidian',
+      'glossary',
+      'Local server'
+    ])
+
+    fireEvent.click(within(obsidian).getByRole('button', { name: 'Manage Obsidian' }))
+    fireEvent.click(within(glossary).getByRole('button', { name: 'Open Library' }))
+
+    expect(onOpen.mock.calls).toEqual([['obsidian'], ['library']])
+  })
+
+  it('adds and removes a module card as the module is installed and uninstalled', async () => {
+    const listeners: (() => void)[] = []
+    const obsidian = { value: wordModule({ id: OBSIDIAN_MODULE_ID }) }
+    window.hub = fakeHub({
+      library: {
+        list: async () => libraryWith(obsidian.value),
+        onChecked: (listener: () => void) => {
+          listeners.push(listener)
+          return () => undefined
+        }
+      }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+    const checked = () => act(async () => listeners.forEach((listener) => listener()))
+    const card = () => screen.queryByRole('article', { name: 'Stylistic for Obsidian' })
+    await checked()
+    expect(card()).toBeNull()
+
+    obsidian.value = wordModule({ id: OBSIDIAN_MODULE_ID, installed: '0.1.0' })
+    await checked()
+    expect(card()).toBeTruthy()
+
+    obsidian.value = wordModule({ id: OBSIDIAN_MODULE_ID })
+    await checked()
+    expect(card()).toBeNull()
   })
 
   it('shows Word as added once the certificate is trusted and the add-in registered', async () => {
