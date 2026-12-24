@@ -1,5 +1,12 @@
 # Stylistic Hub changelog
 
+## [1.15.2-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.1...hub-v1.15.2-beta.1) (2026-12-24)
+
+### Bug Fixes
+
+* close five races in saves, dictation, Word and the server ([7349f93](https://github.com/Disble/stylistic-hub/commit/7349f93b769461e2753c51a7edbe0968f3e0e9a7))
+* **provider:** keep the fast mode switch as saved ([ddab280](https://github.com/Disble/stylistic-hub/commit/ddab2800ff15f9fb67f9e83724ff7f745402e53a))
+
 ## [1.15.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.0...hub-v1.15.1) (2026-12-24)
 
 ### Bug Fixes
