@@ -16,7 +16,8 @@ import type { Verified } from './library.types'
  * each channel would leave installed, by the engine's own rules: its newest offer, or the installed version when that
  * channel would not replace it (a beta never goes back); `available` is the offer of the channel the component follows;
  * `hubUpdate`, where the hub's own update stands; a Word module that does not fit `wordBuild` (when it is known) is
- * marked `notForThisWord`, and the Obsidian plugin `obsidianMissing` when `obsidianFound` is false.
+ * marked `notForThisWord`, and the Obsidian plugin `obsidianMissing` when `obsidianFound` is false. What a module
+ * declares comes from the catalog, or from its installed version (`installedModules`) when the catalog has no entry.
  */
 export function buildLibrary(
   state: UpdateState,
@@ -24,7 +25,8 @@ export function buildLibrary(
   hubVersion: string,
   hubUpdate?: HubUpdateStatus,
   wordBuild?: string,
-  obsidianFound?: boolean
+  obsidianFound?: boolean,
+  installedModules: WordCandidate[] = []
 ): Library {
   const entries = verified?.catalog.components ?? []
   const modules = [...new Set([...Object.keys(state.components), ...entries.map((entry) => entry.id)])]
@@ -44,7 +46,8 @@ export function buildLibrary(
       return replaced ? offer.version : current
     }
     const offers = { stable: offerOn('stable'), beta: offerOn('beta') }
-    const declared = entries.find((item) => item.id === id)
+    const declared: WordCandidate | undefined =
+      entries.find((item) => item.id === id) ?? installedModules.find((item) => item.id === id)
     return {
       id,
       kind: kindOf(id),
@@ -78,6 +81,7 @@ export function createLibrary({
   hubUpdate = { status: () => undefined, restart: () => undefined },
   wordBuild = async () => undefined,
   obsidianFound = async () => undefined,
+  installedModules = async () => [],
   now = () => new Date()
 }: {
   engine: Pick<UpdateEngine, 'readState' | 'requestInstall' | 'uninstall'>
@@ -88,6 +92,8 @@ export function createLibrary({
   wordBuild?: () => Promise<string | undefined>
   /** Whether Obsidian is on this computer, which the Obsidian plugin's card is judged by; undefined when unknown. */
   obsidianFound?: () => Promise<boolean | undefined>
+  /** What the installed modules declare, for their cards until a catalog check verifies. */
+  installedModules?: () => Promise<WordCandidate[]>
   now?: () => Date
 }) {
   let verified: Verified | undefined
@@ -110,7 +116,8 @@ export function createLibrary({
         hubVersion,
         hubUpdate.status(),
         await wordBuild(),
-        await obsidianFound()
+        await obsidianFound(),
+        await installedModules()
       )
       return { ...library, checking, ...(lastCheck && { lastCheck }) }
     },

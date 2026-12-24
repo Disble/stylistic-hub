@@ -141,6 +141,16 @@ export function wordModule(
   return library?.components.find((component) => component.id === id)
 }
 
+/** Whether a component is on this computer: installed, or on its way. */
+export function onThisComputer({ installed, requested }: LibraryComponent): boolean {
+  return installed !== null || requested
+}
+
+/** Whether a component is a Word module: the one for this Word or another. */
+export function isWordModule({ id, worksWith }: LibraryComponent): boolean {
+  return id === WORD_MODULE_ID || worksWith !== undefined
+}
+
 /** The message to show for a rejected action. */
 export function errorMessage(reason: unknown): string {
   return withoutIpcPrefix(reason instanceof Error ? reason.message : String(reason))

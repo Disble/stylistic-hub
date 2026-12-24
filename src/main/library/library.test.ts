@@ -359,6 +359,33 @@ describe('createLibrary', () => {
     expect(components.find((c) => c.id === 'server')).not.toHaveProperty('worksWith')
   })
 
+  it('says what an installed module works with before any catalog check, and by the catalog after one', async () => {
+    const declared = (word: Record<string, string>) => ({
+      kind: 'office-addin' as const,
+      provides: { role: 'word-corrector' },
+      requires: { word }
+    })
+    const library = createLibrary({
+      engine: fakeEngine(state({ 'word-old': installed('0.3.0') })),
+      check: vi.fn(),
+      hubVersion: '1.0.0',
+      installedModules: async () => [{ id: 'word-old', ...declared({ before: '16.0.16731.20234' }) }],
+      wordBuild: async () => '16.0.17928.20114'
+    })
+    const card = async () => (await library.list()).components.find((c) => c.id === 'word-old')
+
+    expect(await card()).toMatchObject({ worksWith: 'Word before 2024', notForThisWord: true })
+
+    library.observe({
+      catalog: 'ok',
+      installs: [],
+      verified: verified([entry('word-old', '0.4.0', declared({ from: '16.0.16731.20234' }))])
+    } as unknown as CheckReport)
+
+    expect(await card()).toMatchObject({ worksWith: 'Word 2024 or later, and Microsoft 365' })
+    expect(await card()).not.toHaveProperty('notForThisWord')
+  })
+
   it('marks the Word modules that do not fit the Word build (the undeclared one needs 2308), and no other card', async () => {
     const declared = (id: string, word: Record<string, string>) =>
       entry(id, '1.0.0', { kind: 'office-addin', provides: { role: 'word-corrector' }, requires: { word } })
