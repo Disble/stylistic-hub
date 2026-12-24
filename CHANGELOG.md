@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.15.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.0...hub-v1.15.1) (2026-12-24)
+
+### Bug Fixes
+
+* **home:** show every module installed on this computer ([900470d](https://github.com/Disble/stylistic-hub/commit/900470d59b71c0e84614d2a2378a9313ac3f9733))
+
 ## [1.15.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.14.0...hub-v1.15.0) (2026-12-24)
 
 ### Features
