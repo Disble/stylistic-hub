@@ -42,5 +42,9 @@ Thumbs.db
 # Local MCP servers of the Pi agent
 .pi/mcp.json
 
+# Local editor tasks and diagram tool output
+.zed/
+.archify/
+
 # Word loader probe output
 scripts/word-probe/out/
