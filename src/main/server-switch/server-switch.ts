@@ -217,8 +217,11 @@ export function createServerSwitch({
       if (next.entry === target?.entry || (refused && next.component === null)) return
       await launch(next)
     },
-    /** False while a rollback runs, so the Server screen's Restart cannot start a backend over the restore. */
-    restartAllowed: (): boolean => !rollingBack,
+    /**
+     * False while a rollback runs, so the Server screen's Restart cannot start a backend over the restore, and after
+     * a refused one, which leaves the server stopped until a newer component is installed.
+     */
+    restartAllowed: (): boolean => !rollingBack && !refused,
     /** The supervisor's crash-loop handler: true when the switch takes over with a rollback. */
     crashLoop(): boolean {
       if (rollingBack) return true

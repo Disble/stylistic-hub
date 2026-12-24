@@ -17,13 +17,14 @@ export function createSupervisor({
   /** Exits in a row of runs that never became stable. */
   let unstableExits = 0
   let stopped = false
-  /** The child a requested restart killed, until it exited. */
+  /** The child a requested restart or a halt killed, until it exited: nothing launches beside it. */
   let detached: SupervisedChild | undefined
-  /** Bumped by `halt`, so a restart requested before it launches nothing. */
-  let epoch = 0
+  /** A child was asked for while `detached` was still exiting: it launches once that one is gone. */
+  let wanted = false
 
   const launch = () => {
     restartTimer = undefined
+    wanted = false
     const startedAt = Date.now()
     const current = spawn()
     child = current
@@ -48,10 +49,29 @@ export function createSupervisor({
     })
   }
 
+  /** Launches now, or once the detached child has exited: the new child must not race it for the port. */
+  const launchWhenFree = () => {
+    if (detached) wanted = true
+    else launch()
+  }
+
+  /** Kills the running child; detached first, so its exit is not a crash. */
+  const detach = () => {
+    const previous = child
+    if (!previous) return
+    child = undefined
+    detached = previous
+    previous.on('exit', () => {
+      detached = undefined
+      if (wanted && !stopped) launch()
+    })
+    previous.kill()
+  }
+
   return {
     start() {
       if (stopped || child || restartTimer) return
-      launch()
+      launchWhenFree()
     },
     restart() {
       if (stopped) return
@@ -59,20 +79,8 @@ export function createSupervisor({
       restartTimer = undefined
       attempt = 0
       unstableExits = 0
-      const previous = child
-      if (!previous) {
-        launch()
-        return
-      }
-      // Detached first, so its exit is not a crash; the new child must not race it for the port.
-      child = undefined
-      detached = previous
-      const requestedIn = epoch
-      previous.on('exit', () => {
-        if (detached === previous) detached = undefined
-        if (!stopped && !child && !restartTimer && requestedIn === epoch) launch()
-      })
-      previous.kill()
+      detach()
+      launchWhenFree()
     },
     stop() {
       stopped = true
@@ -86,14 +94,13 @@ export function createSupervisor({
       restartTimer = undefined
       attempt = 0
       unstableExits = 0
-      epoch += 1
-      const previous = child
-      child = undefined
-      const exited = (target: SupervisedChild | undefined) =>
-        target ? new Promise<void>((resolve) => target.on('exit', () => resolve())) : undefined
-      const waits = [exited(previous), exited(detached)]
-      previous?.kill()
-      return Promise.all(waits).then(() => undefined)
+      wanted = false
+      const exiting = child ?? detached
+      const exited = exiting
+        ? new Promise<void>((resolve) => exiting.on('exit', () => resolve()))
+        : Promise.resolve()
+      detach()
+      return exited
     }
   }
 }

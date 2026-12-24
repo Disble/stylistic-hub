@@ -6,13 +6,21 @@ import type { FastMode } from './use-fast-mode.types'
 /**
  * The fast-mode switch of the hub server: loaded once the server runs (it may still be starting when the
  * screen opens), loaded again when `model` changes (support depends on it), saved on each toggle and put
- * back when the save fails.
+ * back when the save fails. An answer that a save overtook is asked for again, so it never undoes the toggle.
  */
 export function useFastMode(model: string | undefined): FastMode {
   const [state, setState] = useState<FastModeState | undefined>()
   const { saving, failure, save } = useShownSave(setState)
+  const lastSave = useRef<Promise<void>>(undefined)
   const load = useServerLoad(
-    useCallback(() => window.hub.provider.getFastMode(), []),
+    useCallback(async () => {
+      for (;;) {
+        const asked = lastSave.current
+        await asked
+        const answer = await window.hub.provider.getFastMode()
+        if (lastSave.current === asked) return answer
+      }
+    }, []),
     setState
   )
   const { retry } = load
@@ -25,8 +33,12 @@ export function useFastMode(model: string | undefined): FastMode {
   }, [model, retry])
 
   const toggle = useCallback(
-    (enabled: boolean) =>
-      save(state, state && { ...state, enabled }, () => window.hub.provider.setFastMode(enabled)),
+    (enabled: boolean) => {
+      lastSave.current = save(state, state && { ...state, enabled }, () =>
+        window.hub.provider.setFastMode(enabled)
+      )
+      return lastSave.current
+    },
     [state, save]
   )
 

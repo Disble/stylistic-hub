@@ -457,6 +457,7 @@ describe('createServerSwitch', () => {
     })
     await serverSwitch.refresh()
     expect(started).toHaveLength(1)
+    expect(serverSwitch.restartAllowed()).toBe(false)
   })
 
   it('runs the built-in backend, with the reason, when no previous version exists', async () => {
