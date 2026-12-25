@@ -11,6 +11,8 @@ The HTTP contract the add-in's `HubAnalysisAdapter` is written against. The mach
 
 ## Local access
 
+For packaging, vault installation, and removal, see the [Plugin module contract](plugin-module-contract.md).
+
 A plugin module that is not a Word add-in (an Obsidian plugin) cannot trust the hub's certificate, so the hub serves the same API on a second access, plain HTTP on loopback only: `http://127.0.0.1:41732/api/v1` (the hub listens on `127.0.0.1` only, not on `::1`: with the IPv4 address held by another process, an IPv6 listener would let it relay the proof request; a plugin uses only the literal `127.0.0.1`, never `localhost`). It is the same router as the HTTPS access, in a shell with a stricter policy:
 
 - It serves no add-in page and no `/m/<id>/` module, and sends no CORS header.

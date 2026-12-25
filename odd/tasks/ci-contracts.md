@@ -15,8 +15,8 @@ Objective: roadmap M2 (docs/roadmap.md). Branch `feature/ci-contracts` from `dev
 |---|---|---|---|---|
 | T1 | S1 | inline | done | `c4ae033`; CI run (L5) |
 | T2 | S2 | inline | done | `c4ae033`; local probe L4; remote probe L6 |
-| T3 | S3 | add-in session | pending on add-in push | add-in local `c904ad9` (L3) |
-| T4 | S4 | inline | partial | release jobs in `c4ae033`; first runs on merge to `dev` (L7) |
+| T3 | S3 | add-in session | done | add-in `c904ad9` reached `main`; add-in CI run `49209536166` passed the contract step (L8) |
+| T4 | S4 | inline | done | published `server-v1.8.0` and `hub-v1.15.1` (L8) |
 
 ## Log
 
@@ -28,3 +28,4 @@ Objective: roadmap M2 (docs/roadmap.md). Branch `feature/ci-contracts` from `dev
 - **L5** CI run 39099773505 failed exactly as predicted: `test:coverage` loads the coverage tiers through the dharness binary ("\"dharness\" is not on the PATH"). Fix `3e84c0e`: CI runs the steps of `check` except coverage; coverage tiers stay enforced by the local gate. Run 39100024953 on `3e84c0e`: check and api-contract green (S1).
 - **L6** S2 remote probe: draft PR #1 removing `dropped` from `Chunk` → api-contract failed with `response-required-property-removed` (run 39100044881); check passed; PR closed and branch deleted.
 - **L7** Independent verifier (no blockers). Advisories applied: base tag by `git describe --match 'server-v*' HEAD` (a hotfix is not compared with a dev beta); one concurrency group for both release jobs; Node 22 pinned for semantic-release 25; `electron-builder --publish never` so only semantic-release publishes. Noted: semantic-release has never run here (hand-made 0.0.1 tags); the first push to `dev` is its first real run (S4 evidence comes from it).
+- **L8 (2026-12-24):** Add-in `main` contains `c904ad9`; its GitHub Actions run [49209536166](https://github.com/Disble/stylistic-addon/actions/runs/49209536166) passed **Check the hub add-in contract**. `gh release view` confirms the published [server-v1.8.0](https://github.com/Disble/stylistic-hub/releases/tag/server-v1.8.0) and [hub-v1.15.1](https://github.com/Disble/stylistic-hub/releases/tag/hub-v1.15.1) releases.
