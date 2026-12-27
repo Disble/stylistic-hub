@@ -211,6 +211,28 @@ describe('PiComposer voice input', () => {
     expect(download).not.toHaveBeenCalled()
   })
 
+  it('prepares the model once the microphone records, and still transcribes when that fails', async () => {
+    const prepare = vi.fn(async () => Promise.reject(new Error('no memory')))
+    open({ prepare, transcribe: async () => 'still here' })
+
+    await startRecording()
+    expect(prepare).toHaveBeenCalledOnce()
+    fireEvent.click(mic())
+
+    await waitFor(() => expect(box().value).toBe('still here'))
+  })
+
+  it('does not load the model when the microphone cannot be opened', async () => {
+    const prepare = vi.fn(async () => undefined)
+    vi.mocked(startVoiceCapture).mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'))
+    open({ prepare })
+
+    fireEvent.click(mic())
+
+    await screen.findByRole('alert')
+    expect(prepare).not.toHaveBeenCalled()
+  })
+
   it('closes the offer on Escape', async () => {
     open({}, { state: 'absent', totalBytes: 742_000_000 })
     fireEvent.click(mic())

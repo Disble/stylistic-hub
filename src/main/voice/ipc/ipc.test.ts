@@ -27,7 +27,7 @@ function services() {
       return () => undefined
     })
   }
-  const transcriber = { transcribe: vi.fn(async () => 'hello') }
+  const transcriber = { prepare: vi.fn(async () => undefined), transcribe: vi.fn(async () => 'hello') }
   return { model, transcriber, emit: (status: VoiceStatus) => emit(status) }
 }
 
@@ -127,5 +127,15 @@ describe('registerVoiceIpc', () => {
     expect(model.removeRetired).toHaveBeenCalledOnce()
     await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce())
     logged.mockRestore()
+  })
+
+  it('prepares the recognizer when a recording starts', async () => {
+    const { model, transcriber } = services()
+    registerVoiceIpc({ model, transcriber }, () => undefined)
+
+    await invoke('hub:voice:prepare')
+
+    expect(transcriber.prepare).toHaveBeenCalledOnce()
+    expect(transcriber.transcribe).not.toHaveBeenCalled()
   })
 })

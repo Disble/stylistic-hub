@@ -5,6 +5,8 @@ export interface ModelFile {
   /** What the recognizer uses the file for; only the engine adapter gives it a meaning. */
   role: string
   name: string
+  /** The pinned source: a file at a fixed revision of its repository. */
+  url: string
   size: number
   sha256: string
 }
@@ -19,8 +21,6 @@ interface AllowedRedirect {
 export interface ModelManifest {
   /** Names the folder the model is installed into. */
   id: string
-  /** The pinned source, a revision of a repository; each file is `baseUrl/name`. */
-  baseUrl: string
   files: ModelFile[]
   redirects: AllowedRedirect[]
   /** Ids of models earlier hubs installed, deleted once this one has transcribed. */

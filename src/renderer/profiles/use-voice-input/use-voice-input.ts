@@ -60,6 +60,8 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
     setLevels([])
     setElapsedMs(0)
     setPhase({ kind: 'recording' })
+    // Loads the model while the writer speaks. A failure shows when the recording is transcribed, which tries again.
+    window.hub.voice.prepare().catch(() => undefined)
     timers.current = {
       tick: setInterval(() => setElapsedMs(Date.now() - began), TICK_MS),
       limit: setTimeout(() => void finish(), MAX_RECORDING_MS)

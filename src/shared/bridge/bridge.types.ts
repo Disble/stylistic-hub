@@ -512,6 +512,8 @@ export interface HubBridge {
     cancelDownload(): Promise<void>
     /** Subscribes to status changes; returns the unsubscribe function. */
     onStatus(listener: (status: VoiceStatus) => void): () => void
+    /** Loads the speech model while the writer still speaks; rejects when it cannot be loaded. */
+    prepare(): Promise<void>
     /**
      * Turns a recording (16 kHz mono samples, at most two minutes) into text on this computer; rejects when
      * the model is missing or decoding fails.

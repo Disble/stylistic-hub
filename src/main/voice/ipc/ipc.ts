@@ -12,6 +12,7 @@ export function registerVoiceIpc(
     'hub:voice:status': () => model.status(),
     'hub:voice:download': () => model.download(),
     'hub:voice:cancel-download': () => model.cancel(),
+    'hub:voice:prepare': () => transcriber.prepare(),
     'hub:voice:transcribe': async (pcm) => {
       const samples = checkedSamples(pcm)
       // Nothing was said; the recognizer is not asked to decode no audio.

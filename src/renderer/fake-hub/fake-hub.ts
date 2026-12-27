@@ -133,6 +133,7 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       download: async () => ({ state: 'ready' }),
       cancelDownload: async () => undefined,
       onStatus: () => () => undefined,
+      prepare: async () => undefined,
       transcribe: async () => '',
       ...overrides.voice
     },

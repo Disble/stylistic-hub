@@ -3,8 +3,9 @@ import type { Pending, Session, Transcriber, TranscriberOptions } from './transc
 
 /**
  * Transcribes speech in a worker process, never in the main process: the model takes seconds to load and a
- * transcription runs for as long as the recording, and neither may freeze the hub. The worker starts at the
- * first transcription, keeps the model in memory while it is used, and is stopped after `idleMs` without one.
+ * transcription runs for as long as the recording, and neither may freeze the hub. The worker starts
+ * when a recording does, keeps the model in memory while it is used, and is stopped after `idleMs` without a
+ * transcription.
  */
 export function createTranscriber({ fork, files, idleMs }: TranscriberOptions): Transcriber {
   let session: Session | undefined
@@ -62,13 +63,23 @@ export function createTranscriber({ fork, files, idleMs }: TranscriberOptions): 
     return own
   }
 
+  /** The worker with the model loaded, started when none runs. */
+  const open = async (): Promise<Session> => {
+    const model = await files()
+    if (!model) throw new Error('The speech model is not installed.')
+    const running = (session ??= start(model))
+    await running.ready
+    return running
+  }
+
   return {
+    async prepare() {
+      await open()
+      armIdle()
+    },
     async transcribe(samples) {
-      const model = await files()
-      if (!model) throw new Error('The speech model is not installed.')
+      const running = await open()
       clearTimeout(idle)
-      const running = (session ??= start(model))
-      await running.ready
       const id = ++nextId
       return new Promise<string>((resolve, reject) => {
         running.pending.set(id, { resolve, reject })

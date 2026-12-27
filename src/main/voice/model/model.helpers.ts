@@ -27,7 +27,7 @@ export function downloadModelFile({
   onBytes
 }: DownloadModelFileOptions) {
   return downloadFile({
-    url: `${manifest.baseUrl}/${file.name}`,
+    url: file.url,
     redirects: manifest.redirects,
     name: file.name,
     size: file.size,

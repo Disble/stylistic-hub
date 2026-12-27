@@ -184,4 +184,61 @@ describe('createTranscriber', () => {
     await expect(lost).rejects.toThrow('stopped')
     expect(worker.process.kill).toHaveBeenCalledTimes(1)
   })
+
+  it('loads the model ahead of the recording, once, and the transcription uses that worker', async () => {
+    const worker = fakeWorker()
+    const fork = vi.fn(() => worker.process)
+    const transcriber = createTranscriber({ fork, files: async () => FILES, idleMs: 1000 })
+
+    const prepared = transcriber.prepare()
+    const text = transcriber.transcribe(new Float32Array(1))
+    await settle()
+    expect(worker.sent).toEqual([{ type: 'load', files: FILES }])
+    worker.reply({ type: 'loaded' })
+    await prepared
+    await settle()
+    vi.advanceTimersByTime(5000)
+    expect(worker.process.kill).not.toHaveBeenCalled()
+    worker.reply({ type: 'text', id: 1, text: 'ready early' })
+
+    expect(await text).toBe('ready early')
+    expect(fork).toHaveBeenCalledOnce()
+  })
+
+  it('stops a worker that was prepared for a recording the writer discarded', async () => {
+    const worker = fakeWorker()
+    const transcriber = createTranscriber({
+      fork: () => worker.process,
+      files: async () => FILES,
+      idleMs: 1000
+    })
+
+    const prepared = transcriber.prepare()
+    await settle()
+    worker.reply({ type: 'loaded' })
+    await prepared
+
+    vi.advanceTimersByTime(999)
+    expect(worker.process.kill).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(worker.process.kill).toHaveBeenCalledOnce()
+  })
+
+  it('transcribes with a new worker after preparing one failed', async () => {
+    const workers = [fakeWorker(), fakeWorker()] as const
+    const fork = vi.fn().mockReturnValueOnce(workers[0].process).mockReturnValueOnce(workers[1].process)
+    const transcriber = createTranscriber({ fork, files: async () => FILES, idleMs: 1000 })
+
+    const prepared = transcriber.prepare()
+    await settle()
+    workers[0].reply({ type: 'load-failed', message: 'bad model' })
+    await expect(prepared).rejects.toThrow('bad model')
+
+    const text = transcriber.transcribe(new Float32Array(1))
+    await settle()
+    workers[1].reply({ type: 'loaded' })
+    await settle()
+    workers[1].reply({ type: 'text', id: 1, text: 'recovered' })
+    expect(await text).toBe('recovered')
+  })
 })

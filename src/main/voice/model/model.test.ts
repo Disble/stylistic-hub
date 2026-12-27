@@ -38,9 +38,9 @@ const BODIES = {
 /** A pinned model of two small files, as the real manifest pins the Parakeet export. */
 const MANIFEST: ModelManifest = {
   id: 'tiny-1',
-  baseUrl: 'https://models.test/repo/resolve/abc',
   files: Object.entries(BODIES).map(([name, body]) => ({
     name,
+    url: `https://models.test/repo/resolve/abc/${name}`,
     role: name === 'first.bin' ? 'speech' : 'other',
     size: body.length,
     sha256: createHash('sha256').update(body).digest('hex')
@@ -167,6 +167,7 @@ describe('createVoiceModel', () => {
         {
           role: 'speech',
           name: 'big.bin',
+          url: 'https://models.test/big.bin',
           size: big.length,
           sha256: createHash('sha256').update(big).digest('hex')
         }
@@ -186,6 +187,7 @@ describe('createVoiceModel', () => {
         {
           role: 'speech',
           name: 'slow.bin',
+          url: 'https://models.test/slow.bin',
           size: body.length,
           sha256: createHash('sha256').update(body).digest('hex')
         }

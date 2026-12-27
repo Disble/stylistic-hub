@@ -12,6 +12,12 @@ downloads the speech model once, on first use, and never bundles it.
   quantized it to Q8_0. The Hub uses their file unmodified at revision
   `39eeb55181f0d354fd934f06e92fd8d5037fed8e`.
 
+## Silero VAD (speech detection model)
+
+- [Silero VAD](https://github.com/snakers4/silero-vad) 6.2, Copyright (c) 2020-present Silero Team, under the MIT
+  License. [Handy Computer](https://huggingface.co/handy-computer/silero-vad-v6.2-gguf) converted it to GGUF; the Hub
+  uses their file unmodified at revision `a9b2d61c20ae4ddf3644edb34969e8185a485448`.
+
 ## Voice engine
 
 - [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.4.0 (MIT). The Windows package
