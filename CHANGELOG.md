@@ -1,5 +1,18 @@
 # Stylistic Hub changelog
 
+## [1.16.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.2-beta.2...hub-v1.16.0-beta.1) (2026-12-27)
+
+### Features
+
+* **voice:** load the model while recording and cut silence with Silero ([e89e167](https://github.com/Disble/stylistic-hub/commit/e89e167feb026201641b9a0fffc31389707a7420))
+* **voice:** replace Sherpa with a serialized Parakeet Ultra worker ([613bfde](https://github.com/Disble/stylistic-hub/commit/613bfde987caa5d99f439a6dcc06543eae1791b5))
+* **voice:** retire the previous speech model and read its size from the manifest ([10b3aec](https://github.com/Disble/stylistic-hub/commit/10b3aecf1856e477aebcc05350c2ad142fa2cadd))
+
+### Bug Fixes
+
+* **voice:** get the graphics card ready before the first dictation ([b201941](https://github.com/Disble/stylistic-hub/commit/b201941e0d41dee607b96b01777d288b208d63d7))
+* **voice:** keep the idle timer of a replacement worker and guard retired model names ([c57b48a](https://github.com/Disble/stylistic-hub/commit/c57b48a5d557a326c46df724ddf6eb1212ca1979))
+
 ## [1.15.2-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.2-beta.1...hub-v1.15.2-beta.2) (2026-12-27)
 
 ### Bug Fixes
