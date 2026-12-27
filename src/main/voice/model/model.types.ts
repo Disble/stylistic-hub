@@ -2,6 +2,7 @@ import type { VoiceStatus } from '../../../shared/bridge'
 
 /** One file of the pinned model: its size and sha256 are checked before the model counts as installed. */
 export interface ModelFile {
+  role: string
   name: string
   size: number
   sha256: string
@@ -24,12 +25,7 @@ export interface ModelManifest {
 }
 
 /** The files the recognizer is built from, as absolute paths. */
-export interface ModelFiles {
-  encoder: string
-  decoder: string
-  joiner: string
-  tokens: string
-}
+export type ModelFiles = Readonly<Record<string, string>>
 
 /** What the model manager takes. */
 export interface VoiceModelOptions {

@@ -100,6 +100,6 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    files: async () => ((await status()).state === 'ready' ? modelFilesIn(finalDir) : undefined)
+    files: async () => ((await status()).state === 'ready' ? modelFilesIn(finalDir, manifest) : undefined)
   }
 }

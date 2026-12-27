@@ -1,5 +1,4 @@
 import type { ModelFiles } from '../model'
-import { NUM_THREADS } from './transcriber.constants'
 import type { Pending, Session, Transcriber, TranscriberOptions } from './transcriber.types'
 
 /**
@@ -59,7 +58,7 @@ export function createTranscriber({ fork, files, idleMs }: TranscriberOptions): 
       }
     })
     process.on('exit', () => own.end(new Error('The speech worker stopped.')))
-    process.postMessage({ type: 'load', files: model, numThreads: NUM_THREADS })
+    process.postMessage({ type: 'load', files: model })
     return own
   }
 

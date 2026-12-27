@@ -1,6 +1,6 @@
 appId: com.disble.stylistic-hub
 productName: Stylistic Hub
-# The only native module (pi-tui) ships prebuilt N-API binaries; rebuilding for Electron left them byte-identical.
+# The native modules ship prebuilt binaries.
 npmRebuild: false
 directories:
   output: release
@@ -15,10 +15,10 @@ files:
   # Word reads the loader from a real path, so it stays outside the asar archive.
   - '!resources/word/**'
   - package.json
-# sherpa-onnx's addon and the DLLs beside it (onnxruntime) must be real files: Windows loads them by path.
+# The speech engine loads its platform DLLs and Koffi's N-API addon by path.
 asarUnpack:
-  - node_modules/sherpa-onnx-node/**
-  - node_modules/sherpa-onnx-win-x64/**
+  - node_modules/@transcribe-cpp/win32-x64-cpu-vulkan/**
+  - node_modules/@koromix/koffi-win32-x64/**
   # DuckDB's addon (duckdb.node and duckdb.dll) is loaded by path too; the backend writes the observability file with it.
   - node_modules/@duckdb/node-bindings/**
   - node_modules/@duckdb/node-bindings-win32-x64/**
