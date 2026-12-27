@@ -14,13 +14,13 @@ import type { HubCall, HubConnection, HubResponse } from './hub-api.types'
  * rejects the call, never falling back to the CA. Hostname and expiry validation stay on in both modes.
  *
  * Resolves the status and the body text of any answer; it rejects only when the server cannot be reached,
- * the TLS trust fails or the call times out. With `onData`, the body of a successful answer is not kept:
- * each piece of text goes to `onData` as it arrives (a server-sent event stream), and the resolved body is
- * empty. An error answer is still resolved whole, so its problem can be read.
+ * the TLS trust fails, the call times out or its `signal` aborts it. With `onData`, the body of a successful
+ * answer is not kept: each piece of text goes to `onData` as it arrives (a server-sent event stream), and the
+ * resolved body is empty. An error answer is still resolved whole, so its problem can be read.
  */
 export function hubCall(
   { port, token, caFile, leafFile }: HubConnection,
-  { path, method = 'GET', body, timeoutMs, deadlineMs }: HubCall,
+  { path, method = 'GET', body, timeoutMs, deadlineMs, signal }: HubCall,
   onData?: (text: string) => void
 ): Promise<HubResponse> {
   return new Promise((resolve, reject) => {
@@ -43,7 +43,8 @@ export function hubCall(
         allowPartialTrustChain: leafFile !== undefined,
         rejectUnauthorized: true,
         headers,
-        timeout: timeoutMs
+        timeout: timeoutMs,
+        signal
       },
       (response) => {
         const status = response.statusCode ?? 0

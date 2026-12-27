@@ -227,6 +227,69 @@ describe('profiles api', () => {
     })
   })
 
+  describe('canceling a proposal', () => {
+    const CAPABILITIES = '/api/v1/profile/proposal/capabilities'
+    const RESULT = { markdown: '# Revisado', summary: 'Quité una regla.' }
+    const frame = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+
+    it('stops the streamed proposal with that id and leaves another one running', async () => {
+      const { api } = await setup((request) =>
+        request.url === CAPABILITIES
+          ? { status: 200, body: { stream: true } }
+          : {
+              status: 200,
+              stream: [frame('stage', { stage: 'waiting' }), frame('result', RESULT)],
+              streamGapMs: 300
+            }
+      )
+      let started: () => void = () => undefined
+      const running = new Promise<void>((resolve) => (started = resolve))
+      const canceled = api.propose('doc 1', '#', 'typo', { requestId: 'r1', onProgress: () => started() })
+      const other = api.propose('doc 1', '#', 'x', { requestId: 'r2' })
+      const settled = expect(canceled).rejects.toThrow(/^The request was canceled\.$/)
+      await running
+
+      await expect(api.cancelProposal('r1')).resolves.toBeUndefined()
+
+      await settled
+      await expect(other).resolves.toEqual(RESULT)
+    })
+
+    it('stops a proposal canceled at once, before it is ever sent', async () => {
+      const { api, seen } = await setup(() => ({ status: 200, body: { stream: true }, delayMs: 100 }))
+      const settled = expect(api.propose('doc 1', '#', 'typo', { requestId: 'r1' })).rejects.toThrow(
+        'The request was canceled.'
+      )
+
+      await api.cancelProposal('r1')
+
+      await settled
+      expect(seen.some((request) => request.method === 'POST')).toBe(false)
+    })
+
+    it('stops the plain proposal of an older server', async () => {
+      const { api } = await setup((request) =>
+        request.url === CAPABILITIES
+          ? problem(404, 'not_found', 'No route.')
+          : { status: 200, body: RESULT, delayMs: 400 }
+      )
+
+      await expect(
+        api.propose('doc 1', '#', 'typo', {
+          requestId: 'r1',
+          onProgress: () => setTimeout(() => void api.cancelProposal('r1'), 100)
+        })
+      ).rejects.toThrow('The request was canceled.')
+    })
+
+    it('does nothing for a proposal that already ended', async () => {
+      const { api } = await setup(() => ({ status: 200, body: RESULT }))
+      await api.propose('doc 1', '#', 'x', { requestId: 'r1' })
+
+      await expect(api.cancelProposal('r1')).resolves.toBeUndefined()
+    })
+  })
+
   describe('images', () => {
     const PNG = { mimeType: 'image/png', data: 'iVBORw0KGgo=' }
     const RESULT = { markdown: '# Revisado', summary: 'Quité una regla.' }

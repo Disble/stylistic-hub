@@ -18,6 +18,8 @@ import { capabilitiesOf, OLD_SERVER_IMAGES, proposalOf, readProposalStream } fro
  */
 export function createProfilesApi(connection: HubConnection): HubBridge['profiles'] {
   const { send, parse, succeed } = createHubClient(connection)
+  /** The running proposals that can be canceled, by request id. */
+  const running = new Map<string, AbortController>()
 
   /** The `code` of a problem answer, when it carries one. */
   const codeOf = (response: HubResponse): unknown => {
@@ -29,8 +31,10 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
   const documentPath = (id: string) => `/api/v1/documents/${encodeURIComponent(id)}`
 
   /** What this server's proposal can do; a server from before the stream has no such route. */
-  const capabilities = async () =>
-    capabilitiesOf(await send({ path: CAPABILITIES_PATH, timeoutMs: CALL_TIMEOUT_MS }))
+  const capabilities = async (signal?: AbortSignal) =>
+    capabilitiesOf(
+      await send({ path: CAPABILITIES_PATH, timeoutMs: CALL_TIMEOUT_MS, ...(signal ? { signal } : {}) })
+    )
 
   /** One document as the API has it now. */
   const get = async (id: string) =>
@@ -42,7 +46,8 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
     markdown: string,
     request: string,
     images: ProposalImage[],
-    onProgress: ProposeOptions['onProgress']
+    onProgress: ProposeOptions['onProgress'],
+    signal: AbortSignal
   ) => {
     const body = { markdown, request, ...(images.length > 0 ? { images } : {}) }
     const stream = readProposalStream(onProgress)
@@ -52,7 +57,8 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
         method: 'POST',
         body,
         timeoutMs: PROPOSAL_TIMEOUT_MS,
-        deadlineMs: PROPOSAL_TIMEOUT_MS
+        deadlineMs: PROPOSAL_TIMEOUT_MS,
+        signal
       },
       stream.feed
     )
@@ -67,7 +73,8 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
     markdown: string,
     request: string,
     images: ProposalImage[],
-    onProgress: ProposeOptions['onProgress']
+    onProgress: ProposeOptions['onProgress'],
+    signal: AbortSignal
   ) => {
     // It would refuse pictures (its request is strict), so they are never sent to it.
     if (images.length > 0) throw new Error(OLD_SERVER_IMAGES)
@@ -77,7 +84,8 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
         path: `${documentPath(id)}/profile/proposal`,
         method: 'POST',
         body: { markdown, request },
-        timeoutMs: PROPOSAL_TIMEOUT_MS
+        timeoutMs: PROPOSAL_TIMEOUT_MS,
+        signal
       })
     )
   }
@@ -112,11 +120,29 @@ export function createProfilesApi(connection: HubConnection): HubBridge['profile
       ),
     propose: async (id, markdown, request, options) => {
       const images = options?.images ?? []
-      const { stream: streams } = await capabilities()
-      return streams
-        ? proposeStreamed(id, markdown, request, images, options?.onProgress)
-        : proposePlain(id, markdown, request, images, options?.onProgress)
+      const requestId = options?.requestId
+      const controller = new AbortController()
+      const { signal } = controller
+      if (requestId !== undefined) running.set(requestId, controller)
+      try {
+        const { stream: streams } = await capabilities(signal)
+        return await (streams ? proposeStreamed : proposePlain)(
+          id,
+          markdown,
+          request,
+          images,
+          options?.onProgress,
+          signal
+        )
+      } catch (error) {
+        // Without this the abort would read as a server that cannot be reached.
+        if (signal.aborted) throw new Error('The request was canceled.', { cause: error })
+        throw error
+      } finally {
+        if (requestId !== undefined) running.delete(requestId)
+      }
     },
+    cancelProposal: async (requestId) => running.get(requestId)?.abort(),
     capabilities: async () => {
       const { images, imagesReason } = await capabilities()
       return { images, ...(imagesReason === undefined ? {} : { imagesReason }) }

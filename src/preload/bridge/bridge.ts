@@ -104,9 +104,8 @@ export function createHubBridge(): HubBridge {
       rename: (id, title) => ipcRenderer.invoke('hub:profiles:rename', id, title),
       propose: (id, markdown, request, options) => {
         if (!options) return ipcRenderer.invoke('hub:profiles:propose', id, markdown, request)
-        const { onProgress, images } = options
-        // Main tags each progress event with this id, so two proposals never hear each other's.
-        const requestId = crypto.randomUUID()
+        // Main tags each progress event with the request id, so two proposals never hear each other's.
+        const { onProgress, images, requestId = crypto.randomUUID() } = options
         const stop = onProgress
           ? subscribe<{ requestId: string; progress: ProposalProgress }>(
               'hub:profiles:progress',
@@ -117,6 +116,7 @@ export function createHubBridge(): HubBridge {
           .invoke('hub:profiles:propose', id, markdown, request, requestId, images)
           .finally(stop) as Promise<ProfileProposal>
       },
+      cancelProposal: (requestId) => ipcRenderer.invoke('hub:profiles:cancel-proposal', requestId),
       capabilities: () => ipcRenderer.invoke('hub:profiles:capabilities')
     },
     voice: {
