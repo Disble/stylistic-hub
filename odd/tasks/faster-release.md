@@ -9,7 +9,7 @@ Branch `feature/faster-release` from `origin/dev` (`d53077a`). Verify with real 
 ## Tasks
 
 - [x] T1 · S1, S2 · parent · reuse tested trees, one release job, fast drive, split tests · Risk: item 5 (CI and release)
-- [~] T2 · S1 · measure a real beta release against the baseline, and close the gap to 248 s
+- [x] T2 · `0e19c19`, `e8160d2` · S1 · measure a real beta release against the baseline, and close the gap to 248 s
 
 ## Log
 
@@ -21,3 +21,5 @@ Branch `feature/faster-release` from `origin/dev` (`d53077a`). Verify with real 
 - L6: #156 merged as `4f988fa`. A push to dev with nothing to release: 146 s (was 623). First real beta, hub 1.16.0-beta.1 (run 52160532232): 319 s, 57% less, short of the target. Of those, 38 s went to collecting modules and 64 s to compressing; GitHub's machines differ by about 30%.
 - L7: Measured on `bench/installer` (runs 52162043422, 52162914458). Without source maps and unused languages the installer goes from 152.0 to 138.8 MB and `dist` takes 14-23 s less. The antivirus was already off. electron-builder packed for partial updates (1 MB dictionary, no solid blocks), which `self-update-electron.ts` disables. As one download: level 9, 195 s for 123.2 MB; 7, 194 s for 133.5; 5, 92 s for 136.0; 3, 28 s for 154.5; partial at 9, 64 s for 138.8. Locally level 4 took 21 s for 152.0 MB, 3 took 18 s for 155.1 and 5 took 74 s for 137.3. Chosen: one download at level 4, about today's size.
 - L8: `release` reads the results of the checks directly, with the same two valid combinations, instead of waiting for `check`. Starting the release machine before the checks finish was dropped: it needed a hand-written wait on the release gate.
+- L9: PR #159 merged as 5628884. Verifier my6a2jgv-c-nim3 objected to a missing tree-name guard in release. Accepted the difference: when the mark is unavailable all checks must run and pass instead; the tree names the mark.
+- L10: Run 52164879924 succeeded, 20:11:01–20:15:09 UTC: 248 s vs 746 s (66.76% less) with identical-tree reuse. Release 170 s, catalog-entry 28 s. Catalog 1798402531 matches beta.2 size and digest, stable 1.15.1.

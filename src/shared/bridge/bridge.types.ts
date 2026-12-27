@@ -238,6 +238,8 @@ export interface ProposalCapabilities {
 
 /** What a request for a proposal can carry besides its words. */
 export interface ProposeOptions {
+  /** Names this request so `cancelProposal` can stop it; unique per request. */
+  requestId?: string
   /** Pictures the request refers to; only for a server and a model that read images (`capabilities`). */
   images?: ProposalImage[]
   /** Called with each progress event in order, before the proposal settles. */
@@ -499,6 +501,8 @@ export interface HubBridge {
      * `options.onProgress` hears the stages it goes through (a server that cannot report them gives one).
      */
     propose(id: string, markdown: string, request: string, options?: ProposeOptions): Promise<ProfileProposal>
+    /** Stops the running proposal sent with that `requestId`, which then rejects; does nothing once it ended. */
+    cancelProposal(requestId: string): Promise<void>
     /** What a proposal can take now: whether the chosen model and the hub server read images, and why not. */
     capabilities(): Promise<ProposalCapabilities>
   }

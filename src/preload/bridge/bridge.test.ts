@@ -66,6 +66,27 @@ describe('preload bridge', () => {
     expect(electron.listeners.get('hub:profiles:progress')).toEqual([])
   })
 
+  it("sends a proposal under the caller's request id, and cancels it by that id", async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+    const heard: unknown[] = []
+
+    const settled = hub.profiles.propose('a', '# m', 'req', {
+      requestId: 'r1',
+      onProgress: (progress) => heard.push(progress)
+    })
+    const [listener] = electron.listeners.get('hub:profiles:progress') ?? []
+    listener?.({}, { requestId: 'r1', progress: { type: 'stage', stage: 'thinking' } })
+    await hub.profiles.cancelProposal('r1')
+    await settled
+
+    expect(electron.invoked).toEqual([
+      ['hub:profiles:propose', 'a', '# m', 'req', 'r1', undefined],
+      ['hub:profiles:cancel-proposal', 'r1']
+    ])
+    expect(heard).toEqual([{ type: 'stage', stage: 'thinking' }])
+  })
+
   it('sends the pictures of a request and asks what the proposal can do on its own channel', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0

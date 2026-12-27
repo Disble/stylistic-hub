@@ -149,12 +149,13 @@ describe('ProfilesScreen: images for Pi', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'View cat.png' }))
 
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('img', { name: 'cat.png' }).getAttribute('src')).toBe(
+    // Fluent's focus manager can hold the dialog aria-hidden for a moment: look past it, also when it must be gone.
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    expect(within(dialog).getByRole('img', { name: 'cat.png', hidden: true }).getAttribute('src')).toBe(
       `data:image/jpeg;base64,${ENCODED}`
     )
     fireEvent.keyDown(dialog, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull())
   })
 
   it('sends a follow-up without the pictures of the first message', async () => {
@@ -346,5 +347,19 @@ describe('ProfilesScreen: images for Pi', () => {
 
     expect(propose.mock.calls[0]?.[3]).not.toHaveProperty('images')
     expect(screen.queryByRole('list', { name: 'Attached images' })).toBeNull()
+  })
+
+  it('returns the sent picture to an editable draft on Cancel', async () => {
+    fakeCanvas({})
+    const gate = proposalGate()
+    await open({ propose: gate.propose })
+    await attach(picture())
+    await screen.findByRole('button', { name: 'View cat.png' })
+    fireEvent.change(box(), { target: { value: 'A typo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(box().value).toBe('A typo')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cat.png' }))
+    expect(waiting()).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { connect, createServer, type AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hubCall } from './hub-call'
 import { startFixtureServer, type FixtureServer } from './__tests__/hub-server'
@@ -113,6 +114,46 @@ describe('hubCall', () => {
     await expect(
       hubCall(connection, { path: '/x', timeoutMs: 5000, deadlineMs: 100 }, () => undefined)
     ).rejects.toThrow('timeout')
+  })
+
+  it('closes the connection of a stream its signal aborts, and hands over nothing more', async () => {
+    const { connection } = await serve(() => ({
+      status: 200,
+      stream: Array.from({ length: 200 }, () => 'x'),
+      streamGapMs: 10
+    }))
+    // A relay in front of the server sees when the client itself hangs up.
+    let hungUp: () => void = () => undefined
+    const closed = new Promise<void>((resolve) => (hungUp = resolve))
+    const relay = createServer((client) => {
+      const upstream = connect(connection.port, 'localhost')
+      client.pipe(upstream).pipe(client)
+      client
+        .on('error', () => undefined)
+        .on('close', () => {
+          upstream.destroy()
+          hungUp()
+        })
+      upstream.on('error', () => undefined)
+    })
+    await new Promise<void>((resolve) => relay.listen(0, resolve))
+    const { port } = relay.address() as AddressInfo
+    const controller = new AbortController()
+    let pieces = 0
+
+    const call = hubCall(
+      { ...connection, port },
+      { path: '/x', timeoutMs: 5000, signal: controller.signal },
+      () => {
+        pieces += 1
+        controller.abort()
+      }
+    )
+
+    await expect(call).rejects.toMatchObject({ name: 'AbortError' })
+    await closed
+    expect(pieces).toBe(1)
+    await new Promise((resolve) => relay.close(resolve))
   })
 
   it('rejects a stream the server cut off before it ended', async () => {

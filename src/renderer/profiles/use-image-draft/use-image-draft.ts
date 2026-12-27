@@ -53,5 +53,11 @@ export function useImageDraft(access: ImageAccess): ImageDraft {
 
   const images = useMemo(() => entries.map(({ image }) => image), [entries])
 
-  return { images, preparing, problem, add, remove, clear }
+  const restore = useCallback((sent: PiImage[]) => {
+    taken.current = sent.length
+    chosen.current = sent.length
+    setEntries(sent.map((image, order) => ({ image, order })))
+  }, [])
+
+  return { images, preparing, problem, add, remove, clear, restore }
 }

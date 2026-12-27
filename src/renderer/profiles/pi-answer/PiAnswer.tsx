@@ -5,7 +5,7 @@ import { PiStages } from '../pi-stages'
 import { useStyles } from './pi-answer.constants'
 import type { PiAnswerProps } from './pi-answer.types'
 
-/** Pi's answer to the request, by where the exchange stands: reading, a proposal to keep or undo, kept, nothing to change, or an error. */
+/** Pi's answer to the request, by where the exchange stands: reading, a proposal to keep or undo, kept, undone, nothing to change, or an error. */
 export function PiAnswer({ thread, onKeep, onUndo }: PiAnswerProps) {
   const styles = useStyles()
   /** What Pi did before it answered, when it reported any stage. */
@@ -42,12 +42,24 @@ export function PiAnswer({ thread, onKeep, onUndo }: PiAnswerProps) {
           </span>
         </PiReply>
       )
+    case 'expired':
+      return (
+        <PiReply text={thread.summary || 'I proposed changes.'} activity={done}>
+          <span className={styles.undone}>Not applied · The profile changed</span>
+        </PiReply>
+      )
+    case 'undone':
+      return (
+        <PiReply text={thread.summary || 'I changed the profile.'} activity={done}>
+          <span className={styles.undone}>Undone</span>
+        </PiReply>
+      )
     case 'unchanged':
       return <PiReply text={thread.summary || 'I found nothing to change.'} activity={done} />
     case 'error':
       return (
         <MessageBar intent="error">
-          <MessageBarBody>{thread.error}</MessageBarBody>
+          <MessageBarBody className={styles.error}>{thread.error}</MessageBarBody>
         </MessageBar>
       )
     default:

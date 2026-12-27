@@ -15,7 +15,7 @@ Branch `feature/parakeet-ultra` from `origin/dev` (`d53077a`); local work-unit c
 - [x] T2 · S2 · parent · `613bfde` · Risk: item 5 (native dependencies), item 4 (async decoding)
 - [x] T3 · S3 · parent · `10b3aec` · Risk: item 1 (retiring old files)
 - [x] T4 · S4 · parent · `e89e167` · Risk: item 4 (worker lifetime)
-- [!] T5 · S5 · parent checks done (L8-L11); blocked: independent verification has no verdict (verifier quota)
+- [x] T5 · S5 · parent and independent checks (L8-L17) · `c57b48a`, `b201941`
 
 ## Log
 
@@ -35,3 +35,5 @@ Branch `feature/parakeet-ultra` from `origin/dev` (`d53077a`); local work-unit c
 - L14: Verifier `my65y5we-9-rlpb` on `c57b48a`: PASS, no blockers; S1-S5 met. It reproduced the timer defect on e89e167 and its fix, rejected 12 unsafe manifests, and repeated CPU in Electron, the asar load and the benchmark (33/1250). Its first inference took 15.6 s.
 - L15: That delay is real: with an empty driver cache the first GPU decode took 14.5 s (CPU 0.8 s), once per computer and probably again after a driver update. Silence decoded first, then 12.8 s of speech: 1 s of silence leaves 12.0 s, 5 s leaves 4.2 s, 13 s leaves 0.16 s. Fix: the adapter decodes 13 s of silence while loading on a graphics card, and after the one-time download the strip says the model is being prepared before recording. RED then GREEN 85/85. Real worker, empty cache: load 9.2 s, first dictation 234 ms, 33 errors; warm: load 0.9 s, first 161 ms.
 - L16: User: “por favor, deja de usar tanto comando catalogados por peligrosos, porque salta a cada rato la confirmación y se bloquea el flujo”. Temporary folders under the OS temp directory are left in place instead of deleted.
+- L17: my66b5y7-a-wc1o found no code blocker and passed 85/85 on b201941, but could not repeat the real benchmark without weights. Parent result: L15. Prior independent benchmark: L14.
+- L18: “subidlo a beta para probarlo”. PR #157 merged at 75b5b12; 1.16.0-beta.1 and then beta.2 published. User: “Sí, sí está funcionando.” No stable approval.

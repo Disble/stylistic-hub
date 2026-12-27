@@ -77,6 +77,14 @@ SonarCloud analyses the repository automatically through its GitHub app, and `de
 
 With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar built on CodeMirror's `@codemirror/search` (`src/renderer/profiles/find-bar/`; find only, no replace). Typing highlights every match and selects the first one at or after the cursor; Enter and Shift+Enter (or F3 and Ctrl+G) move between matches, the count reads "3 of 12" or "No matches", and Esc closes the bar and returns to the text.
 
+## Profile conversation (Pi)
+
+A follow-up sends the current profile (or open proposal) and the latest answered exchanges that fit the server's 4,000-character request field. The new message takes priority. Earlier turns include the user's request, an optional quote, Pi's summary and what happened to the proposal. They do not resend images, reasoning, errors or copies of earlier profiles. Keep and Undo resolve an edit, not the conversation.
+
+Each profile has its own in-memory conversation for this Hub window. Switching documents or tabs leaves it available; closing the window discards it. While Pi works, **Cancel** stops the request and puts the message, quote and attachments back in the composer for editing. A canceled turn never becomes context.
+
+Use **New chat** in the Pi header to clear only this profile’s conversation. Confirm with **New chat**, or dismiss with **Cancel**, Escape or a click outside. Finish or cancel an active request and choose **Keep** or **Undo** on any pending edit first. Resetting the chat does not save or revert the profile.
+
 ## Voice input (Pi)
 
 The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).
