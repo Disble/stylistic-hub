@@ -53,7 +53,7 @@ export function ServerScreen({ onOpen }: { onOpen: (screen: Screen) => void }) {
           </Button>
           <Button
             icon={<ArrowClockwise20Regular />}
-            disabled={status.state === 'starting'}
+            disabled={status.state === 'starting' || status.restartRefused === true}
             onClick={() => run(window.hub.server.restart)}
           >
             Restart

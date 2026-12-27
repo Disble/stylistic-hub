@@ -13,10 +13,12 @@ import {
   LIBRARY_SCENES,
   MIXED_SETTINGS,
   MODELS,
+  PREVIEW_PROFILE,
   PROVIDERS,
   REAL_GLOBAL_MODEL,
   REAL_MODEL_LIST,
   REAL_PROVIDERS,
+  REFUSED_ROLLBACK,
   RUNNING_ANALYSIS
 } from './preview.constants'
 import { analysisPreview } from './preview.analysis'
@@ -167,6 +169,10 @@ export function mountPreview(): void {
   const shown = experiments && experimentsPreview(experiments)
   window.hub = fakeHub({
     ...(shown && { developer: shown.developer, experiments: shown.experiments }),
+    ...(scene === 'rollback-refused' && { server: { status: async () => REFUSED_ROLLBACK } }),
+    ...(scene === 'profile' && {
+      profiles: { list: async () => [PREVIEW_PROFILE], get: async () => PREVIEW_PROFILE }
+    }),
     provider: {
       list: () => Promise.resolve(providers),
       listModels: () => Promise.resolve(models),

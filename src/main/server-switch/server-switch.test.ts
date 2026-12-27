@@ -325,6 +325,8 @@ describe('createServerSwitch', () => {
       version: '1.0.0',
       reason: 'Server 1.1.0 failed its health check; the hub went back to 1.0.0.'
     })
+    expect(status.get()).not.toHaveProperty('restartRefused')
+    expect(serverSwitch.restartAllowed()).toBe(true)
   })
 
   it('rolls back on a crash loop, taking over from the supervisor', async () => {
@@ -438,7 +440,9 @@ describe('createServerSwitch', () => {
     mkdirSync(backups)
     writeFileSync(join(backups, 'stylistic-schema3-20261010000000.db'), 'not a database')
     writeDatabase(database, 4, 4, ['before', 'after'])
-    const { serverSwitch, started, status, backend } = makeSwitch(async () => false)
+    const { serverSwitch, started, status, backend } = makeSwitch(
+      vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValue(true)
+    )
 
     await serverSwitch.start()
 
@@ -451,6 +455,7 @@ describe('createServerSwitch', () => {
     })
     expect(status.get()).toMatchObject({
       state: 'rolled-back',
+      restartRefused: true,
       reason:
         'Server 1.1.0 failed its health check; the hub cannot go back to 1.0.0 because no readable backup ' +
         'of the database from before the upgrade exists. The server is stopped.'
@@ -458,6 +463,14 @@ describe('createServerSwitch', () => {
     await serverSwitch.refresh()
     expect(started).toHaveLength(1)
     expect(serverSwitch.restartAllowed()).toBe(false)
+    expect(status.get().restartRefused).toBe(true)
+
+    await install('1.2.0', 4)
+    await serverSwitch.refresh()
+
+    expect(started).toEqual([entryOf('1.1.0'), entryOf('1.2.0')])
+    expect(serverSwitch.restartAllowed()).toBe(true)
+    expect(status.get()).not.toHaveProperty('restartRefused')
   })
 
   it('runs the built-in backend, with the reason, when no previous version exists', async () => {

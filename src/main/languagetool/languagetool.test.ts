@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rename, rm, stat } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { holdProbe } from '../download/__tests__/disk-probe'
 import { makeZip } from '../updates/__tests__/zip-fixtures'
 import { createLanguageTool } from './languagetool'
 import { isSpanishEntry } from './languagetool.helpers'
@@ -257,6 +258,43 @@ describe('createLanguageTool', () => {
     expect(await running).toEqual({ state: 'absent' })
     expect(readdirSync(root)).toEqual([])
     expect(await tool.status()).toEqual({ state: 'absent' })
+  })
+
+  it('cancels while the disk is still being checked, for every joined call, and can download later', async () => {
+    const { tool, fetch } = await setup()
+    const release = holdProbe(vi.mocked(stat), real.stat)
+    const seen: LanguageToolStatus[] = []
+    tool.onStatus((status) => seen.push(status))
+
+    const running = [tool.ensure(), tool.ensure()]
+    const cancelled = tool.cancel()
+    release()
+    await cancelled
+
+    expect(await Promise.all(running)).toEqual([{ state: 'absent' }, { state: 'absent' }])
+    expect(fetch).not.toHaveBeenCalled()
+    expect(seen).toEqual([{ state: 'absent' }])
+    expect(readdirSync(root)).toEqual([])
+    expect(await tool.status()).toEqual({ state: 'absent' })
+    expect(await tool.ensure()).toEqual({ state: 'ready' })
+  })
+
+  it('stays ready when cancelled while an intact install is checked, and checks again next time', async () => {
+    const { tool, fetch } = await setup()
+    await tool.ensure()
+    fetch.mockClear()
+    const release = holdProbe(vi.mocked(stat), real.stat)
+
+    const running = tool.ensure()
+    const cancelled = tool.cancel()
+    release()
+    await cancelled
+
+    expect(await running).toEqual({ state: 'ready' })
+    expect(fetch).not.toHaveBeenCalled()
+    rmSync(join(root, 'test-1', 'jre', 'bin', 'java.exe'))
+    expect(await tool.ensure()).toEqual({ state: 'ready' })
+    expect(fetch).toHaveBeenCalled()
   })
 
   it('removes an older pin installed side by side once the new one stands', async () => {

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import type { WordStatus } from '../../shared/bridge'
 import { WORD_MODULE_ID } from '../../shared/bridge'
-import { DEVELOPER_KEY, WORD_VERSION_SCRIPT } from './word-integration.constants'
+import { DEVELOPER_KEY, WORD_COMMAND_TIMEOUT_MS, WORD_VERSION_SCRIPT } from './word-integration.constants'
 import {
   changedSinceRegistered,
   hashFileOf,
@@ -17,10 +17,16 @@ import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
 /** Runs a command with `execFile`, so no shell parses the paths. */
 export function execute(command: string, args: string[]): Promise<{ code: number; stdout: string }> {
-  return new Promise((resolve) => {
-    execFile(command, args, { windowsHide: true }, (error, stdout) =>
-      resolve({ code: error ? Number(error.code ?? 1) || 1 : 0, stdout })
-    )
+  // Only importing the CA can open a Windows confirmation dialog that the writer needs time to answer.
+  const confirmsTrust =
+    command === 'certutil' && args[0] === '-user' && args[1] === '-addstore' && args[2] === 'Root'
+  const timeout = confirmsTrust ? 0 : WORD_COMMAND_TIMEOUT_MS
+  return new Promise((resolve, reject) => {
+    execFile(command, args, { windowsHide: true, timeout }, (error, stdout) => {
+      // Don't mistake a timed-out read of the registry for an empty list of registered add-ins.
+      if (timeout > 0 && error?.killed) reject(new Error(`Timed out while running ${command} for Word`))
+      else resolve({ code: error ? Number(error.code ?? 1) || 1 : 0, stdout })
+    })
   })
 }
 
@@ -49,7 +55,10 @@ export function createWordIntegration({
     word = { build: await wordBuild() }
   }
   const knownBuild = async () => {
-    if (!word) await (reading ??= readBuild())
+    if (!word)
+      await (reading ??= readBuild().finally(() => {
+        reading = undefined
+      }))
   }
   /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
   let chosen = WORD_MODULE_ID
@@ -96,7 +105,7 @@ export function createWordIntegration({
     for (const file of known()) if (await registered(file)) return true
     return false
   }
-  /** The build of the installed Word; undefined when it cannot be read, which never blocks adding the add-in. */
+  /** The installed Word's build, or undefined for an ordinary command failure. A timeout stops this operation. */
   const wordBuild = async () => {
     const { code, stdout } = await run('powershell', [
       '-NoProfile',

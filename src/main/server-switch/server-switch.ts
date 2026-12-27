@@ -142,7 +142,7 @@ export function createServerSwitch({
     const data = rollbackData(database, typeof schema === 'number' ? schema : 0)
     if (data === 'refused') {
       refused = true
-      status.rolledBack(
+      status.rollbackRefused(
         `${what}; the hub cannot go back to ${previous} because no readable backup of the database ` +
           'from before the upgrade exists. The server is stopped.'
       )

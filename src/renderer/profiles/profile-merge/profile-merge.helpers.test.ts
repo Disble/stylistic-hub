@@ -37,9 +37,15 @@ describe('linesIn', () => {
 })
 
 describe('hasStoredChange', () => {
-  it('is true when the stored update time differs from the loaded one', () => {
+  it('is true when the stored profile was written after the loaded one', () => {
     expect(hasStoredChange('2026-12-11T10:00:00Z', '2026-12-11T11:00:00Z')).toBe(true)
     expect(hasStoredChange(null, '2026-12-11T11:00:00Z')).toBe(true)
+  })
+
+  it('is false when the stored profile is older than the loaded one, or was read before its first write', () => {
+    expect(hasStoredChange('2026-12-11T11:00:00Z', '2026-12-11T10:00:00Z')).toBe(false)
+    expect(hasStoredChange('2026-12-11T10:00:00.500Z', '2026-12-11T10:00:00Z')).toBe(false)
+    expect(hasStoredChange('2026-12-11T10:00:00Z', null)).toBe(false)
   })
 
   it('is false when they match', () => {

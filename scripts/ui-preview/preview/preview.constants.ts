@@ -3,8 +3,10 @@ import type {
   Library,
   LibraryComponent,
   ModelSummary,
+  ProfileDocument,
   ProviderSummary,
-  RunningAnalysis
+  RunningAnalysis,
+  ServerStatus
 } from '../../../src/shared/bridge'
 import REAL_MODELS from './real-models.json'
 
@@ -59,6 +61,27 @@ export const RUNNING_ANALYSIS: RunningAnalysis = {
   progress: { pass: 'correction', section: 'writing' }
 }
 
+/** A failed upgrade that cannot restore its backup, shown by `scene=rollback-refused`. */
+export const REFUSED_ROLLBACK: ServerStatus = {
+  state: 'rolled-back',
+  version: '1.3.0',
+  address: 'https://localhost:41730',
+  crashes: 0,
+  restartRefused: true,
+  reason: 'No readable database backup. The server is stopped until a newer version is installed.'
+}
+
+/** An invented profile for editing in `scene=profile`. */
+export const PREVIEW_PROFILE: ProfileDocument = {
+  id: 'preview-novel',
+  title: 'The Glass Orchard',
+  genre: 'narrativa-literaria',
+  profile: {
+    markdown: '# Perfil estilístico del documento\n\n## Patrones\n\n- Conservar las pausas en el diálogo.\n',
+    updatedAt: '2026-12-21T10:00:00.000Z'
+  }
+}
+
 /** The `lt=` scenarios: where the spelling and grammar download stands (invented sizes and reason). */
 export const LANGUAGE_TOOL_SCENES: Record<string, LanguageToolStatus> = {
   absent: { state: 'absent' },
@@ -95,7 +118,7 @@ const CURRENT_LIBRARY: Library = {
   ]
 }
 
-/** The `library=<state>` scenarios: all current, a server update pending, and a check that failed. */
+/** The `library=<state>` scenarios: current, pending, failed and legacy Word without a catalog. */
 export const LIBRARY_SCENES: Record<string, Library> = {
   current: CURRENT_LIBRARY,
   pending: {
@@ -105,7 +128,12 @@ export const LIBRARY_SCENES: Record<string, Library> = {
       ...CURRENT_LIBRARY.components.slice(1)
     ]
   },
-  failed: { ...CURRENT_LIBRARY, lastCheck: { time: '2026-10-22T15:54:00.000Z', result: 'network' } }
+  failed: { ...CURRENT_LIBRARY, lastCheck: { time: '2026-10-22T15:54:00.000Z', result: 'network' } },
+  legacy: {
+    firstRun: false,
+    catalog: false,
+    components: [SERVER_COMPONENT, { ...INSTALLED, id: 'stylistic-word-addin-legacy', kind: 'module' }]
+  }
 }
 
 /** How long the preview's Check now runs. */
