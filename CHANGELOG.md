@@ -1,5 +1,14 @@
 # Stylistic Hub changelog
 
+## [1.15.2-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.2-beta.1...hub-v1.15.2-beta.2) (2026-12-27)
+
+### Bug Fixes
+
+* **downloads:** handle cancellation during initial disk checks ([b1dd1dd](https://github.com/Disble/stylistic-hub/commit/b1dd1dd661d41be1d528e09f6bddf7842454ad4f))
+* **renderer:** preserve newer profiles and group legacy Word in Home ([44938b8](https://github.com/Disble/stylistic-hub/commit/44938b8902453b27708159b8ec66845e04950018))
+* **server:** disable restart when rollback was refused ([aa7c0f0](https://github.com/Disble/stylistic-hub/commit/aa7c0f054cf93e1703941fbf83e32514b5c326dd))
+* **word:** limit noninteractive commands without expiring consent ([8233a3c](https://github.com/Disble/stylistic-hub/commit/8233a3c13cb3373ab029bddb5ae97b52a384a46b))
+
 ## [1.15.2-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.1...hub-v1.15.2-beta.1) (2026-12-24)
 
 ### Bug Fixes
