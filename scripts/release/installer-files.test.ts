@@ -13,4 +13,11 @@ describe('the files the installer packs', () => {
     expect(config).toContain("  - '!node_modules/**/*.map'\n")
     expect(config).toMatch(/^electronLanguages:\n {2}- en-US\n {2}- es\n {2}- es-419\n/m)
   })
+
+  it('are compressed as one download, since the hub never updates by parts', () => {
+    expect(readFileSync('electron-builder.yml', 'utf8')).toContain('  differentialPackage: false\n')
+    expect(readFileSync('src/main/updates/self-update-electron.ts', 'utf8')).toContain(
+      'disableDifferentialDownload = true'
+    )
+  })
 })
