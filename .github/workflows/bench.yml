@@ -1,0 +1,48 @@
+# Temporary measurements for the release pipeline. Lives only on bench/installer and is never merged.
+name: Bench
+
+on:
+  push:
+    branches: [bench/installer]
+
+permissions:
+  contents: read
+
+env:
+  LEFTHOOK: '0'
+
+jobs:
+  installer:
+    name: ${{ matrix.config }} ${{ matrix.scan }} ${{ matrix.copy }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [old, new]
+        scan: ['on', 'off']
+        copy: [1, 2]
+        exclude:
+          - { config: old, scan: 'off' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Antivirus
+        shell: pwsh
+        run: |
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled, AntivirusEnabled | Format-List
+          if ('${{ matrix.scan }}' -eq 'off') { Set-MpPreference -DisableRealtimeMonitoring $true }
+      - uses: ./.github/actions/setup-windows
+        with:
+          bun-version: 1.5.0
+      - name: Packing rules of dev
+        if: matrix.config == 'old'
+        shell: bash
+        run: |
+          git fetch --depth=1 origin 516af0aa6ac2388c5a51a746a29996c081e89387
+          git checkout FETCH_HEAD -- electron-builder.yml
+      - run: bun run dist
+      - shell: bash
+        run: |
+          ls -l release/*.exe
+          ls release/win-unpacked/locales
+          bunx --no-install asar list release/win-unpacked/resources/app.asar > files.txt
+          echo "packed files: $(wc -l < files.txt), source maps: $(grep -c '\.map$' files.txt)"
