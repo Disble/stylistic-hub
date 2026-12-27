@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceStatus } from '../../../shared/bridge'
+import { holdProbe } from '../../download/__tests__/disk-probe'
 import { createVoiceModel } from './model'
 import type { ModelManifest } from './model.types'
 
@@ -15,17 +16,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 /** The real file system calls, put back after a test replaced them. */
 const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
-
-/** Holds every check of the disk until the returned function is called. */
-function holdProbe(): () => void {
-  let release!: () => void
-  const held = new Promise<void>((resolve) => (release = resolve))
-  vi.mocked(stat).mockImplementation(async (path, options) => {
-    await held
-    return real.stat(path, options as never)
-  })
-  return release
-}
 
 /** Fresh folder for the model's files in each test. */
 let root: string
@@ -285,7 +275,7 @@ describe('createVoiceModel', () => {
   })
 
   it('cancels while the disk is still being checked, for every joined call, and can download later', async () => {
-    const release = holdProbe()
+    const release = holdProbe(vi.mocked(stat), real.stat)
     const fetch = serverOf()
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
     const seen: VoiceStatus[] = []
@@ -306,7 +296,7 @@ describe('createVoiceModel', () => {
 
   it('stays ready when cancelled while an intact model is being checked', async () => {
     await createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() }).download()
-    const release = holdProbe()
+    const release = holdProbe(vi.mocked(stat), real.stat)
     const fetch = serverOf()
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
 

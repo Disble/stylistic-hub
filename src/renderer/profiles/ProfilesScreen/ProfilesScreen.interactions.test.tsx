@@ -311,6 +311,22 @@ describe('ProfilesScreen: an analysis writes while the user edits', () => {
   /** The document as the API then returns it. */
   const REWRITTEN_DOC: ProfileDocument = { ...HOUSE, profile: { markdown: ANALYZED, updatedAt: REWRITTEN } }
 
+  /** Saves an edit while a check that started before the save has yet to answer; `late` answers it. */
+  async function saveBeforeLateCheck() {
+    const late = deferred<ProfileDocument>()
+    const get = vi.fn().mockResolvedValueOnce(HOUSE).mockReturnValueOnce(late.promise)
+    const save = vi.fn(async (_id: string, markdown: string) => ({
+      status: 'saved' as const,
+      document: { ...HOUSE, profile: { markdown, updatedAt: REWRITTEN } }
+    }))
+    await open([HOUSE], { get, save })
+    type('- Mine.\n')
+    act(() => void window.dispatchEvent(new Event('focus')))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved · used by the next analysis')
+    return { get, late }
+  }
+
   it('marks the analysis lines when a save is refused, and Keep both merges and rebases', async () => {
     const save = vi
       .fn()
@@ -381,17 +397,7 @@ describe('ProfilesScreen: an analysis writes while the user edits', () => {
   })
 
   it('keeps the saved text when a check that read the profile before the save answers after it', async () => {
-    const late = deferred<ProfileDocument>()
-    const get = vi.fn().mockResolvedValueOnce(HOUSE).mockReturnValueOnce(late.promise)
-    const save = vi.fn(async (_id: string, markdown: string) => ({
-      status: 'saved' as const,
-      document: { ...HOUSE, profile: { markdown, updatedAt: REWRITTEN } }
-    }))
-    await open([HOUSE], { get, save })
-    type('- Mine.\n')
-    act(() => void window.dispatchEvent(new Event('focus')))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved · used by the next analysis')
+    const { get, late } = await saveBeforeLateCheck()
 
     await act(async () => late.resolve(HOUSE))
 
@@ -401,17 +407,7 @@ describe('ProfilesScreen: an analysis writes while the user edits', () => {
   })
 
   it('offers no merge with an older text when a late check answers over edits made after a save', async () => {
-    const late = deferred<ProfileDocument>()
-    const get = vi.fn().mockResolvedValueOnce(HOUSE).mockReturnValueOnce(late.promise)
-    const save = vi.fn(async (_id: string, markdown: string) => ({
-      status: 'saved' as const,
-      document: { ...HOUSE, profile: { markdown, updatedAt: REWRITTEN } }
-    }))
-    await open([HOUSE], { get, save })
-    type('- Mine.\n')
-    act(() => void window.dispatchEvent(new Event('focus')))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByText('Saved · used by the next analysis')
+    const { late } = await saveBeforeLateCheck()
     type('- More.\n')
 
     await act(async () => late.resolve(HOUSE))

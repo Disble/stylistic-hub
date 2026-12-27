@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rename, rm, stat } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { holdProbe } from '../download/__tests__/disk-probe'
 import { makeZip } from '../updates/__tests__/zip-fixtures'
 import { createLanguageTool } from './languagetool'
 import { isSpanishEntry } from './languagetool.helpers'
@@ -27,17 +28,6 @@ const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/p
 /** A file system error with a code, as Windows raises them. */
 function fsError(code: string): Error {
   return Object.assign(new Error(`${code}: simulated`), { code })
-}
-
-/** Holds every check of the disk until the returned function is called. */
-function holdProbe(): () => void {
-  let release!: () => void
-  const held = new Promise<void>((resolve) => (release = resolve))
-  vi.mocked(stat).mockImplementation(async (path, options) => {
-    await held
-    return real.stat(path, options as never)
-  })
-  return release
 }
 
 /** Fresh folder for the installs in each test. */
@@ -272,7 +262,7 @@ describe('createLanguageTool', () => {
 
   it('cancels while the disk is still being checked, for every joined call, and can download later', async () => {
     const { tool, fetch } = await setup()
-    const release = holdProbe()
+    const release = holdProbe(vi.mocked(stat), real.stat)
     const seen: LanguageToolStatus[] = []
     tool.onStatus((status) => seen.push(status))
 
@@ -293,7 +283,7 @@ describe('createLanguageTool', () => {
     const { tool, fetch } = await setup()
     await tool.ensure()
     fetch.mockClear()
-    const release = holdProbe()
+    const release = holdProbe(vi.mocked(stat), real.stat)
 
     const running = tool.ensure()
     const cancelled = tool.cancel()
