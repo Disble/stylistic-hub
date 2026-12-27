@@ -20,8 +20,8 @@ env:
 
 jobs:
   # Merging a pull request that was up to date gives dev the exact files its checks already tested. This looks for
-  # the mark a passed `check` left for this git tree, so those files are not tested twice. Any difference, any
-  # doubt or a mark from a fork runs everything.
+  # the mark a passed `check` left for this git tree, so those files are not tested twice. Any difference, a
+  # failed lookup or a mark from a fork runs everything. Whoever can forge a mark can already push to dev.
   tested:
     runs-on: ubuntu-latest
     permissions:
@@ -93,12 +93,17 @@ jobs:
     steps:
       - name: Every check passed
         env:
+          TESTED: ${{ needs.tested.result }}
           REUSE: ${{ needs.tested.outputs.reuse }}
           STATIC: ${{ needs.static.result }}
           TEST: ${{ needs.test.result }}
         run: |
-          echo "reuse=$REUSE static=$STATIC test=$TEST tree=$TREE"
-          [ "$REUSE" = true ] || { [ "$STATIC" = success ] && [ "$TEST" = success ]; }
+          echo "tested=$TESTED reuse=$REUSE static=$STATIC test=$TEST tree=$TREE"
+          [ "$TESTED" = success ] && [ -n "$TREE" ]
+          case "$REUSE $STATIC $TEST" in
+            'true skipped skipped' | 'false success success') ;;
+            *) exit 1 ;;
+          esac
       - if: needs.tested.outputs.reuse != 'true'
         run: echo "$TREE" > tested.txt
       - name: Mark this tree as tested
