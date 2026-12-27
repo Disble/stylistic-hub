@@ -14,7 +14,7 @@ Reuse the profile thread, existing request text, IPC request IDs and HTTP abort 
 
 - [x] T1 · S1, S2 · parallel writers: conversation continuity (acc0fa1), request cancellation transport (f3e28f6) · Risk: item 4 (request lifetime)
 - [x] T2 · S2, S4 · parent: connect Cancel, recover the draft, retain independent per-profile sessions · 670f294 + L14 · Risk: item 4 (late replies)
-- [~] T3 · S3, S4 · parent: confirm New chat and verify the integrated chat · commit pending
+- [x] T3 · S3, S4 · parent: confirm New chat and verify the integrated chat · db4b0e9 (also L14)
 
 ## Log
 
@@ -34,3 +34,4 @@ Reuse the profile thread, existing request text, IPC request IDs and HTTP abort 
 - L14: 670f294 passed hooks. Verification my6c7qf1-7-wui8 / my6cf41l-8-lneo found a stale-profile loss of the last answer, S2 met by inspection, verifier run unavailable. Reproduced RED then GREEN 2/2: expire the outdated edit, keep the completed reply visible and in the next request. Include this S4 regression fix with the final lifecycle checks.
 - L15: S3 RED missing New chat button. First integrated run: 77 assertions passed but four canceled Fluent animations rejected; removed the popover transition as in ImageViewer. Moved navigation coverage to the conversation suite after the file-size lint check. Typecheck, ESLint, diff check and 77/77 pass. Edge passed cancel/edit, delayed reply, context and A/B switch, Escape, outside, Cancel, confirmation and isolated reset. ui:review passed 7 clicks/8 screenshots. React Doctor 93/100, one complexity warning on PiAnswer.
 - L16: Independent recheck my6ci1st-9-ey3s: S1-S4 met by inspection, stale-profile blocker resolved. Independent test execution unavailable (scratch preparation rejected a changed test file during the move); no further attempts. Parent Vitest and Edge are separate evidence.
+- L17: db4b0e9 passed 3,186/3,186 tests across 298 files, coverage, typecheck, formatting and dharness. Visual reviewer my6co5uy-b-9p3d confirmed the pointer, intact rounded corners and 10–11 px clearance at both widths after inspecting the 5× crops. The arrow is subtle on white. No installed Hub, live provider, build or publication.
