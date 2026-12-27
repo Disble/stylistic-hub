@@ -1,11 +1,31 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceStatus } from '../../../shared/bridge'
 import { createVoiceModel } from './model'
 import type { ModelManifest } from './model.types'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...actual, default: actual, stat: vi.fn(actual.stat) }
+})
+
+/** The real file system calls, put back after a test replaced them. */
+const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+
+/** Holds every check of the disk until the returned function is called. */
+function holdProbe(): () => void {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  vi.mocked(stat).mockImplementation(async (path, options) => {
+    await held
+    return real.stat(path, options as never)
+  })
+  return release
+}
 
 /** Fresh folder for the model's files in each test. */
 let root: string
@@ -15,6 +35,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.mocked(stat).mockImplementation(real.stat)
   rmSync(root, { recursive: true, force: true })
 })
 
@@ -246,6 +267,57 @@ describe('createVoiceModel', () => {
 
     expect(first).toEqual(second)
     expect(fetch).toHaveBeenCalledTimes(MANIFEST.files.length)
+  })
+
+  it('checks the disk again on every download, so files deleted after a ready answer are fetched', async () => {
+    await createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() }).download()
+    const fetch = serverOf()
+    const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
+    expect(await model.download()).toEqual({ state: 'ready' })
+    expect(fetch).not.toHaveBeenCalled()
+    rmSync(join(installed(), 'tokens.txt'))
+
+    expect(await model.download()).toEqual({ state: 'ready' })
+
+    expect(fetch).toHaveBeenCalledTimes(MANIFEST.files.length)
+    expect(readFileSync(join(installed(), 'tokens.txt'))).toEqual(BODIES['tokens.txt'])
+    expect(await model.status()).toEqual({ state: 'ready' })
+  })
+
+  it('cancels while the disk is still being checked, for every joined call, and can download later', async () => {
+    const release = holdProbe()
+    const fetch = serverOf()
+    const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
+    const seen: VoiceStatus[] = []
+    model.onStatus((status) => seen.push(status))
+
+    const running = [model.download(), model.download()]
+    const cancelled = model.cancel()
+    release()
+    await cancelled
+
+    expect(await Promise.all(running)).toEqual([{ state: 'absent' }, { state: 'absent' }])
+    expect(fetch).not.toHaveBeenCalled()
+    expect(seen).toEqual([{ state: 'absent' }])
+    expect(readdirSync(root)).toEqual([])
+    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.download()).toEqual({ state: 'ready' })
+  })
+
+  it('stays ready when cancelled while an intact model is being checked', async () => {
+    await createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() }).download()
+    const release = holdProbe()
+    const fetch = serverOf()
+    const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
+
+    const running = model.download()
+    const cancelled = model.cancel()
+    release()
+    await cancelled
+
+    expect(await running).toEqual({ state: 'ready' })
+    expect(await model.files()).toBeDefined()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('does nothing when cancelled with no download running', async () => {

@@ -29,6 +29,17 @@ function fsError(code: string): Error {
   return Object.assign(new Error(`${code}: simulated`), { code })
 }
 
+/** Holds every check of the disk until the returned function is called. */
+function holdProbe(): () => void {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  vi.mocked(stat).mockImplementation(async (path, options) => {
+    await held
+    return real.stat(path, options as never)
+  })
+  return release
+}
+
 /** Fresh folder for the installs in each test. */
 let root: string
 
@@ -257,6 +268,43 @@ describe('createLanguageTool', () => {
     expect(await running).toEqual({ state: 'absent' })
     expect(readdirSync(root)).toEqual([])
     expect(await tool.status()).toEqual({ state: 'absent' })
+  })
+
+  it('cancels while the disk is still being checked, for every joined call, and can download later', async () => {
+    const { tool, fetch } = await setup()
+    const release = holdProbe()
+    const seen: LanguageToolStatus[] = []
+    tool.onStatus((status) => seen.push(status))
+
+    const running = [tool.ensure(), tool.ensure()]
+    const cancelled = tool.cancel()
+    release()
+    await cancelled
+
+    expect(await Promise.all(running)).toEqual([{ state: 'absent' }, { state: 'absent' }])
+    expect(fetch).not.toHaveBeenCalled()
+    expect(seen).toEqual([{ state: 'absent' }])
+    expect(readdirSync(root)).toEqual([])
+    expect(await tool.status()).toEqual({ state: 'absent' })
+    expect(await tool.ensure()).toEqual({ state: 'ready' })
+  })
+
+  it('stays ready when cancelled while an intact install is checked, and checks again next time', async () => {
+    const { tool, fetch } = await setup()
+    await tool.ensure()
+    fetch.mockClear()
+    const release = holdProbe()
+
+    const running = tool.ensure()
+    const cancelled = tool.cancel()
+    release()
+    await cancelled
+
+    expect(await running).toEqual({ state: 'ready' })
+    expect(fetch).not.toHaveBeenCalled()
+    rmSync(join(root, 'test-1', 'jre', 'bin', 'java.exe'))
+    expect(await tool.ensure()).toEqual({ state: 'ready' })
+    expect(fetch).toHaveBeenCalled()
   })
 
   it('removes an older pin installed side by side once the new one stands', async () => {

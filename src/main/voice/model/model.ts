@@ -36,9 +36,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
     return (await isInstalled()) ? { state: 'ready' } : { state: 'absent' }
   }
 
-  const run = async (): Promise<VoiceStatus> => {
-    const own = new AbortController()
-    controller = own
+  const run = async (signal: AbortSignal): Promise<VoiceStatus> => {
     let received = 0
     let published = 0
     try {
@@ -51,7 +49,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
           file,
           target: join(stagingDir, file.name),
           fetch,
-          signal: own.signal,
+          signal,
           onBytes: (bytes) => {
             received += bytes
             if (received - published >= totalBytes * PROGRESS_STEP) {
@@ -68,14 +66,11 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
       return ready
     } catch (error) {
       await rm(stagingDir, { recursive: true, force: true })
-      const outcome: VoiceStatus = own.signal.aborted
+      const outcome: VoiceStatus = signal.aborted
         ? { state: 'absent' }
         : { state: 'failed', reason: error instanceof Error ? error.message : String(error) }
       publish(outcome)
       return outcome
-    } finally {
-      controller = undefined
-      running = undefined
     }
   }
 
@@ -83,12 +78,18 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
     status,
     download() {
       running ??= (async () => {
-        if (await isInstalled()) {
-          publish({ state: 'ready' })
-          return { state: 'ready' } as const
-        }
-        return run()
-      })()
+        // A cancel can land while the disk is still being checked, so the controller exists before that.
+        const own = new AbortController()
+        controller = own
+        const installed = await isInstalled()
+        if (!installed && !own.signal.aborted) return run(own.signal)
+        const found: VoiceStatus = { state: installed ? 'ready' : 'absent' }
+        publish(found)
+        return found
+      })().finally(() => {
+        controller = undefined
+        running = undefined
+      })
       return running
     },
     async cancel() {
