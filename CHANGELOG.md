@@ -1,5 +1,12 @@
 # Stylistic Hub changelog
 
+## [1.16.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.16.0-beta.1...hub-v1.16.0-beta.2) (2026-12-27)
+
+### Performance Improvements
+
+* **installer:** leave out source maps and unused languages ([0e19c19](https://github.com/Disble/stylistic-hub/commit/0e19c19e3cc24efa490bb0e81f31ddde165765da))
+* **installer:** pack a single download and release without an extra wait ([e8160d2](https://github.com/Disble/stylistic-hub/commit/e8160d22885842a1a0cead9358778e83a73decc5))
+
 ## [1.16.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.2-beta.2...hub-v1.16.0-beta.1) (2026-12-27)
 
 ### Features
