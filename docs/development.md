@@ -79,6 +79,7 @@ With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar 
 The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).
 
 - **Where the model lives:** `%APPDATA%/stylistic-hub/voice/models/<manifest.id>/`. The Hub downloads weights only after consent and checks size and SHA-256. The installer contains no weights.
+- **Change the model:** Edit `SPEECH_MANIFEST` in `src/main/voice/model/model.constants.ts` (revision, files, sizes, hashes) and add the id it replaces to `retired`; update `THIRD_PARTY_NOTICES.md`. The prompt reads its size from the manifest. A writer with the old model is offered the new one, and the retired folders are deleted after its first transcription with text. A model that needs another engine also replaces `src/main/voice/worker/transcribe-cpp/`.
 - **Try it locally:** `bun run dev`, open Profiles and press the microphone in the Pi panel. The first press offers the download.
 - **Engine check without the UI:** Fork the bundled voice worker from an Electron main script. Post `{ type: 'load', files }` with absolute paths keyed by the roles in `src/main/voice/model/model.constants.ts`. After `loaded`, post `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono Float32Array samples and check the returned text.
 - **Packaging:** Keep `transcribe-cpp` external. Electron Builder unpacks the platform DLLs and the Koffi addon so Windows can load them by path. See `THIRD_PARTY_NOTICES.md` for attribution.

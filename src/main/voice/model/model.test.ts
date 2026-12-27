@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -45,8 +45,12 @@ const MANIFEST: ModelManifest = {
     size: body.length,
     sha256: createHash('sha256').update(body).digest('hex')
   })),
-  redirects: [{ origin: 'https://cdn.test', pathPrefix: '/blobs/' }]
+  redirects: [{ origin: 'https://cdn.test', pathPrefix: '/blobs/' }],
+  retired: ['tiny-0']
 }
+
+/** The bytes the whole test model takes. */
+const TOTAL = Object.values(BODIES).reduce((sum, body) => sum + body.length, 0)
 
 /** A server that answers each pinned file with `bodies`, in two chunks so progress has steps. */
 function serverOf(bodies: Record<string, Buffer> = BODIES) {
@@ -74,7 +78,7 @@ describe('createVoiceModel', () => {
   it('is absent until it is downloaded, then ready with every file verified and no partial left', async () => {
     const fetch = serverOf()
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(await model.files()).toBeUndefined()
 
     const result = await model.download()
@@ -118,7 +122,11 @@ describe('createVoiceModel', () => {
 
     const result = await model.download()
 
-    expect(result).toEqual({ state: 'failed', reason: expect.stringContaining('first.bin') })
+    expect(result).toEqual({
+      state: 'failed',
+      reason: expect.stringContaining('first.bin'),
+      totalBytes: TOTAL
+    })
     expect(await model.status()).toEqual(result)
     expect(readdirSync(root)).toEqual([])
   })
@@ -132,7 +140,8 @@ describe('createVoiceModel', () => {
 
     expect(await model.download()).toEqual({
       state: 'failed',
-      reason: expect.stringContaining('first.bin')
+      reason: expect.stringContaining('first.bin'),
+      totalBytes: TOTAL
     })
     expect(readdirSync(root)).toEqual([])
   })
@@ -140,7 +149,11 @@ describe('createVoiceModel', () => {
   it('fails on an HTTP error and starts over on the next download', async () => {
     const down = vi.fn(async () => new Response('no', { status: 503 }))
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch: down })
-    expect(await model.download()).toEqual({ state: 'failed', reason: expect.stringContaining('503') })
+    expect(await model.download()).toEqual({
+      state: 'failed',
+      reason: expect.stringContaining('503'),
+      totalBytes: TOTAL
+    })
 
     const retry = createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() })
     expect(await retry.download()).toEqual({ state: 'ready' })
@@ -220,7 +233,7 @@ describe('createVoiceModel', () => {
       fetch: vi.fn(async () => Promise.reject('socket hang up'))
     })
 
-    expect(await model.download()).toEqual({ state: 'failed', reason: 'socket hang up' })
+    expect(await model.download()).toEqual({ state: 'failed', reason: 'socket hang up', totalBytes: TOTAL })
   })
 
   it('fails when the network drops', async () => {
@@ -232,7 +245,8 @@ describe('createVoiceModel', () => {
 
     expect(await model.download()).toEqual({
       state: 'failed',
-      reason: expect.stringContaining('fetch failed')
+      reason: expect.stringContaining('fetch failed'),
+      totalBytes: TOTAL
     })
     expect(readdirSync(root)).toEqual([])
   })
@@ -253,8 +267,8 @@ describe('createVoiceModel', () => {
     await reached
     await model.cancel()
 
-    expect(await running).toEqual({ state: 'absent' })
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await running).toEqual({ state: 'absent', totalBytes: TOTAL })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(readdirSync(root)).toEqual([])
   })
 
@@ -295,11 +309,14 @@ describe('createVoiceModel', () => {
     release()
     await cancelled
 
-    expect(await Promise.all(running)).toEqual([{ state: 'absent' }, { state: 'absent' }])
+    expect(await Promise.all(running)).toEqual([
+      { state: 'absent', totalBytes: TOTAL },
+      { state: 'absent', totalBytes: TOTAL }
+    ])
     expect(fetch).not.toHaveBeenCalled()
-    expect(seen).toEqual([{ state: 'absent' }])
+    expect(seen).toEqual([{ state: 'absent', totalBytes: TOTAL }])
     expect(readdirSync(root)).toEqual([])
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(await model.download()).toEqual({ state: 'ready' })
   })
 
@@ -324,7 +341,7 @@ describe('createVoiceModel', () => {
 
     await model.cancel()
 
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
   })
 
   it('follows a redirect only to a pinned host and path, and refuses any other', async () => {
@@ -409,7 +426,29 @@ describe('createVoiceModel', () => {
     await model.download()
     rmSync(join(installed(), 'second.bin'))
 
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(await model.files()).toBeUndefined()
+  })
+
+  it('replaces the model when only the manifest changes, and keeps the old one until it is retired', async () => {
+    const old = createVoiceModel({
+      root,
+      manifest: { ...MANIFEST, id: 'tiny-0', retired: [] },
+      fetch: serverOf()
+    })
+    await old.download()
+    mkdirSync(join(root, 'tiny-0.partial'))
+    mkdirSync(join(root, 'someone-else'))
+    const model = createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() })
+
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
+    await model.download()
+    expect(readdirSync(root)).toContain('tiny-0')
+
+    await model.removeRetired()
+
+    expect(readdirSync(root).sort()).toEqual(['someone-else', 'tiny-1'])
+    expect(await model.status()).toEqual({ state: 'ready' })
+    await model.removeRetired()
   })
 })

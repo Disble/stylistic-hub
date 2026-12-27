@@ -82,7 +82,7 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
       const model = await window.hub.voice.status()
       if (model.state === 'ready') await record()
       else if (model.state === 'downloading') await download()
-      else setPhase({ kind: 'offer' })
+      else setPhase({ kind: 'offer', totalBytes: model.totalBytes })
     } finally {
       busy.current = false
     }

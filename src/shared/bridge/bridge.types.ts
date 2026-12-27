@@ -249,10 +249,11 @@ export interface ProposeOptions {
  * whole model), ready to transcribe, or why the last download failed (the next one starts again).
  */
 export type VoiceStatus =
-  | { state: 'absent' }
+  /** `totalBytes` is what the download would take, from the model this hub pins. */
+  | { state: 'absent'; totalBytes: number }
   | { state: 'downloading'; receivedBytes: number; totalBytes: number }
   | { state: 'ready' }
-  | { state: 'failed'; reason: string }
+  | { state: 'failed'; reason: string; totalBytes: number }
 
 /**
  * Where the static checks' Java runtime and LanguageTool stand: not on this computer yet, downloading (bytes of

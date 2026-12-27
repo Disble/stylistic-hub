@@ -143,19 +143,19 @@ describe('PiComposer voice input', () => {
         onStatus: (listener) => (statuses.push(listener), () => undefined),
         transcribe: async () => 'hi'
       },
-      { state: 'absent' }
+      { state: 'absent', totalBytes: 742_000_000 }
     )
 
     fireEvent.click(mic())
     expect(
-      await screen.findByText('Voice runs on this computer. Download the speech model once (670 MB)?')
+      await screen.findByText('Voice runs on this computer. Download the speech model once (742 MB)?')
     ).toBeTruthy()
     expect(startVoiceCapture).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Download' }))
     await screen.findByText(/Downloading the speech model/)
     await waitFor(() => expect(statuses).toHaveLength(1))
-    act(() => statuses[0]?.({ state: 'downloading', receivedBytes: 335_000_000, totalBytes: 670_000_000 }))
-    expect(screen.getByText('Downloading the speech model: 335 of 670 MB')).toBeTruthy()
+    act(() => statuses[0]?.({ state: 'downloading', receivedBytes: 371_000_000, totalBytes: 742_000_000 }))
+    expect(screen.getByText('Downloading the speech model: 371 of 742 MB')).toBeTruthy()
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0.5')
     await act(async () => finish({ state: 'ready' }))
 
@@ -168,7 +168,7 @@ describe('PiComposer voice input', () => {
     let finish: (status: VoiceStatus) => void = () => undefined
     open(
       { download: () => new Promise<VoiceStatus>((resolve) => (finish = resolve)), cancelDownload },
-      { state: 'absent' }
+      { state: 'absent', totalBytes: 742_000_000 }
     )
 
     fireEvent.click(mic())
@@ -179,7 +179,7 @@ describe('PiComposer voice input', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Download' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
     expect(cancelDownload).toHaveBeenCalledOnce()
-    await act(async () => finish({ state: 'absent' }))
+    await act(async () => finish({ state: 'absent', totalBytes: 742_000_000 }))
 
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
 
@@ -201,8 +201,18 @@ describe('PiComposer voice input', () => {
     expect(download).toHaveBeenCalledOnce()
   })
 
+  it('asks again before retrying a download that failed earlier', async () => {
+    const download = vi.fn(async (): Promise<VoiceStatus> => ({ state: 'ready' }))
+    open({ download }, { state: 'failed', reason: 'offline', totalBytes: 742_000_000 })
+
+    fireEvent.click(mic())
+
+    await screen.findByText('Voice runs on this computer. Download the speech model once (742 MB)?')
+    expect(download).not.toHaveBeenCalled()
+  })
+
   it('closes the offer on Escape', async () => {
-    open({}, { state: 'absent' })
+    open({}, { state: 'absent', totalBytes: 742_000_000 })
     fireEvent.click(mic())
     await screen.findByRole('button', { name: 'Download' })
 
@@ -229,8 +239,14 @@ describe('PiComposer voice input', () => {
 
   it('says the download failed, with why, and tries again from the offer', async () => {
     open(
-      { download: async () => ({ state: 'failed', reason: 'encoder.int8.onnx answered HTTP 503.' }) },
-      { state: 'absent' }
+      {
+        download: async () => ({
+          state: 'failed',
+          reason: 'speech.gguf answered HTTP 503.',
+          totalBytes: 742_000_000
+        })
+      },
+      { state: 'absent', totalBytes: 742_000_000 }
     )
 
     fireEvent.click(mic())
@@ -239,7 +255,7 @@ describe('PiComposer voice input', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('The speech model could not be downloaded.')
     expect(alert.textContent).toContain('Check your internet connection, then try again.')
-    expect(alert.textContent).toContain('encoder.int8.onnx answered HTTP 503.')
+    expect(alert.textContent).toContain('speech.gguf answered HTTP 503.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('button', { name: 'Download' })).toBeTruthy()
   })

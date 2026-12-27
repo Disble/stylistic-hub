@@ -1,6 +1,6 @@
 import { Button, mergeClasses, ProgressBar, Spinner } from '@fluentui/react-components'
 import { Dismiss12Regular } from '@fluentui/react-icons'
-import { formatElapsed, MODEL_MEGABYTES, WAVE_BARS } from '../use-voice-input'
+import { formatElapsed, WAVE_BARS } from '../use-voice-input'
 import { PROBLEMS, useStyles } from './voice-strip.constants'
 import { megabytes } from './voice-strip.helpers'
 import type { VoiceStripProps } from './voice-strip.types'
@@ -14,7 +14,7 @@ export function VoiceStrip({ input }: VoiceStripProps) {
     return (
       <div className={styles.strip} role="group" aria-label="Voice input needs a download">
         <p className={styles.text}>
-          Voice runs on this computer. Download the speech model once ({MODEL_MEGABYTES} MB)?
+          Voice runs on this computer. Download the speech model once ({megabytes(phase.totalBytes)} MB)?
         </p>
         <div className={styles.actions}>
           <Button size="small" appearance="primary" onClick={input.download}>

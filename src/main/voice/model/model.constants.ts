@@ -20,7 +20,9 @@ export const SPEECH_MANIFEST: ModelManifest = {
   redirects: [
     { origin: 'https://huggingface.co', pathPrefix: `/api/resolve-cache/models/${REPOSITORY}/${REVISION}/` },
     { origin: 'https://us.aws.cdn.hf.co', pathPrefix: '/xet-bridge-us/' }
-  ]
+  ],
+  // Parakeet TDT 0.6B v3 for sherpa-onnx, up to hub 1.15.
+  retired: ['parakeet-tdt-0.6b-v3-int8-2bda32ec70b0']
 }
 
 /** Progress is published each time this share of the model arrived, not for every chunk. */

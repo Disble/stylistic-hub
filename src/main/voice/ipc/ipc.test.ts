@@ -21,6 +21,7 @@ function services() {
     status: vi.fn(async (): Promise<VoiceStatus> => ({ state: 'ready' })),
     download: vi.fn(async (): Promise<VoiceStatus> => ({ state: 'ready' })),
     cancel: vi.fn(async () => undefined),
+    removeRetired: vi.fn(async () => undefined),
     onStatus: vi.fn((listener: (status: VoiceStatus) => void) => {
       emit = listener
       return () => undefined
@@ -51,7 +52,7 @@ describe('registerVoiceIpc', () => {
     let contents: { send: typeof send } | undefined = undefined
     registerVoiceIpc({ model, transcriber }, () => contents as never)
 
-    emit({ state: 'absent' })
+    emit({ state: 'absent', totalBytes: 2 })
     contents = { send }
     emit({ state: 'downloading', receivedBytes: 1, totalBytes: 2 })
 
@@ -107,5 +108,24 @@ describe('registerVoiceIpc', () => {
     await expect(invoke('hub:voice:transcribe', new Uint8Array(4))).rejects.toThrow('Float32Array')
     await expect(invoke('hub:voice:transcribe', tooLong)).rejects.toThrow('longer')
     expect(transcriber.transcribe).not.toHaveBeenCalled()
+  })
+
+  it('retires the previous model only after a transcription with text, and still answers when that fails', async () => {
+    const { model, transcriber } = services()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    registerVoiceIpc({ model, transcriber }, () => undefined)
+    const samples = new Float32Array([0.1])
+
+    transcriber.transcribe.mockRejectedValueOnce(new Error('decode blew up'))
+    await expect(invoke('hub:voice:transcribe', samples)).rejects.toThrow('decode blew up')
+    transcriber.transcribe.mockResolvedValueOnce('')
+    expect(await invoke('hub:voice:transcribe', samples)).toBe('')
+    expect(model.removeRetired).not.toHaveBeenCalled()
+
+    model.removeRetired.mockRejectedValueOnce(new Error('file in use'))
+    expect(await invoke('hub:voice:transcribe', samples)).toBe('hello')
+    expect(model.removeRetired).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce())
+    logged.mockRestore()
   })
 })

@@ -15,7 +15,7 @@ describe('fakeHub', () => {
     expect(await hub.library.list()).toEqual({ firstRun: false, catalog: false, components: [] })
     expect(await hub.word.status()).toMatchObject({ available: true, addinRegistered: false })
     expect(await hub.profiles.list()).toEqual([])
-    expect(await hub.voice.status()).toEqual({ state: 'absent' })
+    expect(await hub.voice.status()).toEqual({ state: 'absent', totalBytes: 740_000_000 })
     expect(await hub.languageTool.status()).toEqual({ state: 'absent' })
   })
 

@@ -2,6 +2,7 @@ import type { VoiceStatus } from '../../../shared/bridge'
 
 /** One file of the pinned model: its size and sha256 are checked before the model counts as installed. */
 export interface ModelFile {
+  /** What the recognizer uses the file for; only the engine adapter gives it a meaning. */
   role: string
   name: string
   size: number
@@ -22,6 +23,8 @@ export interface ModelManifest {
   baseUrl: string
   files: ModelFile[]
   redirects: AllowedRedirect[]
+  /** Ids of models earlier hubs installed, deleted once this one has transcribed. */
+  retired: string[]
 }
 
 /** The files the recognizer is built from, as absolute paths. */
@@ -40,6 +43,8 @@ export interface VoiceModel {
   status(): Promise<VoiceStatus>
   /** Downloads and verifies the model; resolves with where it ended and never rejects. */
   download(): Promise<VoiceStatus>
+  /** Deletes the models the manifest retired; nothing else in the folder is touched. */
+  removeRetired(): Promise<void>
   /** Stops a running download and removes what it wrote; does nothing when none runs. */
   cancel(): Promise<void>
   /** Subscribes to status changes; returns the unsubscribe function. */
