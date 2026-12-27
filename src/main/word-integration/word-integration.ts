@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import type { WordStatus } from '../../shared/bridge'
 import { WORD_MODULE_ID } from '../../shared/bridge'
-import { DEVELOPER_KEY, WORD_VERSION_SCRIPT } from './word-integration.constants'
+import { DEVELOPER_KEY, WORD_COMMAND_TIMEOUT_MS, WORD_VERSION_SCRIPT } from './word-integration.constants'
 import {
   changedSinceRegistered,
   hashFileOf,
@@ -17,10 +17,16 @@ import type { Listed, WordIntegrationOptions } from './word-integration.types'
 
 /** Runs a command with `execFile`, so no shell parses the paths. */
 export function execute(command: string, args: string[]): Promise<{ code: number; stdout: string }> {
-  return new Promise((resolve) => {
-    execFile(command, args, { windowsHide: true }, (error, stdout) =>
-      resolve({ code: error ? Number(error.code ?? 1) || 1 : 0, stdout })
-    )
+  // Only importing the CA can open a Windows confirmation dialog that the writer needs time to answer.
+  const confirmsTrust =
+    command === 'certutil' && args[0] === '-user' && args[1] === '-addstore' && args[2] === 'Root'
+  const timeout = confirmsTrust ? 0 : WORD_COMMAND_TIMEOUT_MS
+  return new Promise((resolve, reject) => {
+    execFile(command, args, { windowsHide: true, timeout }, (error, stdout) => {
+      // Don't mistake a timed-out read of the registry for an empty list of registered add-ins.
+      if (timeout > 0 && error?.killed) reject(new Error(`Timed out while running ${command} for Word`))
+      else resolve({ code: error ? Number(error.code ?? 1) || 1 : 0, stdout })
+    })
   })
 }
 
@@ -49,7 +55,10 @@ export function createWordIntegration({
     word = { build: await wordBuild() }
   }
   const knownBuild = async () => {
-    if (!word) await (reading ??= readBuild())
+    if (!word)
+      await (reading ??= readBuild().finally(() => {
+        reading = undefined
+      }))
   }
   /** The module this Word gets, by what the known modules declare; the default until `choose` ran. */
   let chosen = WORD_MODULE_ID
@@ -96,7 +105,7 @@ export function createWordIntegration({
     for (const file of known()) if (await registered(file)) return true
     return false
   }
-  /** The build of the installed Word; undefined when it cannot be read, which never blocks adding the add-in. */
+  /** The installed Word's build, or undefined for an ordinary command failure. A timeout stops this operation. */
   const wordBuild = async () => {
     const { code, stdout } = await run('powershell', [
       '-NoProfile',
@@ -154,6 +163,15 @@ export function createWordIntegration({
     for (const { name, path } of await listed()) if (ours(path) && !wanted.includes(path)) await remove(name)
   }
 
+  /** The tail of the chain of changes to Word: a removal and a sync never read and write the list at the same time. */
+  let queue: Promise<unknown> = Promise.resolve()
+  /** Runs `change` once the changes asked for before it have ended. */
+  const inTurn = (change: () => Promise<void>): Promise<void> => {
+    const next = queue.then(change)
+    queue = next.catch(() => undefined)
+    return next
+  }
+
   return {
     moduleId,
 
@@ -182,22 +200,25 @@ export function createWordIntegration({
       }
     },
 
-    async connect(): Promise<void> {
-      if (served().length === 0) throw notDownloaded()
-      if (!existsSync(caFile))
-        throw new Error('The local server has not started yet, so there is no certificate for Word to trust')
-      // Read again on each connect, so a Word updated while the hub runs gets the other module.
-      await readBuild()
-      await choose()
-      if (targets().length === 0) throw notDownloaded()
-      if (
-        !(await caTrusted()) &&
-        (await run('certutil', ['-user', '-addstore', 'Root', caFile])).code !== 0
-      ) {
-        throw new Error('Windows did not trust the hub certificate, so Word cannot open Stylistic')
-      }
-      await registerTargets(true)
-    },
+    connect: (): Promise<void> =>
+      inTurn(async () => {
+        if (served().length === 0) throw notDownloaded()
+        if (!existsSync(caFile))
+          throw new Error(
+            'The local server has not started yet, so there is no certificate for Word to trust'
+          )
+        // Read again on each connect, so a Word updated while the hub runs gets the other module.
+        await readBuild()
+        await choose()
+        if (targets().length === 0) throw notDownloaded()
+        if (
+          !(await caTrusted()) &&
+          (await run('certutil', ['-user', '-addstore', 'Root', caFile])).code !== 0
+        ) {
+          throw new Error('Windows did not trust the hub certificate, so Word cannot open Stylistic')
+        }
+        await registerTargets(true)
+      }),
 
     /**
      * After the served modules changed (module-switch.ts): while Stylistic is in Word, registers each module
@@ -206,27 +227,29 @@ export function createWordIntegration({
      * leaves a live registration alone until a module is served again. Adds nothing while Stylistic is not
      * in Word.
      */
-    async sync(): Promise<void> {
-      const values = await listed()
-      if (!values.some(({ path }) => ours(path))) return
-      await knownBuild()
-      await choose()
-      const wanted = targets()
-      if (wanted.length === 0) {
-        for (const { name, path } of values) if (ours(path) && !existsSync(path)) await remove(name)
-        return
-      }
-      await registerTargets(false)
-    },
+    sync: (): Promise<void> =>
+      inTurn(async () => {
+        const values = await listed()
+        if (!values.some(({ path }) => ours(path))) return
+        await knownBuild()
+        await choose()
+        const wanted = targets()
+        if (wanted.length === 0) {
+          for (const { name, path } of values) if (ours(path) && !existsSync(path)) await remove(name)
+          return
+        }
+        await registerTargets(false)
+      }),
 
-    async disconnect(): Promise<void> {
-      const values = await listed()
-      for (const file of known(served())) await remove(addinId(file))
-      // A stale entry names a file that is gone, so its id cannot be read back: remove it by its listed name.
-      for (const { name, path } of values) if (ours(path)) await remove(name)
-      // `reg delete` also fails when the value is already gone, so check the outcome instead.
-      if ((await listed()).some(({ path }) => ours(path)))
-        throw new Error('Could not remove Stylistic from Word')
-    }
+    disconnect: (): Promise<void> =>
+      inTurn(async () => {
+        const values = await listed()
+        for (const file of known(served())) await remove(addinId(file))
+        // A stale entry names a file that is gone, so its id cannot be read back: remove it by its listed name.
+        for (const { name, path } of values) if (ours(path)) await remove(name)
+        // `reg delete` also fails when the value is already gone, so check the outcome instead.
+        if ((await listed()).some(({ path }) => ours(path)))
+          throw new Error('Could not remove Stylistic from Word')
+      })
   }
 }

@@ -142,7 +142,7 @@ export function createServerSwitch({
     const data = rollbackData(database, typeof schema === 'number' ? schema : 0)
     if (data === 'refused') {
       refused = true
-      status.rolledBack(
+      status.rollbackRefused(
         `${what}; the hub cannot go back to ${previous} because no readable backup of the database ` +
           'from before the upgrade exists. The server is stopped.'
       )
@@ -217,8 +217,11 @@ export function createServerSwitch({
       if (next.entry === target?.entry || (refused && next.component === null)) return
       await launch(next)
     },
-    /** False while a rollback runs, so the Server screen's Restart cannot start a backend over the restore. */
-    restartAllowed: (): boolean => !rollingBack,
+    /**
+     * False while a rollback runs, so the Server screen's Restart cannot start a backend over the restore, and after
+     * a refused one, which leaves the server stopped until a newer component is installed.
+     */
+    restartAllowed: (): boolean => !rollingBack && !refused,
     /** The supervisor's crash-loop handler: true when the switch takes over with a rollback. */
     crashLoop(): boolean {
       if (rollingBack) return true

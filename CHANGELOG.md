@@ -1,5 +1,54 @@
 # Stylistic Hub changelog
 
+## [1.16.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.16.0-beta.2...hub-v1.16.0-beta.3) (2026-12-27)
+
+### Features
+
+* **profiles:** abort a proposal by window and request ID ([f3e28f6](https://github.com/Disble/stylistic-hub/commit/f3e28f611ff4aee8677ed713647fef5767fcaf7a))
+* **profiles:** carry earlier exchanges into Pi follow-ups ([acc0fa1](https://github.com/Disble/stylistic-hub/commit/acc0fa17911892fa90e22b664815510c6d85829f))
+* **profiles:** confirm a new chat without discarding profile edits ([db4b0e9](https://github.com/Disble/stylistic-hub/commit/db4b0e9ddd7be867becc086b4b1c8164ba49ca44))
+* **profiles:** keep one live chat per profile and recover canceled drafts ([670f294](https://github.com/Disble/stylistic-hub/commit/670f29408ced78eabb55169570148c64b427cc38))
+
+### Bug Fixes
+
+* **profiles:** keep the Pi panel at its width with long messages ([f852e00](https://github.com/Disble/stylistic-hub/commit/f852e002bbc7a13952c72fed5e025a2ed4a448f2))
+
+## [1.16.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.16.0-beta.1...hub-v1.16.0-beta.2) (2026-12-27)
+
+### Performance Improvements
+
+* **installer:** leave out source maps and unused languages ([0e19c19](https://github.com/Disble/stylistic-hub/commit/0e19c19e3cc24efa490bb0e81f31ddde165765da))
+* **installer:** pack a single download and release without an extra wait ([e8160d2](https://github.com/Disble/stylistic-hub/commit/e8160d22885842a1a0cead9358778e83a73decc5))
+
+## [1.16.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.2-beta.2...hub-v1.16.0-beta.1) (2026-12-27)
+
+### Features
+
+* **voice:** load the model while recording and cut silence with Silero ([e89e167](https://github.com/Disble/stylistic-hub/commit/e89e167feb026201641b9a0fffc31389707a7420))
+* **voice:** replace Sherpa with a serialized Parakeet Ultra worker ([613bfde](https://github.com/Disble/stylistic-hub/commit/613bfde987caa5d99f439a6dcc06543eae1791b5))
+* **voice:** retire the previous speech model and read its size from the manifest ([10b3aec](https://github.com/Disble/stylistic-hub/commit/10b3aecf1856e477aebcc05350c2ad142fa2cadd))
+
+### Bug Fixes
+
+* **voice:** get the graphics card ready before the first dictation ([b201941](https://github.com/Disble/stylistic-hub/commit/b201941e0d41dee607b96b01777d288b208d63d7))
+* **voice:** keep the idle timer of a replacement worker and guard retired model names ([c57b48a](https://github.com/Disble/stylistic-hub/commit/c57b48a5d557a326c46df724ddf6eb1212ca1979))
+
+## [1.15.2-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.2-beta.1...hub-v1.15.2-beta.2) (2026-12-27)
+
+### Bug Fixes
+
+* **downloads:** handle cancellation during initial disk checks ([b1dd1dd](https://github.com/Disble/stylistic-hub/commit/b1dd1dd661d41be1d528e09f6bddf7842454ad4f))
+* **renderer:** preserve newer profiles and group legacy Word in Home ([44938b8](https://github.com/Disble/stylistic-hub/commit/44938b8902453b27708159b8ec66845e04950018))
+* **server:** disable restart when rollback was refused ([aa7c0f0](https://github.com/Disble/stylistic-hub/commit/aa7c0f054cf93e1703941fbf83e32514b5c326dd))
+* **word:** limit noninteractive commands without expiring consent ([8233a3c](https://github.com/Disble/stylistic-hub/commit/8233a3c13cb3373ab029bddb5ae97b52a384a46b))
+
+## [1.15.2-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.1...hub-v1.15.2-beta.1) (2026-12-24)
+
+### Bug Fixes
+
+* close five races in saves, dictation, Word and the server ([7349f93](https://github.com/Disble/stylistic-hub/commit/7349f93b769461e2753c51a7edbe0968f3e0e9a7))
+* **provider:** keep the fast mode switch as saved ([ddab280](https://github.com/Disble/stylistic-hub/commit/ddab2800ff15f9fb67f9e83724ff7f745402e53a))
+
 ## [1.15.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.15.0...hub-v1.15.1) (2026-12-24)
 
 ### Bug Fixes

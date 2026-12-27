@@ -56,7 +56,7 @@ import { startUpdateChecks } from '../updates/schedule'
 import { startSelfUpdate } from '../updates/self-update-electron'
 import { createWordIntegration } from '../word-integration'
 import { createWordSession } from '../word-session'
-import { createTranscriber, createVoiceModel, IDLE_MS, PARAKEET_MANIFEST, registerVoiceIpc } from '../voice'
+import { createTranscriber, createVoiceModel, IDLE_MS, SPEECH_MANIFEST, registerVoiceIpc } from '../voice'
 import { VOICE_WORKER_ENTRY } from '../voice/worker-path.constants'
 import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, LEGACY_STARTUP_NAME, WORD_DIR } from './app.constants'
 import { createWindow } from './app.helpers'
@@ -375,7 +375,7 @@ if (!app.requestSingleInstanceLock()) {
     registerExperimentsIpc(createExperimentsApi(hubConnection))
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.
-    const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: PARAKEET_MANIFEST, fetch })
+    const voiceModel = createVoiceModel({ root: paths.voiceModels, manifest: SPEECH_MANIFEST, fetch })
     const transcriber = createTranscriber({
       fork: () => utilityProcess.fork(VOICE_WORKER_ENTRY, [], { serviceName: 'stylistic-voice' }),
       files: voiceModel.files,

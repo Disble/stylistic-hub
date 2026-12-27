@@ -13,10 +13,12 @@ import {
   LIBRARY_SCENES,
   MIXED_SETTINGS,
   MODELS,
+  PREVIEW_PROFILE,
   PROVIDERS,
   REAL_GLOBAL_MODEL,
   REAL_MODEL_LIST,
   REAL_PROVIDERS,
+  REFUSED_ROLLBACK,
   RUNNING_ANALYSIS
 } from './preview.constants'
 import { analysisPreview } from './preview.analysis'
@@ -165,8 +167,26 @@ export function mountPreview(): void {
   // `exp=<scene>` shows the Experiments screens: the developer switch on and invented experiments.
   const experiments = sceneOf(params.get('exp') ?? null)
   const shown = experiments && experimentsPreview(experiments)
+  const chat = params.get('chat') === '1'
+  const documents = chat
+    ? [PREVIEW_PROFILE, { ...PREVIEW_PROFILE, id: 'preview-story', title: 'The Last Train' }]
+    : [PREVIEW_PROFILE]
   window.hub = fakeHub({
     ...(shown && { developer: shown.developer, experiments: shown.experiments }),
+    ...(scene === 'rollback-refused' && { server: { status: async () => REFUSED_ROLLBACK } }),
+    ...(scene === 'profile' && {
+      profiles: {
+        list: async () => documents,
+        get: async (id) => documents.find((item) => item.id === id) ?? PREVIEW_PROFILE,
+        ...(chat && {
+          propose: async (_id, markdown, _request, options) => {
+            options?.onProgress?.({ type: 'stage', stage: 'writing' })
+            await new Promise((resolve) => setTimeout(resolve, 2500))
+            return { markdown, summary: 'The dialogue rule already covers this.' }
+          }
+        })
+      }
+    }),
     provider: {
       list: () => Promise.resolve(providers),
       listModels: () => Promise.resolve(models),
@@ -184,6 +204,8 @@ export function mountPreview(): void {
       useModelEverywhere: async () => plain(await service.clearModels())
     },
     languageTool: languageToolScene(params.get('lt')),
+    // voice=preparing: the model is downloaded and its first load never ends.
+    voice: params.get('voice') === 'preparing' ? { prepare: () => new Promise(() => undefined) } : {},
     library: libraryScene(params.get('library')),
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])

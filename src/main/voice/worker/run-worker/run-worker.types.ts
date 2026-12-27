@@ -9,8 +9,8 @@ export interface WorkerPort {
 
 /** A loaded recognizer: samples in, text out. */
 export interface Recognizer {
-  transcribe(samples: Float32Array): string
+  transcribe(samples: Float32Array): Promise<string>
 }
 
 /** Loads the model from its files; throws when it cannot. */
-export type RecognizerFactory = (files: ModelFiles, numThreads: number) => Recognizer
+export type RecognizerFactory = (files: ModelFiles) => Promise<Recognizer>

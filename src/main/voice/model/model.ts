@@ -15,6 +15,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
   const finalDir = join(root, manifest.id)
   const stagingDir = `${finalDir}.partial`
   const totalBytes = manifest.files.reduce((sum, file) => sum + file.size, 0)
+  const absent: VoiceStatus = { state: 'absent', totalBytes }
   const listeners = new Set<(status: VoiceStatus) => void>()
   /** The download in flight or the failure of the last one; undefined when the disk decides. */
   let current: VoiceStatus | undefined
@@ -33,12 +34,10 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
 
   const status = async (): Promise<VoiceStatus> => {
     if (current) return current
-    return (await isInstalled()) ? { state: 'ready' } : { state: 'absent' }
+    return (await isInstalled()) ? { state: 'ready' } : absent
   }
 
-  const run = async (): Promise<VoiceStatus> => {
-    const own = new AbortController()
-    controller = own
+  const run = async (signal: AbortSignal): Promise<VoiceStatus> => {
     let received = 0
     let published = 0
     try {
@@ -51,7 +50,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
           file,
           target: join(stagingDir, file.name),
           fetch,
-          signal: own.signal,
+          signal,
           onBytes: (bytes) => {
             received += bytes
             if (received - published >= totalBytes * PROGRESS_STEP) {
@@ -68,14 +67,11 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
       return ready
     } catch (error) {
       await rm(stagingDir, { recursive: true, force: true })
-      const outcome: VoiceStatus = own.signal.aborted
-        ? { state: 'absent' }
-        : { state: 'failed', reason: error instanceof Error ? error.message : String(error) }
+      const outcome: VoiceStatus = signal.aborted
+        ? absent
+        : { state: 'failed', reason: error instanceof Error ? error.message : String(error), totalBytes }
       publish(outcome)
       return outcome
-    } finally {
-      controller = undefined
-      running = undefined
     }
   }
 
@@ -83,13 +79,23 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
     status,
     download() {
       running ??= (async () => {
-        if (await isInstalled()) {
-          publish({ state: 'ready' })
-          return { state: 'ready' } as const
-        }
-        return run()
-      })()
+        // A cancel can land while the disk is still being checked, so the controller exists before that.
+        const own = new AbortController()
+        controller = own
+        const installed = await isInstalled()
+        if (!installed && !own.signal.aborted) return run(own.signal)
+        const found: VoiceStatus = installed ? { state: 'ready' } : absent
+        publish(found)
+        return found
+      })().finally(() => {
+        controller = undefined
+        running = undefined
+      })
       return running
+    },
+    async removeRetired() {
+      const folders = manifest.retired.flatMap((id) => [id, `${id}.partial`])
+      await Promise.all(folders.map((folder) => rm(join(root, folder), { recursive: true, force: true })))
     },
     async cancel() {
       controller?.abort()
@@ -99,6 +105,6 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    files: async () => ((await status()).state === 'ready' ? modelFilesIn(finalDir) : undefined)
+    files: async () => ((await status()).state === 'ready' ? modelFilesIn(finalDir, manifest) : undefined)
   }
 }

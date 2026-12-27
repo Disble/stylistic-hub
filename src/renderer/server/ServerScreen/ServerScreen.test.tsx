@@ -52,6 +52,31 @@ describe('ServerScreen', () => {
     expect(await screen.findByText('Version 1.0.0')).toBeTruthy()
     expect(screen.getByRole('article', { name: 'Analysis API' }).textContent).toContain('Rolled back')
     expect(screen.getByText(reason)).toBeTruthy()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Restart' }).disabled).toBe(false)
+  })
+
+  it('disables Restart after a refused rollback, with the reason, until the server can restart again', async () => {
+    const reason = 'The hub cannot go back to 1.0.0. The server is stopped.'
+    const restart = vi.fn(async () => undefined)
+    let push: (status: ServerStatus) => void = () => undefined
+    window.hub = fakeHub({
+      server: {
+        restart,
+        status: async () => ({ ...RUNNING, state: 'rolled-back', reason, restartRefused: true }),
+        onStatus: (listener) => ((push = listener), () => undefined)
+      }
+    })
+    render(<ServerScreen onOpen={() => undefined} />)
+
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Restart' })
+    expect(button.disabled).toBe(true)
+    expect(screen.getByText(reason)).toBeTruthy()
+    fireEvent.click(button)
+    expect(restart).not.toHaveBeenCalled()
+
+    act(() => push(RUNNING))
+
+    expect(button.disabled).toBe(false)
   })
 
   it('keeps a past crash visible as a warning once the server runs again', async () => {

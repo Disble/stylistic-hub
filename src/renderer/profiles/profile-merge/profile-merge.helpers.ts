@@ -24,5 +24,6 @@ export function linesIn(text: string, lines: string[]): number[] {
 
 /** True when the stored profile was written after the editor loaded it (an analysis, or another save). */
 export function hasStoredChange(loadedUpdatedAt: string | null, storedUpdatedAt: string | null): boolean {
-  return loadedUpdatedAt !== storedUpdatedAt
+  if (storedUpdatedAt === null) return false
+  return loadedUpdatedAt === null || Date.parse(storedUpdatedAt) > Date.parse(loadedUpdatedAt)
 }

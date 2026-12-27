@@ -63,10 +63,13 @@ The window and the local server start independently, and the server restarts on 
 
 `.github/workflows/ci.yml` runs on every push to `main`, `dev`, `feature/**`, `release/**` and `hotfix/**`, and on pull requests to `main` and `dev`. The dharness gate is local only (it is not built for CI); CI sets `LEFTHOOK=0` and runs the checks as steps:
 
-- **check** (Windows): the steps of `bun run check` except coverage (`format:check`, `lint`, `typecheck`, `test`, `check:word`), then `bun run build`. The coverage tiers resolve through the dharness binary, so they are enforced by the local gate (the pre-commit coverage job and `bun run check`) and not in CI.
-- **api-contract**: generates the API v1 OpenAPI document of the last `server-v*` tag and of the commit with `scripts/openapi-doc.ts` (no server is started), and runs [oasdiff](https://github.com/oasdiff/oasdiff) `breaking --fail-on ERR` on the pair. Removing a field, a route or a status from v1 fails it; additions pass. A breaking change goes in an `/api/v2` served alongside v1, never in v1. To run it locally, download oasdiff and run the same two commands the job runs.
-- **release-server** and **release-hub**: only on a push to `dev` (beta prereleases) or `main` (stable), after the two checks pass. They run `release:server` and `release:hub`; semantic-release decides from the commits whether there is anything to release, pushes the release commit and tag, and creates the GitHub Release (the hub's with its installer). The hub release builds the add-in from `Disble/stylistic-addon`'s `main` and is skipped with a notice while that branch has no `build:hub`.
-- **catalog-entry**: after **release-hub**, writes the released server and hub versions into `catalog/catalog.source.json` on `main` through one pull request per channel: the job merges a beta one and dispatches the Catalog workflow; a stable one waits for review ([signed releases](signed-releases.md#workflows-and-urls)).
+- **tested**: looks for the mark an earlier passed run left for the same git tree. A pull request that was up to date when its checks passed gives `dev` those exact files, so the push that releases them does not test them again. Different files, a failed lookup of the mark or a mark from a fork run everything.
+- **static** (Windows): the steps of `bun run check` except the tests and coverage (`format:check`, `lint`, `typecheck`, `check:word`), then `bun run build`. The coverage tiers resolve through the dharness binary, so they are enforced by the local gate (the pre-commit coverage job and `bun run check`) and not in CI.
+- **test** (Windows): the test suite split over four machines (`vitest --shard`).
+- **check**: one result for the whole run. It passes when **static** and every **test** part passed, and then leaves the mark for 30 days, or when **tested** found that they did for this tree.
+- **api-contract**: generates the API v1 OpenAPI document of the last `server-v*` tag and of the commit with `scripts/openapi-doc.ts` (no server is started), and runs [oasdiff](https://github.com/oasdiff/oasdiff) `breaking --fail-on ERR` on the pair. Removing a field, a route or a status from v1 fails it; additions pass. A breaking change goes in an `/api/v2` served alongside v1, never in v1. CI verifies the archive before extraction. To update oasdiff, change `OASDIFF_VERSION` and `OASDIFF_SHA256` together in `ci.yml`, using the upstream Linux AMD64 archive checksum. For a local check, verify that archive and run the same commands the job runs.
+- **release**: only on a push to `dev` (beta prereleases) or `main` (stable), after the checks above pass or are reused. One Windows job runs `release:server` and then `release:hub`; semantic-release decides from the commits whether there is anything to release, pushes the release commit and tag, and creates the GitHub Release (the hub's with its installer). The installer carries neither the add-in nor the server: the hub downloads both.
+- **catalog-entry**: after **release**, writes the released server and hub versions into `catalog/catalog.source.json` on `main` through one pull request per channel: the job merges a beta one and dispatches the Catalog workflow; a stable one waits for review ([signed releases](signed-releases.md#workflows-and-urls)).
 
 SonarCloud analyses the repository automatically through its GitHub app, and `design/` is excluded from it through `.sonarcloud.properties`.
 
@@ -74,14 +77,23 @@ SonarCloud analyses the repository automatically through its GitHub app, and `de
 
 With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar built on CodeMirror's `@codemirror/search` (`src/renderer/profiles/find-bar/`; find only, no replace). Typing highlights every match and selects the first one at or after the cursor; Enter and Shift+Enter (or F3 and Ctrl+G) move between matches, the count reads "3 of 12" or "No matches", and Esc closes the bar and returns to the text.
 
+## Profile conversation (Pi)
+
+A follow-up sends the current profile (or open proposal) and the latest answered exchanges that fit the server's 4,000-character request field. The new message takes priority. Earlier turns include the user's request, an optional quote, Pi's summary and what happened to the proposal. They do not resend images, reasoning, errors or copies of earlier profiles. Keep and Undo resolve an edit, not the conversation.
+
+Each profile has its own in-memory conversation for this Hub window. Switching documents or tabs leaves it available; closing the window discards it. While Pi works, **Cancel** stops the request and puts the message, quote and attachments back in the composer for editing. A canceled turn never becomes context.
+
+Use **New chat** in the Pi header to clear only this profile’s conversation. Confirm with **New chat**, or dismiss with **Cancel**, Escape or a click outside. Finish or cancel an active request and choose **Keep** or **Undo** on any pending edit first. Resetting the chat does not save or revert the profile.
+
 ## Voice input (Pi)
 
 The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).
 
-- **Where the model lives:** `%APPDATA%/stylistic-hub/voice/models/parakeet-tdt-0.6b-v3-int8-<commit>/` (Electron's `userData`, `src/main/hub-paths/hub-paths.ts`). It downloads once, on first use, after the writer agrees (~670 MB); a failed or cancelled download is deleted. It is never part of the installer. Delete the folder to see the first-use prompt again.
-- **Try it locally:** `bun run dev`, open Profiles, press the microphone in the Pi panel. The first press offers the download. To skip it while developing, copy an already downloaded model folder (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`) into the folder above under the same name; the hub checks sizes on start.
-- **Engine check without the UI:** `bun run build`, then fork `out/main/worker-*.js` from a small Electron main script, post `{ type: 'load', files, numThreads: 2 }` and then `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono `Float32Array` samples; it replies `loaded`, then `text`. Unit tests never load the real model.
-- **Packaging:** `sherpa-onnx-node` and its platform package hold native DLLs, so `electron-builder.yml` unpacks them from the asar (`asarUnpack`) and `electron.vite.config.ts` keeps them external. `THIRD_PARTY_NOTICES.md` (the model's CC-BY-4.0 attribution) is packed beside the app's resources.
+- **Where the model lives:** `%APPDATA%/stylistic-hub/voice/models/<manifest.id>/`. The Hub downloads weights only after consent and checks size and SHA-256. The installer contains no weights.
+- **Change the model:** Edit `SPEECH_MANIFEST` in `src/main/voice/model/model.constants.ts` (revision, files, sizes, hashes) and add the id it replaces to `retired`; update `THIRD_PARTY_NOTICES.md`. The prompt reads its size from the manifest. A writer with the old model is offered the new one, and the retired folders are deleted after its first transcription with text. A model that needs another engine also replaces `src/main/voice/worker/transcribe-cpp/`.
+- **Try it locally:** `bun run dev`, open Profiles and press the microphone in the Pi panel. The first press offers the download.
+- **Engine check without the UI:** Fork the bundled voice worker from an Electron main script. Post `{ type: 'load', files }` with absolute paths keyed by the roles in `src/main/voice/model/model.constants.ts`. After `loaded`, post `{ type: 'transcribe', id: 1, samples }` with 16 kHz mono Float32Array samples and check the returned text.
+- **Packaging:** Keep `transcribe-cpp` external. Electron Builder unpacks the platform DLLs and the Koffi addon so Windows can load them by path. See `THIRD_PARTY_NOTICES.md` for attribution.
 
 ## LanguageTool and Java (static checks)
 

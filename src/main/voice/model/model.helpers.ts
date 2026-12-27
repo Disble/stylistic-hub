@@ -12,14 +12,9 @@ export async function hasPinnedSize(dir: string, file: ModelFile): Promise<boole
   }
 }
 
-/** The recognizer's files inside `dir`, by the roles their names carry. */
-export function modelFilesIn(dir: string): ModelFiles {
-  return {
-    encoder: join(dir, 'encoder.int8.onnx'),
-    decoder: join(dir, 'decoder.int8.onnx'),
-    joiner: join(dir, 'joiner.int8.onnx'),
-    tokens: join(dir, 'tokens.txt')
-  }
+/** Resolve the installed files by role without interpreting their format. */
+export function modelFilesIn(dir: string, manifest: ModelManifest): ModelFiles {
+  return Object.fromEntries(manifest.files.map(({ role, name }) => [role, join(dir, name)]))
 }
 
 /** Downloads one file of the pinned model to `target`; the shared downloader checks its size and sha256. */
@@ -32,7 +27,7 @@ export function downloadModelFile({
   onBytes
 }: DownloadModelFileOptions) {
   return downloadFile({
-    url: `${manifest.baseUrl}/${file.name}`,
+    url: file.url,
     redirects: manifest.redirects,
     name: file.name,
     size: file.size,

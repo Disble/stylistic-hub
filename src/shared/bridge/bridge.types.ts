@@ -102,6 +102,8 @@ export interface ServerStatus {
   restartInMs?: number
   /** Why the hub rolled back or stopped the server, kept for as long as the hub runs. */
   reason?: string
+  /** A rollback was refused, so `restart` does nothing until another version is started; `reason` says why. */
+  restartRefused?: true
 }
 
 /** A release stream: `stable`, or `beta` prereleases. */
@@ -236,6 +238,8 @@ export interface ProposalCapabilities {
 
 /** What a request for a proposal can carry besides its words. */
 export interface ProposeOptions {
+  /** Names this request so `cancelProposal` can stop it; unique per request. */
+  requestId?: string
   /** Pictures the request refers to; only for a server and a model that read images (`capabilities`). */
   images?: ProposalImage[]
   /** Called with each progress event in order, before the proposal settles. */
@@ -247,10 +251,11 @@ export interface ProposeOptions {
  * whole model), ready to transcribe, or why the last download failed (the next one starts again).
  */
 export type VoiceStatus =
-  | { state: 'absent' }
+  /** `totalBytes` is what the download would take, from the model this hub pins. */
+  | { state: 'absent'; totalBytes: number }
   | { state: 'downloading'; receivedBytes: number; totalBytes: number }
   | { state: 'ready' }
-  | { state: 'failed'; reason: string }
+  | { state: 'failed'; reason: string; totalBytes: number }
 
 /**
  * Where the static checks' Java runtime and LanguageTool stand: not on this computer yet, downloading (bytes of
@@ -496,6 +501,8 @@ export interface HubBridge {
      * `options.onProgress` hears the stages it goes through (a server that cannot report them gives one).
      */
     propose(id: string, markdown: string, request: string, options?: ProposeOptions): Promise<ProfileProposal>
+    /** Stops the running proposal sent with that `requestId`, which then rejects; does nothing once it ended. */
+    cancelProposal(requestId: string): Promise<void>
     /** What a proposal can take now: whether the chosen model and the hub server read images, and why not. */
     capabilities(): Promise<ProposalCapabilities>
   }
@@ -509,6 +516,8 @@ export interface HubBridge {
     cancelDownload(): Promise<void>
     /** Subscribes to status changes; returns the unsubscribe function. */
     onStatus(listener: (status: VoiceStatus) => void): () => void
+    /** Loads the speech model while the writer still speaks; rejects when it cannot be loaded. */
+    prepare(): Promise<void>
     /**
      * Turns a recording (16 kHz mono samples, at most two minutes) into text on this computer; rejects when
      * the model is missing or decoding fails.

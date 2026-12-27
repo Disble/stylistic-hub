@@ -36,6 +36,7 @@ describe('registerProfilesIpc', () => {
 
     const event = {}
     expect([...handlers.keys()].sort()).toEqual([
+      'hub:profiles:cancel-proposal',
       'hub:profiles:capabilities',
       'hub:profiles:get',
       'hub:profiles:list',
@@ -97,6 +98,26 @@ describe('registerProfilesIpc', () => {
       'done'
     )
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it('cancels only a proposal of the window that asks, by its request id', async () => {
+    const proposed: unknown[] = []
+    const canceled: unknown[] = []
+    const api = {
+      propose: async (...args: unknown[]) => proposed.push((args[3] as { requestId?: string }).requestId),
+      cancelProposal: async (requestId: string) => void canceled.push(requestId)
+    } as unknown as HubBridge['profiles']
+    registerProfilesIpc(api)
+    const first = { sender: { id: 1 } }
+    const second = { sender: { id: 2 } }
+
+    await handlers.get('hub:profiles:propose')?.(first, 'a', '#', 'x', 'r1')
+    await handlers.get('hub:profiles:cancel-proposal')?.(second, 'r1')
+    await handlers.get('hub:profiles:cancel-proposal')?.(first, 'r1')
+
+    expect(proposed).toHaveLength(1)
+    expect(canceled[0]).not.toEqual(proposed[0])
+    expect(canceled[1]).toEqual(proposed[0])
   })
 
   it('hands the pictures of a request to the proposal, and none when there are none', async () => {

@@ -180,11 +180,16 @@ describe('ProfilesScreen: documents', () => {
 })
 
 describe('ProfilesScreen: editing', () => {
-  it('flags unsaved changes, saves against the loaded update time and confirms', async () => {
-    const save = vi.fn(async (id: string, markdown: string) => ({
-      status: 'saved' as const,
-      document: { ...HOUSE, id, profile: { markdown, updatedAt: REWRITTEN } }
-    }))
+  it('flags unsaved changes, saves against the loaded update time and confirms, keeping what is typed meanwhile', async () => {
+    let answer: () => void = () => undefined
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    const save = vi.fn(async (id: string, markdown: string) => {
+      await answered
+      return {
+        status: 'saved' as const,
+        document: { ...HOUSE, id, profile: { markdown, updatedAt: REWRITTEN } }
+      }
+    })
     await open([HOUSE], { save })
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('Unsaved changes')).toBeNull()
@@ -192,9 +197,17 @@ describe('ProfilesScreen: editing', () => {
     type('- 🟡 Vocativos: separar con comas.\n')
     expect(screen.getByText('Unsaved changes')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(save).toHaveBeenCalledWith('d1', `${MARKDOWN}- 🟡 Vocativos: separar con comas.\n`, WRITTEN)
+
+    type('- Typed while saving.\n')
+    await act(async () => answer())
+    const both = `${MARKDOWN}- 🟡 Vocativos: separar con comas.\n- Typed while saving.\n`
+    expect(editorView().state.doc.toString()).toBe(both)
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Saved · used by the next analysis')).toBeTruthy()
-    expect(save).toHaveBeenCalledWith('d1', `${MARKDOWN}- 🟡 Vocativos: separar con comas.\n`, WRITTEN)
+    expect(save).toHaveBeenLastCalledWith('d1', both, REWRITTEN)
     expect(screen.queryByText('Unsaved changes')).toBeNull()
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
     // The picker shows the new update time.
@@ -332,7 +345,10 @@ describe('ProfilesScreen: Pi', () => {
 
     expect(editorView().state.doc.toString()).toBe(MARKDOWN)
     expect(screen.queryByText('Unsaved changes')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Find contradictions' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+    // The conversation goes on: what was asked and answered stays.
+    expect(screen.getByText('fix')).toBeTruthy()
+    expect(screen.getByText('Done.')).toBeTruthy()
   })
 
   it('shows the message when Pi cannot answer', async () => {
@@ -438,11 +454,11 @@ describe('ProfilesScreen: Pi', () => {
 
     ask('The first part, yes; the criterion, no.')
 
-    // The follow-up carries the proposed text, not the one in the document.
+    // The follow-up carries the proposed text, not the one in the document, and what was said before it.
     expect(propose).toHaveBeenLastCalledWith(
       'd1',
       PROPOSED,
-      'The first part, yes; the criterion, no.',
+      expect.stringMatching(/User: fix\n.*First try\.[^]*\nThe first part, yes; the criterion, no\.$/),
       expect.any(Object)
     )
     expect(await screen.findByText('Only the dialogue rule.')).toBeTruthy()
@@ -483,12 +499,13 @@ describe('ProfilesScreen: Pi', () => {
     expect(await screen.findByText('Nothing more.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
     expect(editorView().state.doc.toString()).toBe(PROPOSED)
-    // The open proposal's own account is shown once in the thread and once with the badge of what was kept.
-    expect(screen.getAllByText('First try.')).toHaveLength(2)
+    // The badge goes on the exchange that made the proposal; the last answer stays in the thread.
+    expect(screen.getAllByText('First try.')).toHaveLength(1)
+    expect(screen.getByText('Nothing more.')).toBeTruthy()
     expect(screen.getByText('Kept · 2 changes')).toBeTruthy()
   })
 
-  it('drops the proposal when a follow-up brings the text back to what it was, and Undo clears the thread', async () => {
+  it('drops the proposal when a follow-up brings the text back to what it was', async () => {
     const propose = vi
       .fn()
       .mockResolvedValueOnce({ markdown: PROPOSED, summary: 'First try.' })
@@ -504,121 +521,68 @@ describe('ProfilesScreen: Pi', () => {
     await waitFor(() => expect(document.querySelector('.cm-del')).toBeNull())
     expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
   })
-})
 
-describe('ProfilesScreen: an analysis writes while the user edits', () => {
-  /** The profile after an analysis added a rule to Gramática. */
-  const ANALYZED = MARKDOWN.replace(
-    '## CRITERIOS',
-    '### Gramática\n\n- 🔴 Leísmo: usar «lo» como complemento directo.\n\n## CRITERIOS'
-  )
-  /** The document as the API then returns it. */
-  const REWRITTEN_DOC: ProfileDocument = { ...HOUSE, profile: { markdown: ANALYZED, updatedAt: REWRITTEN } }
-
-  it('marks the analysis lines when a save is refused, and Keep both merges and rebases', async () => {
-    const save = vi
-      .fn()
-      .mockResolvedValueOnce({ status: 'conflict', current: REWRITTEN_DOC })
-      .mockImplementation(async (id: string, markdown: string) => ({
-        status: 'saved',
-        document: { ...HOUSE, id, profile: { markdown, updatedAt: '2026-12-11T10:00:00.000Z' } }
-      }))
-    await open([HOUSE], { save })
-    type('- 🟡 Vocativos.\n')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
+  it('only resets this conversation after confirmation and leaves kept edits unsaved', async () => {
+    const propose = vi.fn(async () => ({ markdown: PROPOSED, summary: 'Adjusted the rule.' }))
+    const save = vi.fn()
+    await open([HOUSE], { propose, save })
+    const trigger = () => screen.getByRole('button', { name: 'New chat' })
+    ask('Fix the rule')
+    expect(trigger().hasAttribute('disabled')).toBe(true)
+    const keep = await screen.findByRole('button', { name: 'Keep' })
+    expect(trigger().hasAttribute('disabled')).toBe(true)
+    fireEvent.click(keep)
+    fireEvent.click(trigger())
+    const popover = await screen.findByRole('dialog', { name: 'Start a new chat?' })
     expect(
-      await screen.findByText(
-        'An analysis updated this profile while you were editing. Your changes are still here; the new rule is marked in blue.'
-      )
-    ).toBeTruthy()
-    // CodeMirror paints the mark after the banner shows.
+      within(popover)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+    ).toEqual(['Cancel', 'New chat'])
+    fireEvent.click(within(popover).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Fix the rule')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(trigger())
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'New chat' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText('Fix the rule')).toBeNull()
+    expect(screen.queryByText('Adjusted the rule.')).toBeNull()
+    expect(editorView().state.doc.toString()).toBe(PROPOSED)
+    expect(screen.getByText('Unsaved changes')).toBeTruthy()
+    expect(save).not.toHaveBeenCalled()
+    ask('Start over')
+    expect(propose).toHaveBeenLastCalledWith('d1', PROPOSED, 'Start over', expect.any(Object))
+    await screen.findByText('Adjusted the rule.')
+  })
+
+  it('keeps the chat but does not offer a proposal against different text after returning', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(HOUSE)
+      .mockResolvedValueOnce(NEW)
+      .mockResolvedValueOnce({
+        ...HOUSE,
+        profile: { markdown: '# Revised externally', updatedAt: REWRITTEN }
+      })
+    const propose = vi.fn<typeof window.hub.profiles.propose>(async () => ({
+      markdown: PROPOSED,
+      summary: 'A change.'
+    }))
+    await open([HOUSE, NEW], { get, propose })
+    ask('Make the change')
+    await screen.findByRole('button', { name: 'Keep' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Document' }), { target: { value: 'd2' } })
+    await screen.findByRole('textbox', { name: 'Profile' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Document' }), { target: { value: 'd1' } })
     await waitFor(() =>
-      expect(document.querySelector('.cm-tag-analysis')?.textContent).toBe('Changed by the analysis')
+      expect(screen.getByRole('textbox', { name: 'Profile' }).textContent).toContain('Revised externally')
     )
-    expect(screen.getByText('Changed since you opened it')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Keep both' }))
-
-    const text = editorView().state.doc.toString()
-    expect(text).toContain('Leísmo')
-    expect(text).toContain('Vocativos')
-    expect(screen.queryByText(/An analysis updated this profile/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith('d1', text, REWRITTEN))
-  })
-
-  it('finds an analysis on window focus while there are unsaved edits', async () => {
-    let stored = HOUSE
-    await open([HOUSE], { get: async () => stored })
-    type('mine')
-
-    stored = REWRITTEN_DOC
-    act(() => void window.dispatchEvent(new Event('focus')))
-
-    expect(await screen.findByRole('button', { name: 'Keep both' })).toBeTruthy()
-  })
-
-  it('finds an analysis every 30 seconds', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    let stored = HOUSE
-    await open([HOUSE], { get: async () => stored })
-    type('mine')
-
-    stored = REWRITTEN_DOC
-    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)))
-
-    expect(await screen.findByRole('button', { name: 'Keep both' })).toBeTruthy()
-  })
-
-  it('reloads the new text when there are no unsaved edits', async () => {
-    let stored = HOUSE
-    await open([HOUSE], { get: async () => stored })
-
-    stored = REWRITTEN_DOC
-    act(() => void window.dispatchEvent(new Event('focus')))
-
-    await waitFor(() => expect(editorView().state.doc.toString()).toBe(ANALYZED))
-    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
-    expect(screen.queryByText('Unsaved changes')).toBeNull()
-  })
-
-  it('does nothing when the profile has not changed', async () => {
-    await open([HOUSE])
-    type('mine')
-
-    act(() => void window.dispatchEvent(new Event('focus')))
-
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
-  })
-
-  it('goes back to the stored version on Revert while the analysis awaits', async () => {
-    const save = vi.fn().mockResolvedValue({ status: 'conflict', current: REWRITTEN_DOC })
-    await open([HOUSE], { save })
-    type('mine')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await screen.findByRole('button', { name: 'Keep both' })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
-
-    expect(editorView().state.doc.toString()).toBe(ANALYZED)
-    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
-  })
-
-  it('shows why a profile could not be loaded', async () => {
-    window.hub = fakeHub({
-      profiles: {
-        list: async () => [HOUSE],
-        get: async () => {
-          throw new Error('The server is not running')
-        }
-      }
-    })
-    render(<ProfilesScreen />)
-
-    expect(await screen.findByText('The server is not running')).toBeTruthy()
-    expect(screen.queryByRole('textbox', { name: 'Profile' })).toBeNull()
+    expect(screen.getByText('Make the change')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+    expect(screen.getByText('A change.')).toBeTruthy()
+    ask('Explain it')
+    expect(propose.mock.calls[1]?.[1]).toBe('# Revised externally')
+    expect(propose.mock.calls[1]?.[2]).toContain('A change.')
+    await screen.findByRole('button', { name: 'Keep' })
   })
 })

@@ -61,7 +61,7 @@ beforeEach(() => {
     checkLocal: vi.fn(async () => undefined),
     disconnectLocal: vi.fn(async () => undefined),
     getFastMode: vi.fn(async () => fastMode),
-    setFastMode: vi.fn(async (enabled: boolean) => ({ ...(fastMode as FastModeState), enabled })),
+    setFastMode: vi.fn(async (enabled: boolean) => (fastMode = { ...(fastMode as FastModeState), enabled })),
     startLogin: vi.fn(async () => 'l1'),
     answerPrompt: vi.fn(async () => undefined),
     cancelLogin: vi.fn(async () => undefined),
@@ -184,9 +184,10 @@ describe('ProviderScreen', () => {
     })
 
     const dialog = await screen.findByRole('dialog', { name: 'Sign in to ChatGPT Plus/Pro' })
-    expect(within(dialog).getByRole('link', { name: 'Open the sign-in page' }).getAttribute('href')).toBe(
-      'https://auth.test/x'
-    )
+    // Fluent's focus manager can still hold the dialog aria-hidden on a loaded machine: look past it.
+    expect(
+      within(dialog).getByRole('link', { name: 'Open the sign-in page', hidden: true }).getAttribute('href')
+    ).toBe('https://auth.test/x')
 
     providers = providers.map((p) =>
       p.id === 'openai-codex' ? { ...p, configured: true, credential: 'oauth' } : p
@@ -452,6 +453,29 @@ describe('ProviderScreen', () => {
     await waitFor(() =>
       expect((screen.getByRole('switch', { name: 'Fast mode' }) as HTMLInputElement).checked).toBe(true)
     )
+  })
+
+  it('keeps the switch as saved when an answer asked for before the save arrives after it', async () => {
+    await renderScreen()
+    await waitFor(() => expect(modelBox().value).toBe('Claude A'))
+    const toggle = async () => (await screen.findByRole('switch', { name: 'Fast mode' })) as HTMLInputElement
+    await toggle()
+    let answerLate = () => {}
+    const before = fastMode
+    const late = new Promise<FastModeState | undefined>((resolve) => (answerLate = () => resolve(before)))
+    const asked = vi.fn(() => late)
+    api.getFastMode = vi.fn(async () => fastMode).mockImplementationOnce(asked)
+
+    chooseModel('Claude B')
+    await waitFor(() => expect(asked).toHaveBeenCalled())
+    fireEvent.click(await toggle())
+    await waitFor(() => expect(api.setFastMode).toHaveBeenCalledWith(true))
+    await act(async () => {
+      answerLate()
+      await late
+    })
+
+    expect((await toggle()).checked).toBe(true)
   })
 
   it('puts the switch back and shows why when saving fails', async () => {

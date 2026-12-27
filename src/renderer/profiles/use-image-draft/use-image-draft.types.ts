@@ -18,5 +18,6 @@ export interface ImageDraft {
   add: (files: File[]) => void
   remove: (id: string) => void
   /** Empties the draft once the message is sent. */
+  restore: (images: PiImage[]) => void
   clear: () => void
 }

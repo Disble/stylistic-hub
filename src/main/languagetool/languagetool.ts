@@ -86,9 +86,7 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
     await renameWithRetry(stagingDir, finalDir)
   }
 
-  const run = async (): Promise<LanguageToolStatus> => {
-    const own = new AbortController()
-    controller = own
+  const run = async (signal: AbortSignal): Promise<LanguageToolStatus> => {
     let received = 0
     let published = 0
     const count = (bytes: number) => {
@@ -122,7 +120,7 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
           sha256: archive.sha256,
           target: `${zip}.part`,
           fetch,
-          signal: own.signal,
+          signal,
           stallMs,
           onBytes: count
         })
@@ -130,10 +128,10 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
       }
       await mkdir(stagingDir, { recursive: true })
       for (const [name, archive] of archives) {
-        own.signal.throwIfAborted()
-        await unpack(name, archive, own.signal)
+        signal.throwIfAborted()
+        await unpack(name, archive, signal)
       }
-      own.signal.throwIfAborted()
+      signal.throwIfAborted()
       await putInPlace()
       // The zips, an older pin installed side by side and any leftover are not needed once this one stands;
       // none of it may turn a good install into a failure.
@@ -149,13 +147,11 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
     } catch (error) {
       await removeQuietly(stagingDir)
       await dropUnverified(zipsDir)
-      const outcome: LanguageToolStatus = own.signal.aborted
+      const outcome: LanguageToolStatus = signal.aborted
         ? { state: 'absent' }
         : { state: 'failed', reason: reasonOf(error) }
       publish(outcome)
       return outcome
-    } finally {
-      controller = undefined
     }
   }
 
@@ -163,11 +159,15 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
     status,
     ensure() {
       running ??= (async () => {
+        // A cancel can land while the disk is still being checked, so the controller exists before that.
+        const own = new AbortController()
+        controller = own
         const found = await probe()
-        if (found.state === 'absent') return run()
+        if (found.state === 'absent' && !own.signal.aborted) return run(own.signal)
         publish(found)
         return found
       })().finally(() => {
+        controller = undefined
         running = undefined
       })
       return running

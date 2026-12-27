@@ -131,10 +131,23 @@ describe('createSupervisor', () => {
 
     supervisor.restart()
     expect(old?.killed).toBe(true)
+    // Asked again before the old child exited: still one child at a time, and one replacement.
+    supervisor.restart()
     expect(children).toHaveLength(1)
     old?.exit(0)
-
     expect(children).toHaveLength(2)
+
+    // The same while a halt waits for the child to exit.
+    const halted = children[1]
+    if (halted) halted.exitsOnKill = false
+    void supervisor.halt()
+    supervisor.start()
+    expect(children).toHaveLength(2)
+    supervisor.restart()
+    expect(children).toHaveLength(2)
+    halted?.exit(0)
+
+    expect(children).toHaveLength(3)
     expect(onExit).not.toHaveBeenCalled()
   })
 

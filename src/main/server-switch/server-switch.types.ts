@@ -19,5 +19,7 @@ export interface ServerBackend {
 export interface SwitchStatus {
   setVersion(version: string): void
   rolledBack(reason: string): void
+  /** A rollback was refused: the server stays stopped, and cannot restart, until `setVersion` starts another one. */
+  rollbackRefused(reason: string): void
   setReason(reason: string): void
 }

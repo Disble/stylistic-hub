@@ -2,8 +2,12 @@ import type { ProposalStageName } from '../../../shared/bridge'
 import type { EditorPreview } from '../editor-state'
 import type { PiImage } from '../image-prepare'
 
-/** Where the conversation with Pi stands. `replaced` marks a proposal a follow-up has since revised. */
-export type PiStatus = 'idle' | 'asking' | 'proposal' | 'kept' | 'unchanged' | 'error' | 'replaced'
+/**
+ * Where the conversation with Pi stands. `replaced` marks a proposal a follow-up has since revised, and
+ * `undone` one the user turned down.
+ */
+export type PiStatus =
+  'idle' | 'asking' | 'proposal' | 'kept' | 'undone' | 'expired' | 'unchanged' | 'error' | 'replaced'
 
 /** A stage Pi went through: when it began and, once Pi moved on or finished, when it ended (ms since the epoch). */
 export interface PiStageRecord {
@@ -45,7 +49,7 @@ export interface PiQuote {
 export interface PiState {
   /** The latest exchange. */
   thread: PiThread
-  /** The exchanges before it in the same conversation: proposals a follow-up revised, and follow-ups that changed nothing. */
+  /** The exchanges before it in the same conversation, whatever came of them. */
   history: PiThread[]
   /** The proposal as marked words in the text, until the user keeps or undoes it. */
   preview: EditorPreview | undefined
@@ -53,16 +57,34 @@ export interface PiState {
   quote: PiQuote | undefined
   /** Asks Pi, with pictures if the model reads them; while a proposal is open it asks for a revision of the proposed text. */
   ask: (request: string, images?: PiImage[]) => void
+  newChat: () => void
+  cancel: () => void
   keep: () => void
   undo: () => void
   addQuote: (text: string) => void
   removeQuote: () => void
 }
 
+/** One document's chat while the Hub is open. Cancel restores the state before the send. */
+export interface Conversation {
+  thread: PiThread
+  history: PiThread[]
+  proposal?: Proposal | undefined
+  quote?: PiQuote | undefined
+  pending?: { id: string; before: Conversation; origin: string } | undefined
+}
+
+/** React subscribes to the profile's conversation for as long as the panel is mounted. */
+export interface PiSession {
+  read: () => Conversation
+  update: (changes: Partial<Conversation>) => void
+  subscribe: (notify: () => void) => () => void
+}
+
 /** Pi's open proposal: the text before its first change, and the whole text it proposes now. */
 export interface Proposal {
   before: string
   markdown: string
-  /** Pi's account of the latest change. */
-  summary: string
+  /** The ids of the exchanges that built it, in order; the last one made the text it proposes now. */
+  exchanges: number[]
 }

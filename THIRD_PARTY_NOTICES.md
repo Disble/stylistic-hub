@@ -3,22 +3,26 @@
 Stylistic Hub's voice input for Pi runs on this computer with the components below. The hub ships the engine; it
 downloads the speech model once, on first use, and never bundles it.
 
-## NVIDIA Parakeet TDT 0.6B v3 (speech model)
+## Parakeet Ultra (speech model)
 
-- Parakeet TDT 0.6B v3 by NVIDIA, licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).
-  Source: <https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3>.
-- The int8 export for sherpa-onnx is by csukuangfj:
-  <https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8>, pinned at commit
-  `2bda32ec70b097a55adaa07d9a7173915b43cc78`.
-- Changes: the model was converted to ONNX and quantized to int8 by that export; the hub does not modify it further.
-  That export carries no license text of its own, so the license is taken from NVIDIA's model.
+- [Moondream Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) is post-trained from
+  [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Handy Computer](https://huggingface.co/handy-computer/parakeet-ultra-gguf) converted it to GGUF and
+  quantized it to Q8_0. The Hub uses their file unmodified at revision
+  `39eeb55181f0d354fd934f06e92fd8d5037fed8e`.
 
-## sherpa-onnx (speech recognition engine)
+## Silero VAD (speech detection model)
 
-- `sherpa-onnx-node` and `sherpa-onnx-win-x64` 1.13.8 by the Next-gen Kaldi / k2-fsa project, licensed under the
-  [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Source: <https://github.com/k2-fsa/sherpa-onnx>.
-- The Windows package bundles ONNX Runtime by Microsoft, licensed under the MIT License:
-  <https://github.com/microsoft/onnxruntime>.
+- [Silero VAD](https://github.com/snakers4/silero-vad) 6.2, Copyright (c) 2020-present Silero Team, under the MIT
+  License. [Handy Computer](https://huggingface.co/handy-computer/silero-vad-v6.2-gguf) converted it to GGUF; the Hub
+  uses their file unmodified at revision `a9b2d61c20ae4ddf3644edb34969e8185a485448`.
+
+## Voice engine
+
+- [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.4.0 (MIT). The Windows package
+  includes the license texts for transcribe.cpp, ggml, miniz and Silero VAD in its `licenses/` directory.
+- [Koffi](https://koffi.dev/) (MIT), the native bindings, ships with its license in `koffi/LICENSE.txt`.
 
 ## Product logos
 

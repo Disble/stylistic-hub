@@ -20,7 +20,7 @@ Assumptions (mine, not the user's): the user picks a vault from that list; unins
 
 - [x] T1 (9ea9d2f, 6a91286, c88ff05) (S1, S2, S4) delegated — main process and backend: the kind, the copy into a vault, the token file, the backend accepting the module's token, update and uninstall, and the bridge the screens will call. No renderer work.
 - [x] T2 (S3) delegated — mockup of the screens, then the renderer.
-- [ ] T3 — docs: module contract for a module that is not an Office add-in.
+- [x] T3 — docs: [plugin module contract](../../docs/plugin-module-contract.md) for a module that is not an Office add-in.
 - [x] T4 (S6) delegated — the local HTTP access in the backend. Risk item 2 (security): independent verifier after it.
 
 ## Log

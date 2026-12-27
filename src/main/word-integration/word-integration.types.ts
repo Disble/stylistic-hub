@@ -1,4 +1,4 @@
-/** Runs a Windows command and reports its exit code and output; it never throws on failure. */
+/** Runs a Windows command, reporting its exit code and output or rejecting on timeout. */
 export type RunCommand = (command: string, args: string[]) => Promise<{ code: number; stdout: string }>
 
 /** What the integration works on. */

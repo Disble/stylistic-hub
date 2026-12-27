@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelFiles } from '../model'
 import type { WorkerReply, WorkerRequest } from '../protocol'
 import { createTranscriber } from './transcriber'
+import { IDLE_MS } from './transcriber.constants'
 import type { WorkerProcess } from './transcriber.types'
 
 /** The model files the transcriber hands to the worker. */
-const FILES: ModelFiles = { encoder: 'e', decoder: 'd', joiner: 'j', tokens: 't' }
+const FILES: ModelFiles = { speech: 'speech.gguf' }
 
 /** A worker process the test drives: it records what it was asked and answers on demand. */
 function fakeWorker() {
@@ -52,7 +53,7 @@ describe('createTranscriber', () => {
 
     const first = transcriber.transcribe(samples)
     await settle()
-    expect(worker.sent).toEqual([{ type: 'load', files: FILES, numThreads: 2 }])
+    expect(worker.sent).toEqual([{ type: 'load', files: FILES }])
     worker.reply({ type: 'loaded' })
     await settle()
     expect(worker.sent[1]).toEqual({ type: 'transcribe', id: 1, samples })
@@ -94,9 +95,9 @@ describe('createTranscriber', () => {
 
     const failing = transcriber.transcribe(new Float32Array(1))
     await settle()
-    first.reply({ type: 'load-failed', message: 'bad onnx' })
+    first.reply({ type: 'load-failed', message: 'bad model' })
 
-    await expect(failing).rejects.toThrow('bad onnx')
+    await expect(failing).rejects.toThrow('bad model')
     expect(first.process.kill).toHaveBeenCalled()
     const retry = transcriber.transcribe(new Float32Array(1))
     await settle()
@@ -149,19 +150,19 @@ describe('createTranscriber', () => {
     const transcriber = createTranscriber({
       fork: () => worker.process,
       files: async () => FILES,
-      idleMs: 1000
+      idleMs: IDLE_MS
     })
 
     const done = transcriber.transcribe(new Float32Array(1))
     await settle()
     worker.reply({ type: 'loaded' })
     await settle()
-    vi.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(6 * 60_000)
     expect(worker.process.kill).not.toHaveBeenCalled()
     worker.reply({ type: 'text', id: 1, text: 'x' })
     await done
 
-    vi.advanceTimersByTime(999)
+    vi.advanceTimersByTime(5 * 60_000 - 1)
     expect(worker.process.kill).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
     expect(worker.process.kill).toHaveBeenCalledTimes(1)
@@ -182,5 +183,82 @@ describe('createTranscriber', () => {
 
     await expect(lost).rejects.toThrow('stopped')
     expect(worker.process.kill).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads the model ahead of the recording, once, and the transcription uses that worker', async () => {
+    const worker = fakeWorker()
+    const fork = vi.fn(() => worker.process)
+    const transcriber = createTranscriber({ fork, files: async () => FILES, idleMs: 1000 })
+
+    const prepared = transcriber.prepare()
+    const text = transcriber.transcribe(new Float32Array(1))
+    await settle()
+    expect(worker.sent).toEqual([{ type: 'load', files: FILES }])
+    worker.reply({ type: 'loaded' })
+    await prepared
+    await settle()
+    vi.advanceTimersByTime(5000)
+    expect(worker.process.kill).not.toHaveBeenCalled()
+    worker.reply({ type: 'text', id: 1, text: 'ready early' })
+
+    expect(await text).toBe('ready early')
+    expect(fork).toHaveBeenCalledOnce()
+  })
+
+  it('stops a worker that was prepared for a recording the writer discarded', async () => {
+    const worker = fakeWorker()
+    const transcriber = createTranscriber({
+      fork: () => worker.process,
+      files: async () => FILES,
+      idleMs: 1000
+    })
+
+    const prepared = transcriber.prepare()
+    await settle()
+    worker.reply({ type: 'loaded' })
+    await prepared
+
+    vi.advanceTimersByTime(999)
+    expect(worker.process.kill).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(worker.process.kill).toHaveBeenCalledOnce()
+  })
+
+  it('transcribes with a new worker after preparing one failed', async () => {
+    const workers = [fakeWorker(), fakeWorker()] as const
+    const fork = vi.fn().mockReturnValueOnce(workers[0].process).mockReturnValueOnce(workers[1].process)
+    const transcriber = createTranscriber({ fork, files: async () => FILES, idleMs: 1000 })
+
+    const prepared = transcriber.prepare()
+    await settle()
+    workers[0].reply({ type: 'load-failed', message: 'bad model' })
+    await expect(prepared).rejects.toThrow('bad model')
+
+    const text = transcriber.transcribe(new Float32Array(1))
+    await settle()
+    workers[1].reply({ type: 'loaded' })
+    await settle()
+    workers[1].reply({ type: 'text', id: 1, text: 'recovered' })
+    expect(await text).toBe('recovered')
+  })
+
+  it('still stops the replacement worker when the failed one exits late', async () => {
+    const first = fakeWorker()
+    const second = fakeWorker()
+    const fork = vi.fn().mockReturnValueOnce(first.process).mockReturnValueOnce(second.process)
+    const transcriber = createTranscriber({ fork, files: async () => FILES, idleMs: 1000 })
+
+    const failed = transcriber.prepare()
+    await settle()
+    first.reply({ type: 'load-failed', message: 'bad model' })
+    await expect(failed).rejects.toThrow('bad model')
+    const retry = transcriber.prepare()
+    await settle()
+    second.reply({ type: 'loaded' })
+    await retry
+    first.exit(1)
+
+    vi.advanceTimersByTime(1000)
+    expect(second.process.kill).toHaveBeenCalledOnce()
   })
 })

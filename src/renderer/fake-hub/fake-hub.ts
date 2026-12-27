@@ -124,15 +124,17 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
         profile: { markdown: '', updatedAt: null }
       }),
       propose: async (_id, markdown) => ({ markdown, summary: '' }),
+      cancelProposal: async () => undefined,
       // A hub whose server and chosen model read images, so the attach controls are on unless a test says otherwise.
       capabilities: async () => ({ images: true }),
       ...overrides.profiles
     },
     voice: {
-      status: async () => ({ state: 'absent' }),
+      status: async () => ({ state: 'absent', totalBytes: 740_000_000 }),
       download: async () => ({ state: 'ready' }),
       cancelDownload: async () => undefined,
       onStatus: () => () => undefined,
+      prepare: async () => undefined,
       transcribe: async () => '',
       ...overrides.voice
     },

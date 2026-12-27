@@ -18,6 +18,8 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; limit?: ReturnType<typeof setTimeout> }>({})
   /** True while a click is being answered, so a second click cannot start a second recording. */
   const busy = useRef(false)
+  /** True once the user left the screen: a microphone opened from then on would record with nothing shown. */
+  const left = useRef(false)
   const transcript = useLatest(onTranscript)
 
   const stopTimers = () => {
@@ -43,17 +45,23 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   }
 
   const record = async () => {
+    if (left.current) return
+    let opened: VoiceCapture
     try {
-      capture.current = await startVoiceCapture({
+      opened = await startVoiceCapture({
         onLevel: (level) => setLevels((previous) => [...previous.slice(1 - WAVE_BARS), level])
       })
     } catch (error) {
       return fail(problemOf(error))
     }
+    if (left.current) return opened.cancel()
+    capture.current = opened
     const began = Date.now()
     setLevels([])
     setElapsedMs(0)
     setPhase({ kind: 'recording' })
+    // Loads the model while the writer speaks. A failure shows when the recording is transcribed, which tries again.
+    window.hub.voice.prepare().catch(() => undefined)
     timers.current = {
       tick: setInterval(() => setElapsedMs(Date.now() - began), TICK_MS),
       limit: setTimeout(() => void finish(), MAX_RECORDING_MS)
@@ -63,20 +71,24 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   const download = async () => {
     setPhase({ kind: 'downloading', receivedBytes: 0, totalBytes: 0 })
     const result = await window.hub.voice.download()
-    if (result.state === 'ready') return record()
+    if (result.state === 'ready') {
+      setPhase({ kind: 'preparing' })
+      await window.hub.voice.prepare().catch(() => undefined)
+      return record()
+    }
     if (result.state === 'failed') return fail('download-failed', result.reason)
     setPhase({ kind: 'idle' })
   }
 
   const toggle = async () => {
     if (phase.kind === 'recording') return finish()
-    if (busy.current || phase.kind === 'transcribing' || phase.kind === 'downloading') return
+    if (busy.current || ['preparing', 'transcribing', 'downloading'].includes(phase.kind)) return
     busy.current = true
     try {
       const model = await window.hub.voice.status()
       if (model.state === 'ready') await record()
       else if (model.state === 'downloading') await download()
-      else setPhase({ kind: 'offer' })
+      else setPhase({ kind: 'offer', totalBytes: model.totalBytes })
     } finally {
       busy.current = false
     }
@@ -116,14 +128,15 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   }, [cancelRef])
 
   // Leaving the screen ends a recording the user never finished.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
       capture.current?.cancel()
       clearInterval(timers.current.tick)
       clearTimeout(timers.current.limit)
-    },
-    []
-  )
+    }
+  }, [])
 
   return {
     phase,
