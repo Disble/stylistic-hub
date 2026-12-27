@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import 'reflect-metadata'
+import { ChildProcess, execFile } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WORD_MODULE_ID } from '../../shared/bridge'
@@ -9,6 +10,8 @@ import { createWordIntegration, execute } from './word-integration'
 import { DEVELOPER_KEY } from './word-integration.constants'
 import { writeCa } from './word-integration.fixtures'
 import type { RunCommand } from './word-integration.types'
+
+vi.mock('node:child_process', { spy: true })
 
 /** The Word module id the signed catalog actually offers: the request id cannot hide behind a literal. */
 function catalogWordId(): string {
@@ -255,6 +258,51 @@ describe('createWordIntegration', () => {
 })
 
 describe('execute', () => {
+  it('bounds a noninteractive command without changing ordinary exit handling', async () => {
+    vi.mocked(execFile).mockImplementationOnce((...args: unknown[]) => {
+      const { timeout } = args[2] as { timeout?: number }
+      const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void
+      callback(timeout ? Object.assign(new Error('killed'), { killed: true }) : null, '', '')
+      return new ChildProcess()
+    })
+
+    await expect(execute('powershell', ['-NoProfile', '-NonInteractive'])).rejects.toThrow(
+      'Timed out while running powershell for Word'
+    )
+  })
+
+  it('lets Windows wait for the user to confirm certificate trust', async () => {
+    vi.mocked(execFile).mockImplementationOnce((...args: unknown[]) => {
+      const callback = args[3] as (error: Error | null, stdout: string, stderr: string) => void
+      callback(null, '', '')
+      return new ChildProcess()
+    })
+    const args = ['-user', '-addstore', 'Root', caFile]
+
+    await expect(execute('certutil', args)).resolves.toEqual({ code: 0, stdout: '' })
+    expect(execFile).toHaveBeenLastCalledWith(
+      'certutil',
+      args,
+      { windowsHide: true, timeout: 0 },
+      expect.any(Function)
+    )
+  })
+
+  it('allows queued removal and a new build query after a sync times out', async () => {
+    const run = commands({})
+    run.mockResolvedValueOnce({ code: 0, stdout: `    ${addinId}    REG_SZ    ${manifestFile}` })
+    run.mockRejectedValueOnce(new Error('Timed out while running powershell for Word'))
+    const word = createWordIntegration({ run, caFile, manifestFile, moduleManifests: () => [manifestFile] })
+    const sync = word.sync()
+    const disconnect = word.disconnect()
+
+    await expect(sync).rejects.toThrow('Timed out while running powershell for Word')
+    await expect(disconnect).resolves.toBeUndefined()
+    expect(run).toHaveBeenCalledWith('reg', ['delete', developerKey, '/v', addinId, '/f'])
+    await expect(word.build()).resolves.toBeUndefined()
+    expect(run.mock.calls.filter(([command]) => command === 'powershell')).toHaveLength(2)
+  })
+
   it('reports the exit code and output of a command without throwing', async () => {
     const ok = await execute(process.execPath, ['-e', 'process.stdout.write("hi")'])
     const failed = await execute(process.execPath, ['-e', 'process.exit(3)'])

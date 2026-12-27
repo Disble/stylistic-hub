@@ -9,6 +9,9 @@ export const DEVELOPER_KEY = 'HKCU\\SOFTWARE\\Microsoft\\Office\\16.0\\Wef\\Deve
  */
 export const MIN_WORD = { name: '2024', build: '16.0.16731.20234' }
 
+/** Upper bound for each noninteractive Windows command used by the Word integration. */
+export const WORD_COMMAND_TIMEOUT_MS = 15_000
+
 /** The kind of component a Word module is. */
 export const WORD_MODULE_KIND = 'office-addin'
 
