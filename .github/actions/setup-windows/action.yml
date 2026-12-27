@@ -1,0 +1,28 @@
+name: Set up Windows
+description: Bun and the dependencies, with every temporary file on the drive of the checkout.
+
+inputs:
+  bun-version:
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The system drive of the Windows runners is slow. With Bun's cache beside the checkout, bun install took
+    # 41 s instead of 92 s, and the tests and the installer, which write many temporary files, also sped up
+    # (odd/tasks/faster-release.md).
+    - shell: bash
+      run: |
+        work="$RUNNER_TEMP\\work"
+        mkdir -p "$work"
+        {
+          echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP\\bun-cache"
+          echo "TEMP=$work"
+          echo "TMP=$work"
+        } >> "$GITHUB_ENV"
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      with:
+        bun-version: ${{ inputs.bun-version }}
+    # No package needs its install scripts here, and the release job holds the signing key.
+    - shell: bash
+      run: bun install --frozen-lockfile --ignore-scripts
