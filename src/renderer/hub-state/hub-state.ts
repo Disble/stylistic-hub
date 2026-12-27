@@ -8,7 +8,7 @@ import type {
   WordStatus
 } from '../../shared/bridge'
 import { withoutIpcPrefix } from './hub-state.helpers'
-import { WORD_MODULE_ID } from './hub-state.constants'
+import { LEGACY_WORD_MODULE_ID, WORD_MODULE_ID } from './hub-state.constants'
 import type { ProviderState } from './hub-state.types'
 
 /** The local server's status, kept current by the main process's notifications. */
@@ -146,9 +146,12 @@ export function onThisComputer({ installed, requested }: LibraryComponent): bool
   return installed !== null || requested
 }
 
-/** Whether a component is a Word module: the one for this Word or another. */
+/**
+ * Whether a component is a Word module: the one for this Word or another. The two the hub ships are known by id,
+ * since `worksWith` comes from the catalog and is missing until one is read; any other says it by `worksWith`.
+ */
 export function isWordModule({ id, worksWith }: LibraryComponent): boolean {
-  return id === WORD_MODULE_ID || worksWith !== undefined
+  return id === WORD_MODULE_ID || id === LEGACY_WORD_MODULE_ID || worksWith !== undefined
 }
 
 /** The message to show for a rejected action. */

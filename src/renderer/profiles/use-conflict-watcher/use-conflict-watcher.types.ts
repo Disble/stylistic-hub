@@ -1,7 +1,8 @@
 import type { ProfileDocument } from '../../../shared/bridge'
 
-/** What the editor holds right now: the loaded document and the text in the editor. */
+/** The editor's current document, text, and any newer version offered for merging. */
 export interface ProfileSnapshot {
   loaded: ProfileDocument | undefined
   text: string
+  newer?: ProfileDocument | undefined
 }

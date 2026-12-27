@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { EditorView } from '@codemirror/view'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProfileDocument } from '../../../shared/bridge'
 import { fakeHub } from '../../fake-hub'
@@ -292,5 +292,213 @@ describe('ProfilesScreen: a profile with nothing learned yet', () => {
 
     await screen.findByText('Saved · used by the next analysis')
     expect(screen.queryByText(/This document has no profile yet/)).toBeNull()
+  })
+})
+
+/** A promise a conflict test can resolve after a newer response. */
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => (resolve = done))
+  return { promise, resolve }
+}
+
+describe('ProfilesScreen: an analysis writes while the user edits', () => {
+  /** The profile after an analysis added a rule to Gramática. */
+  const ANALYZED = MARKDOWN.replace(
+    '## CRITERIOS',
+    '### Gramática\n\n- 🔴 Leísmo: usar «lo» como complemento directo.\n\n## CRITERIOS'
+  )
+  /** The document as the API then returns it. */
+  const REWRITTEN_DOC: ProfileDocument = { ...HOUSE, profile: { markdown: ANALYZED, updatedAt: REWRITTEN } }
+
+  it('marks the analysis lines when a save is refused, and Keep both merges and rebases', async () => {
+    const save = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 'conflict', current: REWRITTEN_DOC })
+      .mockImplementation(async (id: string, markdown: string) => ({
+        status: 'saved',
+        document: { ...HOUSE, id, profile: { markdown, updatedAt: '2026-12-11T10:00:00.000Z' } }
+      }))
+    await open([HOUSE], { save })
+    type('- 🟡 Vocativos.\n')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByText(
+        'An analysis updated this profile while you were editing. Your changes are still here; the new rule is marked in blue.'
+      )
+    ).toBeTruthy()
+    // CodeMirror paints the mark after the banner shows.
+    await waitFor(() =>
+      expect(document.querySelector('.cm-tag-analysis')?.textContent).toBe('Changed by the analysis')
+    )
+    expect(screen.getByText('Changed since you opened it')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep both' }))
+
+    const text = editorView().state.doc.toString()
+    expect(text).toContain('Leísmo')
+    expect(text).toContain('Vocativos')
+    expect(screen.queryByText(/An analysis updated this profile/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith('d1', text, REWRITTEN))
+  })
+
+  it('finds an analysis on window focus while there are unsaved edits', async () => {
+    let stored = HOUSE
+    await open([HOUSE], { get: async () => stored })
+    type('mine')
+
+    stored = REWRITTEN_DOC
+    act(() => void window.dispatchEvent(new Event('focus')))
+
+    expect(await screen.findByRole('button', { name: 'Keep both' })).toBeTruthy()
+  })
+
+  it('finds an analysis every 30 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let stored = HOUSE
+    await open([HOUSE], { get: async () => stored })
+    type('mine')
+
+    stored = REWRITTEN_DOC
+    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)))
+
+    expect(await screen.findByRole('button', { name: 'Keep both' })).toBeTruthy()
+  })
+
+  it('reloads the new text when there are no unsaved edits', async () => {
+    let stored = HOUSE
+    await open([HOUSE], { get: async () => stored })
+
+    stored = REWRITTEN_DOC
+    act(() => void window.dispatchEvent(new Event('focus')))
+
+    await waitFor(() => expect(editorView().state.doc.toString()).toBe(ANALYZED))
+    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  })
+
+  it('keeps the saved text when a check that read the profile before the save answers after it', async () => {
+    const late = deferred<ProfileDocument>()
+    const get = vi.fn().mockResolvedValueOnce(HOUSE).mockReturnValueOnce(late.promise)
+    const save = vi.fn(async (_id: string, markdown: string) => ({
+      status: 'saved' as const,
+      document: { ...HOUSE, profile: { markdown, updatedAt: REWRITTEN } }
+    }))
+    await open([HOUSE], { get, save })
+    type('- Mine.\n')
+    act(() => void window.dispatchEvent(new Event('focus')))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved · used by the next analysis')
+
+    await act(async () => late.resolve(HOUSE))
+
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(editorView().state.doc.toString()).toBe(`${MARKDOWN}- Mine.\n`)
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+  })
+
+  it('offers no merge with an older text when a late check answers over edits made after a save', async () => {
+    const late = deferred<ProfileDocument>()
+    const get = vi.fn().mockResolvedValueOnce(HOUSE).mockReturnValueOnce(late.promise)
+    const save = vi.fn(async (_id: string, markdown: string) => ({
+      status: 'saved' as const,
+      document: { ...HOUSE, profile: { markdown, updatedAt: REWRITTEN } }
+    }))
+    await open([HOUSE], { get, save })
+    type('- Mine.\n')
+    act(() => void window.dispatchEvent(new Event('focus')))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved · used by the next analysis')
+    type('- More.\n')
+
+    await act(async () => late.resolve(HOUSE))
+
+    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
+    expect(editorView().state.doc.toString()).toBe(`${MARKDOWN}- Mine.\n- More.\n`)
+  })
+
+  it('keeps the newest version found when two checks answer out of order', async () => {
+    const first = deferred<ProfileDocument>()
+    const second = deferred<ProfileDocument>()
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(HOUSE)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const newest = `${ANALYZED}- Newest.\n`
+    await open([HOUSE], { get })
+    type('mine')
+    act(() => void window.dispatchEvent(new Event('focus')))
+    act(() => void window.dispatchEvent(new Event('focus')))
+
+    await act(async () =>
+      second.resolve({ ...HOUSE, profile: { markdown: newest, updatedAt: '2026-12-11T10:00:00.000Z' } })
+    )
+    await act(async () => first.resolve(REWRITTEN_DOC))
+    fireEvent.click(await screen.findByRole('button', { name: 'Revert' }))
+
+    expect(editorView().state.doc.toString()).toBe(newest)
+  })
+
+  it('keeps the version returned by a refused save over an older check', async () => {
+    const late = deferred<ProfileDocument>()
+    const get = vi.fn().mockResolvedValueOnce(HOUSE).mockReturnValueOnce(late.promise)
+    const newest = `${ANALYZED}- Newest.\n`
+    const current = { ...HOUSE, profile: { markdown: newest, updatedAt: '2026-12-11T10:00:00.000Z' } }
+    const saving = deferred<{ status: 'conflict'; current: ProfileDocument }>()
+    const save = vi.fn().mockReturnValue(saving.promise)
+    await open([HOUSE], { get, save })
+    type('mine')
+    act(() => void window.dispatchEvent(new Event('focus')))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await act(async () => {
+      saving.resolve({ status: 'conflict', current })
+      late.resolve(REWRITTEN_DOC)
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
+
+    expect(editorView().state.doc.toString()).toBe(newest)
+  })
+
+  it('does nothing when the profile has not changed', async () => {
+    await open([HOUSE])
+    type('mine')
+
+    act(() => void window.dispatchEvent(new Event('focus')))
+
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
+  })
+
+  it('goes back to the stored version on Revert while the analysis awaits', async () => {
+    const save = vi.fn().mockResolvedValue({ status: 'conflict', current: REWRITTEN_DOC })
+    await open([HOUSE], { save })
+    type('mine')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('button', { name: 'Keep both' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revert' }))
+
+    expect(editorView().state.doc.toString()).toBe(ANALYZED)
+    expect(screen.queryByRole('button', { name: 'Keep both' })).toBeNull()
+  })
+
+  it('shows why a profile could not be loaded', async () => {
+    window.hub = fakeHub({
+      profiles: {
+        list: async () => [HOUSE],
+        get: async () => {
+          throw new Error('The server is not running')
+        }
+      }
+    })
+    render(<ProfilesScreen />)
+
+    expect(await screen.findByText('The server is not running')).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Profile' })).toBeNull()
   })
 })

@@ -165,6 +165,27 @@ describe('HomeScreen', () => {
     expect(onOpen.mock.calls).toEqual([['obsidian'], ['library']])
   })
 
+  it.each([
+    ['installed', { installed: '0.3.0' }],
+    ['requested', { requested: true }]
+  ])('shows no card of its own for the older Word module %s without a catalog', async (_state, extra) => {
+    const components = [
+      wordModule({ id: LEGACY_ID, available: null, offers: { stable: null, beta: null }, ...extra }),
+      wordModule({ id: OBSIDIAN_MODULE_ID, installed: '0.1.0' })
+    ]
+    window.hub = fakeHub({
+      library: { list: async () => ({ firstRun: false, catalog: false, components }) }
+    })
+    render(<HomeScreen onOpen={() => undefined} />)
+
+    await screen.findByRole('article', { name: 'Stylistic for Obsidian' })
+    expect(screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'))).toEqual([
+      'Word add-in',
+      'Stylistic for Obsidian',
+      'Local server'
+    ])
+  })
+
   it('adds and removes a module card as the module is installed and uninstalled', async () => {
     const listeners: (() => void)[] = []
     const obsidian = { value: wordModule({ id: OBSIDIAN_MODULE_ID }) }

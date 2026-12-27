@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ProfileDocument } from '../../../shared/bridge'
+import { hasStoredChange } from '../profile-merge'
 import { useConflictWatcher } from '../use-conflict-watcher'
 import { useLatest } from '../use-latest'
 import { useProfileLoad } from '../use-profile-load'
@@ -20,7 +21,7 @@ export function useProfileDocument(
   const [text, setText] = useState('')
   const [saved, setSaved] = useState(false)
   const [newer, setNewer] = useState<ProfileDocument>()
-  const snapshot = useLatest({ loaded, text })
+  const snapshot = useLatest({ loaded, text, newer })
 
   const adopt = useCallback((document: ProfileDocument) => {
     setLoaded(document)
@@ -39,9 +40,16 @@ export function useProfileDocument(
     [onStored]
   )
 
+  const offerNewer = useCallback((document: ProfileDocument) => {
+    // A refused save and a check can both answer before React renders. Keep the newer offer in that batch.
+    setNewer((current) =>
+      current && !hasStoredChange(current.profile.updatedAt, document.profile.updatedAt) ? current : document
+    )
+  }, [])
+
   const loadError = useProfileLoad(id, adopt)
-  useConflictWatcher(id, snapshot, adopt, setNewer)
-  const { save, saving, error: saveError } = useProfileSave(id, snapshot, onSaved, setNewer)
+  useConflictWatcher(id, snapshot, adopt, offerNewer)
+  const { save, saving, error: saveError } = useProfileSave(id, snapshot, onSaved, offerNewer)
   const merge = useMemo(() => buildMerge(loaded, newer, text), [loaded, newer, text])
 
   const keepBoth = useCallback(() => {
