@@ -10,6 +10,9 @@ files:
   - '!out/addin/**'
   # The staged Word directory is packed as real files below, not inside the asar archive.
   - '!out/word/**'
+  # The CI release job builds the server first, in this same checkout; the hub downloads it, never packs it.
+  - '!out/server/**'
+  - '!out/server-release/**'
   - resources/**
   - '!resources/addin/**'
   # Word reads the loader from a real path, so it stays outside the asar archive.
