@@ -59,7 +59,7 @@ export function PiAnswer({ thread, onKeep, onUndo }: PiAnswerProps) {
     case 'error':
       return (
         <MessageBar intent="error">
-          <MessageBarBody>{thread.error}</MessageBarBody>
+          <MessageBarBody className={styles.error}>{thread.error}</MessageBarBody>
         </MessageBar>
       )
     default:

@@ -2,6 +2,7 @@ import { makeStyles, tokens } from '@fluentui/react-components'
 
 /** Griffel classes of Pi's answer. */
 export const useStyles = makeStyles({
+  error: { overflowWrap: 'anywhere' },
   kept: {
     alignSelf: 'flex-start',
     padding: '2px 8px',

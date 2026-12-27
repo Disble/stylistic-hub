@@ -149,12 +149,13 @@ describe('ProfilesScreen: images for Pi', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'View cat.png' }))
 
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('img', { name: 'cat.png' }).getAttribute('src')).toBe(
+    // Fluent's focus manager can hold the dialog aria-hidden for a moment: look past it, also when it must be gone.
+    const dialog = await screen.findByRole('dialog', { hidden: true })
+    expect(within(dialog).getByRole('img', { name: 'cat.png', hidden: true }).getAttribute('src')).toBe(
       `data:image/jpeg;base64,${ENCODED}`
     )
     fireEvent.keyDown(dialog, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull())
   })
 
   it('sends a follow-up without the pictures of the first message', async () => {

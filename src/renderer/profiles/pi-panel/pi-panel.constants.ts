@@ -8,6 +8,8 @@ export const BLOCKING_STATUSES: PiStatus[] = ['asking']
 export const useStyles = makeStyles({
   root: {
     flex: '0 0 360px',
+    // Without this a long line in the conversation, like an error that has not wrapped yet, widens the panel.
+    minWidth: 0,
     '@media (max-width: 1179px)': { flexBasis: '300px' },
     display: 'flex',
     flexDirection: 'column',
