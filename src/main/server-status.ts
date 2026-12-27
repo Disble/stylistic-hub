@@ -14,6 +14,8 @@ export function createServerStatus({
   onChange: (status: ServerStatus) => void
 }) {
   let status: ServerStatus = { state: 'starting', version, address, crashes: 0 }
+  /** Why the last rollback was refused, while the server stays stopped for it. */
+  let refusal: string | undefined
 
   const set = (next: ServerStatus) => {
     status = next
@@ -39,7 +41,13 @@ export function createServerStatus({
     },
     /** The version that runs now: a server component's, or the built-in server's. */
     setVersion(version: string) {
-      set({ ...status, version })
+      const next: ServerStatus = { ...status, version }
+      if (next.restartRefused) {
+        refusal = undefined
+        delete next.restartRefused
+        delete next.reason
+      }
+      set(next)
     },
     /** A server version failed and the hub went back; the reason stays visible once the earlier one runs. */
     rolledBack(reason: string) {
@@ -47,9 +55,19 @@ export function createServerStatus({
       delete next.restartInMs
       set(next)
     },
-    /** Explains the state, for instance a crash loop with no earlier version to go back to. */
+    /** A rollback was refused: the server stays stopped, and cannot restart, until `setVersion` starts another one. */
+    rollbackRefused(reason: string) {
+      refusal = reason
+      const next: ServerStatus = { ...status, state: 'rolled-back', reason, restartRefused: true }
+      delete next.restartInMs
+      set(next)
+    },
+    /**
+     * Explains the state, for instance a crash loop with no earlier version to go back to. After a refused rollback
+     * it is added to the refusal, which must stay visible while it keeps the server from restarting.
+     */
     setReason(reason: string) {
-      set({ ...status, reason })
+      set({ ...status, reason: refusal ? `${refusal} ${reason}` : reason })
     }
   }
 }

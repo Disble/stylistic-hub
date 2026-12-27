@@ -102,6 +102,8 @@ export interface ServerStatus {
   restartInMs?: number
   /** Why the hub rolled back or stopped the server, kept for as long as the hub runs. */
   reason?: string
+  /** A rollback was refused, so `restart` does nothing until another version is started; `reason` says why. */
+  restartRefused?: true
 }
 
 /** A release stream: `stable`, or `beta` prereleases. */
