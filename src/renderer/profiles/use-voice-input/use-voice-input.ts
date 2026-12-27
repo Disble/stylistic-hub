@@ -71,14 +71,18 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   const download = async () => {
     setPhase({ kind: 'downloading', receivedBytes: 0, totalBytes: 0 })
     const result = await window.hub.voice.download()
-    if (result.state === 'ready') return record()
+    if (result.state === 'ready') {
+      setPhase({ kind: 'preparing' })
+      await window.hub.voice.prepare().catch(() => undefined)
+      return record()
+    }
     if (result.state === 'failed') return fail('download-failed', result.reason)
     setPhase({ kind: 'idle' })
   }
 
   const toggle = async () => {
     if (phase.kind === 'recording') return finish()
-    if (busy.current || phase.kind === 'transcribing' || phase.kind === 'downloading') return
+    if (busy.current || ['preparing', 'transcribing', 'downloading'].includes(phase.kind)) return
     busy.current = true
     try {
       const model = await window.hub.voice.status()

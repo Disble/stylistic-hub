@@ -80,6 +80,18 @@ export function VoiceStrip({ input }: VoiceStripProps) {
     )
   }
 
+  if (phase.kind === 'preparing') {
+    return (
+      <div className={styles.strip} role="status">
+        <Spinner
+          size="extra-tiny"
+          label="Preparing the speech model for this computer. This happens once…"
+          labelPosition="after"
+        />
+      </div>
+    )
+  }
+
   if (phase.kind === 'transcribing') {
     return (
       <div className={styles.strip} role="status">

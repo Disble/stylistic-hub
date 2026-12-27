@@ -233,6 +233,24 @@ describe('PiComposer voice input', () => {
     expect(prepare).not.toHaveBeenCalled()
   })
 
+  it('gets the graphics card ready after the download, before it records, even when that fails', async () => {
+    let fail: (error: Error) => void = () => undefined
+    const prepare = vi
+      .fn(async () => undefined)
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    open({ prepare }, { state: 'absent', totalBytes: 742_000_000 })
+
+    fireEvent.click(mic())
+    fireEvent.click(await screen.findByRole('button', { name: 'Download' }))
+    await screen.findByText('Preparing the speech model for this computer. This happens once…')
+    fireEvent.click(mic())
+    expect(startVoiceCapture).not.toHaveBeenCalled()
+    await act(async () => fail(new Error('no memory')))
+
+    await screen.findByRole('button', { name: 'Stop recording and transcribe' })
+    expect(startVoiceCapture).toHaveBeenCalledOnce()
+  })
+
   it('closes the offer on Escape', async () => {
     open({}, { state: 'absent', totalBytes: 742_000_000 })
     fireEvent.click(mic())

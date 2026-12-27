@@ -190,6 +190,8 @@ export function mountPreview(): void {
       useModelEverywhere: async () => plain(await service.clearModels())
     },
     languageTool: languageToolScene(params.get('lt')),
+    // voice=preparing: the model is downloaded and its first load never ends.
+    voice: params.get('voice') === 'preparing' ? { prepare: () => new Promise(() => undefined) } : {},
     library: libraryScene(params.get('library')),
     analyses: {
       running: async () => (scene === 'running' ? [RUNNING_ANALYSIS] : [])
