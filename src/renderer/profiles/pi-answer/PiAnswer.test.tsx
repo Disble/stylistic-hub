@@ -44,6 +44,13 @@ describe('PiAnswer', () => {
     expect(screen.getByText('Kept · 1 change')).toBeTruthy()
   })
 
+  it('says a proposal was undone, under what it proposed', () => {
+    answer({ status: 'undone', summary: 'Cambié la regla.' })
+    expect(screen.getByText('Cambié la regla.')).toBeTruthy()
+    expect(screen.getByText('Undone')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('says it found nothing to change when it gave no summary', () => {
     answer({ status: 'unchanged' })
     expect(screen.getByText('I found nothing to change.')).toBeTruthy()

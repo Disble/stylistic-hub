@@ -345,7 +345,10 @@ describe('ProfilesScreen: Pi', () => {
 
     expect(editorView().state.doc.toString()).toBe(MARKDOWN)
     expect(screen.queryByText('Unsaved changes')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Find contradictions' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+    // The conversation goes on: what was asked and answered stays.
+    expect(screen.getByText('fix')).toBeTruthy()
+    expect(screen.getByText('Done.')).toBeTruthy()
   })
 
   it('shows the message when Pi cannot answer', async () => {
@@ -451,11 +454,11 @@ describe('ProfilesScreen: Pi', () => {
 
     ask('The first part, yes; the criterion, no.')
 
-    // The follow-up carries the proposed text, not the one in the document.
+    // The follow-up carries the proposed text, not the one in the document, and what was said before it.
     expect(propose).toHaveBeenLastCalledWith(
       'd1',
       PROPOSED,
-      'The first part, yes; the criterion, no.',
+      expect.stringMatching(/User: fix\n.*First try\.[^]*\nThe first part, yes; the criterion, no\.$/),
       expect.any(Object)
     )
     expect(await screen.findByText('Only the dialogue rule.')).toBeTruthy()
@@ -496,12 +499,13 @@ describe('ProfilesScreen: Pi', () => {
     expect(await screen.findByText('Nothing more.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
     expect(editorView().state.doc.toString()).toBe(PROPOSED)
-    // The open proposal's own account is shown once in the thread and once with the badge of what was kept.
-    expect(screen.getAllByText('First try.')).toHaveLength(2)
+    // The badge goes on the exchange that made the proposal; the last answer stays in the thread.
+    expect(screen.getAllByText('First try.')).toHaveLength(1)
+    expect(screen.getByText('Nothing more.')).toBeTruthy()
     expect(screen.getByText('Kept · 2 changes')).toBeTruthy()
   })
 
-  it('drops the proposal when a follow-up brings the text back to what it was, and Undo clears the thread', async () => {
+  it('drops the proposal when a follow-up brings the text back to what it was', async () => {
     const propose = vi
       .fn()
       .mockResolvedValueOnce({ markdown: PROPOSED, summary: 'First try.' })
