@@ -2,8 +2,7 @@ import type { ModelFiles } from '../model'
 
 /** What the main process asks of the voice worker. */
 export type WorkerRequest =
-  | { type: 'load'; files: ModelFiles; numThreads: number }
-  | { type: 'transcribe'; id: number; samples: Float32Array }
+  { type: 'load'; files: ModelFiles } | { type: 'transcribe'; id: number; samples: Float32Array }
 
 /** What the voice worker answers; `id` ties a transcription's answer to its request. */
 export type WorkerReply =

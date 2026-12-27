@@ -144,9 +144,14 @@
           "reason": "Build-time path of the voice worker bundle for utilityProcess.fork"
         },
         {
-          "path": "src/main/voice/worker/sherpa/",
+          "path": "src/main/voice/worker/transcribe-cpp/transcribe-cpp.constants.ts",
           "tier": "infrastructure",
-          "reason": "Binds the sherpa-onnx native addon to the model's files; needs the real model, so it is exercised by the manual smoke run"
+          "reason": "Silero settings only the native adapter reads"
+        },
+        {
+          "path": "src/main/voice/worker/transcribe-cpp/transcribe-cpp.ts",
+          "tier": "infrastructure",
+          "reason": "Binds transcribe-cpp to local model files; exercised in an Electron utility process with real weights"
         }
       ]
     },

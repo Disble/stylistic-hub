@@ -6,8 +6,10 @@ export type VoiceProblem =
 export type VoicePhase =
   | { kind: 'idle' }
   /** The speech model is not on this computer: explains the one-time download and asks. */
-  | { kind: 'offer' }
+  | { kind: 'offer'; totalBytes: number }
   | { kind: 'downloading'; receivedBytes: number; totalBytes: number }
+  /** Just downloaded: the first load compiles the model for this computer's graphics card. */
+  | { kind: 'preparing' }
   | { kind: 'recording' }
   | { kind: 'transcribing' }
   | {

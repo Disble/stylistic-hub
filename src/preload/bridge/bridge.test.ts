@@ -214,6 +214,7 @@ describe('preload bridge', () => {
     await hub.voice.status()
     await hub.voice.download()
     await hub.voice.cancelDownload()
+    await hub.voice.prepare()
     await hub.voice.transcribe(pcm)
     const seen: unknown[] = []
     const unsubscribe = hub.voice.onStatus((status) => seen.push(status))
@@ -225,6 +226,7 @@ describe('preload bridge', () => {
       ['hub:voice:status'],
       ['hub:voice:download'],
       ['hub:voice:cancel-download'],
+      ['hub:voice:prepare'],
       ['hub:voice:transcribe', pcm]
     ])
     expect(seen).toEqual([{ state: 'ready' }])

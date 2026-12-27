@@ -15,6 +15,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
   const finalDir = join(root, manifest.id)
   const stagingDir = `${finalDir}.partial`
   const totalBytes = manifest.files.reduce((sum, file) => sum + file.size, 0)
+  const absent: VoiceStatus = { state: 'absent', totalBytes }
   const listeners = new Set<(status: VoiceStatus) => void>()
   /** The download in flight or the failure of the last one; undefined when the disk decides. */
   let current: VoiceStatus | undefined
@@ -33,7 +34,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
 
   const status = async (): Promise<VoiceStatus> => {
     if (current) return current
-    return (await isInstalled()) ? { state: 'ready' } : { state: 'absent' }
+    return (await isInstalled()) ? { state: 'ready' } : absent
   }
 
   const run = async (signal: AbortSignal): Promise<VoiceStatus> => {
@@ -67,8 +68,8 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
     } catch (error) {
       await rm(stagingDir, { recursive: true, force: true })
       const outcome: VoiceStatus = signal.aborted
-        ? { state: 'absent' }
-        : { state: 'failed', reason: error instanceof Error ? error.message : String(error) }
+        ? absent
+        : { state: 'failed', reason: error instanceof Error ? error.message : String(error), totalBytes }
       publish(outcome)
       return outcome
     }
@@ -83,7 +84,7 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
         controller = own
         const installed = await isInstalled()
         if (!installed && !own.signal.aborted) return run(own.signal)
-        const found: VoiceStatus = { state: installed ? 'ready' : 'absent' }
+        const found: VoiceStatus = installed ? { state: 'ready' } : absent
         publish(found)
         return found
       })().finally(() => {
@@ -91,6 +92,10 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
         running = undefined
       })
       return running
+    },
+    async removeRetired() {
+      const folders = manifest.retired.flatMap((id) => [id, `${id}.partial`])
+      await Promise.all(folders.map((folder) => rm(join(root, folder), { recursive: true, force: true })))
     },
     async cancel() {
       controller?.abort()
@@ -100,6 +105,6 @@ export function createVoiceModel({ root, manifest, fetch }: VoiceModelOptions): 
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    files: async () => ((await status()).state === 'ready' ? modelFilesIn(finalDir) : undefined)
+    files: async () => ((await status()).state === 'ready' ? modelFilesIn(finalDir, manifest) : undefined)
   }
 }

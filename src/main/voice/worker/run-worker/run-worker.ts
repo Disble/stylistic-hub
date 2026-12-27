@@ -1,5 +1,6 @@
 import type { Recognizer, RecognizerFactory, WorkerPort } from './run-worker.types'
 
+import type { WorkerRequest } from '../../protocol'
 import { describeError } from './run-worker.helpers'
 
 /**
@@ -8,10 +9,10 @@ import { describeError } from './run-worker.helpers'
  */
 export function runVoiceWorker(port: WorkerPort, createRecognizer: RecognizerFactory): void {
   let recognizer: Recognizer | undefined
-  port.on('message', ({ data: request }) => {
+  const handle = async (request: WorkerRequest) => {
     if (request.type === 'load') {
       try {
-        recognizer = createRecognizer(request.files, request.numThreads)
+        recognizer = await createRecognizer(request.files)
         port.postMessage({ type: 'loaded' })
       } catch (error) {
         port.postMessage({ type: 'load-failed', message: describeError(error) })
@@ -20,9 +21,14 @@ export function runVoiceWorker(port: WorkerPort, createRecognizer: RecognizerFac
     }
     try {
       if (!recognizer) throw new Error('The speech model is not loaded.')
-      port.postMessage({ type: 'text', id: request.id, text: recognizer.transcribe(request.samples) })
+      port.postMessage({ type: 'text', id: request.id, text: await recognizer.transcribe(request.samples) })
     } catch (error) {
       port.postMessage({ type: 'failed', id: request.id, message: describeError(error) })
     }
+  }
+  // A native model can run only one request at a time, even when multiple messages arrive in one turn.
+  let queued = Promise.resolve()
+  port.on('message', ({ data }) => {
+    queued = queued.then(() => handle(data))
   })
 }

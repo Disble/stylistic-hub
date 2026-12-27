@@ -60,6 +60,8 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
     setLevels([])
     setElapsedMs(0)
     setPhase({ kind: 'recording' })
+    // Loads the model while the writer speaks. A failure shows when the recording is transcribed, which tries again.
+    window.hub.voice.prepare().catch(() => undefined)
     timers.current = {
       tick: setInterval(() => setElapsedMs(Date.now() - began), TICK_MS),
       limit: setTimeout(() => void finish(), MAX_RECORDING_MS)
@@ -69,20 +71,24 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
   const download = async () => {
     setPhase({ kind: 'downloading', receivedBytes: 0, totalBytes: 0 })
     const result = await window.hub.voice.download()
-    if (result.state === 'ready') return record()
+    if (result.state === 'ready') {
+      setPhase({ kind: 'preparing' })
+      await window.hub.voice.prepare().catch(() => undefined)
+      return record()
+    }
     if (result.state === 'failed') return fail('download-failed', result.reason)
     setPhase({ kind: 'idle' })
   }
 
   const toggle = async () => {
     if (phase.kind === 'recording') return finish()
-    if (busy.current || phase.kind === 'transcribing' || phase.kind === 'downloading') return
+    if (busy.current || ['preparing', 'transcribing', 'downloading'].includes(phase.kind)) return
     busy.current = true
     try {
       const model = await window.hub.voice.status()
       if (model.state === 'ready') await record()
       else if (model.state === 'downloading') await download()
-      else setPhase({ kind: 'offer' })
+      else setPhase({ kind: 'offer', totalBytes: model.totalBytes })
     } finally {
       busy.current = false
     }

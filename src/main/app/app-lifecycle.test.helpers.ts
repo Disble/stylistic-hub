@@ -182,7 +182,7 @@ vi.mock('../voice', () => ({
   restrictPermissions: vi.fn(),
   registerVoiceIpc: vi.fn(),
   IDLE_MS: 1,
-  PARAKEET_MANIFEST: {}
+  SPEECH_MANIFEST: {}
 }))
 vi.mock('../voice/worker-path.constants', () => ({ VOICE_WORKER_ENTRY: 'voice-worker.js' }))
 // The real module would download about 300 MB from the internet into the working directory at every run.

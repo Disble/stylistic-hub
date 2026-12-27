@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceStatus } from '../../../shared/bridge'
 import { holdProbe } from '../../download/__tests__/disk-probe'
 import { createVoiceModel } from './model'
+import { SPEECH_MANIFEST } from './model.constants'
 import type { ModelManifest } from './model.types'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -31,23 +32,26 @@ afterEach(() => {
 
 /** The bytes of the test model's files. */
 const BODIES = {
-  'encoder.int8.onnx': Buffer.from('alpha-bytes'),
-  'decoder.int8.onnx': Buffer.from('decoder'),
-  'joiner.int8.onnx': Buffer.from('joiner'),
-  'tokens.txt': Buffer.from('b\nc\n')
+  'first.bin': Buffer.from('alpha-bytes'),
+  'second.bin': Buffer.from('second')
 }
 
 /** A pinned model of two small files, as the real manifest pins the Parakeet export. */
 const MANIFEST: ModelManifest = {
   id: 'tiny-1',
-  baseUrl: 'https://models.test/repo/resolve/abc',
   files: Object.entries(BODIES).map(([name, body]) => ({
     name,
+    url: `https://models.test/repo/resolve/abc/${name}`,
+    role: name === 'first.bin' ? 'speech' : 'other',
     size: body.length,
     sha256: createHash('sha256').update(body).digest('hex')
   })),
-  redirects: [{ origin: 'https://cdn.test', pathPrefix: '/blobs/' }]
+  redirects: [{ origin: 'https://cdn.test', pathPrefix: '/blobs/' }],
+  retired: ['tiny-0']
 }
+
+/** The bytes the whole test model takes. */
+const TOTAL = Object.values(BODIES).reduce((sum, body) => sum + body.length, 0)
 
 /** A server that answers each pinned file with `bodies`, in two chunks so progress has steps. */
 function serverOf(bodies: Record<string, Buffer> = BODIES) {
@@ -75,7 +79,7 @@ describe('createVoiceModel', () => {
   it('is absent until it is downloaded, then ready with every file verified and no partial left', async () => {
     const fetch = serverOf()
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(await model.files()).toBeUndefined()
 
     const result = await model.download()
@@ -83,16 +87,14 @@ describe('createVoiceModel', () => {
     expect(result).toEqual({ state: 'ready' })
     expect(await model.status()).toEqual({ state: 'ready' })
     expect(fetch).toHaveBeenCalledWith(
-      'https://models.test/repo/resolve/abc/encoder.int8.onnx',
+      'https://models.test/repo/resolve/abc/first.bin',
       expect.objectContaining({ redirect: 'manual' })
     )
-    expect(readFileSync(join(installed(), 'encoder.int8.onnx'))).toEqual(BODIES['encoder.int8.onnx'])
+    expect(readFileSync(join(installed(), 'first.bin'))).toEqual(BODIES['first.bin'])
     expect(readdirSync(root)).toEqual([MANIFEST.id])
     expect(await model.files()).toEqual({
-      encoder: join(installed(), 'encoder.int8.onnx'),
-      decoder: join(installed(), 'decoder.int8.onnx'),
-      joiner: join(installed(), 'joiner.int8.onnx'),
-      tokens: join(installed(), 'tokens.txt')
+      speech: join(installed(), 'first.bin'),
+      other: join(installed(), 'second.bin')
     })
   })
 
@@ -116,12 +118,16 @@ describe('createVoiceModel', () => {
   })
 
   it('fails when a file does not match its sha256 and removes everything partial', async () => {
-    const tampered = serverOf({ ...BODIES, 'encoder.int8.onnx': Buffer.from('alpha-BYTES') })
+    const tampered = serverOf({ ...BODIES, 'first.bin': Buffer.from('alpha-BYTES') })
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch: tampered })
 
     const result = await model.download()
 
-    expect(result).toEqual({ state: 'failed', reason: expect.stringContaining('encoder.int8.onnx') })
+    expect(result).toEqual({
+      state: 'failed',
+      reason: expect.stringContaining('first.bin'),
+      totalBytes: TOTAL
+    })
     expect(await model.status()).toEqual(result)
     expect(readdirSync(root)).toEqual([])
   })
@@ -130,12 +136,13 @@ describe('createVoiceModel', () => {
     const model = createVoiceModel({
       root,
       manifest: MANIFEST,
-      fetch: serverOf({ ...BODIES, 'encoder.int8.onnx': Buffer.from('short') })
+      fetch: serverOf({ ...BODIES, 'first.bin': Buffer.from('short') })
     })
 
     expect(await model.download()).toEqual({
       state: 'failed',
-      reason: expect.stringContaining('encoder.int8.onnx')
+      reason: expect.stringContaining('first.bin'),
+      totalBytes: TOTAL
     })
     expect(readdirSync(root)).toEqual([])
   })
@@ -143,7 +150,11 @@ describe('createVoiceModel', () => {
   it('fails on an HTTP error and starts over on the next download', async () => {
     const down = vi.fn(async () => new Response('no', { status: 503 }))
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch: down })
-    expect(await model.download()).toEqual({ state: 'failed', reason: expect.stringContaining('503') })
+    expect(await model.download()).toEqual({
+      state: 'failed',
+      reason: expect.stringContaining('503'),
+      totalBytes: TOTAL
+    })
 
     const retry = createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() })
     expect(await retry.download()).toEqual({ state: 'ready' })
@@ -153,7 +164,15 @@ describe('createVoiceModel', () => {
     const big = Buffer.alloc(300_000, 7)
     const manifest: ModelManifest = {
       ...MANIFEST,
-      files: [{ name: 'big.bin', size: big.length, sha256: createHash('sha256').update(big).digest('hex') }]
+      files: [
+        {
+          role: 'speech',
+          name: 'big.bin',
+          url: 'https://models.test/big.bin',
+          size: big.length,
+          sha256: createHash('sha256').update(big).digest('hex')
+        }
+      ]
     }
     const model = createVoiceModel({ root, manifest, fetch: serverOf({ 'big.bin': big }) })
 
@@ -166,7 +185,13 @@ describe('createVoiceModel', () => {
     const manifest: ModelManifest = {
       ...MANIFEST,
       files: [
-        { name: 'slow.bin', size: body.length, sha256: createHash('sha256').update(body).digest('hex') }
+        {
+          role: 'speech',
+          name: 'slow.bin',
+          url: 'https://models.test/slow.bin',
+          size: body.length,
+          sha256: createHash('sha256').update(body).digest('hex')
+        }
       ]
     }
     const trickle = vi.fn(
@@ -211,7 +236,7 @@ describe('createVoiceModel', () => {
       fetch: vi.fn(async () => Promise.reject('socket hang up'))
     })
 
-    expect(await model.download()).toEqual({ state: 'failed', reason: 'socket hang up' })
+    expect(await model.download()).toEqual({ state: 'failed', reason: 'socket hang up', totalBytes: TOTAL })
   })
 
   it('fails when the network drops', async () => {
@@ -223,7 +248,8 @@ describe('createVoiceModel', () => {
 
     expect(await model.download()).toEqual({
       state: 'failed',
-      reason: expect.stringContaining('fetch failed')
+      reason: expect.stringContaining('fetch failed'),
+      totalBytes: TOTAL
     })
     expect(readdirSync(root)).toEqual([])
   })
@@ -244,8 +270,8 @@ describe('createVoiceModel', () => {
     await reached
     await model.cancel()
 
-    expect(await running).toEqual({ state: 'absent' })
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await running).toEqual({ state: 'absent', totalBytes: TOTAL })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(readdirSync(root)).toEqual([])
   })
 
@@ -265,12 +291,12 @@ describe('createVoiceModel', () => {
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
     expect(await model.download()).toEqual({ state: 'ready' })
     expect(fetch).not.toHaveBeenCalled()
-    rmSync(join(installed(), 'tokens.txt'))
+    rmSync(join(installed(), 'second.bin'))
 
     expect(await model.download()).toEqual({ state: 'ready' })
 
     expect(fetch).toHaveBeenCalledTimes(MANIFEST.files.length)
-    expect(readFileSync(join(installed(), 'tokens.txt'))).toEqual(BODIES['tokens.txt'])
+    expect(readFileSync(join(installed(), 'second.bin'))).toEqual(BODIES['second.bin'])
     expect(await model.status()).toEqual({ state: 'ready' })
   })
 
@@ -286,11 +312,14 @@ describe('createVoiceModel', () => {
     release()
     await cancelled
 
-    expect(await Promise.all(running)).toEqual([{ state: 'absent' }, { state: 'absent' }])
+    expect(await Promise.all(running)).toEqual([
+      { state: 'absent', totalBytes: TOTAL },
+      { state: 'absent', totalBytes: TOTAL }
+    ])
     expect(fetch).not.toHaveBeenCalled()
-    expect(seen).toEqual([{ state: 'absent' }])
+    expect(seen).toEqual([{ state: 'absent', totalBytes: TOTAL }])
     expect(readdirSync(root)).toEqual([])
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(await model.download()).toEqual({ state: 'ready' })
   })
 
@@ -315,7 +344,7 @@ describe('createVoiceModel', () => {
 
     await model.cancel()
 
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
   })
 
   it('follows a redirect only to a pinned host and path, and refuses any other', async () => {
@@ -330,9 +359,9 @@ describe('createVoiceModel', () => {
     expect(await createVoiceModel({ root, manifest: MANIFEST, fetch }).download()).toEqual({ state: 'ready' })
 
     const foreign = [
-      'https://evil.test/blobs/encoder.int8.onnx',
-      'https://cdn.test/other/encoder.int8.onnx',
-      'http://cdn.test/blobs/encoder.int8.onnx'
+      'https://evil.test/blobs/first.bin',
+      'https://cdn.test/other/first.bin',
+      'http://cdn.test/blobs/first.bin'
     ]
     for (const target of foreign) {
       rmSync(installed(), { recursive: true, force: true })
@@ -363,11 +392,11 @@ describe('createVoiceModel', () => {
   })
 
   it('fails when a body is one byte longer than the pinned size', async () => {
-    const longer = Buffer.concat([BODIES['encoder.int8.onnx'], Buffer.from('x')])
+    const longer = Buffer.concat([BODIES['first.bin'], Buffer.from('x')])
     const model = createVoiceModel({
       root,
       manifest: MANIFEST,
-      fetch: serverOf({ ...BODIES, 'encoder.int8.onnx': longer })
+      fetch: serverOf({ ...BODIES, 'first.bin': longer })
     })
 
     expect(await model.download()).toMatchObject({ state: 'failed' })
@@ -382,7 +411,7 @@ describe('createVoiceModel', () => {
 
     const loop = vi.fn(
       async () =>
-        new Response(null, { status: 302, headers: { location: 'https://cdn.test/blobs/encoder.int8.onnx' } })
+        new Response(null, { status: 302, headers: { location: 'https://cdn.test/blobs/first.bin' } })
     )
     expect(await createVoiceModel({ root, manifest: MANIFEST, fetch: loop }).download()).toMatchObject({
       state: 'failed'
@@ -398,9 +427,49 @@ describe('createVoiceModel', () => {
   it('is absent when an installed file has the wrong size', async () => {
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() })
     await model.download()
-    rmSync(join(installed(), 'tokens.txt'))
+    rmSync(join(installed(), 'second.bin'))
 
-    expect(await model.status()).toEqual({ state: 'absent' })
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
     expect(await model.files()).toBeUndefined()
+  })
+
+  it('replaces the model when only the manifest changes, and keeps the old one until it is retired', async () => {
+    const old = createVoiceModel({
+      root,
+      manifest: { ...MANIFEST, id: 'tiny-0', retired: [] },
+      fetch: serverOf()
+    })
+    await old.download()
+    mkdirSync(join(root, 'tiny-0.partial'))
+    mkdirSync(join(root, 'someone-else'))
+    const model = createVoiceModel({ root, manifest: MANIFEST, fetch: serverOf() })
+
+    expect(await model.status()).toEqual({ state: 'absent', totalBytes: TOTAL })
+    await model.download()
+    expect(readdirSync(root)).toContain('tiny-0')
+
+    await model.removeRetired()
+
+    expect(readdirSync(root).sort()).toEqual(['someone-else', 'tiny-1'])
+    expect(await model.status()).toEqual({ state: 'ready' })
+    await model.removeRetired()
+  })
+})
+
+describe('SPEECH_MANIFEST', () => {
+  // Retired folders are deleted from the writer's computer, so a mistake here must not reach a release.
+  it('retires only plain folder names, never the model it installs', () => {
+    const { id, retired } = SPEECH_MANIFEST
+
+    for (const old of retired) expect(old).toMatch(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
+    expect(retired).not.toContain(id)
+    expect(id).toMatch(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
+  })
+
+  it('names its folder after every pinned revision, so changing any file installs it again', () => {
+    for (const { url } of SPEECH_MANIFEST.files) {
+      const revision = /\/resolve\/([0-9a-f]{40})\//.exec(url)?.[1] ?? 'no pinned revision'
+      expect(SPEECH_MANIFEST.id).toContain(revision.slice(0, 12))
+    }
   })
 })

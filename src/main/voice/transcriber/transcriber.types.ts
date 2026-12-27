@@ -21,6 +21,8 @@ export interface TranscriberOptions {
 
 /** Turns speech into text on this computer. */
 export interface Transcriber {
+  /** Starts the worker and loads the model, so a recording under way finds it ready; rejects when it cannot. */
+  prepare(): Promise<void>
   /** Transcribes 16 kHz mono samples; rejects when the model is missing, the worker fails or it exits. */
   transcribe(samples: Float32Array): Promise<string>
   /** Stops the worker if one is running. */

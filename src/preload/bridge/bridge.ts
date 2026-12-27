@@ -123,6 +123,7 @@ export function createHubBridge(): HubBridge {
       status: () => ipcRenderer.invoke('hub:voice:status'),
       download: () => ipcRenderer.invoke('hub:voice:download'),
       cancelDownload: () => ipcRenderer.invoke('hub:voice:cancel-download'),
+      prepare: () => ipcRenderer.invoke('hub:voice:prepare'),
       transcribe: (pcm) => ipcRenderer.invoke('hub:voice:transcribe', pcm),
       onStatus: (listener) => subscribe<VoiceStatus>('hub:voice-status', listener)
     },
