@@ -41,6 +41,7 @@ export function PiPanel({ pi, fresh, disabled }: PiPanelProps) {
       </div>
       <PiComposer
         disabled={busy}
+        {...(thread.status === 'asking' ? { active: thread, onCancel: pi.cancel } : {})}
         quote={pi.quote}
         images={images}
         onRemoveQuote={pi.removeQuote}

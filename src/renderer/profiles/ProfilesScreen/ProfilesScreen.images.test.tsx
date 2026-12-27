@@ -347,4 +347,18 @@ describe('ProfilesScreen: images for Pi', () => {
     expect(propose.mock.calls[0]?.[3]).not.toHaveProperty('images')
     expect(screen.queryByRole('list', { name: 'Attached images' })).toBeNull()
   })
+
+  it('returns the sent picture to an editable draft on Cancel', async () => {
+    fakeCanvas({})
+    const gate = proposalGate()
+    await open({ propose: gate.propose })
+    await attach(picture())
+    await screen.findByRole('button', { name: 'View cat.png' })
+    fireEvent.change(box(), { target: { value: 'A typo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(box().value).toBe('A typo')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cat.png' }))
+    expect(waiting()).toEqual([])
+  })
 })

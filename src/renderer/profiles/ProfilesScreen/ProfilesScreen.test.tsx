@@ -521,4 +521,58 @@ describe('ProfilesScreen: Pi', () => {
     await waitFor(() => expect(document.querySelector('.cm-del')).toBeNull())
     expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
   })
+
+  it('keeps separate conversations during navigation and routes a late reply to the right profile', async () => {
+    const first = deferred<{ markdown: string; summary: string }>()
+    const propose = vi
+      .fn<typeof window.hub.profiles.propose>(async (_id, markdown) => ({ markdown, summary: 'Listo.' }))
+      .mockImplementationOnce(() => first.promise)
+    await open([HOUSE, NEW], { propose })
+    const switchTo = async (id: string) => {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Document' }), { target: { value: id } })
+      await screen.findByRole('textbox', { name: 'Profile' })
+    }
+    ask('Reglas de la casa')
+    await switchTo('d2')
+    ask('Reglas nuevas')
+    await screen.findByText('Listo.')
+    await act(async () => first.resolve({ markdown: MARKDOWN, summary: 'Solo para la casa.' }))
+    expect(screen.queryByText('Solo para la casa.')).toBeNull()
+    await switchTo('d1')
+    expect(screen.getByText('Solo para la casa.')).toBeTruthy()
+    expect(screen.queryByText('Reglas nuevas')).toBeNull()
+    cleanup()
+    render(<ProfilesScreen />)
+    await screen.findByRole('textbox', { name: 'Profile' })
+    expect(screen.getByText('Reglas de la casa')).toBeTruthy()
+    ask('¿Cuáles?')
+    expect(propose.mock.calls[2]?.[2]).toContain('Solo para la casa.')
+    expect(propose.mock.calls[2]?.[2]).not.toContain('Reglas nuevas')
+    await screen.findByText('Listo.')
+    await switchTo('d2')
+    expect(screen.getByText('Reglas nuevas')).toBeTruthy()
+    expect(screen.queryByText('¿Cuáles?')).toBeNull()
+  })
+
+  it('keeps the chat but does not offer a proposal against different text after returning', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(HOUSE)
+      .mockResolvedValueOnce(NEW)
+      .mockResolvedValueOnce({
+        ...HOUSE,
+        profile: { markdown: '# Revised externally', updatedAt: REWRITTEN }
+      })
+    await open([HOUSE, NEW], { get, propose: async () => ({ markdown: PROPOSED, summary: 'A change.' }) })
+    ask('Make the change')
+    await screen.findByRole('button', { name: 'Keep' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Document' }), { target: { value: 'd2' } })
+    await screen.findByRole('textbox', { name: 'Profile' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Document' }), { target: { value: 'd1' } })
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Profile' }).textContent).toContain('Revised externally')
+    )
+    expect(screen.getByText('Make the change')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+  })
 })

@@ -151,4 +151,58 @@ describe('ProfilesScreen: what Pi is doing', () => {
     expect(screen.getByRole('status').textContent).toContain('Reading the profile…')
     expect(screen.getAllByText('Wrote the changes', { exact: false })).toHaveLength(1)
   })
+
+  it('cancels the active request, restores its draft and ignores late progress and answers after a resend', async () => {
+    const first = proposalGate()
+    const next = proposalGate()
+    const propose = vi
+      .fn(first.propose)
+      .mockImplementationOnce(first.propose)
+      .mockImplementationOnce(next.propose)
+    const cancelProposal = vi.fn(async () => {})
+    window.hub = fakeHub({
+      profiles: { list: async () => [HOUSE], get: async () => HOUSE, propose, cancelProposal }
+    })
+    render(<ProfilesScreen />)
+    const box = (await screen.findByRole('textbox', { name: 'Message to Pi' })) as HTMLTextAreaElement
+    await screen.findByRole('textbox', { name: 'Profile' })
+    ask('Compactá las ruedas')
+    const requestId = propose.mock.calls[0]?.[3]?.requestId
+    expect(requestId).toEqual(expect.any(String))
+    // The browser must not submit the restored draft when this button becomes Send.
+    expect(fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))).toBe(false)
+    expect(propose).toHaveBeenCalledTimes(1)
+    expect(cancelProposal).toHaveBeenCalledExactlyOnceWith(requestId)
+    expect(box.value).toBe('Compactá las ruedas')
+    expect(document.activeElement).toBe(box)
+    expect(screen.queryByRole('status')).toBeNull()
+    ask('Compactá las reglas')
+    expect(propose.mock.calls[1]?.[2]).toBe('Compactá las reglas')
+    expect(propose.mock.calls[1]?.[3]?.requestId).not.toBe(requestId)
+    await act(async () => {
+      first.report({ type: 'stage', stage: 'writing' })
+      first.finish({ markdown: '# Wrong', summary: 'Too late.' })
+    })
+    expect(screen.getByRole('status').textContent).toContain('Reading the profile…')
+    expect(screen.queryByText('Too late.')).toBeNull()
+    await act(async () => next.finish({ markdown: HOUSE.profile.markdown, summary: 'Done.' }))
+    expect(screen.getByText('Done.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Profile' }).textContent).toContain('No explicitar sujetos.')
+  })
+
+  it('restores an open proposal when its follow-up is canceled, even if the transport rejects', async () => {
+    const gate = await openWithGate()
+    ask('Primero')
+    await act(async () =>
+      gate.finish({ markdown: '# Perfil\n\n- Otra regla.\n', summary: 'Primera propuesta.' })
+    )
+    ask('Corrección')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => gate.fail(new Error('Aborted')))
+    expect(screen.getByText('Primera propuesta.')).toBeTruthy()
+    expect(screen.queryByText('Aborted')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(screen.getByRole('textbox', { name: 'Profile' }).textContent).toContain('Otra regla.')
+  })
 })

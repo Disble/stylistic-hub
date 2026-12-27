@@ -1,4 +1,6 @@
 import {
+  CHATS,
+  NEW_THREAD,
   CURRENT_LEAD,
   EARLIER_LEAD,
   EARLIER_OUTCOMES,
@@ -8,7 +10,30 @@ import {
   REQUEST_MAX_LENGTH
 } from './use-pi-thread.constants'
 import type { ProposalProgress } from '../../../shared/bridge'
-import type { PiStageRecord, PiThread } from './use-pi-thread.types'
+import type { Conversation, PiSession, PiStageRecord, PiThread } from './use-pi-thread.types'
+
+/** React subscribes only while the profile is mounted. Its pending turn can finish while it is away. */
+export function sessionFor(id: string): PiSession {
+  const chats = CHATS.get(window.hub) ?? new Map<string, PiSession>()
+  const existing = chats.get(id)
+  if (existing) return existing
+  CHATS.set(window.hub, chats)
+  let state: Conversation = { thread: NEW_THREAD, history: [] }
+  const listeners = new Set<() => void>()
+  const session: PiSession = {
+    read: () => state,
+    update: (changes) => {
+      state = { ...state, ...changes }
+      for (const notify of listeners) notify()
+    },
+    subscribe: (notify) => {
+      listeners.add(notify)
+      return () => listeners.delete(notify)
+    }
+  }
+  chats.set(id, session)
+  return session
+}
 
 /** The request as Pi gets it: the message, under a first line that quotes the part of the profile it is about. */
 export function requestText(message: string, quote: string | undefined): string {

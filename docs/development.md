@@ -81,6 +81,8 @@ With the cursor in the profile editor (Live or Source), Ctrl+F opens a find bar 
 
 A follow-up sends the current profile (or open proposal) and the latest answered exchanges that fit the server's 4,000-character request field. The new message takes priority. Earlier turns include the user's request, an optional quote, Pi's summary and what happened to the proposal. They do not resend images, reasoning, errors or copies of earlier profiles. Keep and Undo resolve an edit, not the conversation.
 
+Each profile has its own in-memory conversation for this Hub window. Switching documents or tabs leaves it available; closing the window discards it. While Pi works, **Cancel** stops the request and puts the message, quote and attachments back in the composer for editing. A canceled turn never becomes context.
+
 ## Voice input (Pi)
 
 The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).

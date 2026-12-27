@@ -56,10 +56,27 @@ export interface PiState {
   quote: PiQuote | undefined
   /** Asks Pi, with pictures if the model reads them; while a proposal is open it asks for a revision of the proposed text. */
   ask: (request: string, images?: PiImage[]) => void
+  cancel: () => void
   keep: () => void
   undo: () => void
   addQuote: (text: string) => void
   removeQuote: () => void
+}
+
+/** One document's chat while the Hub is open. Cancel restores the state before the send. */
+export interface Conversation {
+  thread: PiThread
+  history: PiThread[]
+  proposal?: Proposal | undefined
+  quote?: PiQuote | undefined
+  pending?: { id: string; before: Conversation; origin: string } | undefined
+}
+
+/** React subscribes to the profile's conversation for as long as the panel is mounted. */
+export interface PiSession {
+  read: () => Conversation
+  update: (changes: Partial<Conversation>) => void
+  subscribe: (notify: () => void) => () => void
 }
 
 /** Pi's open proposal: the text before its first change, and the whole text it proposes now. */

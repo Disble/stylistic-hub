@@ -1,5 +1,6 @@
 import { Button, mergeClasses } from '@fluentui/react-components'
 import { Dismiss12Regular } from '@fluentui/react-icons'
+import { useLayoutEffect, useRef } from 'react'
 import { AttachButton } from '../attach-button'
 import { DraftNotes } from '../draft-notes'
 import { PiImageStrip } from '../pi-image-strip'
@@ -15,6 +16,8 @@ import type { PiComposerProps } from './pi-composer.types'
 /** The box where the user types a request to Pi: it grows with the text, Enter sends and Shift+Enter breaks the line. */
 export function PiComposer({
   disabled,
+  active,
+  onCancel,
   quote,
   images: access = NO_IMAGES,
   onRemoveQuote,
@@ -27,6 +30,21 @@ export function PiComposer({
   // The transcript goes into the box, never sent from here.
   const voice = useVoiceInput({ onTranscript: insertTranscript })
   const empty = draft.trim() === ''
+
+  const editingAgain = useRef(false)
+  useLayoutEffect(() => {
+    if (!editingAgain.current || disabled) return
+    editingAgain.current = false
+    box.current?.focus()
+  }, [box, disabled])
+
+  const cancel = () => {
+    if (!active) return
+    editingAgain.current = true
+    setDraft(active.request)
+    pictures.restore(active.images)
+    onCancel?.()
+  }
 
   const send = () => {
     // A picture still being resized would be left behind.
@@ -83,16 +101,30 @@ export function PiComposer({
           }}
         />
         <VoiceButton phase={voice.phase} disabled={disabled} onToggle={voice.toggle} />
-        {/* Like the design's, the button stays blue while the box is empty; pressing it then does nothing. */}
-        <Button
-          type="submit"
-          appearance="primary"
-          className={styles.send}
-          disabled={disabled}
-          aria-disabled={empty || undefined}
-        >
-          Send
-        </Button>
+        {active ? (
+          <Button
+            type="button"
+            appearance="secondary"
+            className={styles.send}
+            onClick={(event) => {
+              // The button becomes a submit button before the browser runs the click's default action.
+              event.preventDefault()
+              cancel()
+            }}
+          >
+            Cancel
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            appearance="primary"
+            className={styles.send}
+            disabled={disabled}
+            aria-disabled={empty || undefined}
+          >
+            Send
+          </Button>
+        )}
       </div>
     </form>
   )

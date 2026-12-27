@@ -22,7 +22,7 @@ export function ProfileWorkspace({
 }: ProfileWorkspaceProps) {
   const styles = useStyles()
   const profile = useProfileDocument(documentId, onStored)
-  const pi = usePiThread(documentId, profile.text, profile.setText)
+  const pi = usePiThread(documentId, profile.loaded ? profile.text : undefined, profile.setText)
   const [mode, setMode] = useState<'live' | 'source'>('live')
 
   const preview = pi.preview ?? profile.merge

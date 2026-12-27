@@ -1,4 +1,4 @@
-import type { PiStatus, PiThread } from './use-pi-thread.types'
+import type { PiSession, PiStatus, PiThread } from './use-pi-thread.types'
 
 /** A conversation that has not started. */
 export const NEW_THREAD: PiThread = {
@@ -12,6 +12,9 @@ export const NEW_THREAD: PiThread = {
   thinking: '',
   images: []
 }
+
+/** The bridge lives for the renderer window, not for the lifetime of the Profiles tab. */
+export const CHATS = new WeakMap<typeof window.hub, Map<string, PiSession>>()
 
 /** The tag on the lines Pi changed. */
 export const PI_TAG = 'Pi'
