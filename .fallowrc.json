@@ -13,6 +13,6 @@
     // electron-vite bundles the renderer and main, and vite.server.config.ts the backend, so a package only
     // the bundle uses (Fluent UI, CodeMirror, diff) stays in devDependencies on purpose; `dependencies` are
     // the packages the packaged app or the server component load at runtime.
-    "dev-dependencies-in-production": "off"
+    "dev-dependency-in-production": "off"
   }
 }
