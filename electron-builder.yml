@@ -2,6 +2,11 @@ appId: com.disble.stylistic-hub
 productName: Stylistic Hub
 # The native modules ship prebuilt binaries.
 npmRebuild: false
+# Electron's own texts (menus, dialogs) in 55 languages take 50 MB; any other system language gets English.
+electronLanguages:
+  - en-US
+  - es
+  - es-419
 directories:
   output: release
 files:
@@ -13,6 +18,8 @@ files:
   # The CI release job builds the server first, in this same checkout; the hub downloads it, never packs it.
   - '!out/server/**'
   - '!out/server-release/**'
+  # 4,600 files (45 MB) that only help to debug the dependencies.
+  - '!node_modules/**/*.map'
   - resources/**
   - '!resources/addin/**'
   # Word reads the loader from a real path, so it stays outside the asar archive.
@@ -40,4 +47,7 @@ win:
 nsis:
   oneClick: true
   perMachine: false
+  # The hub always downloads the whole installer (src/main/updates/self-update-electron.ts), so it is not packed for
+  # partial updates. With the level set by `bun run dist` it takes about a third of the time for the same size.
+  differentialPackage: false
   artifactName: StylisticHub-Setup-${version}.${ext}

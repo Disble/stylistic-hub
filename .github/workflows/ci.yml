@@ -83,7 +83,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - run: bun run test --shard=${{ matrix.shard }}/4
 
-  # The one result the release waits for: everything passed now, or on these same files before.
+  # One result for the whole run, everything passed now or on these same files before, and the mark for the next one.
   check:
     needs: [tested, static, test]
     if: ${{ !cancelled() }}
@@ -151,11 +151,15 @@ jobs:
           ./oasdiff breaking base.json head.json --fail-on ERR
 
   release:
-    # Skipped checks (reused results) would skip this job too, so it names the results it needs.
+    # The same two combinations `check` accepts, read directly to save the wait for one more machine. Skipped checks
+    # would skip this job too, so it names every result it needs.
     if: >-
-      !cancelled() && needs.check.result == 'success' && needs.api-contract.result == 'success' &&
-      github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main')
-    needs: [check, api-contract]
+      !cancelled() && github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main') &&
+      needs.api-contract.result == 'success' && needs.tested.result == 'success' && (
+        (needs.tested.outputs.reuse == 'true' && needs.static.result == 'skipped' && needs.test.result == 'skipped') ||
+        (needs.tested.outputs.reuse == 'false' && needs.static.result == 'success' && needs.test.result == 'success')
+      )
+    needs: [tested, static, test, api-contract]
     runs-on: windows-latest
     concurrency: release-${{ github.ref_name }}
     permissions:
