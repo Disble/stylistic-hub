@@ -6,7 +6,8 @@ import type { PiImage } from '../image-prepare'
  * Where the conversation with Pi stands. `replaced` marks a proposal a follow-up has since revised, and
  * `undone` one the user turned down.
  */
-export type PiStatus = 'idle' | 'asking' | 'proposal' | 'kept' | 'undone' | 'unchanged' | 'error' | 'replaced'
+export type PiStatus =
+  'idle' | 'asking' | 'proposal' | 'kept' | 'undone' | 'expired' | 'unchanged' | 'error' | 'replaced'
 
 /** A stage Pi went through: when it began and, once Pi moved on or finished, when it ended (ms since the epoch). */
 export interface PiStageRecord {
@@ -56,6 +57,7 @@ export interface PiState {
   quote: PiQuote | undefined
   /** Asks Pi, with pictures if the model reads them; while a proposal is open it asks for a revision of the proposed text. */
   ask: (request: string, images?: PiImage[]) => void
+  newChat: () => void
   cancel: () => void
   keep: () => void
   undo: () => void

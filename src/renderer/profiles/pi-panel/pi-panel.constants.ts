@@ -15,6 +15,31 @@ export const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1
   },
   head: { padding: '16px 18px 12px', borderBottom: `1px solid ${tokens.colorNeutralStroke3}` },
+  heading: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    margin: '-5px -6px -5px 0'
+  },
+  confirmation: {
+    width: '268px',
+    boxSizing: 'border-box',
+    padding: '14px 16px',
+    borderRadius: tokens.borderRadiusXLarge
+  },
+  question: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    fontWeight: tokens.fontWeightSemibold
+  },
+  description: {
+    margin: '4px 0 14px',
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground2
+  },
+  actions: { display: 'flex', justifyContent: 'flex-end', gap: '8px' },
   title: {
     margin: 0,
     fontSize: tokens.fontSizeBase400,

@@ -47,6 +47,7 @@ export const CURRENT_LEAD = 'The current request, the only one to carry out:'
 export const EARLIER_OUTCOMES: Partial<Record<PiStatus, string>> = {
   kept: 'the user kept this change',
   undone: 'the user undid this change; it is not in the profile',
+  expired: 'the profile changed; this proposal was not applied',
   replaced: 'proposed a change, followed up below',
   unchanged: 'changed nothing'
 }

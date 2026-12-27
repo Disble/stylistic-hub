@@ -1,3 +1,6 @@
+import { Button, Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-components'
+import { Compose20Regular } from '@fluentui/react-icons'
+import { useId, useState } from 'react'
 import { PiActions } from '../pi-actions'
 import { PiAnswer } from '../pi-answer'
 import { PiComposer } from '../pi-composer'
@@ -12,6 +15,9 @@ export function PiPanel({ pi, fresh, disabled }: PiPanelProps) {
   const styles = useStyles()
   const { thread } = pi
   const images = useProposalCapabilities()
+  const [confirming, setConfirming] = useState(false)
+  const title = useId()
+  const description = useId()
   const busy = disabled || BLOCKING_STATUSES.includes(thread.status)
   // A follow-up that came back with nothing new leaves the proposal open: its Keep and Undo stay in reach.
   const open = pi.preview !== undefined && thread.status !== 'proposal' && thread.status !== 'asking'
@@ -19,7 +25,60 @@ export function PiPanel({ pi, fresh, disabled }: PiPanelProps) {
   return (
     <aside aria-label="Pi" className={styles.root}>
       <div className={styles.head}>
-        <h2 className={styles.title}>Pi</h2>
+        <div className={styles.heading}>
+          <h2 className={styles.title}>Pi</h2>
+          <Popover
+            surfaceMotion={null}
+            withArrow
+            positioning="below-end"
+            open={confirming}
+            onOpenChange={(_, data) => setConfirming(data.open)}
+          >
+            <PopoverTrigger disableButtonEnhancement>
+              <Button
+                appearance="subtle"
+                icon={<Compose20Regular />}
+                aria-label="New chat"
+                title={
+                  busy
+                    ? 'Finish or cancel the request first'
+                    : pi.preview
+                      ? 'Keep or undo the changes first'
+                      : 'New chat'
+                }
+                disabled={busy || Boolean(pi.preview) || thread.status === 'idle'}
+              />
+            </PopoverTrigger>
+            <PopoverSurface
+              role="dialog"
+              aria-labelledby={title}
+              aria-describedby={description}
+              className={styles.confirmation}
+            >
+              <h3 className={styles.question} id={title}>
+                Start a new chat?
+              </h3>
+              <p className={styles.description} id={description}>
+                Your current conversation will be lost. Your profile won’t be affected.
+              </p>
+              <div className={styles.actions}>
+                <Button size="small" onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="small"
+                  appearance="primary"
+                  onClick={() => {
+                    setConfirming(false)
+                    pi.newChat()
+                  }}
+                >
+                  New chat
+                </Button>
+              </div>
+            </PopoverSurface>
+          </Popover>
+        </div>
         <p className={styles.footnote}>Pi marks its changes in the text. Nothing is saved until you save.</p>
       </div>
       <div className={styles.body}>

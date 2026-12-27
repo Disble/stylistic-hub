@@ -13,8 +13,8 @@ Reuse the profile thread, existing request text, IPC request IDs and HTTP abort 
 ## Tasks
 
 - [x] T1 · S1, S2 · parallel writers: conversation continuity (acc0fa1), request cancellation transport (f3e28f6) · Risk: item 4 (request lifetime)
-- [~] T2 · S2, S4 · parent: connect Cancel, recover the draft, retain independent per-profile sessions · commit pending · Risk: item 4 (late replies)
-- [ ] T3 · S3, S4 · parent: confirm New chat and verify the integrated chat · commit pending
+- [x] T2 · S2, S4 · parent: connect Cancel, recover the draft, retain independent per-profile sessions · 670f294 + L14 · Risk: item 4 (late replies)
+- [~] T3 · S3, S4 · parent: confirm New chat and verify the integrated chat · commit pending
 
 ## Log
 
@@ -31,3 +31,6 @@ Reuse the profile thread, existing request text, IPC request IDs and HTTP abort 
 - L11: f3e28f6 transport hooks green. S1 my6bbvfp-5-1bxm: 13 RED failures before the 30 s timeout; groups passed, combined worker run timed out at 31.57 s. Parent confirmed 127/127 in the long run, clean types after replacing the ES2024-only test assertion. Worker formatted the other writer's hub-call.test.ts; reviewed its diff and the full suite passed. IPC lint fixed, 5/5.
 - L12: acc0fa1 passed all commit gates. Edge initially timed out on navigation during coverage; waiting for the editor proved the second request includes both the first question and the answer. T2 uses React useSyncExternalStore for the same conversation through workspace remounts.
 - L13: T2 RED 5 failures (cancel, image, navigation and stale text); GREEN 57/57. Edge identified a second submission on Cancel: the DOM button became a submit button before default activation. RED on click cancellation, then preventDefault and 57/57, Edge passed edit, resend, late reply and switch. Fixed a missing JSX brace, an unused test parameter and missing JSDoc; typecheck and ESLint pass.
+- L14: 670f294 passed hooks. Verification my6c7qf1-7-wui8 / my6cf41l-8-lneo found a stale-profile loss of the last answer, S2 met by inspection, verifier run unavailable. Reproduced RED then GREEN 2/2: expire the outdated edit, keep the completed reply visible and in the next request. Include this S4 regression fix with the final lifecycle checks.
+- L15: S3 RED missing New chat button. First integrated run: 77 assertions passed but four canceled Fluent animations rejected; removed the popover transition as in ImageViewer. Moved navigation coverage to the conversation suite after the file-size lint check. Typecheck, ESLint, diff check and 77/77 pass. Edge passed cancel/edit, delayed reply, context and A/B switch, Escape, outside, Cancel, confirmation and isolated reset. ui:review passed 7 clicks/8 screenshots. React Doctor 93/100, one complexity warning on PiAnswer.
+- L16: Independent recheck my6ci1st-9-ey3s: S1-S4 met by inspection, stale-profile blocker resolved. Independent test execution unavailable (scratch preparation rejected a changed test file during the move); no further attempts. Parent Vitest and Edge are separate evidence.

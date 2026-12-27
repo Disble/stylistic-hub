@@ -83,6 +83,8 @@ A follow-up sends the current profile (or open proposal) and the latest answered
 
 Each profile has its own in-memory conversation for this Hub window. Switching documents or tabs leaves it available; closing the window discards it. While Pi works, **Cancel** stops the request and puts the message, quote and attachments back in the composer for editing. A canceled turn never becomes context.
 
+Use **New chat** in the Pi header to clear only this profile’s conversation. Confirm with **New chat**, or dismiss with **Cancel**, Escape or a click outside. Finish or cancel an active request and choose **Keep** or **Undo** on any pending edit first. Resetting the chat does not save or revert the profile.
+
 ## Voice input (Pi)
 
 The microphone button in the Pi composer transcribes on this computer; see the Voice input row of [architecture](architecture.md#components).

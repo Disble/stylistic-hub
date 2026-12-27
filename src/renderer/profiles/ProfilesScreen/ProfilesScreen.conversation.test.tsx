@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProfileDocument } from '../../../shared/bridge'
-import { fakeHub } from '../../fake-hub'
+import { fakeHub, proposalGate } from '../../fake-hub'
 import { ProfilesScreen } from './ProfilesScreen'
 
 afterEach(cleanup)
@@ -134,6 +134,40 @@ describe('ProfilesScreen: a conversation of several messages', () => {
 
     expect(screen.getByText('The model is busy.')).toBeTruthy()
     expect(propose.mock.calls[1]?.[2]).toBe('Segundo')
+  })
+
+  it('keeps separate conversations during navigation and routes a late reply to the right profile', async () => {
+    const first = proposalGate()
+    const propose = await open(
+      { markdown: MARKDOWN, summary: 'Listo.' },
+      { markdown: MARKDOWN, summary: 'Listo.' }
+    )
+    propose.mockImplementationOnce(first.propose)
+    const switchTo = async (id: string) => {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Document' }), { target: { value: id } })
+      await screen.findByRole('textbox', { name: 'Profile' })
+    }
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message to Pi' }), {
+      target: { value: 'Reglas de la casa' }
+    })
+    press('Send')
+    await switchTo('d2')
+    await ask('Reglas nuevas', 'Listo.')
+    await act(async () => first.finish({ markdown: MARKDOWN, summary: 'Solo para la casa.' }))
+    expect(screen.queryByText('Solo para la casa.')).toBeNull()
+    await switchTo('d1')
+    expect(screen.getByText('Solo para la casa.')).toBeTruthy()
+    expect(screen.queryByText('Reglas nuevas')).toBeNull()
+    cleanup()
+    render(<ProfilesScreen />)
+    await screen.findByRole('textbox', { name: 'Profile' })
+    expect(screen.getByText('Reglas de la casa')).toBeTruthy()
+    await ask('¿Cuáles?', 'Listo.')
+    expect(propose.mock.calls[2]?.[2]).toContain('Solo para la casa.')
+    expect(propose.mock.calls[2]?.[2]).not.toContain('Reglas nuevas')
+    await switchTo('d2')
+    expect(screen.getByText('Reglas nuevas')).toBeTruthy()
+    expect(screen.queryByText('¿Cuáles?')).toBeNull()
   })
 
   it("does not take one profile's messages to another", async () => {

@@ -42,6 +42,12 @@ export function PiAnswer({ thread, onKeep, onUndo }: PiAnswerProps) {
           </span>
         </PiReply>
       )
+    case 'expired':
+      return (
+        <PiReply text={thread.summary || 'I proposed changes.'} activity={done}>
+          <span className={styles.undone}>Not applied · The profile changed</span>
+        </PiReply>
+      )
     case 'undone':
       return (
         <PiReply text={thread.summary || 'I changed the profile.'} activity={done}>

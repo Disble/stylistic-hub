@@ -24,13 +24,18 @@ export function usePiThread(id: string, text: string | undefined, setText: (text
   useLayoutEffect(() => {
     const origin = pending?.origin ?? proposal?.before
     if (text === undefined || origin === undefined || text === origin) return
+    const expire = (turn: PiThread): PiThread =>
+      proposal?.exchanges.includes(turn.id) ? { ...turn, status: 'expired' } : turn
     session.update({
       proposal: undefined,
       pending: undefined,
-      thread: { ...withStagesEnded(thread, Date.now()), status: 'error', error: STALE_MESSAGE }
+      history: history.map(expire),
+      thread: pending
+        ? { ...withStagesEnded(thread, Date.now()), status: 'error', error: STALE_MESSAGE }
+        : expire(thread)
     })
     if (pending) void window.hub.profiles.cancelProposal(pending.id).catch(() => undefined)
-  }, [session, text, proposal, pending, thread])
+  }, [session, text, proposal, pending, thread, history])
 
   const ask = useCallback(
     (message: string, images: PiImage[] = []) => {
@@ -138,5 +143,11 @@ export function usePiThread(id: string, text: string | undefined, setText: (text
   )
   const removeQuote = useCallback(() => session.update({ quote: undefined }), [session])
 
-  return { thread, history, preview, quote, ask, cancel, keep, undo, addQuote, removeQuote }
+  const newChat = useCallback(() => {
+    const current = session.read()
+    if (current.pending || current.proposal) return
+    session.update({ thread: NEW_THREAD, history: [], quote: undefined })
+  }, [session])
+
+  return { thread, history, preview, quote, ask, cancel, keep, undo, addQuote, removeQuote, newChat }
 }
