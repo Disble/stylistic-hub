@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceStatus } from '../../../shared/bridge'
 import { holdProbe } from '../../download/__tests__/disk-probe'
 import { createVoiceModel } from './model'
+import { SPEECH_MANIFEST } from './model.constants'
 import type { ModelManifest } from './model.types'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -452,5 +453,23 @@ describe('createVoiceModel', () => {
     expect(readdirSync(root).sort()).toEqual(['someone-else', 'tiny-1'])
     expect(await model.status()).toEqual({ state: 'ready' })
     await model.removeRetired()
+  })
+})
+
+describe('SPEECH_MANIFEST', () => {
+  // Retired folders are deleted from the writer's computer, so a mistake here must not reach a release.
+  it('retires only plain folder names, never the model it installs', () => {
+    const { id, retired } = SPEECH_MANIFEST
+
+    for (const old of retired) expect(old).toMatch(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
+    expect(retired).not.toContain(id)
+    expect(id).toMatch(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
+  })
+
+  it('names its folder after every pinned revision, so changing any file installs it again', () => {
+    for (const { url } of SPEECH_MANIFEST.files) {
+      const revision = /\/resolve\/([0-9a-f]{40})\//.exec(url)?.[1] ?? 'no pinned revision'
+      expect(SPEECH_MANIFEST.id).toContain(revision.slice(0, 12))
+    }
   })
 })

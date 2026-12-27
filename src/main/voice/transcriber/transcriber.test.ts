@@ -241,4 +241,24 @@ describe('createTranscriber', () => {
     workers[1].reply({ type: 'text', id: 1, text: 'recovered' })
     expect(await text).toBe('recovered')
   })
+
+  it('still stops the replacement worker when the failed one exits late', async () => {
+    const first = fakeWorker()
+    const second = fakeWorker()
+    const fork = vi.fn().mockReturnValueOnce(first.process).mockReturnValueOnce(second.process)
+    const transcriber = createTranscriber({ fork, files: async () => FILES, idleMs: 1000 })
+
+    const failed = transcriber.prepare()
+    await settle()
+    first.reply({ type: 'load-failed', message: 'bad model' })
+    await expect(failed).rejects.toThrow('bad model')
+    const retry = transcriber.prepare()
+    await settle()
+    second.reply({ type: 'loaded' })
+    await retry
+    first.exit(1)
+
+    vi.advanceTimersByTime(1000)
+    expect(second.process.kill).toHaveBeenCalledOnce()
+  })
 })

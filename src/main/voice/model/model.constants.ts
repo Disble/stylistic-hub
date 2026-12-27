@@ -7,7 +7,7 @@ const VAD_REVISION = 'a9b2d61c20ae4ddf3644edb34969e8185a485448'
 
 /** One pinned model per Hub release. Only the recognizer interprets its files. */
 export const SPEECH_MANIFEST: ModelManifest = {
-  id: `parakeet-ultra-${SPEECH_REVISION.slice(0, 12)}`,
+  id: `parakeet-ultra-${SPEECH_REVISION.slice(0, 12)}-${VAD_REVISION.slice(0, 12)}`,
   files: [
     {
       role: 'speech',

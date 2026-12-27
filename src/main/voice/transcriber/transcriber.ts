@@ -38,8 +38,11 @@ export function createTranscriber({ fork, files, idleMs }: TranscriberOptions): 
       ready,
       pending,
       end(error) {
-        if (session === own) session = undefined
-        clearTimeout(idle)
+        // A stopped worker exits a moment later; by then the timer may belong to the one that replaced it.
+        if (session === own) {
+          session = undefined
+          clearTimeout(idle)
+        }
         loaded.reject(error)
         for (const waiting of pending.values()) waiting.reject(error)
         pending.clear()

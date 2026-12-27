@@ -37,7 +37,7 @@ Done on `feature/static-checks` (2026-12-13, `odd/tasks/static-checks.md` L14). 
 
 1. **Root `package.json`:**
    - add `"workspaces": ["packages/*"]`;
-   - add `"stylistic-lint": "workspace:*"` to **`devDependencies`**, not `dependencies`. It is bundled, like React and CodeMirror; `dependencies` is for what loads at run time beside the bundle (Pi, sherpa-onnx), and electron-builder packs everything listed there.
+   - add `"stylistic-lint": "workspace:*"` to **`devDependencies`**, not `dependencies`. It is bundled, like React and CodeMirror; `dependencies` is for what loads at run time beside the bundle (Pi, transcribe-cpp), and electron-builder packs everything listed there.
    - Run `bun install` and commit the root `bun.lock`.
 2. **Vite:** do **not** add it to `serverExternals` or `mainExternals`. It and its one dependency (snowball-stemmers) must be bundled. (When this was measured the bundle came to 1.7 MB, mostly the embedded dictionary removed in T13.)
 3. **Root tooling, each to check once:**
