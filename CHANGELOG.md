@@ -1,5 +1,18 @@
 # Stylistic Hub changelog
 
+## [1.16.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.16.0-beta.2...hub-v1.16.0-beta.3) (2026-12-27)
+
+### Features
+
+* **profiles:** abort a proposal by window and request ID ([f3e28f6](https://github.com/Disble/stylistic-hub/commit/f3e28f611ff4aee8677ed713647fef5767fcaf7a))
+* **profiles:** carry earlier exchanges into Pi follow-ups ([acc0fa1](https://github.com/Disble/stylistic-hub/commit/acc0fa17911892fa90e22b664815510c6d85829f))
+* **profiles:** confirm a new chat without discarding profile edits ([db4b0e9](https://github.com/Disble/stylistic-hub/commit/db4b0e9ddd7be867becc086b4b1c8164ba49ca44))
+* **profiles:** keep one live chat per profile and recover canceled drafts ([670f294](https://github.com/Disble/stylistic-hub/commit/670f29408ced78eabb55169570148c64b427cc38))
+
+### Bug Fixes
+
+* **profiles:** keep the Pi panel at its width with long messages ([f852e00](https://github.com/Disble/stylistic-hub/commit/f852e002bbc7a13952c72fed5e025a2ed4a448f2))
+
 ## [1.16.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.16.0-beta.1...hub-v1.16.0-beta.2) (2026-12-27)
 
 ### Performance Improvements
