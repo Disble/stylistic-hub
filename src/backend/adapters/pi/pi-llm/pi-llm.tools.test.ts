@@ -253,6 +253,20 @@ describe('createPiLlm, tools', () => {
     }
   })
 
+  it('asks for the final answer when a response is cut before it submits one', async () => {
+    const { tool } = lookupTool()
+    const { stream, calls } = scripted([
+      fauxAssistantMessage(fauxText('Una respuesta cort'), { stopReason: 'length' }),
+      calling('submit', { answer: 'Listo.' })
+    ])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const { answer } = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(answer).toEqual({ answer: 'Listo.' })
+    expect(calls).toHaveLength(2)
+  })
+
   it('asks for the final answer without tools when the model answers in prose', async () => {
     const { tool } = lookupTool()
     const { stream, calls } = scripted([

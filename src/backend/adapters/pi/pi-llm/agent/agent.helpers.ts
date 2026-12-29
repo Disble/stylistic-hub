@@ -222,7 +222,7 @@ export function agentTurnDecision<T>(
   if (!stopped && submit && (!withCallerTools || state.finalizing)) {
     return applySubmit(state, schema, submit)
   }
-  if (stopped || turn.message.stopReason === 'length' || state.finalizing) return { action: 'end' }
+  if (stopped || state.finalizing) return { action: 'end' }
   return continueAfter(state, turn.message)
 }
 
