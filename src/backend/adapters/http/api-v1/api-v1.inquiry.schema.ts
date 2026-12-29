@@ -3,6 +3,18 @@ import { problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
 import { json } from './api-v1.helpers'
 
+/** Protected by the same path scope as a question, without invoking its model. */
+export const inquiryAvailabilityRoute = createRoute({
+  method: 'get',
+  path: '/inquiries/availability',
+  security,
+  summary: 'Check access to editorial inquiries without sending text',
+  responses: {
+    200: json(z.object({ available: z.literal(true) }), 'The caller can ask questions'),
+    401: refused[401]
+  }
+})
+
 /** What the author asks. */
 const question = z.string().trim().min(1).max(4000)
 /** The conversation, as the first answer named it. */

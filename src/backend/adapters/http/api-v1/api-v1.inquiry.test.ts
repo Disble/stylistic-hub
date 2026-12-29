@@ -20,6 +20,15 @@ const start = {
 describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
   const setup = useApiV1()
 
+  it('advertises support without selecting a model or sending a question', async () => {
+    const { send, calls } = await setup({ model: null })
+    const result = await send('GET', '/inquiries/availability')
+    expect(result.status).toBe(200)
+    expect(await result.json()).toEqual({ available: true })
+    expect(result.headers.get('cache-control')).toBe('no-store')
+    expect(calls).toEqual([])
+  })
+
   it('pins separate excerpts, reuses only completed turns and leaves documents untouched', async () => {
     const { send, calls, documentRows } = await setup()
     const before = documentRows()

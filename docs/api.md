@@ -77,6 +77,8 @@ Closing the connection abandons the model call. The overall limit of the plain p
 
 ## Editorial inquiries
 
+`GET /inquiries/availability` returns `200 { "available": true }` only with inquiry access. This checks support and permission, not model readiness. It sends no document data and calls no model. Hide the entry on older servers, denied access or an unrecognized reply.
+
 `POST /inquiries` asks the model about one suggestion, or continues that conversation. It never accepts, rejects or changes the suggestion, the document or its profile, and nothing is learned from it.
 
 - **First question:** `{ question, card, surrounding: { before, after } }`. `card` is the suggestion as the module shows it (`id`, `type`, `category`, `severity?`, `context`, `anchor`, `original?`, `justification`, and `suggestedText`, which a `track-change` requires and a `comment-only` refuses; an empty one deletes). `surrounding` is a short excerpt around it, `""` where there is none.
@@ -177,7 +179,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `POST /documents/{documentId}/profile/proposal/stream`, `PUT /documents/{documentId}/title` |
 | `analyses` | `POST /documents/{documentId}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel` |
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
-| `inquiries` | `POST /inquiries` |
+| `inquiries` | `GET /inquiries/availability`, `POST /inquiries` |
 | `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |

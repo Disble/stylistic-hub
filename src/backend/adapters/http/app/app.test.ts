@@ -395,6 +395,9 @@ describe('createHttpApp', () => {
           method: 'POST',
           body: JSON.stringify({ threadId: documentId, question: 'Why?' })
         })
+      const path = '/api/v1/inquiries/availability'
+      expect((await call(path, moduleToken('module-a'))).status).toBe(401)
+      expect((await call(path, moduleToken('reader'))).status).toBe(200)
       expect((await post('module-a')).status).toBe(401)
       const reply = await post('reader')
       expect(reply.status).toBe(200)
