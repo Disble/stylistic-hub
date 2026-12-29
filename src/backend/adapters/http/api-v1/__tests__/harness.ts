@@ -22,7 +22,7 @@ import {
   processFeedbackWorkflow
 } from '../../../../feedback/feedback-workflow'
 import { processFeedbackResultSchema } from '../../../../feedback/schemas'
-import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../ports/llm'
+import type { LlmPort, LlmProgress, StructuredCallInput, ToolLlmPort } from '../../../../ports/llm'
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
 import { createConversation } from '../../../../inquiry/conversation'
 import { askInvestigator } from '../../../../inquiry/investigator'
@@ -175,9 +175,13 @@ export function useApiV1() {
         conventions: []
       })
     }
-    const llm: LlmPort = {
+    const llm: ToolLlmPort = {
       structuredCall: structuredCall as LlmPort['structuredCall'],
-      imageSupport: async () => ({ supported: images, model: model?.name })
+      imageSupport: async () => ({ supported: images, model: model?.name }),
+      callWithTools: async (input) => ({
+        answer: input.schema.parse(await structuredCall(input)),
+        toolCalls: []
+      })
     }
     const deps = { llm, documents, analyses, profile, correctionInstructions: async () => undefined }
     const feedbackDeps = { llm, analyses, feedback, profile }

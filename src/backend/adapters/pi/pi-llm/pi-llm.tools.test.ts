@@ -1,0 +1,261 @@
+import {
+  createAssistantMessageEventStream,
+  fauxAssistantMessage,
+  fauxText,
+  fauxToolCall,
+  getCurrentSystemPrompt,
+  getCurrentTools
+} from '@earendil-works/pi-ai'
+import type { Api, AssistantMessage, Context, Model, ProviderStreamOptions } from '@earendil-works/pi-ai'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import type { LlmTool } from '../../../ports/llm'
+import { createPiLlm } from './pi-llm'
+import type { StreamFn } from './pi-llm.types'
+
+/** The answer shape the tests ask for. */
+const schema = z.object({ answer: z.string().trim().min(1) })
+
+/** A request with the given answer schema and tools. */
+const request = { system: 'You are an editor.', prompt: 'Check this text.', schema, temperature: 0 }
+
+/** A model of the given API; only the fields the adapter reads matter. */
+function modelOf(api: string): Model<Api> {
+  return { id: 'm', name: 'M', api, provider: 'p' } as unknown as Model<Api>
+}
+
+/** A response that plays `message`, as Pi's stream does. */
+function playing(message: AssistantMessage) {
+  const response = createAssistantMessageEventStream()
+  if (message.stopReason === 'error' || message.stopReason === 'aborted') {
+    response.push({ type: 'error', reason: message.stopReason, error: message })
+  } else {
+    response.push({ type: 'done', reason: 'stop', message })
+  }
+  return response
+}
+
+/** A model call with the given tool call, ending the turn for the agent loop. */
+function calling(name: string, args: Record<string, string>) {
+  return fauxAssistantMessage(fauxToolCall(name, args), { stopReason: 'toolUse' })
+}
+
+/** A `stream` that answers each request with the next scripted message and records what it received. */
+function scripted(answers: AssistantMessage[]) {
+  const calls: { model: Model<Api>; context: Context; options: ProviderStreamOptions | undefined }[] = []
+  const stream = vi.fn<StreamFn>((model, context, options) => {
+    const answer = answers[calls.length]
+    calls.push({ model, context, options })
+    if (!answer) throw new Error(`Unexpected model request ${calls.length}`)
+    return playing(answer)
+  })
+  return { stream, calls }
+}
+
+/** A toy lookup tool that records its runs. */
+function lookupTool(output: unknown = { found: 'uno' }) {
+  const run = vi.fn(async () => output)
+  const tool: LlmTool<{ term: string }> = {
+    name: 'lookup',
+    description: 'Looks a term up in the specialist source.',
+    input: z.object({ term: z.string().min(1) }),
+    run
+  }
+  return { tool, run }
+}
+
+describe('createPiLlm, tools', () => {
+  it('runs a tool, returns the validated answer and the ordered tool calls that ran', async () => {
+    const { tool, run } = lookupTool()
+    const { stream, calls } = scripted([
+      calling('lookup', { term: 'uno' }),
+      calling('submit', { answer: '  Listo. ' })
+    ])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const result = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(result).toEqual({
+      answer: { answer: 'Listo.' },
+      toolCalls: [
+        {
+          name: 'lookup',
+          input: { term: 'uno' },
+          outcome: 'ok',
+          output: { found: 'uno' },
+          durationMs: expect.any(Number)
+        }
+      ]
+    })
+    expect(run).toHaveBeenCalledWith({ term: 'uno' }, expect.any(AbortSignal))
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.context.messages).toContainEqual(
+      expect.objectContaining({
+        role: 'toolResult',
+        toolName: 'lookup',
+        isError: false,
+        content: [{ type: 'text', text: '{"found":"uno"}' }]
+      })
+    )
+  })
+
+  it('sends each tool as a declaration with its description and JSON Schema input', async () => {
+    const { tool } = lookupTool()
+    const { stream, calls } = scripted([calling('submit', { answer: 'Listo.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    await llm.callWithTools({ ...request, tools: [tool] })
+
+    const context = calls[0]?.context as Context
+    expect(getCurrentSystemPrompt(context.messages)).toContain('You are an editor.')
+    expect(getCurrentTools(context.messages)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'lookup',
+          description: 'Looks a term up in the specialist source.',
+          parameters: expect.objectContaining({
+            type: 'object',
+            properties: { term: expect.objectContaining({ type: 'string' }) },
+            required: ['term']
+          })
+        }),
+        expect.objectContaining({ name: 'submit' })
+      ])
+    )
+  })
+
+  it('tells the model when a tool throws, keeps going and still returns the answer', async () => {
+    const tool: LlmTool = {
+      name: 'lookup',
+      description: 'Looks a term up.',
+      input: z.object({}),
+      run: async () => {
+        throw new Error('fuente caída')
+      }
+    }
+    const { stream, calls } = scripted([calling('lookup', {}), calling('submit', { answer: 'Sin fuente.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const result = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(result.answer).toEqual({ answer: 'Sin fuente.' })
+    expect(result.toolCalls).toEqual([
+      expect.objectContaining({ name: 'lookup', outcome: 'error', error: 'fuente caída' })
+    ])
+    expect(calls).toHaveLength(2)
+    expect(JSON.stringify(calls[1]?.context.messages)).toContain('fuente caída')
+  })
+
+  it('tells the model when a tool gets invalid input, keeps going and still returns the answer', async () => {
+    const { tool, run } = lookupTool()
+    const { stream, calls } = scripted([calling('lookup', {}), calling('submit', { answer: 'Listo.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const result = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(result.answer).toEqual({ answer: 'Listo.' })
+    expect(run).not.toHaveBeenCalled()
+    expect(result.toolCalls[0]).toMatchObject({ name: 'lookup', outcome: 'error' })
+    expect(result.toolCalls[0]?.error).toMatch(/term|Validation failed/)
+    expect(calls).toHaveLength(2)
+    expect(JSON.stringify(calls[1]?.context.messages)).toMatch(/Validation failed|term/)
+  })
+
+  it('rejects a final answer that does not match the schema, as structuredCall does', async () => {
+    const { tool } = lookupTool()
+    const { stream } = scripted([calling('lookup', { term: 'uno' }), calling('submit', { answer: '' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    await expect(llm.callWithTools({ ...request, tools: [tool] })).rejects.toThrow(
+      /does not match the schema/
+    )
+  })
+
+  it('ends the whole call when the caller aborts during a tool, running no further tool or model request', async () => {
+    const controller = new AbortController()
+    const first = vi.fn(async () => {
+      controller.abort()
+      throw new Error('cancelado')
+    })
+    const second = vi.fn(async () => 'segundo')
+    const tools: LlmTool[] = [
+      { name: 'one', description: 'First.', input: z.object({}), run: first },
+      { name: 'two', description: 'Second.', input: z.object({}), run: second }
+    ]
+    const message = fauxAssistantMessage([fauxToolCall('one', {}), fauxToolCall('two', {})], {
+      stopReason: 'toolUse'
+    })
+    const { stream, calls } = scripted([message, calling('submit', { answer: 'Tarde.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    await expect(llm.callWithTools({ ...request, tools, signal: controller.signal })).rejects.toThrow()
+
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).not.toHaveBeenCalled()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('reports the provider error when the model request fails', async () => {
+    const { tool } = lookupTool()
+    const failure = fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'rate limited' })
+    const { stream } = scripted([failure])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    await expect(llm.callWithTools({ ...request, tools: [tool] })).rejects.toThrow(/rate limited/)
+  })
+
+  it('asks for the final answer without tools when the model answers in prose', async () => {
+    const { tool } = lookupTool()
+    const { stream, calls } = scripted([
+      fauxAssistantMessage(fauxText('Una respuesta en prosa.')),
+      calling('submit', { answer: 'Listo.' })
+    ])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const result = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(result.answer).toEqual({ answer: 'Listo.' })
+    expect(calls).toHaveLength(2)
+    expect(calls[1] && getCurrentTools(calls[1].context.messages).map((declared) => declared.name)).toEqual([
+      'submit'
+    ])
+    expect(calls[1]?.options).toMatchObject({ toolChoice: { type: 'tool', name: 'submit' } })
+  })
+
+  it('ends before calling the model when the caller signal is already aborted', async () => {
+    const { tool } = lookupTool()
+    const controller = new AbortController()
+    controller.abort()
+    const { stream, calls } = scripted([])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    await expect(llm.callWithTools({ ...request, tools: [tool], signal: controller.signal })).rejects.toThrow(
+      /aborted/
+    )
+    expect(calls).toHaveLength(0)
+  })
+
+  it('with no tools sends the same request as structuredCall and returns no tool calls', async () => {
+    const answers = [calling('submit', { answer: 'Listo.' })]
+    const plain = scripted(answers)
+    const withTools = scripted(answers)
+    const model = modelOf('anthropic-messages')
+    const plainLlm = createPiLlm({ stream: plain.stream, getModel: async () => model })
+    const toolsLlm = createPiLlm({ stream: withTools.stream, getModel: async () => model })
+
+    const answer = await plainLlm.structuredCall(request)
+    const result = await toolsLlm.callWithTools({ ...request, tools: [] })
+
+    expect(result).toEqual({ answer, toolCalls: [] })
+    const requestOf = (context: Context | undefined) => ({
+      systemPrompt: context?.systemPrompt,
+      tools: context?.tools,
+      messages: context?.messages.map(({ role, content }) => ({ role, content }))
+    })
+    expect(requestOf(withTools.calls[0]?.context)).toEqual(requestOf(plain.calls[0]?.context))
+    expect(withTools.calls[0]?.options).toMatchObject({
+      temperature: 0,
+      toolChoice: { type: 'tool', name: 'submit' }
+    })
+  })
+})

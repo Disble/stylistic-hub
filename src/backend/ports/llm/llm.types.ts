@@ -55,9 +55,45 @@ export interface StructuredCallInput<T> {
   fixedPrompt?: string
 }
 
+/** A tool the caller owns: its name, description, zod input schema and the work it does. */
+export interface LlmTool<TInput = unknown> {
+  name: string
+  description: string
+  input: ZodType<TInput>
+  run(input: TInput, signal?: AbortSignal): Promise<unknown>
+}
+
+/** One caller tool call the model made, in the order the model issued it. */
+export interface LlmToolCall {
+  name: string
+  input: unknown
+  outcome: 'ok' | 'error'
+  output?: unknown
+  error?: string
+  durationMs: number
+}
+
+/** One request where the model may use `tools`; its answer must match `schema`. */
+export interface ToolCallInput<T> extends StructuredCallInput<T> {
+  tools: LlmTool[]
+}
+
+/** The validated answer and the ordered caller tool calls that ran. */
+export interface ToolCallResult<T> {
+  answer: T
+  toolCalls: LlmToolCall[]
+}
+
 /** The language model as the workflows use it: a prompt in, a validated object out. */
 export interface LlmPort {
   structuredCall<T>(input: StructuredCallInput<T>): Promise<T>
   /** Whether the model of this pipeline step (the chosen one without a step) reads images, so a caller refuses them before it asks. */
   imageSupport(step?: string): Promise<ImageSupport>
+  /** Runs the model with caller tools and returns the schema-checked answer with the calls that ran. */
+  callWithTools?<T>(input: ToolCallInput<T>): Promise<ToolCallResult<T>>
+}
+
+/** The model port with the tool capability guaranteed, as the Pi adapter provides it. */
+export interface ToolLlmPort extends LlmPort {
+  callWithTools<T>(input: ToolCallInput<T>): Promise<ToolCallResult<T>>
 }

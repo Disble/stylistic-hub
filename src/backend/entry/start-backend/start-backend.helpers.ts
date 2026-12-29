@@ -329,7 +329,7 @@ export function createHub(
     inquire: createConversation(
       repositories.inquiries,
       analysisService.readiness,
-      (thread, question, signal) => askInvestigator(llm, thread, question, signal)
+      (thread, question, signal) => askInvestigator(llm, thread, question, signal, [])
     ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
