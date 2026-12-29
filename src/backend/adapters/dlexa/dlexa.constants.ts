@@ -15,3 +15,32 @@ export const DLEXA_SEARCH_COMMAND = 'search'
 
 /** The dlexa command that opens one DPD entry. */
 export const DLEXA_ENTRY_COMMAND = 'dpd'
+
+/** Short fixed messages for process failures, so paths, arguments and stderr never reach the model or spans. */
+export const DLEXA_START_FAILED_MESSAGE = 'No se pudo iniciar dlexa.'
+
+/** dlexa took longer than its timeout. */
+export const DLEXA_TIMEOUT_MESSAGE = 'dlexa tardó demasiado.'
+
+/** dlexa wrote more than its output limit. */
+export const DLEXA_TOO_LARGE_MESSAGE = 'La respuesta de dlexa superó el límite de tamaño.'
+
+/** Any other dlexa process failure. */
+export const DLEXA_FAILED_MESSAGE = 'dlexa falló.'
+
+/** Codes that mean the dlexa process could not start. */
+export const DLEXA_START_FAILURE_CODES: readonly string[] = [
+  'ENOENT',
+  'EACCES',
+  'ENOEXEC',
+  'EPERM',
+  'ENOTDIR'
+]
+
+/** Fixed process messages already sanitized by the runner. */
+export const DLEXA_FIXED_FAILURES: readonly string[] = [
+  DLEXA_START_FAILED_MESSAGE,
+  DLEXA_TIMEOUT_MESSAGE,
+  DLEXA_TOO_LARGE_MESSAGE,
+  DLEXA_FAILED_MESSAGE
+]

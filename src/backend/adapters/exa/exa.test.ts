@@ -39,6 +39,7 @@ interface RecordedRequest {
     | undefined
   headers: Headers
   signal: AbortSignal | null | undefined
+  redirect: RequestInit['redirect']
 }
 
 /** What the fake transport answers to tools/call: a tool result or a raw HTTP failure. */
@@ -70,7 +71,8 @@ function recordedRequest(input: string | URL, init?: RequestInit): RecordedReque
     body,
     message,
     headers: new Headers(init?.headers),
-    signal: init?.signal
+    signal: init?.signal,
+    redirect: init?.redirect
   }
 }
 
@@ -137,6 +139,20 @@ describe('Exa web search source', () => {
       }
     })
     expect(Object.fromEntries((call?.headers ?? new Headers()).entries())).not.toHaveProperty('x-api-key')
+  })
+
+  it('forces redirect errors with and without a caller signal and treats a redirect as a source failure', async () => {
+    const { fetch, requests } = fakeExa()
+    await createExaSource({ fetch }).search('coma')
+    const controller = new AbortController()
+    await createExaSource({ fetch }).search('coma', controller.signal)
+    expect(requests.length).toBeGreaterThan(0)
+    expect(requests.every((request) => request.redirect === 'error')).toBe(true)
+
+    const redirected = fakeExa(
+      () => new Response('moved', { status: 302, headers: { location: 'https://other.example/' } })
+    )
+    await expect(createExaSource({ fetch: redirected.fetch }).search('coma')).rejects.toThrow(/302/)
   })
 
   it('sends the optional own key as x-api-key and omits it when blank', async () => {

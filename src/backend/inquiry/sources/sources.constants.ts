@@ -19,5 +19,8 @@ export const WEB_SEARCH_TOOL_NAME = 'search_web'
 export const WEB_SEARCH_TOOL_DESCRIPTION =
   'Busca en la web abierta una duda editorial general. Devuelve resultados numerados con su título y un extracto; la consulta debe ser general y breve.'
 
+/** Most characters a RAE query may have. */
+export const RAE_QUERY_MAX_LENGTH = 300
+
 /** Most characters a web query may have, so the model never copies long passages of the author's text into it. */
-export const WEB_QUERY_MAX_LENGTH = 300
+export const WEB_QUERY_MAX_LENGTH = RAE_QUERY_MAX_LENGTH

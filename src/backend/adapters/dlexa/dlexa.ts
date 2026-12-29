@@ -13,6 +13,7 @@ import {
   hitsOf,
   notFoundOf,
   parseDlexaJson,
+  processFailureOf,
   runDlexaProcess,
   sourceFailure
 } from './dlexa.helpers'
@@ -30,12 +31,17 @@ export function createDlexaSource({
 }: DlexaSourceOptions): SpecialistSource {
   const ask = async (command: string, rawQuery: string, signal?: AbortSignal): Promise<unknown> => {
     const query = checkedQuery(rawQuery)
-    const { stdout } = await run(executable, dlexaArgs(command, query), {
-      timeout: DLEXA_TIMEOUT_MS,
-      maxBuffer: DLEXA_MAX_OUTPUT_BYTES,
-      ...(signal ? { signal } : {})
-    })
-    return parseDlexaJson(stdout)
+    let output
+    try {
+      output = await run(executable, dlexaArgs(command, query), {
+        timeout: DLEXA_TIMEOUT_MS,
+        maxBuffer: DLEXA_MAX_OUTPUT_BYTES,
+        ...(signal ? { signal } : {})
+      })
+    } catch (error) {
+      throw processFailureOf(error, signal)
+    }
+    return parseDlexaJson(output.stdout)
   }
 
   const resultOf = async (command: string, rawQuery: string, signal?: AbortSignal) => {
