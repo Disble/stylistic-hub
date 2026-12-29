@@ -121,6 +121,19 @@ describe('askInvestigator', () => {
     expect(system).not.toContain('no se consultaron fuentes externas')
   })
 
+  it('allows only bold and italic in the answer and forbids any other format', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Sí.' })
+
+    await askInvestigator(llm, THREAD, '¿Por qué?')
+
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('**negrita**')
+    expect(system).toContain('*cursiva*')
+    expect(system).toContain('sin títulos, listas con símbolos, tablas ni HTML')
+    expect(system).toContain('Separa los párrafos con una línea en blanco')
+    expect(system).toContain('No escribas enlaces ni URL')
+  })
+
   it('tells the model the author allowed the web for this question, to prefer the RAE and keep queries general', async () => {
     const { llm, calls } = modelAnswering({ answer: 'Sí.' })
 
