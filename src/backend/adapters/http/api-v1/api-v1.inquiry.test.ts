@@ -65,6 +65,81 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
     expect(documentRows()).toEqual(before)
   })
 
+  it('answers with cited numbered sources and the activity, and strips old markers from later prompts', async () => {
+    const { send, calls } = await setup({
+      inquiry: {
+        source: {
+          search: async () => ({ outcome: 'not_found' }),
+          entry: async () => ({
+            outcome: 'found',
+            entries: [
+              {
+                title: 'tilde',
+                url: 'https://www.rae.es/dpd/tilde',
+                text: 'La tilde permite distinguir usos.',
+                consultedAt: '10/03/2026'
+              }
+            ]
+          })
+        },
+        calls: [{ name: 'read_rae_entry', input: { query: 'tilde' } }],
+        answer: 'La norma lo pide [1] y [8].'
+      }
+    })
+    const first = await send('POST', '/inquiries', start)
+    expect(first.status).toBe(200)
+    const body = (await first.json()) as {
+      threadId: string
+      answer: string
+      sources: unknown[]
+      activity: unknown[]
+    }
+    expect(body).toEqual({
+      threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      answer: 'La norma lo pide [1] y .',
+      sources: [
+        {
+          number: 1,
+          title: 'tilde',
+          url: 'https://www.rae.es/dpd/tilde',
+          kind: 'specialist',
+          consultedAt: '10/03/2026'
+        }
+      ],
+      activity: [
+        {
+          tool: 'read_rae_entry',
+          query: 'tilde',
+          outcome: 'ok',
+          durationMs: expect.any(Number)
+        }
+      ]
+    })
+
+    const next = await send('POST', '/inquiries', { threadId: body.threadId, question: '¿Y ahora?' })
+    expect(next.status).toBe(200)
+    expect(calls[1]?.prompt).not.toContain('[1]')
+    expect(calls[1]?.prompt).toContain('La norma lo pide')
+  })
+
+  it('publishes the optional sources and activity of a reply in the OpenAPI document', async () => {
+    const { send } = await setup()
+    const doc = (await (await send('GET', '/openapi.json')).json()) as {
+      components: {
+        schemas: {
+          InquiryReply: {
+            required: string[]
+            properties: Record<string, unknown>
+          }
+        }
+      }
+    }
+    const reply = doc.components.schemas.InquiryReply
+    expect(reply.required).toEqual(['threadId', 'answer'])
+    expect(reply.properties).toHaveProperty('sources')
+    expect(reply.properties).toHaveProperty('activity')
+  })
+
   it('rejects extra context, substituted snapshots, blank questions, and unknown threads before Pi', async () => {
     const { send, calls } = await setup()
     for (const request of [

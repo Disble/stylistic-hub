@@ -1,6 +1,6 @@
 import { get as httpGet } from 'node:http'
 import { get as httpsGet } from 'node:https'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { ensureCertificates } from '../../adapters/tls/certificates'
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import {
   createStaticChecks,
+  inquiryToolsFor,
   languageToolAccess,
   listenOnLocal,
   listenOnLoopback,
@@ -68,6 +69,33 @@ describe('readLaunchOptions', () => {
     const options = launch({ STYLISTIC_HUB_TOKEN: 't' })
 
     expect(options.languageToolUrl).toBeUndefined()
+    expect(options.dlexaPath).toBeUndefined()
+  })
+
+  it('reads the dlexa executable path from the environment', () => {
+    const options = launch({
+      STYLISTIC_HUB_TOKEN: 't',
+      STYLISTIC_DLEXA_PATH: 'C:/hub/resources/dlexa/dlexa.exe'
+    })
+
+    expect(options.dlexaPath).toBe('C:/hub/resources/dlexa/dlexa.exe')
+  })
+})
+
+describe('inquiryToolsFor', () => {
+  it('offers no tools without a path or a missing file, and fresh tools per question when it exists', () => {
+    expect(inquiryToolsFor(undefined)()).toEqual([])
+    expect(inquiryToolsFor(join(tmpdir(), 'missing-dlexa.exe'))()).toEqual([])
+    const dir = mkdtempSync(join(tmpdir(), 'hub-dlexa-'))
+    const file = join(dir, 'dlexa.exe')
+    writeFileSync(file, '')
+    try {
+      const tools = inquiryToolsFor(file)
+      expect(tools().map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry'])
+      expect(tools()).not.toBe(tools())
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

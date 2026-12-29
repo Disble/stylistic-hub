@@ -14,10 +14,44 @@ interface InquiryContext {
   surrounding: { before: string; after: string }
 }
 
+/** A source the investigator cited in one turn, numbered within that turn. */
+export interface InquirySource {
+  number: number
+  title: string
+  url: string
+  kind: 'specialist' | 'web'
+  consultedAt?: string | undefined
+}
+
+/** One tool call the investigator made while answering, as it happened. */
+export interface InquiryActivity {
+  tool: string
+  query: string
+  outcome: 'ok' | 'error'
+  durationMs: number
+}
+
 /** Only completed answers enter the next request. */
 export interface InquiryTurn {
   question: string
   answer: string
+  sources?: InquirySource[]
+  activity?: InquiryActivity[]
+}
+
+/** What the investigator gives back for one question, before the thread is stored. */
+export interface InquiryAnswer {
+  answer: string
+  sources?: InquirySource[]
+  activity?: InquiryActivity[]
+}
+
+/** The reply to one question: the conversation, the answer and what that turn used. */
+export interface InquiryReply {
+  threadId: string
+  answer: string
+  sources?: InquirySource[]
+  activity?: InquiryActivity[]
 }
 
 /** The first request pins the context. Later questions refer to the thread only. */

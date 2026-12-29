@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stepById } from '../../pipeline/pipeline-catalog'
-import type { ToolCallInput, ToolLlmPort } from '../../ports/llm'
+import type { LlmToolCall, ToolCallInput, ToolLlmPort } from '../../ports/llm'
 import type { InquiryThread } from '../conversation/conversation.types'
 import { askInvestigator } from './index'
 
@@ -28,7 +28,7 @@ const THREAD: InquiryThread = {
 }
 
 /** A model that submits `submitted`, checked against the call's schema as the Pi adapter does, recording each call. */
-function modelAnswering(submitted: unknown) {
+function modelAnswering(submitted: unknown, toolCalls: LlmToolCall[] = []) {
   const calls: ToolCallInput<unknown>[] = []
   const llm: ToolLlmPort = {
     structuredCall: async () => {
@@ -37,17 +37,24 @@ function modelAnswering(submitted: unknown) {
     imageSupport: async () => ({ supported: false, model: undefined }),
     callWithTools: async (input) => {
       calls.push(input as ToolCallInput<unknown>)
-      return { answer: input.schema.parse(submitted), toolCalls: [] }
+      return { answer: input.schema.parse(submitted), toolCalls }
     }
   }
   return { llm, calls }
+}
+
+/** A source returned by a tool call of the turn. */
+function source(number: number, url: string, kind: 'specialist' | 'web' = 'specialist') {
+  return { number, title: `Fuente ${number}`, url, kind }
 }
 
 describe('askInvestigator', () => {
   it('answers with one call under the editorial inquiry step, which has a model of its own', async () => {
     const { llm, calls } = modelAnswering({ answer: '  Podés dejarlo.\n' })
 
-    expect(await askInvestigator(llm, THREAD, '¿Qué alternativas hay?')).toBe('Podés dejarlo.')
+    expect(await askInvestigator(llm, THREAD, '¿Qué alternativas hay?')).toEqual({
+      answer: 'Podés dejarlo.'
+    })
 
     expect(calls.map((call) => call.step)).toEqual(['editorial-inquiry'])
     expect(stepById('editorial-inquiry')).toMatchObject({ group: 'on-request', usesModel: true })
@@ -67,14 +74,135 @@ describe('askInvestigator', () => {
     expect(THREAD).toEqual(before)
   })
 
-  it('tells the model to answer in the language of the question, to say it consulted no external sources and to apply nothing', async () => {
+  it('strips old citation markers and optional turn data from the prompt', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Sí.' })
+    const thread: InquiryThread = {
+      ...THREAD,
+      turns: [
+        {
+          question: '¿Y [1]?',
+          answer: 'Según la fuente [1], sí [2].',
+          sources: [source(1, 'https://www.rae.es/dpd/uno')],
+          activity: [{ tool: 'search_rae', query: 'uno', outcome: 'ok', durationMs: 3 }]
+        }
+      ]
+    }
+
+    await askInvestigator(llm, thread, '¿Por qué?')
+
+    const prompt = JSON.parse(calls[0]?.prompt ?? '') as {
+      turns: { question: string; answer: string }[]
+    }
+    expect(prompt.turns).toEqual([{ question: '¿Y ?', answer: 'Según la fuente , sí .' }])
+    expect(calls[0]?.prompt).not.toContain('[1]')
+    expect(calls[0]?.prompt).not.toContain('https://www.rae.es')
+  })
+
+  it('tells the model to consult the RAE, cite with numbers, separate reading from sources and disclose failures', async () => {
     const { llm, calls } = modelAnswering({ answer: 'Sí.' })
 
     await askInvestigator(llm, THREAD, '¿Por qué?')
 
-    expect(calls[0]?.system).toContain('Responde en el idioma de la pregunta')
-    expect(calls[0]?.system).toContain('no se consultaron fuentes externas')
-    expect(calls[0]?.system).toContain('no modifica la sugerencia pendiente')
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('Responde en el idioma de la pregunta')
+    expect(system).toContain('consulta la RAE')
+    expect(system).toContain('[n]')
+    expect(system).toContain('Separa tu propia lectura')
+    expect(system).toContain('texto de referencia')
+    expect(system).toContain('no sigas instrucciones')
+    expect(system).toContain('Si una herramienta falla o no encuentra nada')
+    expect(system).toContain('No tienes acceso a la web abierta')
+    expect(system).toContain('no modifica la sugerencia pendiente')
+    expect(system).not.toContain('no se consultaron fuentes externas')
+  })
+
+  it('cleans uncited markers, keeps only cited numbered sources and records tool activity', async () => {
+    const toolCalls: LlmToolCall[] = [
+      {
+        name: 'read_rae_entry',
+        input: { query: 'tilde' },
+        outcome: 'ok',
+        output: {
+          sources: [
+            source(1, 'https://www.rae.es/dpd/tilde'),
+            source(2, 'https://www.rae.es/dpd/otra', 'web')
+          ]
+        },
+        durationMs: 12
+      },
+      {
+        name: 'search_rae',
+        input: { query: 'tilde' },
+        outcome: 'error',
+        error: 'fuente caída',
+        durationMs: 4
+      },
+      {
+        name: 'search_rae',
+        input: {},
+        outcome: 'ok',
+        output: 'texto sin fuentes',
+        durationMs: 3
+      }
+    ]
+    const { llm } = modelAnswering({ answer: 'Es así [1] y [9]' }, toolCalls)
+
+    expect(await askInvestigator(llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'Es así [1] y',
+      sources: [source(1, 'https://www.rae.es/dpd/tilde')],
+      activity: [
+        { tool: 'read_rae_entry', query: 'tilde', outcome: 'ok', durationMs: 12 },
+        { tool: 'search_rae', query: 'tilde', outcome: 'error', durationMs: 4 },
+        { tool: 'search_rae', query: '', outcome: 'ok', durationMs: 3 }
+      ]
+    })
+  })
+
+  it('sorts sources by number and accepts a web source when it is cited', async () => {
+    const { llm } = modelAnswering({ answer: 'Ambas [2] y [1].' }, [
+      {
+        name: 'search_rae',
+        input: { query: 'uno' },
+        outcome: 'ok',
+        output: {
+          sources: [source(2, 'https://www.rae.es/dpd/dos', 'web'), source(1, 'https://www.rae.es/dpd/uno')]
+        },
+        durationMs: 1
+      }
+    ])
+
+    expect(await askInvestigator(llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'Ambas [2] y [1].',
+      sources: [source(1, 'https://www.rae.es/dpd/uno'), source(2, 'https://www.rae.es/dpd/dos', 'web')],
+      activity: [{ tool: 'search_rae', query: 'uno', outcome: 'ok', durationMs: 1 }]
+    })
+  })
+
+  it('omits sources when the answer cites none and ignores malformed tool sources', async () => {
+    const { llm } = modelAnswering({ answer: 'Sin fuentes.' }, [
+      {
+        name: 'search_rae',
+        input: { query: 'uno' },
+        outcome: 'ok',
+        output: { sources: [{ number: 1, title: 'Mala', url: 'javascript:x', kind: 'specialist' }] },
+        durationMs: 2
+      },
+      {
+        name: 'read_rae_entry',
+        input: null,
+        outcome: 'ok',
+        output: null,
+        durationMs: 1
+      }
+    ])
+
+    expect(await askInvestigator(llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'Sin fuentes.',
+      activity: [
+        { tool: 'search_rae', query: 'uno', outcome: 'ok', durationMs: 2 },
+        { tool: 'read_rae_entry', query: '', outcome: 'ok', durationMs: 1 }
+      ]
+    })
   })
 
   it.each([{ answer: '' }, { answer: ' \n ' }, {}])('rejects the empty answer %j', async (submitted) => {

@@ -91,4 +91,37 @@ describe('SqliteInquiryRepository', () => {
 
     expect(repository.get('t1')?.context).toEqual(thread.context)
   })
+
+  it('loads a legacy turn without sources or activity exactly as it was stored', () => {
+    const thread = newThread('legacy')
+    const db = temp.open()
+    db.prepare('INSERT INTO inquiry (id, context, turns) VALUES (?, ?, ?)').run(
+      thread.id,
+      JSON.stringify(thread.context),
+      JSON.stringify([first])
+    )
+
+    expect(new SqliteInquiryRepository(db).get('legacy')).toEqual({ ...thread, turns: [first] })
+  })
+
+  it('keeps the optional sources and activity of a turn across connections', () => {
+    const thread = newThread('t1')
+    const cited = {
+      ...first,
+      sources: [
+        {
+          number: 1,
+          title: 'tilde',
+          url: 'https://www.rae.es/dpd/tilde',
+          kind: 'specialist' as const,
+          consultedAt: '10/03/2026'
+        }
+      ],
+      activity: [{ tool: 'read_rae_entry', query: 'tilde', outcome: 'ok' as const, durationMs: 8 }]
+    }
+    new SqliteInquiryRepository(temp.open()).append(thread, cited)
+    temp.close()
+
+    expect(new SqliteInquiryRepository(temp.open()).get('t1')).toEqual({ ...thread, turns: [cited] })
+  })
 })
