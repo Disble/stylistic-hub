@@ -96,6 +96,18 @@ describe('SettingsScreen', () => {
     ).toBeTruthy()
   })
 
+  it('has a Web search section that explains Exa searches and asks for no key by default', async () => {
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Web search' })).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Web searches run only when you allow them for a question, and Exa receives the search text. A key of your own is optional and only lifts the free limit; without one, searches keep working.'
+      )
+    ).toBeTruthy()
+    expect(await screen.findByLabelText('Exa API key')).toBeTruthy()
+  })
+
   it('saves Start with Windows turned off, and a reload shows it off', async () => {
     const first = render(<App />)
     const startup = await toggle('Start with Windows')
