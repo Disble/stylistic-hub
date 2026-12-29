@@ -24,3 +24,10 @@ export const RAE_QUERY_MAX_LENGTH = 300
 
 /** Most characters a web query may have, so the model never copies long passages of the author's text into it. */
 export const WEB_QUERY_MAX_LENGTH = RAE_QUERY_MAX_LENGTH
+
+/** Most web searches one question may make; RAE lookups are not limited. */
+export const WEB_SEARCH_LIMIT = 3
+
+/** The message a web search blocked by the question's limit throws for the model. */
+export const WEB_SEARCH_LIMIT_MESSAGE =
+  'Se alcanzó el límite de búsquedas web de esta pregunta. Responde con lo que ya tienes.'

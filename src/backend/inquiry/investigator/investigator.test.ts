@@ -121,6 +121,32 @@ describe('askInvestigator', () => {
     expect(system).not.toContain('no se consultaron fuentes externas')
   })
 
+  it('asks for a short answer without repeating the card and cites only supporting sources', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Sí.' })
+
+    await askInvestigator(llm, THREAD, '¿Por qué?')
+
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('primeras una o dos oraciones')
+    expect(system).toContain('120 palabras')
+    expect(system).toContain('detalle, ejemplos o alternativas')
+    expect(system).toContain('No repitas la tarjeta')
+    expect(system).toContain('solo cuando respalda lo que dices')
+    expect(system).toContain('categoría ni la gravedad')
+    expect(system).toContain('no digas que no se aplicó nada')
+  })
+
+  it('addresses the author as tú and states plainly when no source was found', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Sí.' })
+
+    await askInvestigator(llm, THREAD, '¿Por qué?')
+
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('dirígete al autor de «tú»')
+    expect(system).toContain('«no encontré una fuente que lo respalde»')
+    expect(system).toContain('sin mencionar sesiones, herramientas ni entradas que no se devolvieron')
+  })
+
   it('allows only bold and italic in the answer and forbids any other format', async () => {
     const { llm, calls } = modelAnswering({ answer: 'Sí.' })
 
@@ -143,6 +169,7 @@ describe('askInvestigator', () => {
     expect(system).toContain('El autor permitió la web para esta pregunta')
     expect(system).toContain('prefiere la RAE')
     expect(system).toContain('no copies pasajes largos')
+    expect(system).toContain('máximo 3 búsquedas web')
     expect(system).not.toContain('La web abierta no está disponible')
   })
 
@@ -210,8 +237,8 @@ describe('askInvestigator', () => {
     })
   })
 
-  it('sorts sources by number and accepts a web source when it is cited', async () => {
-    const { llm } = modelAnswering({ answer: 'Ambas [2] y [1].' }, [
+  it('renumbers cited sources by first appearance without double replacement', async () => {
+    const { llm } = modelAnswering({ answer: 'Ambas [2] y [1], y otra vez [2].' }, [
       {
         name: 'search_rae',
         input: { query: 'uno' },
@@ -224,9 +251,41 @@ describe('askInvestigator', () => {
     ])
 
     expect(await askInvestigator(llm, THREAD, '¿Por qué?')).toEqual({
-      answer: 'Ambas [2] y [1].',
-      sources: [source(1, 'https://www.rae.es/dpd/uno'), source(2, 'https://www.rae.es/dpd/dos', 'web')],
+      answer: 'Ambas [1] y [2], y otra vez [1].',
+      sources: [
+        { ...source(2, 'https://www.rae.es/dpd/dos', 'web'), number: 1 },
+        { ...source(1, 'https://www.rae.es/dpd/uno'), number: 2 }
+      ],
       activity: [{ tool: 'search_rae', query: 'uno', outcome: 'ok', durationMs: 1 }]
+    })
+  })
+
+  it('renumbers adjacent citations and drops uncited and unknown markers', async () => {
+    const { llm } = modelAnswering({ answer: 'Según [7][8], repite [7], suma [23] y desconoce [99]' }, [
+      {
+        name: 'search_rae',
+        input: { query: 'uno' },
+        outcome: 'ok',
+        output: {
+          sources: [
+            source(7, 'https://www.rae.es/dpd/siete'),
+            source(8, 'https://www.rae.es/dpd/ocho', 'web'),
+            source(23, 'https://www.rae.es/dpd/veintitres'),
+            source(30, 'https://www.rae.es/dpd/treinta')
+          ]
+        },
+        durationMs: 2
+      }
+    ])
+
+    expect(await askInvestigator(llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'Según [1][2], repite [1], suma [3] y desconoce',
+      sources: [
+        { ...source(7, 'https://www.rae.es/dpd/siete'), number: 1 },
+        { ...source(8, 'https://www.rae.es/dpd/ocho', 'web'), number: 2 },
+        { ...source(23, 'https://www.rae.es/dpd/veintitres'), number: 3 }
+      ],
+      activity: [{ tool: 'search_rae', query: 'uno', outcome: 'ok', durationMs: 2 }]
     })
   })
 

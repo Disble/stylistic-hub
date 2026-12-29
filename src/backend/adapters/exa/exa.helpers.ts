@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs'
 import type { CallToolResult, McpFetch } from '@earendil-works/pi-mcp'
 import type { WebSearchHit } from '../../ports/research'
-import { EXA_RATE_LIMITED_KEY, EXA_RESULT_HEADER, EXA_RESULT_LIMIT } from './exa.constants'
+import {
+  EXA_FREE_LIMIT_MESSAGE,
+  EXA_FREE_LIMIT_PREFIX,
+  EXA_RATE_LIMITED_KEY,
+  EXA_RATE_LIMIT_MESSAGE,
+  EXA_RESULT_HEADER,
+  EXA_RESULT_LIMIT,
+  EXA_SEARCH_FAILED_MESSAGE
+} from './exa.constants'
 
 /** Reads `{"key": "..."}` from the author's Exa key file; missing, damaged, empty or multi-line means no key. */
 export function readExaKeyFile(file: string | undefined): string | undefined {
@@ -21,18 +29,6 @@ export function readExaKeyFile(file: string | undefined): string | undefined {
 /** Text with every occurrence of the key replaced, so an echo never leaks it. */
 export function withoutKey(text: string, key: string | undefined): string {
   return key ? text.split(key).join('[redacted]') : text
-}
-
-/** A fresh error whose message, name, stack and string fields never contain the key. */
-export function errorWithoutKey(error: unknown, key: string | undefined): Error {
-  const source = error instanceof Error ? error : new Error(String(error))
-  const safe = new Error(withoutKey(source.message, key))
-  safe.name = withoutKey(source.name, key)
-  if (source.stack) safe.stack = withoutKey(source.stack, key)
-  for (const [name, value] of Object.entries(source)) {
-    if (typeof value === 'string') Object.assign(safe, { [name]: withoutKey(value, key) })
-  }
-  return safe
 }
 
 /** The caller signal combined with the transport's own signal, and redirects refused. */
@@ -55,21 +51,41 @@ function toolErrorDetail(result: CallToolResult): string {
     .trim()
 }
 
+/** The fixed limit message; only the shared keyless endpoint calls it free. */
+function limitMessage(hasKey: boolean): string {
+  return hasKey ? EXA_RATE_LIMIT_MESSAGE : EXA_FREE_LIMIT_MESSAGE
+}
+
+/** Whether a tool error result is Exa's free-limit reply. */
+function isFreeLimitReply(result: CallToolResult): boolean {
+  return result.isError === true && toolErrorDetail(result).startsWith(EXA_FREE_LIMIT_PREFIX)
+}
+
 /** The single text block of a successful Exa reply; empty content is no results and anything else is a failure. */
-export function replyText(result: CallToolResult): string | undefined {
-  if (result.isError === true) {
-    const detail = toolErrorDetail(result)
-    throw new Error(detail ? `Exa rechazó la búsqueda: ${detail}` : 'Exa rechazó la búsqueda.')
+export function replyText(result: CallToolResult, hasKey: boolean): string | undefined {
+  if (isFreeLimitReply(result) || result._meta?.[EXA_RATE_LIMITED_KEY]) {
+    throw new Error(limitMessage(hasKey))
   }
-  if (result._meta?.[EXA_RATE_LIMITED_KEY]) {
-    throw new Error('Exa limitó la búsqueda por uso excesivo.')
-  }
+  if (result.isError === true) throw new Error(EXA_SEARCH_FAILED_MESSAGE)
   if (result.content.length === 0) return undefined
   const [first, ...rest] = result.content
-  if (first?.type !== 'text' || rest.length > 0) {
-    throw new Error('Exa devolvió una búsqueda con un formato no reconocido.')
-  }
+  if (first?.type !== 'text' || rest.length > 0) throw new Error(EXA_SEARCH_FAILED_MESSAGE)
   return first.text
+}
+
+/** Whether an error from the MCP transport is an HTTP 429. */
+function isHttpRateLimit(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 429
+}
+
+/** The fixed failure for any search error, keeping a limit failure and never forwarding provider text. */
+export function failureOf(error: unknown, hasKey: boolean): Error {
+  const message = error instanceof Error ? error.message : ''
+  if (message === EXA_FREE_LIMIT_MESSAGE || message === EXA_RATE_LIMIT_MESSAGE) {
+    return error as Error
+  }
+  if (isHttpRateLimit(error)) return new Error(limitMessage(hasKey))
+  return new Error(EXA_SEARCH_FAILED_MESSAGE)
 }
 
 /** A provider URL when it is http or https, else nothing. */
@@ -100,11 +116,17 @@ function nextContentLine(lines: readonly string[], from: number): number {
   return index
 }
 
+/** The result title, using the host name when Exa sends N/A or an empty title. */
+function titleOf(title: string, url: string | undefined): string {
+  if (title && title !== 'N/A') return title
+  return url ? new URL(url).hostname : title
+}
+
 /** A hit from the parsed title, raw URL and snippet lines. */
 function hitOf(title: string, rawUrl: string, snippetLines: readonly string[]): WebSearchHit {
   const url = webUrlOf(rawUrl)
   const snippet = snippetLines.join('\n').trim()
-  return { title, ...(url ? { url } : {}), ...(snippet ? { snippet } : {}) }
+  return { title: titleOf(title, url), ...(url ? { url } : {}), ...(snippet ? { snippet } : {}) }
 }
 
 /** The next header line when a separator at `index` is followed by a complete result header. */
@@ -120,9 +142,9 @@ function parseBlockAt(
   start: number
 ): { hit: WebSearchHit; next: number } | undefined {
   if (!isResultHeader(lines, start)) return undefined
-  const title = headerValue(lines[start], 'Title:')
+  const title = headerValue(lines[start], 'Title:') ?? ''
   const rawUrl = headerValue(lines[start + 1], 'URL:')
-  if (!title || rawUrl === undefined) return undefined
+  if (rawUrl === undefined) return undefined
   const snippetLines: string[] = []
   let next = lines.length
   for (let index = start + EXA_RESULT_HEADER.length; index < lines.length; index += 1) {

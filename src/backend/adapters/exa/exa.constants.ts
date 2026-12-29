@@ -23,6 +23,18 @@ export const EXA_RESULT_HEADER = ['Title:', 'URL:', 'Published:', 'Author:', 'Hi
 /** The MCP result metadata key Exa uses to report rate limiting in a 200 reply. */
 export const EXA_RATE_LIMITED_KEY = 'ai.exa/rateLimited'
 
+/** The start of Exa's free-limit tool error reply; the rest is provider text that is never forwarded. */
+export const EXA_FREE_LIMIT_PREFIX = "You've hit Exa's free MCP rate limit."
+
+/** Fixed failure message for the keyless endpoint's limit; provider text is never forwarded. */
+export const EXA_FREE_LIMIT_MESSAGE = 'Exa alcanzó el límite gratuito de búsquedas.'
+
+/** Fixed failure message for a limit with the author's own key; it never says free. */
+export const EXA_RATE_LIMIT_MESSAGE = 'Exa alcanzó el límite de búsquedas.'
+
+/** Fixed failure message for any other Exa search failure; provider text is never forwarded. */
+export const EXA_SEARCH_FAILED_MESSAGE = 'La búsqueda en Exa falló.'
+
 /** The client identity this adapter reports to Exa. */
 export const EXA_CLIENT_NAME = 'stylistic-hub'
 

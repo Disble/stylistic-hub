@@ -65,20 +65,23 @@ function activityOf(toolCalls: readonly LlmToolCall[]): InquiryActivity[] {
   }))
 }
 
-/** The answer with only the cited markers kept, and the sources those markers name. */
+/** The answer with cited markers renumbered from 1 by first appearance, and those sources in order. */
 function citedAnswer(answer: string, available: readonly InquirySource[]) {
   const byNumber = new Map(available.map((source) => [source.number, source]))
-  const cited = new Set<number>()
-  const text = answer.replace(/\[(\d+)\]/g, (marker, digits: string) => {
+  const newNumbers = new Map<number, number>()
+  const cited: InquirySource[] = []
+  const text = answer.replace(/\[(\d+)\]/g, (_marker, digits: string) => {
     const number = Number(digits)
-    if (!byNumber.has(number)) return ''
-    cited.add(number)
-    return marker
+    const source = byNumber.get(number)
+    if (!source) return ''
+    const existing = newNumbers.get(number)
+    if (existing !== undefined) return `[${existing}]`
+    const next = cited.length + 1
+    newNumbers.set(number, next)
+    cited.push({ ...source, number: next })
+    return `[${next}]`
   })
-  return {
-    answer: text.trim(),
-    sources: available.filter((source) => cited.has(source.number))
-  }
+  return { answer: text.trim(), sources: cited }
 }
 
 /** The investigator's answer with its cited sources, activity and optional web suggestion. */

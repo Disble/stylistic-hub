@@ -7,10 +7,11 @@ import {
   EXA_MCP_URL,
   EXA_OBJECTIVE,
   EXA_RESULT_LIMIT,
+  EXA_SEARCH_FAILED_MESSAGE,
   EXA_TIMEOUT_MS,
   EXA_TOOL_NAME
 } from './exa.constants'
-import { errorWithoutKey, fetchWithSignal, parseWebResults, replyText, withoutKey } from './exa.helpers'
+import { failureOf, fetchWithSignal, parseWebResults, replyText, withoutKey } from './exa.helpers'
 import type { ExaSourceOptions } from './exa.types'
 
 /**
@@ -27,6 +28,7 @@ export function createExaSource({ apiKey, fetch: injected }: ExaSourceOptions = 
     async search(rawQuery, signal): Promise<WebSearchResult> {
       signal?.throwIfAborted()
       const key = apiKey?.()?.trim()
+      const hasKey = Boolean(key)
       const transport = new StreamableHttpTransport({
         url: EXA_MCP_URL,
         ...(key ? { headers: { 'x-api-key': key } } : {}),
@@ -51,12 +53,12 @@ export function createExaSource({ apiKey, fetch: injected }: ExaSourceOptions = 
           },
           signal ? { signal } : {}
         )
-        const text = replyText(result)
+        const text = replyText(result, hasKey)
         const hits = text === undefined ? [] : parseWebResults(withoutKey(text, key))
-        if (!hits) throw new Error('Exa devolvió una búsqueda con un formato no reconocido.')
+        if (!hits) throw new Error(EXA_SEARCH_FAILED_MESSAGE)
         return hits.length === 0 ? { outcome: 'not_found' } : { outcome: 'found', hits }
       } catch (error) {
-        throw errorWithoutKey(error, key)
+        throw failureOf(error, hasKey)
       } finally {
         try {
           await client.close()
