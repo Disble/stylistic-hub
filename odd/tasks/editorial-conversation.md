@@ -9,10 +9,15 @@ S3. «En efecto, stylistic-addon es repo archived, así que el desarrollo de com
 S4. «Consulta con fuentes y alternativas (recomendada)» — «Desde Word podés investigar, contrastar y comparar propuestas. La consulta no modifica la sugerencia pendiente. Guardar y restaurar llegan en la segunda entrega.»
 
 ## Tasks
-T1 | S1,S4 | parallel units: independent Pi investigator and persistent turn history, focused tests | in progress | pending
-T2 | S1,S2,S4 | Hub HTTP contract, authorization, production wiring, docs and integration tests | pending | pending
-T3 | S1–S4 | modules shared client, transport compatibility and cross-project checks | pending | pending
+T1 | S1,S4 | parallel units: independent Pi investigator and persistent turn history, focused tests | done | 5500cd7
+T2 | S1,S2,S4 | Hub HTTP contract, authorization, production wiring, docs and integration tests | done, independent verification pending | 7abfe78
+T3 | S1–S4 | modules shared client, transport compatibility and cross-project checks | written and tested, commit on hold (L7) | staged in stylistic-modules
 
 ## Log
 L1. ok, puedes continuar autónamente, no necesitas informarme en cada paso
 L2. The first snapshot lives in stylistic-modules commit 27cb826. Hub owns HTTP; do not overwrite modules' released OpenAPI snapshot with an unreleased one. No releases, real provider spending, manuscript reads or edits, or archived code changes.
+L3. Contract chosen: `POST /inquiries`, plain JSON, its own `inquiries` scope, one request per question (docs/api.md). No cancel route: a host that drops the connection abandons the call and nothing is stored. Temporary model, sources and alternatives come in later increments.
+L4. Hub checks: full suite with coverage passed (302 files, 3,207 tests), lint and types clean. One earlier hook run had 1 failed test out of 3,207 while other suites ran at the same time; its name was not captured, and the next full run passed.
+L5. Scratch probes on real SQLite and both shells, all passed: two simultaneous questions in a thread keep one turn and answer the other `conflict`; a failed call stores nothing; a module without the scope gets 401 on both accesses; the hub token works on HTTPS only; a schema-13 server (3adc8f1) opens the upgraded database with its data.
+L6. Risk item 2 (new permission) asks for an independent verifier. It ran out of quota before giving any verdict, so that verification is PENDING; L5 was run by the author.
+L7. T3: hub-client `inquire()` plus its word-legacy wrapper, staged on feature/editorial-inquiry. Passed: 22 client tests, 205 word-legacy, 779 word, 136 obsidian, and the type checks of all three. dharness 1.17.0 now runs `bun check` in the word-legacy hook, which rejects the ES5 target. Its only switch is repository-wide; the user chose to leave the commit pending rather than turn it off. Do not bypass the hook. Cause confirmed in dharness 1.17.0 source (`ReadBunControls` reads the git root only); the user is taking it to the dharness team. Resume when dharness can exclude one plugin or the user decides otherwise.
