@@ -203,6 +203,15 @@ describe('createPipelineService', () => {
       expect(step).toMatchObject({ id: 'correction', model: { chosen: 'a/b', effective: 'a/b' } })
     })
 
+    it('saves a model for the editorial inquiry step alone', async () => {
+      const { service } = setup({ offered: ['a/b'] })
+
+      await service.setOption('editorial-inquiry', 'model', 'a/b')
+
+      expect(service.chosenModel('editorial-inquiry')).toBe('a/b')
+      expect(service.chosenModel('profile-chat')).toBeNull()
+    })
+
     it('forgets the model with null, so the step follows the global one', async () => {
       const { service, settings } = setup({ settings: { correction: { model: 'a/b' } } })
 
