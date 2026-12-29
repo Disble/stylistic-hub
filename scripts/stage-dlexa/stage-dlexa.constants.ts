@@ -1,5 +1,5 @@
 /** The dlexa release the installer ships; the module proxy verifies its checksum. */
-export const DLEXA_VERSION = 'v0.1.0'
+export const DLEXA_VERSION = 'v0.1.1'
 
 /** The dlexa command package installed into the dedicated GOBIN. */
 export const DLEXA_PACKAGE = 'github.com/Disble/dlexa/cmd/dlexa'
