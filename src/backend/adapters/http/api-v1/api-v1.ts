@@ -13,6 +13,7 @@ import { registerExperimentRoutes } from './api-v1.experiments.helpers'
 import { registerObservabilityRoutes } from './api-v1.observability.helpers'
 import { registerPipelineRoutes } from './api-v1.pipeline.helpers'
 import { registerProposalRoutes } from './api-v1.proposal.helpers'
+import { inquiryRoute } from './api-v1.inquiry.schema'
 import type { ApiV1Options } from './api-v1.types'
 
 /**
@@ -42,6 +43,9 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
     })
   )
 
+  api.openapi(inquiryRoute, async (c) =>
+    c.json(await options.inquire(c.req.valid('json'), c.req.raw.signal), 200)
+  )
   registerStatusRoutes(api, options)
   registerDocumentRoutes(api, options)
   registerProposalRoutes(api, options)

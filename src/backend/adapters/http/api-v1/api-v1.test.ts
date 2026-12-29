@@ -501,6 +501,7 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/experiments/{experimentId}/close',
       '/feedback',
       '/feedback/{feedbackId}',
+      '/inquiries',
       '/modules',
       '/observability/agent',
       '/observability/analyses',

@@ -75,6 +75,15 @@ Closing the connection abandons the model call. The overall limit of the plain p
 
 `POST /feedback` with `{ suggestionId, action: "accept" | "reject", comment? }` answers `202`. The hub learns from it in the background; `GET /feedback/{feedbackId}` says what became of it: `outcome` is `acknowledged` without a comment, otherwise `updated` or `ignored`, with the model's `summary`. If the hub cannot start learning from it, the `202` already carries `status: "failed"` with the `error`.
 
+## Editorial inquiries
+
+`POST /inquiries` asks the model about one suggestion, or continues that conversation. It never accepts, rejects or changes the suggestion, the document or its profile, and nothing is learned from it.
+
+- **First question:** `{ question, card, surrounding: { before, after } }`. `card` is the suggestion as the module shows it (`id`, `type`, `category`, `severity?`, `context`, `anchor`, `original?`, `justification`, and `suggestedText`, which a `track-change` requires and a `comment-only` refuses; an empty one deletes). `surrounding` is a short excerpt around it, `""` where there is none.
+- **Next questions:** `{ threadId, question }` only. The hub keeps the first card and excerpt and the answered turns, and a request cannot replace them.
+
+Both answer `200` with `{ threadId, answer }` once the model finishes. `question` takes up to 4,000 characters and each text up to 16,000; unknown fields are refused. An unknown `threadId` answers `404`; no chosen model, or another question answered first in the same thread, answers `409` (`no_model`, `conflict`). A question whose model call fails or is abandoned is not kept, so it can be sent again. The model is the one of the `editorial-inquiry` step ([Pipeline](#pipeline)). It consults no sources, and no route lists conversations.
+
 ## Preferences
 
 `GET /preferences` and `PUT /preferences` with `{ correctionInstructions }` read and save the user's standing correction instructions (at most `correctionInstructionsMaxLength` characters); `null` or blank text clears them.
@@ -168,6 +177,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `POST /documents/{documentId}/profile/proposal/stream`, `PUT /documents/{documentId}/title` |
 | `analyses` | `POST /documents/{documentId}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel` |
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
+| `inquiries` | `POST /inquiries` |
 | `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |

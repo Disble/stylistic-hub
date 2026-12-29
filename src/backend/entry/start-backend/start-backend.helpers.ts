@@ -49,6 +49,9 @@ import {
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
+import { createConversation } from '../../inquiry/conversation'
+import { askInvestigator } from '../../inquiry/investigator'
+import { SqliteInquiryRepository } from '../../adapters/sqlite/inquiry-repository'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
@@ -183,6 +186,7 @@ export function createRepositories(db: DatabaseSync) {
     stepSettings: new SqliteStepSettingsRepository(db),
     documents,
     analyses: new SqliteAnalysisRepository(db),
+    inquiries: new SqliteInquiryRepository(db),
     feedback: new SqliteFeedbackRepository(db),
     profile: createProfileUpdater(documents)
   }
@@ -322,6 +326,11 @@ export function createHub(
     feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
     profile,
+    inquire: createConversation(
+      repositories.inquiries,
+      analysisService.readiness,
+      (thread, question, signal) => askInvestigator(llm, thread, question, signal)
+    ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,

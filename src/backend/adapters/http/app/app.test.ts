@@ -308,7 +308,8 @@ describe('createHttpApp', () => {
       modules: [
         { id: 'module-a', dir: tmpdir(), version: '1.0.0.0', scopes: ['status', 'analyses'] },
         { id: 'module-b', dir: tmpdir(), version: '1.0.0.0', scopes: ['modules', 'diagnostics'] },
-        { id: 'module-obs', dir: tmpdir(), version: '1.0.0.0', scopes: ['observability'] }
+        { id: 'module-obs', dir: tmpdir(), version: '1.0.0.0', scopes: ['observability'] },
+        { id: 'reader', dir: tmpdir(), version: '1.0.0.0', scopes: ['inquiries'] }
       ]
     })
     /** A request to the API with `bearer`, from the task pane. */
@@ -386,6 +387,19 @@ describe('createHttpApp', () => {
       expect((await call('/api/v1/modules', moduleToken('module-b'))).status).toBe(200)
       expect((await call('/api/v1/modules', moduleToken('module-a'))).status).toBe(401)
       expect((await call('/api/v1/status', moduleToken('module-b'))).status).toBe(401)
+    })
+
+    it('requires the inquiries scope even when the module can analyze text', async () => {
+      const post = (id: string) =>
+        call('/api/v1/inquiries', moduleToken(id), {
+          method: 'POST',
+          body: JSON.stringify({ threadId: documentId, question: 'Why?' })
+        })
+      expect((await post('module-a')).status).toBe(401)
+      const reply = await post('reader')
+      expect(reply.status).toBe(200)
+      expect(await reply.json()).toEqual({ threadId: documentId, answer: 'Editorial answer.' })
+      expect((await call('/api/v1/preferences', moduleToken('reader'))).status).toBe(401)
     })
 
     it('lets a module that declared the diagnostics scope report an apply failure', async () => {
