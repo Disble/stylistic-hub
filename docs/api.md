@@ -82,7 +82,7 @@ Closing the connection abandons the model call. The overall limit of the plain p
 - **First question:** `{ question, card, surrounding: { before, after } }`. `card` is the suggestion as the module shows it (`id`, `type`, `category`, `severity?`, `context`, `anchor`, `original?`, `justification`, and `suggestedText`, which a `track-change` requires and a `comment-only` refuses; an empty one deletes). `surrounding` is a short excerpt around it, `""` where there is none.
 - **Next questions:** `{ threadId, question }` only. The hub keeps the first card and excerpt and the answered turns, and a request cannot replace them.
 
-Both answer `200` with `{ threadId, answer }` once the model finishes. `question` takes up to 4,000 characters and each text up to 16,000; unknown fields are refused. An unknown `threadId` answers `404`; no chosen model, or another question answered first in the same thread, answers `409` (`no_model`, `conflict`). A question whose model call fails or is abandoned is not kept, so it can be sent again. The model is the one of the `editorial-inquiry` step ([Pipeline](#pipeline)). It consults no sources, and no route lists conversations.
+Both answer `200` with `{ threadId, answer }` once the model finishes. `question` takes up to 4,000 characters once trimmed, `category` up to 256 and each other text up to 16,000; unknown fields are refused. An unknown `threadId` answers `404`; no chosen model, or another question answered first in the same thread, answers `409` (`no_model`, `conflict`). A question whose model call fails or is abandoned is not kept, so it can be sent again. The model is the one of the `editorial-inquiry` step ([Pipeline](#pipeline)). It consults no sources, and no route lists conversations.
 
 ## Preferences
 
