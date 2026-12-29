@@ -10,7 +10,7 @@ import {
   NO_WEB_INSTRUCTIONS,
   WEB_ALLOWED_INSTRUCTIONS
 } from './investigator.constants'
-import { toolSourcesSchema } from './investigator.schema'
+import { investigatorAnswerSchema, toolSourcesSchema } from './investigator.schema'
 
 /** The system instructions for this question, depending on whether its author allowed the web. */
 export function instructionsOf(allowWeb: boolean): string {
@@ -65,23 +65,44 @@ function activityOf(toolCalls: readonly LlmToolCall[]): InquiryActivity[] {
   }))
 }
 
+/** Whether a character is an ASCII digit. */
+function isDigit(char: string | undefined): boolean {
+  return char !== undefined && char >= '0' && char <= '9'
+}
+
+/** Removes any leftover `[digits]` marker in one linear pass, including nested artifacts. */
+function withoutLeftoverMarkers(text: string): string {
+  const kept: string[] = []
+  for (const char of text) {
+    kept.push(char)
+    if (char !== ']') continue
+    let start = kept.length - 2
+    while (isDigit(kept[start])) start -= 1
+    if (kept[start] === '[' && start < kept.length - 2) kept.length = start
+  }
+  return kept.join('')
+}
+
 /** The answer with cited markers renumbered from 1 by first appearance, and those sources in order. */
 function citedAnswer(answer: string, available: readonly InquirySource[]) {
   const byNumber = new Map(available.map((source) => [source.number, source]))
   const newNumbers = new Map<number, number>()
   const cited: InquirySource[] = []
-  const text = answer.replace(/\[(\d+)\]/g, (_marker, digits: string) => {
+  const marked = answer.replace(/\[(\d+)\]/g, (_marker, digits: string) => {
     const number = Number(digits)
     const source = byNumber.get(number)
     if (!source) return ''
     const existing = newNumbers.get(number)
-    if (existing !== undefined) return `[${existing}]`
+    if (existing !== undefined) return `\uE000${existing}\uE001`
     const next = cited.length + 1
     newNumbers.set(number, next)
     cited.push({ ...source, number: next })
-    return `[${next}]`
+    return `\uE000${next}\uE001`
   })
-  return { answer: text.trim(), sources: cited }
+  const text = withoutLeftoverMarkers(marked)
+    .trim()
+    .replace(/\uE000(\d+)\uE001/g, '[$1]')
+  return { answer: text, sources: cited }
 }
 
 /** The investigator's answer with its cited sources, activity and optional web suggestion. */
@@ -91,6 +112,7 @@ export function answerOf(
   allowWeb: boolean
 ): InquiryAnswer {
   const { answer, sources } = citedAnswer(raw.answer, sourcesOf(toolCalls))
+  investigatorAnswerSchema.parse({ ...raw, answer })
   const activity = activityOf(toolCalls)
   return {
     answer,
