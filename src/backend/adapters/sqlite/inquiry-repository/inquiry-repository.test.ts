@@ -104,7 +104,7 @@ describe('SqliteInquiryRepository', () => {
     expect(new SqliteInquiryRepository(db).get('legacy')).toEqual({ ...thread, turns: [first] })
   })
 
-  it('keeps the optional sources and activity of a turn across connections', () => {
+  it('keeps the optional sources, activity and web suggestion of a turn across connections', () => {
     const thread = newThread('t1')
     const cited = {
       ...first,
@@ -117,7 +117,8 @@ describe('SqliteInquiryRepository', () => {
           consultedAt: '10/03/2026'
         }
       ],
-      activity: [{ tool: 'read_rae_entry', query: 'tilde', outcome: 'ok' as const, durationMs: 8 }]
+      activity: [{ tool: 'read_rae_entry', query: 'tilde', outcome: 'ok' as const, durationMs: 8 }],
+      webSuggested: true as const
     }
     new SqliteInquiryRepository(temp.open()).append(thread, cited)
     temp.close()

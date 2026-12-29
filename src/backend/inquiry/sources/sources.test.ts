@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { SpecialistSource } from '../../ports/research'
+import type { LlmTool } from '../../ports/llm'
+import type { SpecialistSource, WebSearchSource } from '../../ports/research'
 import { createResearchTools } from './index'
+import { WEB_QUERY_MAX_LENGTH } from './sources.constants'
 
 /** A specialist source answering nothing unless a test says otherwise. */
 function fakeSource(overrides: Partial<SpecialistSource> = {}): SpecialistSource {
@@ -11,11 +13,18 @@ function fakeSource(overrides: Partial<SpecialistSource> = {}): SpecialistSource
   }
 }
 
-/** The two tools over a fake source. */
+/** The two specialist tools over a fake source. */
 function toolsOver(source: SpecialistSource) {
   const [search, entry] = createResearchTools(source)
   if (!search || !entry) throw new Error('Expected the search and entry tools.')
   return { search, entry }
+}
+
+/** One tool of a question's list by name. */
+function toolNamed(tools: readonly LlmTool[], name: string): LlmTool {
+  const tool = tools.find((candidate) => candidate.name === name)
+  if (!tool) throw new Error(`Expected the ${name} tool.`)
+  return tool
 }
 
 describe('specialist research tools', () => {
@@ -129,5 +138,91 @@ describe('specialist research tools', () => {
 
     expect(seen).toEqual([signal])
     await expect(entry.run({ query: 'uno' })).rejects.toBe(failure)
+  })
+
+  it('offers the web tool only with a web source and bounds its query to the named maximum', () => {
+    const web: WebSearchSource = { search: async () => ({ outcome: 'not_found' }) }
+    const all = createResearchTools(fakeSource(), web)
+    const webTool = toolNamed(all, 'search_web')
+
+    expect(all.map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry', 'search_web'])
+    expect(webTool.input.parse({ query: '  usos de la coma  ' })).toEqual({
+      query: 'usos de la coma'
+    })
+    expect(webTool.input.safeParse({ query: 'x'.repeat(WEB_QUERY_MAX_LENGTH) }).success).toBe(true)
+    expect(webTool.input.safeParse({ query: 'x'.repeat(WEB_QUERY_MAX_LENGTH + 1) }).success).toBe(false)
+    expect(webTool.input.safeParse({ query: '   ' }).success).toBe(false)
+    expect(createResearchTools(undefined, web).map((tool) => tool.name)).toEqual(['search_web'])
+    expect(createResearchTools(fakeSource()).map((tool) => tool.name)).toEqual([
+      'search_rae',
+      'read_rae_entry'
+    ])
+    expect(createResearchTools().map((tool) => tool.name)).toEqual([])
+  })
+
+  it('shares numbering across specialist and web results and marks web sources as web', async () => {
+    const source = fakeSource({
+      entry: async () => ({
+        outcome: 'found',
+        entries: [{ title: 'RAE', url: 'https://www.rae.es/dpd/uno', text: 'Norma' }]
+      })
+    })
+    const web: WebSearchSource = {
+      search: async () => ({
+        outcome: 'found',
+        hits: [
+          { title: 'RAE web', url: 'https://www.rae.es/dpd/uno', snippet: 'Repite' },
+          { title: 'Otra', url: 'https://example.org/otra', snippet: 'Texto' },
+          { title: 'Sin URL' },
+          { title: 'Malo', url: 'javascript:alert(1)' }
+        ]
+      })
+    }
+    const tools = createResearchTools(source, web)
+    const entry = toolNamed(tools, 'read_rae_entry')
+    const webSearch = toolNamed(tools, 'search_web')
+
+    await entry.run({ query: 'uno' })
+
+    expect(await webSearch.run({ query: 'coma' })).toEqual({
+      outcome: 'found',
+      results: [
+        { number: 1, title: 'RAE web', snippet: 'Repite' },
+        { number: 2, title: 'Otra', snippet: 'Texto' },
+        { title: 'Sin URL' },
+        { title: 'Malo' }
+      ],
+      sources: [
+        { number: 1, title: 'RAE', url: 'https://www.rae.es/dpd/uno', kind: 'specialist' },
+        { number: 2, title: 'Otra', url: 'https://example.org/otra', kind: 'web' }
+      ]
+    })
+  })
+
+  it('keeps web emptiness normal and forwards the signal and failure of a web source', async () => {
+    const seen: (AbortSignal | undefined)[] = []
+    const failure = new Error('exa caída')
+    const web = toolNamed(
+      createResearchTools(fakeSource(), {
+        search: async (_query, signal) => {
+          seen.push(signal)
+          return { outcome: 'not_found' }
+        }
+      }),
+      'search_web'
+    )
+    const { signal } = new AbortController()
+
+    expect(await web.run({ query: 'zzz' }, signal)).toEqual({ outcome: 'not_found' })
+    expect(seen).toEqual([signal])
+    const failing = toolNamed(
+      createResearchTools(fakeSource(), {
+        search: async () => {
+          throw failure
+        }
+      }),
+      'search_web'
+    )
+    await expect(failing.run({ query: 'zzz' })).rejects.toBe(failure)
   })
 })

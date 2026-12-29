@@ -31,3 +31,19 @@ export interface SpecialistSource {
   search(query: string, signal?: AbortSignal): Promise<SpecialistSearchResult>
   entry(term: string, signal?: AbortSignal): Promise<SpecialistEntryResult>
 }
+
+/** One candidate an open-web search can point the model at. */
+export interface WebSearchHit {
+  title: string
+  /** http or https address the source returned, when it returned a usable one. */
+  url?: string
+  snippet?: string
+}
+
+/** What searching the open web found: hits, or a normal empty result. */
+export type WebSearchResult = { outcome: 'found'; hits: WebSearchHit[] } | { outcome: 'not_found' }
+
+/** Open-web search the investigator may consult only for a question whose author allowed it. */
+export interface WebSearchSource {
+  search(query: string, signal?: AbortSignal): Promise<WebSearchResult>
+}

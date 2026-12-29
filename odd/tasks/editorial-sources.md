@@ -19,7 +19,7 @@ S6. Approved mockup, permission prompt: "Buscar en la web" / "No buscar", "El pe
 - Web permission is never a pause in the middle of a call. The reply says that the web could help; the author's permission travels as an optional field of the next request and covers only that question. Without the field, the web tool is not even offered to the model.
 - Web contract: the model may set `webSuggested` with its answer when it lacks a source and the web tool was not offered; the reply carries it as an optional `webSuggested: true`. With permission, the client sends `{threadId, question, allowWeb: true}`. A client only sends `allowWeb` after a reply with `webSuggested`, so an older Hub never sees the field. Any other value or absence means no permission. Permission is never stored as a preference.
 - Web search calls Exa's hosted MCP endpoint through an existing MCP client, one search tool, without a key by default. pi-web-access itself is not embedded: it has no library entry point and brings nine dependencies for the same endpoint.
-- The author's own Exa key uses the credential storage the Hub already has, never SQLite, logs, spans or replies.
+- The author's own Exa key lives in its own file under the Hub's user data, written only by main and read by the backend on each search, so no restart. Same protection as Pi's `auth.json` (plain text in the user's profile). It is not written into `auth.json`: Pi exports no writer for unknown services, and a second writer could overwrite the author's sign-ins. Never in SQLite, logs, spans, replies or the renderer.
 - Citations and activity are optional reply fields, kept inside each stored turn. No migration. Clients that do not know them keep working.
 - Citations come only from what a tool returned in that turn. The model cannot supply a URL.
 
@@ -27,8 +27,8 @@ S6. Approved mockup, permission prompt: "Buscar en la web" / "No buscar", "El pe
 
 - [x] T1 | S1, S5 | worker | Tool calls through the LLM port, recorded in observability | commit: f693b9e
 - [x] T2 | S1, S2, S4 | worker | Specialist source adapter and citations | dlexa, shipped with the Hub | commit: 95d4dee and the one that checks this item
-- [ ] T3 | S1, S2, S3, S6 | worker | Web search behind permission, contract and `docs/api.md` | Exa, no key by default | commit: pending
-- [ ] T3b | S1 | worker | Optional own Exa key in the Hub settings, with `ui-review` | commit: pending
+- [x] T3 | S1, S2, S3, S6 | worker | Web search behind permission, contract and `docs/api.md` | Exa, no key by default | commit: the one that checks this item
+- [x] T3b | S1 | worker | Optional own Exa key in the Hub settings, with `ui-review` | commit: `feat(settings)` after T3; screenshots wait for the user
 - [ ] T4 | S1-S6 | verifier | Independent review (permissions, shared LLM port) | commit: pending
 
 ## Log
@@ -39,3 +39,6 @@ L3. dlexa 0.1.0 (RAE/DPD) returns JSON with canonical URLs, but reads rae.es HTM
 L4. User decisions: «Sí, incluir dlexa en el Hub»; «Sí, y permitir una clave propia opcional» (Exa).
 L5. T1 uses `runAgentLoop` from pi-agent-core 1.10.0. Worker: 12 tests RED, then 136 passed; types and lint clean. The investigator still gets an empty tool list.
 L6. T2 checked live against rae.es with the author's local dlexa.exe. «solo» failed: dlexa repeats the article in its JSON (3,917,972 bytes for about 48,000 characters) and the limit was 1 MB. Raised to 16 MB; the same query then returned both entries. Citation titles lose the homograph digit and name the dictionary. The staging script has not been run for real: it is a build and waits for the user.
+L7. Exa recorded live without a key: `web_search_exa` now requires `objective` besides `query`; one text content with `Title:`/`URL:`/`Highlights:` blocks.
+L8. T3b contract: main passes `STYLISTIC_EXA_KEY_FILE` (absolute path, always set) to the backend; the file holds `{"key": "..."}` and is absent when no key is saved. No approved mockup covers this Settings section: it reuses the existing Settings patterns and its screenshots go to the user.
+L9. T3 checked live against Exa without a key: two invented queries, five results each, about one second. Parent review found that a `---` line in a page broke the whole search or could pose as another result; now only `---` plus a complete header separates results. Known limit: Exa sends text only, so a page that copies the complete header cannot be told apart.

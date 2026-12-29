@@ -17,7 +17,12 @@ import type {
 export function createConversation(
   repository: InquiryRepository,
   readiness: () => Promise<{ ready: true } | { ready: false; reason: string }>,
-  ask: (thread: InquiryThread, question: string, signal?: AbortSignal) => Promise<InquiryAnswer>
+  ask: (
+    thread: InquiryThread,
+    question: string,
+    signal?: AbortSignal,
+    allowWeb?: boolean
+  ) => Promise<InquiryAnswer>
 ) {
   return async (input: InquiryRequest, signal?: AbortSignal): Promise<InquiryReply> => {
     const thread: InquiryThread | undefined =
@@ -28,11 +33,13 @@ export function createConversation(
     const state = await readiness()
     if (!state.ready) throw new Problem('no_model', state.reason)
     signal?.throwIfAborted()
-    const reply = await ask(thread, input.question, signal)
+    const allowWeb = input.allowWeb === true
+    const reply = await ask(thread, input.question, signal, allowWeb)
     signal?.throwIfAborted()
     const extra = {
       ...(reply.sources?.length ? { sources: reply.sources } : {}),
-      ...(reply.activity?.length ? { activity: reply.activity } : {})
+      ...(reply.activity?.length ? { activity: reply.activity } : {}),
+      ...(!allowWeb && reply.webSuggested === true ? { webSuggested: true as const } : {})
     }
     const turn: InquiryTurn = { question: input.question, answer: reply.answer, ...extra }
     if (!repository.append(thread, turn)) {

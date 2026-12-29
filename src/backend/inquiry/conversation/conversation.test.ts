@@ -97,4 +97,35 @@ describe('Editorial conversation', () => {
     })
     expect(append).toHaveBeenCalledWith(thread, { question: 'Why?', answer: 'No.' })
   })
+
+  it('passes allowWeb per question without storing it, and keeps webSuggested only when the web was not allowed', async () => {
+    const { get, append, ask, converse } = setup()
+    const context = { card: start.card, surrounding: start.surrounding }
+    const thread = { id: 'thread', context, turns: [] }
+    get.mockReturnValue(thread)
+    ask.mockResolvedValueOnce({ answer: 'Sin fuente.', webSuggested: true })
+
+    expect(await converse({ threadId: thread.id, question: 'Primera', allowWeb: true })).toEqual({
+      threadId: 'thread',
+      answer: 'Sin fuente.'
+    })
+    expect(ask).toHaveBeenLastCalledWith(thread, 'Primera', undefined, true)
+    expect(append).toHaveBeenLastCalledWith(thread, {
+      question: 'Primera',
+      answer: 'Sin fuente.'
+    })
+
+    ask.mockResolvedValueOnce({ answer: 'Sin fuente.', webSuggested: true })
+    expect(await converse({ threadId: thread.id, question: 'Otra' })).toEqual({
+      threadId: 'thread',
+      answer: 'Sin fuente.',
+      webSuggested: true
+    })
+    expect(ask).toHaveBeenLastCalledWith(thread, 'Otra', undefined, false)
+    expect(append).toHaveBeenLastCalledWith(thread, {
+      question: 'Otra',
+      answer: 'Sin fuente.',
+      webSuggested: true
+    })
+  })
 })

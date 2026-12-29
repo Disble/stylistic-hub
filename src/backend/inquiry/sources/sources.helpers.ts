@@ -1,13 +1,15 @@
 import type { LlmTool } from '../../ports/llm'
-import type { SpecialistSource } from '../../ports/research'
+import type { SpecialistSource, WebSearchSource } from '../../ports/research'
 import type { InquirySource } from '../conversation/conversation.types'
 import {
   ENTRY_TOOL_DESCRIPTION,
   ENTRY_TOOL_NAME,
   SEARCH_TOOL_DESCRIPTION,
-  SEARCH_TOOL_NAME
+  SEARCH_TOOL_NAME,
+  WEB_SEARCH_TOOL_DESCRIPTION,
+  WEB_SEARCH_TOOL_NAME
 } from './sources.constants'
-import { researchQuerySchema } from './sources.schema'
+import { researchQuerySchema, webResearchQuerySchema } from './sources.schema'
 import type { ResearchQuery, SourceRegistry } from './sources.types'
 
 /** The canonical http or https URL, or nothing when it is not one. */
@@ -27,7 +29,7 @@ export function createSourceRegistry(): SourceRegistry {
   const byUrl = new Map<string, InquirySource>()
   const sources: InquirySource[] = []
   return {
-    numberFor({ title, url, consultedAt }) {
+    numberFor({ title, url, consultedAt, kind = 'specialist' }) {
       const accepted = httpUrlOf(url)
       if (!accepted) return undefined
       const existing = byUrl.get(accepted)
@@ -36,7 +38,7 @@ export function createSourceRegistry(): SourceRegistry {
         number: sources.length + 1,
         title,
         url: accepted,
-        kind: 'specialist',
+        kind,
         ...(consultedAt ? { consultedAt } : {})
       }
       sources.push(source)
@@ -99,6 +101,25 @@ export function entryTool(source: SpecialistSource, registry: SourceRegistry): L
         ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
       }))
       return { outcome: 'found', entries, sources: registry.all() }
+    }
+  }
+}
+
+/** The open-web search tool over one source and one question's numbering. */
+export function webSearchTool(web: WebSearchSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
+  return {
+    name: WEB_SEARCH_TOOL_NAME,
+    description: WEB_SEARCH_TOOL_DESCRIPTION,
+    input: webResearchQuerySchema,
+    async run({ query }, signal) {
+      const result = await web.search(query, signal)
+      if (result.outcome === 'not_found') return { outcome: 'not_found' }
+      const results = result.hits.map((hit) => ({
+        ...numbered(registry.numberFor({ title: hit.title, url: hit.url, kind: 'web' })),
+        title: hit.title,
+        ...(hit.snippet ? { snippet: hit.snippet } : {})
+      }))
+      return { outcome: 'found', results, sources: registry.all() }
     }
   }
 }
