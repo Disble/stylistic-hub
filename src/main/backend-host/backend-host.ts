@@ -11,8 +11,9 @@ import type { BackendOptions } from './backend-host.types'
 /**
  * Runs the backend in its own utility process and restarts it if it crashes. Nothing runs until `startFrom`
  * names the entry to fork; the arguments and environment are the same for every entry, so older servers start
- * (they ignore `STYLISTIC_MODULES`, the modules to serve, which `setModules` sets for the next start, and
- * `STYLISTIC_LANGUAGETOOL_URL`, where the static checks' server listens).
+ * (they ignore `STYLISTIC_MODULES`, the modules to serve, which `setModules` sets for the next start,
+ * `STYLISTIC_LANGUAGETOOL_URL`, where the static checks' server listens, and `STYLISTIC_DLEXA_PATH`, the
+ * specialist source executable).
  */
 export function createBackend({
   certificatesDir,
@@ -23,6 +24,7 @@ export function createBackend({
   addinDir,
   logFile,
   languageToolUrl,
+  dlexaPath,
   status,
   onCrashLoop,
   onMessage,
@@ -51,7 +53,8 @@ export function createBackend({
             ...process.env,
             STYLISTIC_HUB_TOKEN: token,
             ...(modules ? { STYLISTIC_MODULES: modules } : {}),
-            ...(languageToolUrl ? { STYLISTIC_LANGUAGETOOL_URL: languageToolUrl } : {})
+            ...(languageToolUrl ? { STYLISTIC_LANGUAGETOOL_URL: languageToolUrl } : {}),
+            ...(dlexaPath ? { STYLISTIC_DLEXA_PATH: dlexaPath } : {})
           }
         }
       )

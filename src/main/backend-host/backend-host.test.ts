@@ -93,22 +93,36 @@ describe('createBackend', () => {
     backend.stop()
   })
 
-  it('passes the LanguageTool address through the environment, never as an argument', () => {
-    const [, args, options] = forkWith({ languageToolUrl: 'http://127.0.0.1:41731' })
+  it.each<{ given: Partial<BackendOptions>; variable: string; value: string }>([
+    {
+      given: { languageToolUrl: 'http://127.0.0.1:41731' },
+      variable: 'STYLISTIC_LANGUAGETOOL_URL',
+      value: 'http://127.0.0.1:41731'
+    },
+    {
+      given: { dlexaPath: 'C:/Stylistic Hub/resources/dlexa/dlexa.exe' },
+      variable: 'STYLISTIC_DLEXA_PATH',
+      value: 'C:/Stylistic Hub/resources/dlexa/dlexa.exe'
+    }
+  ])('passes $variable through the environment, never as an argument', ({ given, variable, value }) => {
+    const [, args, options] = forkWith(given)
 
-    expect(options.env['STYLISTIC_LANGUAGETOOL_URL']).toBe('http://127.0.0.1:41731')
-    expect(args.join(' ')).not.toContain('41731')
+    expect(options.env[variable]).toBe(value)
+    expect(args.join(' ')).not.toContain(value)
   })
 
-  it('leaves the variable out without an address', () => {
-    const before = process.env['STYLISTIC_LANGUAGETOOL_URL']
-    delete process.env['STYLISTIC_LANGUAGETOOL_URL']
+  it.each(['STYLISTIC_LANGUAGETOOL_URL', 'STYLISTIC_DLEXA_PATH'])(
+    'leaves %s out when its option is absent',
+    (variable) => {
+      const before = process.env[variable]
+      delete process.env[variable]
 
-    const [, , options] = forkWith({})
+      const [, , options] = forkWith({})
 
-    expect(options.env).not.toHaveProperty('STYLISTIC_LANGUAGETOOL_URL')
-    if (before !== undefined) process.env['STYLISTIC_LANGUAGETOOL_URL'] = before
-  })
+      expect(options.env).not.toHaveProperty(variable)
+      if (before !== undefined) process.env[variable] = before
+    }
+  )
 })
 
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }))

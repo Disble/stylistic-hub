@@ -58,7 +58,13 @@ import { createWordIntegration } from '../word-integration'
 import { createWordSession } from '../word-session'
 import { createTranscriber, createVoiceModel, IDLE_MS, SPEECH_MANIFEST, registerVoiceIpc } from '../voice'
 import { VOICE_WORKER_ENTRY } from '../voice/worker-path.constants'
-import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, LEGACY_STARTUP_NAME, WORD_DIR } from './app.constants'
+import {
+  BACKGROUND_FLAG,
+  DLEXA_PATH,
+  LEGACY_ADDIN_MANIFEST,
+  LEGACY_STARTUP_NAME,
+  WORD_DIR
+} from './app.constants'
 import { createWindow } from './app.helpers'
 
 /** False when another hub is already running for this Windows user; this one then quits. */
@@ -119,6 +125,7 @@ if (!app.requestSingleInstanceLock()) {
       token,
       logFile: join(app.getPath('logs'), 'server.log'),
       languageToolUrl: LANGUAGETOOL_URL,
+      dlexaPath: existsSync(DLEXA_PATH) ? DLEXA_PATH : undefined,
       // Both callbacks run only after the switch below exists: the first spawn and the first check end later.
       onCrashLoop: () => serverSwitch.crashLoop(),
       onMessage: (message) => {
