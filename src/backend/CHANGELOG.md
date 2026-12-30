@@ -1,5 +1,24 @@
 # Local server changelog
 
+## [server-v1.9.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.8.0...server-v1.9.0-beta.1) (2026-12-30)
+
+### Features
+
+* **api:** check scoped inquiry access without calling the model ([a76fa9c](https://github.com/Disble/stylistic-hub/commit/a76fa9ceb219d1e9e19a28b343881bd749992378))
+* **api:** serve editorial inquiries behind their own module scope ([7abfe78](https://github.com/Disble/stylistic-hub/commit/7abfe78d3a77f939b50ce6093dec411ff7931a9f))
+* **inquiry:** answer briefly and limit web searches per question ([5f465ae](https://github.com/Disble/stylistic-hub/commit/5f465aede5148aab5cb51f92fb193365af8f0360))
+* **inquiry:** answer questions about a suggestion and keep the completed turns ([5500cd7](https://github.com/Disble/stylistic-hub/commit/5500cd7b4d69cd79c6feaf49052254b46e6a8e3d))
+* **inquiry:** consult the RAE and answer with numbered sources ([1cb6eba](https://github.com/Disble/stylistic-hub/commit/1cb6ebac74a5dc7fb6e4edfb30900e779d1c4a6a))
+* **inquiry:** let answers use bold and italic only ([f192919](https://github.com/Disble/stylistic-hub/commit/f192919bb20d4122802d38c11c0e5f84de504da6))
+* **inquiry:** let the investigator call tools through the model port ([f693b9e](https://github.com/Disble/stylistic-hub/commit/f693b9e66c0308c3992e6b9301c80d0208ce8c6f))
+* **inquiry:** search the web only for questions the author allows ([e878272](https://github.com/Disble/stylistic-hub/commit/e878272e9f41cdede45c1fdf10c9c8a8d8b7fd2c))
+
+### Bug Fixes
+
+* **inquiry:** ask for the final answer when a response is cut ([83b7bb9](https://github.com/Disble/stylistic-hub/commit/83b7bb98a89729463d68608831fac788750f49fb))
+* **inquiry:** leave no citation without its source ([86b2a2b](https://github.com/Disble/stylistic-hub/commit/86b2a2be6b98b5573f238769f0f6a8d1a44849b2))
+* **inquiry:** refuse redirects and answers given before reading the sources ([62d861e](https://github.com/Disble/stylistic-hub/commit/62d861eacfc7075086c68f8c8ca6fd66249300cf))
+
 ## [server-v1.8.0](https://github.com/Disble/stylistic-hub/compare/server-v1.7.0...server-v1.8.0) (2026-12-24)
 
 ### Features
