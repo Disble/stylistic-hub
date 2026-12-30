@@ -56,6 +56,7 @@ function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folde
     feedback: createFeedbackService({ analyses, feedback: new SqliteFeedbackRepository(db), engine }),
     documents,
     profile: createProfileUpdater(documents),
+    inquire: async () => ({ threadId: '3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b', answer: 'Editorial answer.' }),
     proposals: {
       propose: async () => ({ markdown: '', summary: '' }),
       prepare: async () => async () => ({ markdown: '', summary: '' }),

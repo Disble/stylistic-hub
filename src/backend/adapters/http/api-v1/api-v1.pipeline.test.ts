@@ -42,7 +42,8 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
       'suggestions',
       'feedback',
       'profile-update',
-      'profile-chat'
+      'profile-chat',
+      'editorial-inquiry'
     ])
     expect(stepOf(body, 'instructions')?.options).toContainEqual(
       expect.objectContaining({ id: 'instructions', kind: 'text', value: 'Respeta el voseo' })
@@ -55,6 +56,7 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
       'comment',
       'feedback',
       'person',
+      'assist',
       'assist'
     ])
     expect(stepOf(body, 'static-check')?.options).toEqual([
@@ -193,6 +195,7 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
 
     expect(response.status).toBe(200)
     expect(body.steps.filter((step) => step.model).map((step) => step.model?.chosen)).toEqual([
+      null,
       null,
       null,
       null,

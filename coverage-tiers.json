@@ -36,6 +36,11 @@
           "reason": "The counts a test is judged by: a wrong count fails silently and decides whether a prompt change is kept"
         },
         {
+          "path": "src/backend/inquiry/",
+          "tier": "core",
+          "reason": "Editorial answers depend on the fixed card and only the completed turns of the same conversation"
+        },
+        {
           "path": "src/backend/profile/",
           "tier": "core",
           "reason": "Per-document style profile read and written by both workflows"

@@ -1,8 +1,9 @@
 // The hub window and Windows startup behavior at the mocked-Electron boundary.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ExaKey } from '../exa-key'
 import type { StartAtLogin } from '../start-at-login'
 import { boot, currentLogin, hubState, legacyLogin, settle } from './app-lifecycle.test.helpers'
 
@@ -222,6 +223,22 @@ describe('Windows startup', () => {
 
     expect(hub.login.mock.calls).toEqual([[LEGACY_LOGIN], [currentLogin(true)]])
     await expect(startupSource().get()).resolves.toBe(true)
+  })
+
+  it('wires the Exa key file to the backend and the key source to the Settings screen', async () => {
+    const dir = tempUserData()
+    await boot()
+
+    const [options] = hub.createBackend.mock.calls[0] as unknown as [{ exaKeyFile: string }]
+    expect(options.exaKeyFile).toBe(join(dir, 'exa-key.json'))
+    expect(isAbsolute(options.exaKeyFile)).toBe(true)
+    const keys = hub.registerPreferences.mock.calls[0]?.[2] as ExaKey
+    await expect(keys.saved()).resolves.toBe(false)
+    await keys.save('  exa-secret  ')
+    expect(JSON.parse(readFileSync(join(dir, 'exa-key.json'), 'utf8'))).toEqual({ key: 'exa-secret' })
+    await expect(keys.saved()).resolves.toBe(true)
+    await keys.remove()
+    await expect(keys.saved()).resolves.toBe(false)
   })
 
   it('rejects a save it cannot write and leaves the previous choice applied and readable', async () => {

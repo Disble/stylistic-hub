@@ -37,6 +37,7 @@ import { createLibrary } from '../library'
 import { createObsidianPlugin } from '../obsidian-plugin'
 import { obsidianConfigFile, obsidianFound, readVaultList } from '../obsidian-vault-list'
 import { createApplyFailureLog } from '../apply-failure-log'
+import { createExaKey } from '../exa-key'
 import { registerAnalysesIpc } from '../ipc-analyses'
 import { registerLanguageToolIpc } from '../ipc-languagetool'
 import { registerExperimentsIpc } from '../ipc-experiments'
@@ -58,7 +59,13 @@ import { createWordIntegration } from '../word-integration'
 import { createWordSession } from '../word-session'
 import { createTranscriber, createVoiceModel, IDLE_MS, SPEECH_MANIFEST, registerVoiceIpc } from '../voice'
 import { VOICE_WORKER_ENTRY } from '../voice/worker-path.constants'
-import { BACKGROUND_FLAG, LEGACY_ADDIN_MANIFEST, LEGACY_STARTUP_NAME, WORD_DIR } from './app.constants'
+import {
+  BACKGROUND_FLAG,
+  DLEXA_PATH,
+  LEGACY_ADDIN_MANIFEST,
+  LEGACY_STARTUP_NAME,
+  WORD_DIR
+} from './app.constants'
 import { createWindow } from './app.helpers'
 
 /** False when another hub is already running for this Windows user; this one then quits. */
@@ -97,6 +104,7 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false, name: LEGACY_STARTUP_NAME })
     const userData = app.getPath('userData')
     const paths = hubPaths(userData)
+    const exaKey = createExaKey({ file: paths.exaKey })
     const token = loadOrCreateHubToken(paths.token)
     writeAgentToken(paths.agentToken, token)
     const status = createServerStatus({
@@ -119,6 +127,8 @@ if (!app.requestSingleInstanceLock()) {
       token,
       logFile: join(app.getPath('logs'), 'server.log'),
       languageToolUrl: LANGUAGETOOL_URL,
+      dlexaPath: existsSync(DLEXA_PATH) ? DLEXA_PATH : undefined,
+      exaKeyFile: paths.exaKey,
       // Both callbacks run only after the switch below exists: the first spawn and the first check end later.
       onCrashLoop: () => serverSwitch.crashLoop(),
       onMessage: (message) => {
@@ -371,7 +381,7 @@ if (!app.requestSingleInstanceLock()) {
     registerPipelineIpc(createPipelineApi(hubConnection), piProvider)
     registerAnalysesIpc(createAnalysesApi(hubConnection))
     registerObservabilityIpc(createObservabilityApi(hubConnection))
-    registerPreferencesIpc(createDeveloperApi(hubConnection, paths.agentToken), startAtLogin)
+    registerPreferencesIpc(createDeveloperApi(hubConnection, paths.agentToken), startAtLogin, exaKey)
     registerExperimentsIpc(createExperimentsApi(hubConnection))
     // Pi's voice input: the speech model downloads once into the hub's folder, and the recognizer runs in its own
     // utility process, started at the first transcription and stopped when idle.

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -22,6 +23,8 @@ import {
   PROFILE_WORKFLOW,
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
+import { createDlexaSource } from '../../adapters/dlexa'
+import { createExaSource, readExaKeyFile } from '../../adapters/exa'
 import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { apiV1, createAgentActivity } from '../../adapters/http/api-v1'
@@ -49,6 +52,10 @@ import {
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
+import { createConversation } from '../../inquiry/conversation'
+import { askInvestigator } from '../../inquiry/investigator'
+import { createResearchTools } from '../../inquiry/sources'
+import { SqliteInquiryRepository } from '../../adapters/sqlite/inquiry-repository'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
@@ -56,9 +63,10 @@ import type { ObservabilityService } from '../../observability/observability-ser
 import { createCanvas, type CanvasService } from '../../experiments/canvas'
 import { createExperimentsService, type ExperimentsService } from '../../experiments/experiments-service'
 import { createReplay } from '../../experiments/replay'
-import type { LlmPort } from '../../ports/llm'
+import type { LlmPort, LlmTool } from '../../ports/llm'
 import type { ObservabilityReader } from '../../ports/observability-reader'
 import type { Recorder } from '../../ports/recorder'
+import type { WebSearchSource } from '../../ports/research'
 import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
@@ -123,8 +131,22 @@ export function readLaunchOptions(): LaunchOptions {
     token: hubToken,
     modules: readModules(),
     // The environment, not an argument: older hubs do not set it, and a server told more than it knows must start.
-    languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined
+    languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined,
+    dlexaPath: process.env['STYLISTIC_DLEXA_PATH'] || undefined,
+    exaKeyFile: process.env['STYLISTIC_EXA_KEY_FILE'] || undefined
   }
+}
+
+/**
+ * The tools of one question over the packaged dlexa executable and Exa's web search. Without the executable
+ * or with a missing file the RAE tools are absent; the web tool is offered only when the question allows it.
+ */
+export function inquiryToolsFor(
+  dlexaPath: string | undefined,
+  web?: WebSearchSource
+): (allowWeb?: boolean) => LlmTool[] {
+  const source = dlexaPath && existsSync(dlexaPath) ? createDlexaSource({ executable: dlexaPath }) : undefined
+  return (allowWeb = false) => createResearchTools(source, allowWeb ? web : undefined)
 }
 
 /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
@@ -183,6 +205,7 @@ export function createRepositories(db: DatabaseSync) {
     stepSettings: new SqliteStepSettingsRepository(db),
     documents,
     analyses: new SqliteAnalysisRepository(db),
+    inquiries: new SqliteInquiryRepository(db),
     feedback: new SqliteFeedbackRepository(db),
     profile: createProfileUpdater(documents)
   }
@@ -313,6 +336,10 @@ export function createHub(
   })
   /** When an agent last called the MCP endpoint: counted by the app, read by the route the Settings screen polls. */
   const agent = createAgentActivity()
+  const inquiryTools = inquiryToolsFor(
+    options.dlexaPath,
+    createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) })
+  )
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
@@ -322,6 +349,12 @@ export function createHub(
     feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
     profile,
+    inquire: createConversation(
+      repositories.inquiries,
+      analysisService.readiness,
+      (thread, question, signal, allowWeb) =>
+        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb)
+    ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,

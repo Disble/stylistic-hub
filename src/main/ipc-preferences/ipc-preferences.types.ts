@@ -5,3 +5,6 @@ export type DeveloperSource = HubBridge['developer']
 
 /** Where the start with Windows comes from: the main process's own choice (`createStartAtLogin`). */
 export type StartupSource = HubBridge['startup']
+
+/** Where the optional Exa key comes from: main's own store (`createExaKey`), which never returns the key. */
+export type ExaKeySource = HubBridge['exaKey']

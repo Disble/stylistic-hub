@@ -11,6 +11,15 @@ export const WORD_DIR = app.isPackaged
   : join(app.getAppPath(), 'out', 'word')
 
 /**
+ * The dlexa executable, staged by `bun scripts/stage-dlexa.ts` (run by `bun run dist` and `bun run dist:dir`):
+ * shipped beside the Word directory in the installed hub's resources. The backend receives its path in
+ * `STYLISTIC_DLEXA_PATH` only when the file exists, so a hub without it starts as before.
+ */
+export const DLEXA_PATH = app.isPackaged
+  ? join(process.resourcesPath, 'dlexa', 'dlexa.exe')
+  : join(app.getAppPath(), 'out', 'dlexa', 'dlexa.exe')
+
+/**
  * Where earlier hubs kept their bundled manifest. No file is shipped there any more, but the path is still
  * passed to the Word integration so a registration an earlier hub left behind is removed, not kept (S1).
  */

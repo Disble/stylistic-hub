@@ -14,6 +14,7 @@ export function hubPaths(userData: string): HubPaths {
     leafCert: join(userData, 'certs', 'localhost.pem'),
     voiceModels: join(userData, 'voice', 'models'),
     languageTool: join(userData, 'languagetool'),
-    startup: join(userData, 'startup.json')
+    startup: join(userData, 'startup.json'),
+    exaKey: join(userData, 'exa-key.json')
   }
 }

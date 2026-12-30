@@ -1,3 +1,4 @@
+import type { createConversation } from '../../../inquiry/conversation'
 import type { z } from '@hono/zod-openapi'
 import type { AnalysisService } from '../../../analysis/analysis-service'
 import type { CanvasService } from '../../../experiments/canvas'
@@ -16,6 +17,7 @@ import type { ApplyFailureSchema } from './api-v1.schema'
 /** What the API needs from the composition root. */
 export interface ApiV1Options {
   serverVersion: string
+  inquire: ReturnType<typeof createConversation>
   analyses: AnalysisService
   feedback: FeedbackService
   documents: DocumentRepository

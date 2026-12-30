@@ -20,4 +20,6 @@ export interface HubPaths {
   languageTool: string
   /** The user's choice of starting the hub with Windows, from the Settings screen. */
   startup: string
+  /** The user's optional Exa key for web searches; absent until they save one. */
+  exaKey: string
 }

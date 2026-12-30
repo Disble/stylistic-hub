@@ -22,8 +22,19 @@ import {
   processFeedbackWorkflow
 } from '../../../../feedback/feedback-workflow'
 import { processFeedbackResultSchema } from '../../../../feedback/schemas'
-import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../ports/llm'
+import type {
+  LlmPort,
+  LlmProgress,
+  LlmToolCall,
+  StructuredCallInput,
+  ToolLlmPort
+} from '../../../../ports/llm'
+import type { SpecialistSource, WebSearchSource } from '../../../../ports/research'
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
+import { createConversation } from '../../../../inquiry/conversation'
+import { askInvestigator } from '../../../../inquiry/investigator'
+import { createResearchTools } from '../../../../inquiry/sources'
+import { SqliteInquiryRepository } from '../../../sqlite/inquiry-repository'
 import { createProfileProposer } from '../../../../profile/profile-proposal'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
 import { createDuckDbFile } from '../../../duckdb/file'
@@ -107,7 +118,8 @@ export function useApiV1() {
     correctionProgress = [],
     hold = false,
     fast = { supported: false, model: `${FLASH.provider}/${FLASH.id}` },
-    offered = []
+    offered = [],
+    inquiry
   }: {
     model?: ChosenModel | null
     fail?: string
@@ -121,6 +133,14 @@ export function useApiV1() {
     fast?: { supported: boolean; model: string | null }
     /** The `provider/id` models Pi offers besides the chosen one, which a step may pick for itself. */
     offered?: string[]
+    /** A fake specialist source, an optional web source and the tool calls the model makes for an editorial question. */
+    inquiry?: {
+      source: SpecialistSource
+      webSource?: WebSearchSource
+      calls: { name: string; input: { query: string } }[]
+      answer: string
+      webSuggested?: true
+    }
   } = {}) {
     const documents = new SqliteDocumentRepository(db)
     const analyses = new SqliteAnalysisRepository(db)
@@ -133,26 +153,35 @@ export function useApiV1() {
     /** Lets the held correction calls answer. */
     let release: () => void = () => {}
     const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined
+    /** The answer of a profile update call, or nothing when the schema is another one. */
+    const profileAnswer = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
+      if (input.schema !== updateDocumentStyleProfileResultSchema) return undefined
+      for (const event of progress) input.onProgress?.(event)
+      if (throws) throw throws
+      if (hang) {
+        await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve()))
+        aborted.push(true)
+      }
+      return { profileMarkdown: '# Perfil actualizado', changeSummary: 'Añadido un patrón.' }
+    }
+    /** The answer of a feedback call, or nothing when the schema is another one. */
+    const feedbackAnswer = (input: StructuredCallInput<unknown>): unknown => {
+      if (input.schema !== processFeedbackResultSchema) return undefined
+      return {
+        status: 'updated',
+        decisionSummary: 'El autor usa voseo.',
+        profileMarkdown: '# Perfil con voseo'
+      }
+    }
     const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
       calls.push(input)
+      if (input.step === 'editorial-inquiry') return input.schema.parse({ answer: 'The adjective repeats.' })
       if (fail && input.prompt.includes(fail))
         throw new Error('The model request failed: 400 {"type":"MissingSessionID"}')
-      if (input.schema === updateDocumentStyleProfileResultSchema) {
-        for (const event of progress) input.onProgress?.(event)
-        if (throws) throw throws
-        if (hang) {
-          await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve()))
-          aborted.push(true)
-        }
-        return { profileMarkdown: '# Perfil actualizado', changeSummary: 'Añadido un patrón.' }
-      }
-      if (input.schema === processFeedbackResultSchema) {
-        return {
-          status: 'updated',
-          decisionSummary: 'El autor usa voseo.',
-          profileMarkdown: '# Perfil con voseo'
-        }
-      }
+      const profile = await profileAnswer(input)
+      if (profile !== undefined) return profile
+      const feedback = feedbackAnswer(input)
+      if (feedback !== undefined) return feedback
       for (const event of correctionProgress) input.onProgress?.(event)
       await held
       return input.schema.parse({
@@ -171,9 +200,39 @@ export function useApiV1() {
         conventions: []
       })
     }
-    const llm: LlmPort = {
+    const llm: ToolLlmPort = {
       structuredCall: structuredCall as LlmPort['structuredCall'],
-      imageSupport: async () => ({ supported: images, model: model?.name })
+      imageSupport: async () => ({ supported: images, model: model?.name }),
+      callWithTools: async (input) => {
+        if (input.step === 'editorial-inquiry' && inquiry) {
+          calls.push(input)
+          const toolCalls: LlmToolCall[] = []
+          for (const wanted of inquiry.calls) {
+            const tool = input.tools.find((candidate) => candidate.name === wanted.name)
+            if (!tool) throw new Error(`Tool not offered: ${wanted.name}`)
+            const started = Date.now()
+            const output = await tool.run(wanted.input, input.signal)
+            toolCalls.push({
+              name: tool.name,
+              input: wanted.input,
+              outcome: 'ok',
+              output,
+              durationMs: Date.now() - started
+            })
+          }
+          return {
+            answer: input.schema.parse({
+              answer: inquiry.answer,
+              ...(inquiry.webSuggested ? { webSuggested: true } : {})
+            }),
+            toolCalls
+          }
+        }
+        return {
+          answer: input.schema.parse(await structuredCall(input)),
+          toolCalls: []
+        }
+      }
     }
     const deps = { llm, documents, analyses, profile, correctionInstructions: async () => undefined }
     const feedbackDeps = { llm, analyses, feedback, profile }
@@ -222,6 +281,19 @@ export function useApiV1() {
       feedback: createFeedbackService({ analyses, feedback, engine }),
       documents,
       profile,
+      inquire: createConversation(
+        new SqliteInquiryRepository(db),
+        analysisService.readiness,
+        (thread, question, signal, allowWeb) =>
+          askInvestigator(
+            llm,
+            thread,
+            question,
+            signal,
+            inquiry ? createResearchTools(inquiry.source, allowWeb ? inquiry.webSource : undefined) : [],
+            allowWeb
+          )
+      ),
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences,
       pipeline,

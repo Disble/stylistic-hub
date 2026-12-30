@@ -51,6 +51,11 @@ export function createHubBridge(): HubBridge {
       get: () => ipcRenderer.invoke('hub:startup:get'),
       set: (on) => ipcRenderer.invoke('hub:startup:set', on)
     },
+    exaKey: {
+      saved: () => ipcRenderer.invoke('hub:exa-key:saved'),
+      save: (key) => ipcRenderer.invoke('hub:exa-key:save', key),
+      remove: () => ipcRenderer.invoke('hub:exa-key:remove')
+    },
     experiments: {
       open: (name, suggestionId) => ipcRenderer.invoke('hub:experiments:open', name, suggestionId),
       list: () => ipcRenderer.invoke('hub:experiments:list'),

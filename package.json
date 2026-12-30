@@ -35,14 +35,16 @@
     "release:hub": "semantic-release",
     "test:coverage": "vitest run --coverage --config .dharness/vitest.coverage.mjs",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test:coverage && bun run check:word",
-    "dist": "bun run build && bun scripts/stage-word.ts && ELECTRON_BUILDER_COMPRESSION_LEVEL=4 electron-builder --win nsis --x64 --publish never",
-    "dist:dir": "bun run build && bun scripts/stage-word.ts && electron-builder --win dir --x64",
+    "dist": "bun run build && bun scripts/stage-word.ts && bun scripts/stage-dlexa.ts && ELECTRON_BUILDER_COMPRESSION_LEVEL=4 electron-builder --win nsis --x64 --publish never",
+    "dist:dir": "bun run build && bun scripts/stage-word.ts && bun scripts/stage-dlexa.ts && electron-builder --win dir --x64",
     "prepare": "lefthook install"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
+    "@earendil-works/pi-agent-core": "1.10.0",
     "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-mcp": "1.10.0",
     "@hono/node-server": "2.1.5",
     "@hono/zod-openapi": "1.6.3",
     "@modelcontextprotocol/server": "2.6.0",

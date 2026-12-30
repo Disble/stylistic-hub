@@ -75,6 +75,23 @@ Closing the connection abandons the model call. The overall limit of the plain p
 
 `POST /feedback` with `{ suggestionId, action: "accept" | "reject", comment? }` answers `202`. The hub learns from it in the background; `GET /feedback/{feedbackId}` says what became of it: `outcome` is `acknowledged` without a comment, otherwise `updated` or `ignored`, with the model's `summary`. If the hub cannot start learning from it, the `202` already carries `status: "failed"` with the `error`.
 
+## Editorial inquiries
+
+`GET /inquiries/availability` returns `200 { "available": true }` only with inquiry access. This checks support and permission, not model readiness. It sends no document data and calls no model. Hide the entry on older servers, denied access or an unrecognized reply.
+
+`POST /inquiries` asks the model about one suggestion, or continues that conversation. It never accepts, rejects or changes the suggestion, the document or its profile, and nothing is learned from it.
+
+- **First question:** `{ question, card, surrounding: { before, after }, allowWeb? }`. `card` is the suggestion as the module shows it (`id`, `type`, `category`, `severity?`, `context`, `anchor`, `original?`, `justification`, and `suggestedText`, which a `track-change` requires and a `comment-only` refuses; an empty one deletes). `surrounding` is a short excerpt around it, `""` where there is none.
+- **Next questions:** `{ threadId, question, allowWeb? }` only. The hub keeps the first card and excerpt and the answered turns, and a request cannot replace them.
+
+Both answer `200` with `{ threadId, answer, sources?, activity?, webSuggested? }` once the model finishes. `answer` is text that may contain `**bold**` and `*italic*`; clients must show anything else as plain text. `question` takes up to 4,000 characters once trimmed, `category` up to 256 and each other text up to 16,000; unknown fields are refused. An unknown `threadId` answers `404`; no chosen model, or another question answered first in the same thread, answers `409` (`no_model`, `conflict`). A question whose model call fails or is abandoned is not kept, so it can be sent again. The model is the one of the `editorial-inquiry` step ([Pipeline](#pipeline)). No route lists conversations.
+
+**Open-web permission (two steps).** Without `allowWeb`, the model is told that the open web is not available for this question, must disclose that limitation when it matters, and may answer `webSuggested: true` when the web would help. The reply carries `webSuggested: true` only when the model set it and the web was not allowed; otherwise the field is omitted. The client then asks the author after the answer and, only if they approve, sends the next question with `allowWeb: true`. Only the literal `true` is accepted on either request variant; any other value answers `400 validation_failed`. The permission covers that one question: it is never stored as a preference, so the following question starts without it. `webSuggested` is stored with the turn like `sources` and `activity`; replies and stored turns from before it still load unchanged.
+
+When the packaged `dlexa` executable is available (`STYLISTIC_DLEXA_PATH`), the investigator consults the RAE through two specialist tools, search and read one DPD entry. The Hub numbers each distinct http/https URL returned in the question's tool results, starting at `1`, and the model cites them with `[n]`; it never supplies a URL or title. The reply renumbers the cited sources from `1` by first appearance in the answer, in both the text and `sources`, so adjacent and repeated citations keep their number; a `[n]` that matches no source of that turn is removed, and uncited sources are omitted. Later questions pass past turns without their old `[n]` markers, so numbers never collide. `sources` lists only the cited sources in that order: `{ number, title, url, kind: 'specialist' | 'web', consultedAt? }`. RAE results use `specialist`; web results share the same numbering and use `web`. `activity` records each tool call of the turn as `{ tool, query, outcome: 'ok' | 'error', durationMs }`. Both fields are optional, omitted when empty, and stored inside the turn; turns stored before them still load unchanged. Without the executable or with a missing file, the RAE tools are not offered.
+
+With `allowWeb: true`, the investigator also gets a web search tool backed by Exa's hosted MCP endpoint (`https://mcp.exa.ai/mcp`), without a key by default. When the author saved their own Exa key, the backend reads the file named by `STYLISTIC_EXA_KEY_FILE` on each search and sends its `key` value as `x-api-key`; the key is kept out of errors, replies and logs, and a missing, damaged or empty file means no key. For norms it prefers the RAE, and web queries must stay general: never copy long passages of the author's text into a query (at most 300 characters, enforced in code). Only the search query leaves the computer, to Exa; the URLs found are not fetched. A rate limit, network failure, tool error or unrecognized reply is a tool error the model must disclose; no results is a normal result. Without `allowWeb`, the web tool is not in the model's tool list and no request reaches Exa.
+
 ## Preferences
 
 `GET /preferences` and `PUT /preferences` with `{ correctionInstructions }` read and save the user's standing correction instructions (at most `correctionInstructionsMaxLength` characters); `null` or blank text clears them.
@@ -168,6 +185,7 @@ Each route belongs to one scope, the group a module declares in its `component.j
 | `documents` | `GET /documents`, `GET /documents/{documentId}`, `PUT /documents/{documentId}/profile`, `POST /documents/{documentId}/profile/proposal`, `POST /documents/{documentId}/profile/proposal/stream`, `PUT /documents/{documentId}/title` |
 | `analyses` | `POST /documents/{documentId}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel` |
 | `feedback` | `POST /feedback`, `GET /feedback/{feedbackId}` |
+| `inquiries` | `GET /inquiries/availability`, `POST /inquiries` |
 | `preferences` | `GET /preferences`, `PUT /preferences`, `GET /preferences/fast-mode`, `PUT /preferences/fast-mode` |
 | `modules` | `GET /modules` |
 | `diagnostics` | `POST /diagnostics/apply-failures` |

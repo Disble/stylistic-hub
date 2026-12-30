@@ -191,6 +191,21 @@ describe('preload bridge', () => {
     expect(electron.invoked).toEqual([['hub:startup:get'], ['hub:startup:set', false]])
   })
 
+  it('exposes the Exa key on its own channels, asking only whether one is saved', async () => {
+    const hub = electron.exposed.get('hub') as HubBridge
+    electron.invoked.length = 0
+
+    await hub.exaKey.saved()
+    await hub.exaKey.save(' exa-secret ')
+    await hub.exaKey.remove()
+
+    expect(electron.invoked).toEqual([
+      ['hub:exa-key:saved'],
+      ['hub:exa-key:save', ' exa-secret '],
+      ['hub:exa-key:remove']
+    ])
+  })
+
   it('exposes the experiments on their own channels', async () => {
     const hub = electron.exposed.get('hub') as HubBridge
     electron.invoked.length = 0
@@ -300,6 +315,7 @@ describe('preload bridge', () => {
     expect(Object.keys(hub).sort()).toEqual([
       'analyses',
       'developer',
+      'exaKey',
       'experiments',
       'languageTool',
       'library',
