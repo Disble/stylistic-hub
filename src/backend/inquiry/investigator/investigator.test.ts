@@ -121,6 +121,31 @@ describe('askInvestigator', () => {
     expect(system).not.toContain('no se consultaron fuentes externas')
   })
 
+  it('tells the model surrounding is raw document text with any breaks and marks, recognised by itself', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Sí.' })
+
+    await askInvestigator(llm, THREAD, '¿Por qué?')
+
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('surrounding.before')
+    expect(system).toContain('surrounding.after')
+    expect(system).toContain('tal como está')
+    expect(system).toContain('títulos')
+    expect(system).toContain('saltos de escena')
+    expect(system).toContain('marcas de cualquier forma')
+    expect(system).toContain('reconócelos por tu cuenta')
+    expect(system).toContain('otra escena')
+    expect(system).toContain('todo el texto disponible')
+    expect(system).toContain('Úsalos antes de decir que falta algo')
+    expect(system).not.toContain('párrafo anterior')
+    expect(system).not.toContain('párrafo siguiente')
+    expect(system).not.toContain('***')
+    expect(system).not.toContain('---')
+    expect(system).toContain('120 palabras')
+    expect(system).toContain('sin títulos, listas con símbolos, tablas ni HTML')
+    expect(system).toContain('Cita lo que encontró la fuente')
+  })
+
   it('asks for a short answer without repeating the card and cites only supporting sources', async () => {
     const { llm, calls } = modelAnswering({ answer: 'Sí.' })
 
@@ -373,5 +398,60 @@ describe('askInvestigator', () => {
 
     await expect(askInvestigator(llm, THREAD, '¿Por qué?', signal)).rejects.toBe(failure)
     expect(seen).toEqual([signal])
+  })
+
+  it('adds literal excerpts cut at a word to cited reply sources only', async () => {
+    const long = `${'palabra '.repeat(40)}final`
+    const noSpace = 'x'.repeat(300)
+    const toolCalls: LlmToolCall[] = [
+      {
+        name: 'search_rae',
+        input: { query: 'largo' },
+        outcome: 'ok',
+        output: {
+          outcome: 'found',
+          results: [
+            { number: 1, title: 'Largo', snippet: long },
+            { number: 2, title: 'No espacio', snippet: noSpace },
+            { number: 3, title: 'Vacío', snippet: '   ' },
+            { title: 'Sin número', snippet: 'texto' },
+            { number: 4, title: 'Raro', snippet: 3 }
+          ],
+          entries: 'no',
+          sources: [
+            source(1, 'https://www.rae.es/dpd/largo'),
+            source(2, 'https://www.rae.es/dpd/no-espacio'),
+            source(3, 'https://www.rae.es/dpd/vacio'),
+            source(4, 'https://www.rae.es/dpd/raro')
+          ]
+        },
+        durationMs: 2
+      },
+      {
+        name: 'search_web',
+        input: { query: 'más' },
+        outcome: 'ok',
+        output: {
+          outcome: 'found',
+          entries: [
+            { number: 1, title: 'Después', text: 'No reemplaza' },
+            { number: 4, title: 'Texto', text: 'Texto de entrada' }
+          ],
+          sources: [source(1, 'https://www.rae.es/dpd/largo'), source(4, 'https://www.rae.es/dpd/raro')]
+        },
+        durationMs: 1
+      }
+    ]
+    const { llm } = modelAnswering({ answer: 'Según [1][2][3][4].' }, toolCalls)
+
+    const answer = await askInvestigator(llm, THREAD, '¿Por qué?')
+    const byNumber = (number: number) => answer.sources?.find((candidate) => candidate.number === number)
+
+    expect(byNumber(1)?.excerpt?.endsWith('palabra')).toBe(true)
+    expect((byNumber(1)?.excerpt ?? '').length).toBeLessThanOrEqual(280)
+    expect(long.startsWith(byNumber(1)?.excerpt ?? '')).toBe(true)
+    expect(byNumber(2)?.excerpt).toBe(noSpace.slice(0, 280))
+    expect(byNumber(3)?.excerpt).toBeUndefined()
+    expect(byNumber(4)?.excerpt).toBe('Texto de entrada')
   })
 })

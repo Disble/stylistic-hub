@@ -78,7 +78,12 @@ describe('specialist research tools', () => {
         { number: 2, title: 'Dos' }
       ],
       sources: [
-        { number: 1, title: 'Uno', url: 'https://www.rae.es/dpd/uno', kind: 'specialist' },
+        {
+          number: 1,
+          title: 'Uno',
+          url: 'https://www.rae.es/dpd/uno',
+          kind: 'specialist'
+        },
         { number: 2, title: 'Dos', url: 'http://www.rae.es/dpd/dos', kind: 'specialist' }
       ]
     })
@@ -89,7 +94,12 @@ describe('specialist research tools', () => {
         { number: 3, title: 'Tres', text: 'Texto tres', consultedAt: '10/03/2026' }
       ],
       sources: [
-        { number: 1, title: 'Uno', url: 'https://www.rae.es/dpd/uno', kind: 'specialist' },
+        {
+          number: 1,
+          title: 'Uno',
+          url: 'https://www.rae.es/dpd/uno',
+          kind: 'specialist'
+        },
         { number: 2, title: 'Dos', url: 'http://www.rae.es/dpd/dos', kind: 'specialist' },
         {
           number: 3,
@@ -197,7 +207,12 @@ describe('specialist research tools', () => {
         { title: 'Malo' }
       ],
       sources: [
-        { number: 1, title: 'RAE', url: 'https://www.rae.es/dpd/uno', kind: 'specialist' },
+        {
+          number: 1,
+          title: 'RAE',
+          url: 'https://www.rae.es/dpd/uno',
+          kind: 'specialist'
+        },
         { number: 2, title: 'Otra', url: 'https://example.org/otra', kind: 'web' }
       ]
     })
@@ -269,5 +284,23 @@ describe('specialist research tools', () => {
       'search_web'
     )
     await expect(failing.run({ query: 'zzz' })).rejects.toBe(failure)
+  })
+
+  it('keeps excerpts out of the tool output the model reads', async () => {
+    const long = `${'palabra '.repeat(40)}final`
+    const source = fakeSource({
+      search: async () => ({
+        outcome: 'found',
+        hits: [{ title: 'Largo', url: 'https://www.rae.es/dpd/largo', snippet: long }]
+      }),
+      entry: async () => ({
+        outcome: 'found',
+        entries: [{ title: 'Largo', url: 'https://www.rae.es/dpd/largo', text: long }]
+      })
+    })
+    const { search, entry } = toolsOver(source)
+
+    expect(JSON.stringify(await search.run({ query: 'largo' }))).not.toContain('excerpt')
+    expect(JSON.stringify(await entry.run({ query: 'largo' }))).not.toContain('excerpt')
   })
 })

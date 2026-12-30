@@ -134,7 +134,8 @@ describe('askInvestigator, tools', () => {
           title: 'tilde',
           url: 'https://www.rae.es/dpd/tilde',
           kind: 'specialist',
-          consultedAt: '10/03/2026'
+          consultedAt: '10/03/2026',
+          excerpt: 'La tilde permite distinguir usos.'
         }
       ],
       activity: [{ tool: 'read_rae_entry', query: 'tilde', outcome: 'ok', durationMs: 7 }]

@@ -398,6 +398,9 @@ describe('createHttpApp', () => {
       const path = '/api/v1/inquiries/availability'
       expect((await call(path, moduleToken('module-a'))).status).toBe(401)
       expect((await call(path, moduleToken('reader'))).status).toBe(200)
+      const progress = '/api/v1/inquiries/progress/progress-0000-001'
+      expect((await call(progress, moduleToken('module-a'))).status).toBe(401)
+      expect((await call(progress, moduleToken('reader'))).status).toBe(200)
       expect((await post('module-a')).status).toBe(401)
       const reply = await post('reader')
       expect(reply.status).toBe(200)

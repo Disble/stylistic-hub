@@ -9,7 +9,7 @@ import {
 import type { Api, AssistantMessage, Context, Model, ProviderStreamOptions } from '@earendil-works/pi-ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { LlmTool } from '../../../ports/llm'
+import type { LlmProgress, LlmStepProgress, LlmTool } from '../../../ports/llm'
 import { createPiLlm } from './pi-llm'
 import type { StreamFn } from './pi-llm.types'
 
@@ -253,6 +253,29 @@ describe('createPiLlm, tools', () => {
     }
   })
 
+  it('does not count a submit from a truncated response as the answer', async () => {
+    const { tool } = lookupTool()
+    const truncated = fauxAssistantMessage(fauxToolCall('submit', { answer: 'Truncado.' }), {
+      stopReason: 'length'
+    })
+    const llm = createPiLlm({
+      stream: scripted([truncated]).stream,
+      getModel: async () => modelOf('anthropic-messages')
+    })
+    const seen: LlmStepProgress[] = []
+
+    const result = await llm.callWithTools({
+      ...request,
+      tools: [tool],
+      onStepProgress: (event) => seen.push(event)
+    })
+
+    expect(result.answer).toEqual({ answer: 'Truncado.' })
+    expect(seen.filter((event) => event.type === 'round-end')).toEqual([
+      { type: 'round-end', outcome: 'ok', answer: false }
+    ])
+  })
+
   it('asks for the final answer when a response is cut before it submits one', async () => {
     const { tool } = lookupTool()
     const { stream, calls } = scripted([
@@ -320,5 +343,149 @@ describe('createPiLlm, tools', () => {
       temperature: 0,
       toolChoice: { type: 'tool', name: 'submit' }
     })
+  })
+
+  it('reports each model round and each tool call as progress, without duplicates', async () => {
+    const { tool } = lookupTool()
+    const { stream } = scripted([calling('lookup', { term: 'uno' }), calling('submit', { answer: 'Listo.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+    const seen: (LlmProgress | LlmStepProgress)[] = []
+
+    await llm.callWithTools({
+      ...request,
+      tools: [tool],
+      onProgress: (progress) => seen.push(progress),
+      onStepProgress: (progress) => seen.push(progress)
+    })
+
+    expect(seen.filter((event) => event.type === 'round-start')).toHaveLength(2)
+    expect(seen.filter((event) => event.type === 'round-end')).toEqual([
+      { type: 'round-end', outcome: 'ok', answer: false },
+      { type: 'round-end', outcome: 'ok', answer: true }
+    ])
+    expect(seen.filter((event) => event.type === 'tool-start')).toEqual([
+      { type: 'tool-start', id: expect.any(String), name: 'lookup', input: { term: 'uno' } }
+    ])
+    expect(seen.filter((event) => event.type === 'tool-end')).toEqual([
+      {
+        type: 'tool-end',
+        id: expect.any(String),
+        name: 'lookup',
+        outcome: 'ok',
+        output: { found: 'uno' }
+      }
+    ])
+    const firstRoundEnd = seen.findIndex((event) => event.type === 'round-end')
+    const toolStart = seen.findIndex((event) => event.type === 'tool-start')
+    const toolEnd = seen.findIndex((event) => event.type === 'tool-end')
+    const secondRoundStart = seen.findIndex((event, index) => index > toolEnd && event.type === 'round-start')
+    expect(firstRoundEnd).toBeLessThan(toolStart)
+    expect(toolStart).toBeLessThan(toolEnd)
+    expect(toolEnd).toBeLessThan(secondRoundStart)
+  })
+
+  it('reports one round for a fast-tier retry and a failed tool without its error text', async () => {
+    const failure = fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'secret provider error' })
+    const codex = {
+      ...modelOf('openai-codex-responses'),
+      provider: 'openai-codex',
+      id: 'gpt-6.1-sol'
+    } as Model<Api>
+    const answers = [failure, calling('lookup', { term: 'uno' }), calling('submit', { answer: 'Listo.' })]
+    let calls = 0
+    const stream = vi.fn<StreamFn>(() => playing(answers[calls++] ?? failure))
+    const failing: LlmTool = {
+      name: 'lookup',
+      description: 'Fails.',
+      input: z.object({ term: z.string() }),
+      run: async () => {
+        throw new Error('secret provider error')
+      }
+    }
+    const llm = createPiLlm({
+      stream,
+      getModel: async () => codex,
+      fastMode: () => true,
+      log: () => {}
+    })
+    const seen: (LlmProgress | LlmStepProgress)[] = []
+
+    const result = await llm.callWithTools({
+      ...request,
+      tools: [failing],
+      onProgress: (progress) => seen.push(progress),
+      onStepProgress: (progress) => seen.push(progress)
+    })
+
+    expect(result.toolCalls[0]).toMatchObject({ outcome: 'error', error: 'secret provider error' })
+    expect(seen.filter((event) => event.type === 'round-start')).toHaveLength(3)
+    expect(seen.filter((event) => event.type === 'round-end')).toEqual([
+      { type: 'round-end', outcome: 'ok', answer: false },
+      { type: 'round-end', outcome: 'ok', answer: true }
+    ])
+    const toolEnd = seen.find((event) => event.type === 'tool-end')
+    expect(toolEnd).toEqual(expect.objectContaining({ type: 'tool-end', name: 'lookup', outcome: 'error' }))
+    expect(JSON.stringify(seen.filter((event) => event.type === 'tool-end'))).not.toContain(
+      'secret provider error'
+    )
+  })
+
+  it('reports each forced final and cut-answer round without a running duplicate', async () => {
+    const { tool } = lookupTool()
+    const { stream } = scripted([
+      fauxAssistantMessage(fauxText('Una respuesta cort'), { stopReason: 'length' }),
+      calling('submit', { answer: 'Listo.' })
+    ])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+    const seen: (LlmProgress | LlmStepProgress)[] = []
+
+    const { answer } = await llm.callWithTools({
+      ...request,
+      tools: [tool],
+      onProgress: (progress) => seen.push(progress),
+      onStepProgress: (progress) => seen.push(progress)
+    })
+
+    expect(answer).toEqual({ answer: 'Listo.' })
+    expect(seen.filter((event) => event.type === 'round-start')).toHaveLength(2)
+    expect(seen.filter((event) => event.type === 'round-end')).toHaveLength(2)
+  })
+
+  it('reports answer-start only when the provider reports the submit tool call, not caller tools', async () => {
+    const { tool } = lookupTool()
+    const answers = [calling('lookup', { term: 'uno' }), calling('submit', { answer: 'Listo.' })]
+    let index = 0
+    const stream = vi.fn<StreamFn>(() => {
+      const message = answers[index++] as AssistantMessage
+      const response = createAssistantMessageEventStream()
+      response.push({ type: 'toolcall_start', contentIndex: 0, partial: message })
+      response.push({ type: 'done', reason: 'stop', message })
+      return response
+    })
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+    const seen: LlmStepProgress[] = []
+
+    await llm.callWithTools({ ...request, tools: [tool], onStepProgress: (event) => seen.push(event) })
+
+    expect(seen.filter((event) => event.type === 'answer-start')).toHaveLength(1)
+    const secondRound = seen.findIndex((event, position) => position > 0 && event.type === 'round-start')
+    const answerStart = seen.findIndex((event) => event.type === 'answer-start')
+    const lastRoundEnd = seen.findLastIndex((event) => event.type === 'round-end')
+    expect(answerStart).toBeGreaterThan(secondRound)
+    expect(answerStart).toBeLessThan(lastRoundEnd)
+  })
+
+  it('lets the last round close as the answer when the provider sends no early writing event', async () => {
+    const { tool } = lookupTool()
+    const { stream } = scripted([calling('submit', { answer: 'Listo.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+    const seen: LlmStepProgress[] = []
+
+    await llm.callWithTools({ ...request, tools: [tool], onStepProgress: (event) => seen.push(event) })
+
+    expect(seen.filter((event) => event.type === 'answer-start')).toEqual([])
+    expect(seen.filter((event) => event.type === 'round-end')).toEqual([
+      { type: 'round-end', outcome: 'ok', answer: true }
+    ])
   })
 })

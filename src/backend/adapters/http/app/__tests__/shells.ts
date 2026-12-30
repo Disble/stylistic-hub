@@ -72,6 +72,7 @@ function services(observabilityPath = join(tmpdir(), 'hub-app-test-no-such-folde
     experiments: experimentsOver(db).service,
     canvas: experimentsOver(db).canvas,
     fastSupport: async () => ({ supported: false, model: null }),
+    inquiryModels: async () => ({ models: [], defaultModel: null }),
     suggestions: analyses,
     reportApplyFailure: () => {},
     observability: createObservabilityService({

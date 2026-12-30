@@ -49,6 +49,8 @@ import {
   PROCESS_FEEDBACK_WORKFLOW,
   processFeedbackWorkflow
 } from '../../feedback/feedback-workflow'
+import { ProgressTracker } from '../../analysis/analysis-progress'
+import type { InquiryProgressState } from '../../inquiry/progress'
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
@@ -67,7 +69,7 @@ import type { LlmPort, LlmTool } from '../../ports/llm'
 import type { ObservabilityReader } from '../../ports/observability-reader'
 import type { Recorder } from '../../ports/recorder'
 import type { WebSearchSource } from '../../ports/research'
-import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
+import { AVAILABILITY_TIMEOUT_MS, LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
   HubApp,
@@ -298,6 +300,36 @@ export function createExperiments(
 }
 
 /**
+ * The usable models and the default model of the editorial step, with Pi's sign-in check bounded so a stalled
+ * sign-in never delays availability past its deadline; each call starts a fresh check.
+ */
+export async function inquiryModelsOf(
+  pi: Pick<ChosenPi, 'listModels'>,
+  pipeline: Pick<PipelineService, 'view'>
+): Promise<{ models: { id: string; name: string }[]; defaultModel: string | null }> {
+  const signal = AbortSignal.timeout(AVAILABILITY_TIMEOUT_MS)
+  const pending = pi.listModels(signal)
+  const models = await new Promise<{ id: string; name: string }[]>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason)
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+    pending.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      }
+    )
+  })
+  const view = await pipeline.view()
+  const step = view.steps.find((candidate) => candidate.id === PIPELINE_STEP.editorialInquiry)
+  return { models, defaultModel: step?.model?.effective ?? null }
+}
+
+/**
  * The hub's two shells over one API: the `/api/v1` router and its services are built once and mounted in the
  * trusted HTTPS shell and in the local plain-HTTP one, whose policies come from `HUB_ACCESS` and `LOCAL_ACCESS`.
  */
@@ -340,6 +372,9 @@ export function createHub(
     options.dlexaPath,
     createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) })
   )
+  /** The live steps of the editorial questions, in memory only, keyed by the client's progress id. */
+  const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)
+  const inquiryModels = () => inquiryModelsOf(pi, pipeline)
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
@@ -352,14 +387,17 @@ export function createHub(
     inquire: createConversation(
       repositories.inquiries,
       analysisService.readiness,
-      (thread, question, signal, allowWeb) =>
-        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb)
+      (thread, question, signal, allowWeb, options) =>
+        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb, options),
+      { progress: inquiryProgress, models: async () => (await inquiryModels()).models }
     ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,
     observability,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
+    inquiryModels,
+    inquiryProgress: (progressId) => inquiryProgress.of(progressId),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),

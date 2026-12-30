@@ -1,6 +1,7 @@
 import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { LlmTool, StructuredCallInput, ToolLlmPort } from '../../ports/llm'
-import type { InquiryAnswer, InquiryThread } from '../conversation/conversation.types'
+import type { InquiryAnswer, InquiryCallOptions, InquiryThread } from '../conversation/conversation.types'
+import { createInquiryStepBuilder, inquiryElapsedOf, inquiryStepsOf } from '../progress'
 import { answerOf, instructionsOf, promptOf } from './investigator.helpers'
 import { investigatorAnswerSchema } from './investigator.schema'
 
@@ -17,15 +18,27 @@ export async function askInvestigator(
   question: string,
   signal?: AbortSignal,
   tools: LlmTool[] = [],
-  allowWeb = false
+  allowWeb = false,
+  options: InquiryCallOptions = {}
 ): Promise<InquiryAnswer> {
+  const builder = options.onProgress ? createInquiryStepBuilder(options.onProgress) : undefined
   const request: StructuredCallInput<{ answer: string; webSuggested?: true | undefined }> = {
     system: instructionsOf(allowWeb),
     prompt: promptOf({ context, turns }, question),
     schema: investigatorAnswerSchema,
     step: PIPELINE_STEP.editorialInquiry,
-    ...(signal ? { signal } : {})
+    ...(signal ? { signal } : {}),
+    ...(options.model === undefined ? {} : { model: options.model }),
+    ...(builder
+      ? {
+          onProgress: (progress) => builder.handle(progress),
+          onStepProgress: (progress) => builder.handle(progress)
+        }
+      : {})
   }
   const { answer, toolCalls } = await llm.callWithTools({ ...request, tools })
-  return answerOf(answer, toolCalls, allowWeb)
+  const result = answerOf(answer, toolCalls, allowWeb)
+  if (!builder) return result
+  const state = builder.finish()
+  return { ...result, steps: inquiryStepsOf(state), elapsedMs: inquiryElapsedOf(state) }
 }

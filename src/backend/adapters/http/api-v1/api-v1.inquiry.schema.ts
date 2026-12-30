@@ -3,6 +3,15 @@ import { problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
 import { json } from './api-v1.helpers'
 
+/** One usable model the composer may offer: its `provider/model` id and its name, never credentials. */
+const inquiryModel = z.object({ id: z.string(), name: z.string() })
+/** What the server can do for an editorial question and what the composer may offer. */
+const inquiryAvailability = z.object({
+  available: z.literal(true),
+  progress: z.literal(true),
+  models: z.array(inquiryModel).optional(),
+  defaultModel: z.string().nullable().optional()
+})
 /** Protected by the same path scope as a question, without invoking its model. */
 export const inquiryAvailabilityRoute = createRoute({
   method: 'get',
@@ -10,7 +19,33 @@ export const inquiryAvailabilityRoute = createRoute({
   security,
   summary: 'Check access to editorial inquiries without sending text',
   responses: {
-    200: json(z.object({ available: z.literal(true) }), 'The caller can ask questions'),
+    200: json(inquiryAvailability, 'The caller can ask questions, the usable models and the default one'),
+    401: refused[401]
+  }
+})
+
+/** The id a client gives one question to follow its live steps; new for each question. */
+const progressId = z.string().regex(/^[A-Za-z0-9-]{16,64}$/)
+/** One step of a question, its state, duration so far and short plain result. */
+const inquiryStep = z
+  .object({
+    kind: z.enum(['read_card', 'search_rae', 'read_rae_entry', 'search_web', 'write_answer']),
+    state: z.enum(['running', 'ok', 'error']),
+    durationMs: z.number(),
+    query: z.string().optional(),
+    result: z.string().optional()
+  })
+  .openapi('InquiryStep')
+/** The live or final steps of one question. */
+export const inquiryProgressRoute = createRoute({
+  method: 'get',
+  path: '/inquiries/progress/{progressId}',
+  security,
+  summary: 'Read the live steps of one editorial question',
+  request: { params: z.object({ progressId }) },
+  responses: {
+    200: json(z.object({ steps: z.array(inquiryStep) }), 'The steps so far, empty for an unknown id'),
+    400: refused[400],
     401: refused[401]
   }
 })
@@ -31,7 +66,12 @@ const card = z.strictObject({
   category: z.string().min(1).max(256),
   severity: z.enum(['low', 'medium', 'high']).optional()
 })
-/** The first question, with the card and the excerpt the conversation keeps. */
+/** Optional fields a question may add besides its web permission: its progress id and a model for it only. */
+const questionExtras = {
+  progressId: progressId.optional(),
+  model: z.string().min(1).max(200).optional()
+}
+/** The first question, with the card and the excerpt the conversation keeps, as published. */
 const snapshot = z.strictObject({
   question,
   card: z.discriminatedUnion('type', [
@@ -41,9 +81,31 @@ const snapshot = z.strictObject({
   surrounding: z.strictObject({ before: excerpt, after: excerpt }),
   allowWeb: z.literal(true).optional()
 })
-/** A first question or the next one of a conversation. */
+/** The next question of a conversation, as published. */
+const followUp = z.strictObject({ question, threadId, allowWeb: z.literal(true).optional() })
+/** The first published shape with the optional fields a question may add. */
+const extendedSnapshot = snapshot.extend(questionExtras)
+/** The next published shape with the optional fields a question may add. */
+const extendedFollowUp = followUp.extend(questionExtras)
+/** The request with only the extended shapes, which words a refusal as it always has. */
+const extendedRequest = z.union([extendedSnapshot, extendedFollowUp])
+/** A first question or the next one of a conversation: the published shapes and the extended named ones. */
 const request = z
-  .union([snapshot, z.strictObject({ question, threadId, allowWeb: z.literal(true).optional() })])
+  .union(
+    [
+      snapshot,
+      followUp,
+      extendedSnapshot.openapi('InquirySnapshot'),
+      extendedFollowUp.openapi('InquiryFollowUp')
+    ],
+    {
+      error: (issue) => {
+        // The extended shapes accept everything the published ones do, so a refused request always fails them.
+        const refused = extendedRequest.safeParse(issue.input) as { error: z.ZodError }
+        return z.prettifyError(refused.error).replace(/^✖ /, '')
+      }
+    }
+  )
   .openapi('InquiryRequest')
 /** One source the answer cites, numbered within its turn and only http or https. */
 const source = z.object({
@@ -51,7 +113,8 @@ const source = z.object({
   title: z.string(),
   url: z.url({ protocol: /^https?$/ }),
   kind: z.enum(['specialist', 'web']),
-  consultedAt: z.string().optional()
+  consultedAt: z.string().optional(),
+  excerpt: z.string().optional()
 })
 /** One tool call the investigator made while answering. */
 const activity = z.object({
@@ -67,7 +130,9 @@ const reply = z
     answer: z.string(),
     sources: z.array(source).optional(),
     activity: z.array(activity).optional(),
-    webSuggested: z.literal(true).optional()
+    webSuggested: z.literal(true).optional(),
+    steps: z.array(inquiryStep).optional(),
+    elapsedMs: z.number().optional()
   })
   .openapi('InquiryReply')
 
