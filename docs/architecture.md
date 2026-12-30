@@ -212,6 +212,7 @@ Add a port only when a swap is plausible or tests need it. Do not wrap everythin
 | `WorkflowEngine` | OpenWorkflow | Plan B is real; the engine only executes, it holds no result the API reads |
 | `DocumentRepository` | `node:sqlite` | Documents and their style profiles |
 | `AnalysisRepository` | `node:sqlite` | The read model of analyses, chunks and suggestions the API serves, apart from the engine's own tables |
+| `InquiryRepository` | `node:sqlite` | Fixed card context and completed question/answer turns, independent of analysis and feedback. A stale turn count refuses the append instead of replacing another reply. |
 | `FeedbackRepository` | `node:sqlite` | Feedback and what became of it |
 | `StaticChecker` (`check(text): StaticFinding[]`) | LanguageTool over HTTP, and `stylistic-lint` (echoes) | The `static-check` step must run without Java or the network in tests, and a checker can fail or be absent (S9): the port's contract is that it never rejects. Two adapters already sit behind it, with one finding shape (UTF-16 `start`/`end`, rule, category, replacements) |
 | `Recorder` (`recordSpan(span): Promise<void>`) | DuckDB (`@duckdb/node-api`), and an adapter that keeps nothing | The file that holds what the backend did may change store, and tests need a fake that writes nothing (S8): the port's contract is that it never rejects, so a broken file never changes an analysis |

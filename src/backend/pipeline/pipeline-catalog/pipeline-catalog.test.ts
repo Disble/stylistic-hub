@@ -56,6 +56,13 @@ const COPY = {
     description:
       'On the Profiles screen you can ask Pi to change a style profile in your own words. It is not part of an analysis and runs only when you ask, so it has its own model.',
     modelHint: 'Simple edits work well with a small or local model.'
+  },
+  'editorial-inquiry': {
+    title: 'Ask about a suggestion',
+    summary: 'When you ask a question about a suggestion.',
+    description:
+      'You can ask about a suggestion and compare alternatives before you decide. An AI answers from the suggestion and the text around it, without external sources, and never changes the suggestion.',
+    modelHint: 'Runs only when you ask. A stronger model gives better-reasoned answers.'
   }
 } as const
 
@@ -71,7 +78,8 @@ describe('PIPELINE_STEPS', () => {
       'suggestions',
       'feedback',
       'profile-update',
-      'profile-chat'
+      'profile-chat',
+      'editorial-inquiry'
     ])
     expect(new Set(PIPELINE_STEPS.map((step) => step.order)).size).toBe(PIPELINE_STEPS.length)
   })
@@ -85,7 +93,8 @@ describe('PIPELINE_STEPS', () => {
       suggestions: 'output',
       feedback: 'learning',
       'profile-update': 'learning',
-      'profile-chat': 'on-request'
+      'profile-chat': 'on-request',
+      'editorial-inquiry': 'on-request'
     })
   })
 
@@ -118,7 +127,8 @@ describe('PIPELINE_STEPS', () => {
       suggestions: 'comment',
       feedback: 'feedback',
       'profile-update': 'person',
-      'profile-chat': 'assist'
+      'profile-chat': 'assist',
+      'editorial-inquiry': 'assist'
     })
   })
 
@@ -132,7 +142,8 @@ describe('PIPELINE_STEPS', () => {
       'correction',
       'feedback',
       'profile-update',
-      'profile-chat'
+      'profile-chat',
+      'editorial-inquiry'
     ])
   })
 
@@ -148,7 +159,8 @@ describe('PIPELINE_STEPS', () => {
       suggestions: [],
       feedback: ['model'],
       'profile-update': ['model'],
-      'profile-chat': ['model']
+      'profile-chat': ['model'],
+      'editorial-inquiry': ['model']
     })
   })
 
