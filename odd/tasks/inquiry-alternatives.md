@@ -69,7 +69,7 @@ Structure of one option: `li.alt > p.small + p.new + div(button.diff-toggle + di
 ## Tasks
 
 - [x] T1 | S1 | worker, Hub | Search and cite sources conceived for Spanish | 8b0923fc6197149ee44c07e66b190c35d86c313f
-- [ ] T2 | S2, S3 | worker, Hub | Structured alternatives in the reply, stored and sent back | Risk: item 3
+- [x] T2 | S2, S3 | worker, Hub | Structured alternatives in the reply, stored and sent back | Risk: item 3 | 6970cded9684e131b51b46c546de81c383a07364
 - [ ] T3 | S3, S5 | worker, modules | Shared client, session and word changes | Risk: item 3
 - [ ] T4 | S4 | two workers, modules | Panel of Word and Obsidian; panel of Word before 2024
 - [ ] T5 | S1-S5 | parent and verifier | Measure both panels against mockup 10, independent check, then the user's QA
@@ -79,3 +79,4 @@ Structure of one option: `li.alt > p.small + p.new + div(button.diff-toggle + di
 L1. «dale, entonces continua», after the user confirmed in Obsidian that web research works and the parent named what was left of delivery 1: Spanish sources, alternatives with visual comparison and the check in the three hosts.
 L2. Parent's choices, open to change: at most three options, 2,000 characters each, `alternatives` announced and requested like `progressId`.
 L3. T1: 3,477 tests; live Exa and Keenable with two generic Spanish queries returned 20 pages in Spanish, no translated English manual. What query a real model writes is still to be seen.
+L4. T2: 3,499 tests; oasdiff 1.33.0 against server-v1.9.0-beta.2 found no breaking change, four additions. Independent check found three faults, fixed: an option equal to the anchor but not to the shown original was dropped; a word removed at the start of the text was drawn joined to the next one; an emoji change split its character. Left as they are: the client does not repeat the Hub's limits of three options and 2,000 characters; in Word and Obsidian the comparisons close when the author goes back to the card, as steps and sources do since beta.2.

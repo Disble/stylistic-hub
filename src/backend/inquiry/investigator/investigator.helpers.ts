@@ -209,7 +209,8 @@ function cleanedAlternatives(
   card: { anchor?: string | undefined; original?: string | undefined; suggestedText?: string | undefined }
 ): InquiryAlternatives | undefined {
   if (!alternatives) return undefined
-  const excluded = [card.original, card.suggestedText, card.anchor]
+  const shownOriginal = card.original ?? card.anchor
+  const excluded = [shownOriginal, card.suggestedText]
     .filter((value): value is string => value !== undefined)
     .map((value) => value.trim())
   const options: InquiryAlternative[] = []

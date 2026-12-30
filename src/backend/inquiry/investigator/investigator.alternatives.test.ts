@@ -288,6 +288,30 @@ describe('askInvestigator, structured alternatives', () => {
     ).toEqual({ answer: 'No hace falta cambiar.' })
   })
 
+  it('keeps an option equal to the anchor when the shown original differs', async () => {
+    const thread: InquiryThread = {
+      ...THREAD,
+      context: {
+        ...THREAD.context,
+        card: { ...THREAD.context.card, original: 'el  Sol', anchor: 'el Sol' }
+      }
+    }
+    const { llm } = modelAnswering({
+      answer: 'Opciones.',
+      alternatives: {
+        title: 'Opciones',
+        options: [option('Igual al ancla.', 'el Sol'), option('Igual al original.', 'el  Sol')]
+      }
+    })
+
+    expect(
+      await askInvestigator(llm, thread, '¿Alternativas?', undefined, [], false, { alternatives: true })
+    ).toEqual({
+      answer: 'Opciones.',
+      alternatives: { title: 'Opciones', options: [option('Igual al ancla.', 'el Sol')] }
+    })
+  })
+
   it('never carries alternatives in the early web-consent reply', async () => {
     const { llm, calls } = modelAnswering({ answer: 'No debería llamarse.' })
 
