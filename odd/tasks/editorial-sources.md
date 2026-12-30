@@ -17,14 +17,18 @@ S6. Approved mockup, permission prompt: "Buscar en la web" / "No buscar", "El pe
 - The model gets tools through a new capability of the LLM port. `structuredCall` and its callers stay as they are. Pi's own agent loop is used if it fits; a hand-written loop needs a written reason.
 - A source that fails does not fail the question: the model is told, and the answer discloses it.
 - Web permission is never a pause in the middle of a call. The reply says that the web could help; the author's permission travels as an optional field of the next request and covers only that question. Without the field, the web tool is not even offered to the model.
+- Web contract: the model may set `webSuggested` with its answer when it lacks a source and the web tool was not offered; the reply carries it as an optional `webSuggested: true`. With permission, the client sends `{threadId, question, allowWeb: true}`. A client only sends `allowWeb` after a reply with `webSuggested`, so an older Hub never sees the field. Any other value or absence means no permission. Permission is never stored as a preference.
+- Web search calls Exa's hosted MCP endpoint through an existing MCP client, one search tool, without a key by default. pi-web-access itself is not embedded: it has no library entry point and brings nine dependencies for the same endpoint.
+- The author's own Exa key uses the credential storage the Hub already has, never SQLite, logs, spans or replies.
 - Citations and activity are optional reply fields, kept inside each stored turn. No migration. Clients that do not know them keep working.
 - Citations come only from what a tool returned in that turn. The model cannot supply a URL.
 
 ## Tasks
 
-- [x] T1 | S1, S5 | worker | Tool calls through the LLM port, recorded in observability | commit: the one that adds this file
-- [ ] T2 | S1, S2, S4 | worker | Specialist source adapter and citations | dlexa, shipped with the Hub | commit: pending
-- [ ] T3 | S1, S2, S3, S6 | worker | Web search behind permission, contract and `docs/api.md` | Exa through pi-web-access, optional own key | commit: pending
+- [x] T1 | S1, S5 | worker | Tool calls through the LLM port, recorded in observability | commit: f693b9e
+- [x] T2 | S1, S2, S4 | worker | Specialist source adapter and citations | dlexa, shipped with the Hub | commit: 95d4dee and the one that checks this item
+- [ ] T3 | S1, S2, S3, S6 | worker | Web search behind permission, contract and `docs/api.md` | Exa, no key by default | commit: pending
+- [ ] T3b | S1 | worker | Optional own Exa key in the Hub settings, with `ui-review` | commit: pending
 - [ ] T4 | S1-S6 | verifier | Independent review (permissions, shared LLM port) | commit: pending
 
 ## Log
@@ -34,3 +38,4 @@ L2. Two read-only explorations. The Hub has no tool loop, no outbound research c
 L3. dlexa 0.1.0 (RAE/DPD) returns JSON with canonical URLs, but reads rae.es HTML with a browser user agent, exits 0 on errors and has no LICENSE file. pi-web-access 0.49.0 (MIT) runs outside Pi as an MCP stdio server and searches with Exa without a key, rate limited.
 L4. User decisions: «Sí, incluir dlexa en el Hub»; «Sí, y permitir una clave propia opcional» (Exa).
 L5. T1 uses `runAgentLoop` from pi-agent-core 1.10.0. Worker: 12 tests RED, then 136 passed; types and lint clean. The investigator still gets an empty tool list.
+L6. T2 checked live against rae.es with the author's local dlexa.exe. «solo» failed: dlexa repeats the article in its JSON (3,917,972 bytes for about 48,000 characters) and the limit was 1 MB. Raised to 16 MB; the same query then returned both entries. Citation titles lose the homograph digit and name the dictionary. The staging script has not been run for real: it is a build and waits for the user.

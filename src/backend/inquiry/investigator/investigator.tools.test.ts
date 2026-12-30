@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { LlmTool, StructuredCallInput, ToolCallInput, ToolLlmPort } from '../../ports/llm'
+import type { SpecialistSource } from '../../ports/research'
 import type { InquiryThread } from '../conversation/conversation.types'
+import { createResearchTools } from '../sources'
 import { askInvestigator } from './index'
 
 /** A consultation with one completed turn about a pending track change. */
@@ -46,13 +48,15 @@ describe('askInvestigator, tools', () => {
   it('uses the tool capability with an empty tool list and returns its answer', async () => {
     const { llm, structured, toolCalls } = toolModel()
 
-    expect(await askInvestigator(llm, THREAD, '¿Qué alternativas hay?')).toBe('Respuesta con herramientas.')
+    expect(await askInvestigator(llm, THREAD, '¿Qué alternativas hay?')).toEqual({
+      answer: 'Respuesta con herramientas.'
+    })
 
     expect(structured).toHaveLength(0)
     expect(toolCalls).toHaveLength(1)
     expect(toolCalls[0]).toMatchObject({
       step: 'editorial-inquiry',
-      system: expect.stringContaining('no se consultaron fuentes externas'),
+      system: expect.stringContaining('consulta la RAE'),
       tools: []
     })
     expect(JSON.parse(toolCalls[0]?.prompt ?? '')).toEqual({
@@ -72,11 +76,69 @@ describe('askInvestigator, tools', () => {
       run: vi.fn(async () => 'ok')
     }
 
-    expect(await askInvestigator(llm, THREAD, '¿Por qué?', signal, [tool])).toBe(
-      'Respuesta con herramientas.'
-    )
+    expect(await askInvestigator(llm, THREAD, '¿Por qué?', signal, [tool])).toEqual({
+      answer: 'Respuesta con herramientas.'
+    })
 
     expect(toolCalls[0]?.tools).toEqual([tool])
     expect(toolCalls[0]?.signal).toBe(signal)
+  })
+
+  it('runs the specialist tools, numbers the source and reports the activity of the turn', async () => {
+    const source: SpecialistSource = {
+      search: async () => ({ outcome: 'not_found' }),
+      entry: async () => ({
+        outcome: 'found',
+        entries: [
+          {
+            title: 'tilde',
+            url: 'https://www.rae.es/dpd/tilde',
+            text: 'La tilde permite distinguir usos.',
+            consultedAt: '10/03/2026'
+          }
+        ]
+      })
+    }
+    const tools = createResearchTools(source)
+    const toolCalls: ToolCallInput<unknown>[] = []
+    const llm: ToolLlmPort = {
+      structuredCall: async () => {
+        throw new Error('structuredCall is not used by the investigator')
+      },
+      imageSupport: async () => ({ supported: false, model: undefined }),
+      callWithTools: async (input) => {
+        toolCalls.push(input as ToolCallInput<unknown>)
+        const tool = input.tools.find((candidate) => candidate.name === 'read_rae_entry')
+        if (!tool) throw new Error('Expected the read-entry tool.')
+        const output = await tool.run({ query: 'tilde' }, input.signal)
+        return {
+          answer: input.schema.parse({ answer: 'Según el DPD, tilde [1].' }),
+          toolCalls: [
+            {
+              name: tool.name,
+              input: { query: 'tilde' },
+              outcome: 'ok',
+              output,
+              durationMs: 7
+            }
+          ]
+        }
+      }
+    }
+
+    expect(await askInvestigator(llm, THREAD, '¿Lleva tilde?', undefined, tools)).toEqual({
+      answer: 'Según el DPD, tilde [1].',
+      sources: [
+        {
+          number: 1,
+          title: 'tilde',
+          url: 'https://www.rae.es/dpd/tilde',
+          kind: 'specialist',
+          consultedAt: '10/03/2026'
+        }
+      ],
+      activity: [{ tool: 'read_rae_entry', query: 'tilde', outcome: 'ok', durationMs: 7 }]
+    })
+    expect(toolCalls[0]?.tools).toEqual(tools)
   })
 })

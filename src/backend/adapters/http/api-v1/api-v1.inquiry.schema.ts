@@ -42,8 +42,30 @@ const snapshot = z.strictObject({
 })
 /** A first question or the next one of a conversation. */
 const request = z.union([snapshot, z.strictObject({ question, threadId })]).openapi('InquiryRequest')
-/** The answer, and the conversation to continue. */
-const reply = z.object({ threadId, answer: z.string() }).openapi('InquiryReply')
+/** One source the answer cites, numbered within its turn and only http or https. */
+const source = z.object({
+  number: z.number().int().positive(),
+  title: z.string(),
+  url: z.url({ protocol: /^https?$/ }),
+  kind: z.enum(['specialist', 'web']),
+  consultedAt: z.string().optional()
+})
+/** One tool call the investigator made while answering. */
+const activity = z.object({
+  tool: z.string(),
+  query: z.string(),
+  outcome: z.enum(['ok', 'error']),
+  durationMs: z.number()
+})
+/** The answer, the conversation to continue and the optional sources and activity of the turn. */
+const reply = z
+  .object({
+    threadId,
+    answer: z.string(),
+    sources: z.array(source).optional(),
+    activity: z.array(activity).optional()
+  })
+  .openapi('InquiryReply')
 
 /** Follow-ups cannot replace the excerpt or supply their own model history. */
 export const inquiryRoute = createRoute({

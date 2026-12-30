@@ -1,15 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import { Problem } from '../../analysis/errors'
 import type { InquiryRepository } from '../../ports/inquiry-repository'
-import type { InquiryRequest, InquiryThread } from './conversation.types'
+import type {
+  InquiryAnswer,
+  InquiryReply,
+  InquiryRequest,
+  InquiryThread,
+  InquiryTurn
+} from './conversation.types'
 
-/** Read the first card once. Follow-ups can supply a question, never substitute the original text. */
+/**
+ * Reads the first card once; follow-ups can supply a question, never substitute the original text.
+ * The turn keeps the optional cited sources and tool activity only when they are non-empty, so a
+ * question without tools answers and stores exactly as before.
+ */
 export function createConversation(
   repository: InquiryRepository,
   readiness: () => Promise<{ ready: true } | { ready: false; reason: string }>,
-  ask: (thread: InquiryThread, question: string, signal?: AbortSignal) => Promise<string>
+  ask: (thread: InquiryThread, question: string, signal?: AbortSignal) => Promise<InquiryAnswer>
 ) {
-  return async (input: InquiryRequest, signal?: AbortSignal) => {
+  return async (input: InquiryRequest, signal?: AbortSignal): Promise<InquiryReply> => {
     const thread: InquiryThread | undefined =
       'threadId' in input
         ? repository.get(input.threadId)
@@ -18,11 +28,16 @@ export function createConversation(
     const state = await readiness()
     if (!state.ready) throw new Problem('no_model', state.reason)
     signal?.throwIfAborted()
-    const answer = await ask(thread, input.question, signal)
+    const reply = await ask(thread, input.question, signal)
     signal?.throwIfAborted()
-    if (!repository.append(thread, { question: input.question, answer })) {
+    const extra = {
+      ...(reply.sources?.length ? { sources: reply.sources } : {}),
+      ...(reply.activity?.length ? { activity: reply.activity } : {})
+    }
+    const turn: InquiryTurn = { question: input.question, answer: reply.answer, ...extra }
+    if (!repository.append(thread, turn)) {
       throw new Problem('conflict', 'The conversation changed while the investigator was answering.')
     }
-    return { threadId: thread.id, answer }
+    return { threadId: thread.id, answer: reply.answer, ...extra }
   }
 }
