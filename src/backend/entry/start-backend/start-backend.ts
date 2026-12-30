@@ -53,6 +53,7 @@ export async function startBackend(): Promise<void> {
       stream: (m, c, o) => pi.runtime.stream(m, c, o),
       getModel: pi.getModel,
       modelFor: (step) => pi.modelFor(pipeline.chosenModel(step)),
+      modelById: pi.modelById,
       fastMode: () => repositories.preferences.getFastMode(),
       recorder: into
     })

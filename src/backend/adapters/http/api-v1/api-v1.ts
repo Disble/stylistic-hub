@@ -13,7 +13,8 @@ import { registerExperimentRoutes } from './api-v1.experiments.helpers'
 import { registerObservabilityRoutes } from './api-v1.observability.helpers'
 import { registerPipelineRoutes } from './api-v1.pipeline.helpers'
 import { registerProposalRoutes } from './api-v1.proposal.helpers'
-import { inquiryAvailabilityRoute, inquiryRoute } from './api-v1.inquiry.schema'
+import { inquiryStepsOf } from '../../../inquiry/progress'
+import { inquiryAvailabilityRoute, inquiryProgressRoute, inquiryRoute } from './api-v1.inquiry.schema'
 import type { ApiV1Options } from './api-v1.types'
 
 /**
@@ -43,9 +44,20 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
     })
   )
 
-  api.openapi(inquiryAvailabilityRoute, (c) => {
+  api.openapi(inquiryAvailabilityRoute, async (c) => {
     c.header('Cache-Control', 'no-store')
-    return c.json({ available: true as const }, 200)
+    try {
+      const { models, defaultModel } = await options.inquiryModels()
+      return c.json({ available: true as const, progress: true as const, models, defaultModel }, 200)
+    } catch {
+      return c.json({ available: true as const, progress: true as const }, 200)
+    }
+  })
+  api.openapi(inquiryProgressRoute, (c) => {
+    c.header('Cache-Control', 'no-store')
+    const { progressId } = c.req.valid('param')
+    const state = options.inquiryProgress?.(progressId) ?? null
+    return c.json({ steps: inquiryStepsOf(state) }, 200)
   })
   api.openapi(inquiryRoute, async (c) =>
     c.json(await options.inquire(c.req.valid('json'), c.req.raw.signal), 200)

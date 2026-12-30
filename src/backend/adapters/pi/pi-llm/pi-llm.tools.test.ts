@@ -253,6 +253,29 @@ describe('createPiLlm, tools', () => {
     }
   })
 
+  it('does not count a submit from a truncated response as the answer', async () => {
+    const { tool } = lookupTool()
+    const truncated = fauxAssistantMessage(fauxToolCall('submit', { answer: 'Truncado.' }), {
+      stopReason: 'length'
+    })
+    const llm = createPiLlm({
+      stream: scripted([truncated]).stream,
+      getModel: async () => modelOf('anthropic-messages')
+    })
+    const seen: LlmStepProgress[] = []
+
+    const result = await llm.callWithTools({
+      ...request,
+      tools: [tool],
+      onStepProgress: (event) => seen.push(event)
+    })
+
+    expect(result.answer).toEqual({ answer: 'Truncado.' })
+    expect(seen.filter((event) => event.type === 'round-end')).toEqual([
+      { type: 'round-end', outcome: 'ok', answer: false }
+    ])
+  })
+
   it('asks for the final answer when a response is cut before it submits one', async () => {
     const { tool } = lookupTool()
     const { stream, calls } = scripted([

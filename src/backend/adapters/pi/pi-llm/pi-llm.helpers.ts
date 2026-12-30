@@ -211,9 +211,10 @@ export async function follow(
   return response.result()
 }
 
-/** Whether the round's final message closes as the accepted answer, not an ignored submit beside caller tools. */
+/** Whether the round's final message closes as the accepted answer, not an ignored submit beside caller tools or a cut-short one. */
 export function answeredInRound(message: AssistantMessage, forceSubmit: boolean): boolean {
-  if (message.stopReason === 'error' || message.stopReason === 'aborted') return false
+  if (message.stopReason === 'error' || message.stopReason === 'aborted' || message.stopReason === 'length')
+    return false
   const submitted = message.content.some((block) => block.type === 'toolCall' && block.name === SUBMIT)
   const calledTools = message.content.some((block) => block.type === 'toolCall' && block.name !== SUBMIT)
   return submitted && (!calledTools || forceSubmit)

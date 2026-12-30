@@ -60,9 +60,10 @@ export async function createChosenModel(agentDir: string) {
   }
 
   /** The usable models of the signed-in providers, as `{ id: 'provider/model', name }`; never credentials. */
-  const listModels = async (): Promise<{ id: string; name: string }[]> => {
+  const listModels = async (signal?: AbortSignal): Promise<{ id: string; name: string }[]> => {
     await runtime.refresh({ allowNetwork: false })
-    return (await runtime.getAvailable()).map((model) => ({
+    const available = await runtime.getAvailable(undefined, signal ? { signal } : undefined)
+    return available.map((model) => ({
       id: `${model.provider}/${model.id}`,
       name: model.name
     }))

@@ -107,6 +107,9 @@ export function createInquiryStepBuilder(
     }
   }
 
+  /** The step still running when writing started. */
+  const runningStep = () => steps.findLast((step) => step.endedAt === undefined)
+
   /** Takes back an early write_answer that was not the final answer, returning its time to the step before it. */
   const withdrawWriteAnswer = (step: StepRecord) => {
     steps.splice(steps.indexOf(step), 1)
@@ -151,7 +154,7 @@ export function createInquiryStepBuilder(
           if (writeAnswer !== undefined && writeAnswer.endedAt !== undefined) return
           const at = now()
           if (writeAnswer !== undefined) withdrawWriteAnswer(writeAnswer)
-          answerFrom = steps.at(-1)
+          answerFrom = runningStep()
           closeRunning(at, () => true)
           writeAnswer = {
             key: 'write_answer',
@@ -205,7 +208,7 @@ export function createInquiryStepBuilder(
           const at = now()
           if (progress.answer) {
             if (writeAnswer === undefined) {
-              answerFrom = steps.at(-1)
+              answerFrom = runningStep()
               closeRunning(current.startedAt, () => true)
               writeAnswer = {
                 key: 'write_answer',

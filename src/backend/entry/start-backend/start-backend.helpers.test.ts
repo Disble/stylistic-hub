@@ -11,6 +11,7 @@ import type { WebSearchSource } from '../../ports/research'
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import {
   createStaticChecks,
+  inquiryModelsOf,
   inquiryToolsFor,
   languageToolAccess,
   listenOnLocal,
@@ -124,6 +125,39 @@ describe('inquiryToolsFor', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('inquiryModelsOf', () => {
+  it('gives the sign-in check three seconds, then lists models normally on a later call', async () => {
+    const controller = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal)
+    const pipeline = {
+      view: async () => ({
+        steps: [{ id: 'editorial-inquiry', model: { effective: 'anthropic/claude' } }]
+      })
+    } as never
+    const models = [{ id: 'anthropic/claude', name: 'Claude' }]
+    let call = 0
+    const listModels = vi.fn((signal?: AbortSignal) => {
+      call += 1
+      if (call > 1) return Promise.resolve(models)
+      return new Promise<never>((_, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+    })
+
+    const pending = inquiryModelsOf({ listModels } as never, pipeline)
+    const rejected = expect(pending).rejects.toThrow()
+    controller.abort(new Error('stalled sign-in'))
+
+    await rejected
+    expect(timeout).toHaveBeenCalledWith(3000)
+    expect(listModels).toHaveBeenCalledWith(controller.signal)
+    expect(await inquiryModelsOf({ listModels } as never, pipeline)).toEqual({
+      models,
+      defaultModel: 'anthropic/claude'
+    })
   })
 })
 
