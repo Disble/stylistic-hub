@@ -35,10 +35,25 @@ export interface InquiryActivity {
   durationMs: number
 }
 
+/** One complete wording an answer offers in place of the card's passage. */
+export interface InquiryAlternative {
+  /** One short sentence saying what that option keeps or changes. */
+  intent: string
+  /** The complete wording that could replace the passage as it is. */
+  text: string
+}
+
+/** The title and options an answer offers for the author to compare. */
+export interface InquiryAlternatives {
+  title: string
+  options: InquiryAlternative[]
+}
+
 /** Only completed answers enter the next request. */
 export interface InquiryTurn {
   question: string
   answer: string
+  alternatives?: InquiryAlternatives | undefined
   sources?: InquirySource[]
   activity?: InquiryActivity[]
   webSuggested?: true | undefined
@@ -49,6 +64,7 @@ export interface InquiryTurn {
 /** What the investigator gives back for one question, before the thread is stored. */
 export interface InquiryAnswer {
   answer: string
+  alternatives?: InquiryAlternatives | undefined
   sources?: InquirySource[]
   activity?: InquiryActivity[]
   webSuggested?: true | undefined
@@ -60,6 +76,7 @@ export interface InquiryAnswer {
 export interface InquiryReply {
   threadId: string
   answer: string
+  alternatives?: InquiryAlternatives | undefined
   sources?: InquirySource[]
   activity?: InquiryActivity[]
   webSuggested?: true | undefined
@@ -82,6 +99,8 @@ interface InquiryQuestionOptions {
   progressId?: string | undefined
   /** A usable `provider/model` for this question only, never the saved choice. */
   model?: string | undefined
+  /** Whether the client accepts structured alternatives in the reply, sent only when announced. */
+  alternatives?: true | undefined
 }
 
 /** A question: the first one brings the context, the next ones only name the thread. */
@@ -90,6 +109,8 @@ export type InquiryRequest = InquiryQuestionOptions & (InquiryContext | { thread
 /** What the model call of one question may receive besides its inputs: its own model and its live step reporter. */
 export interface InquiryCallOptions {
   model?: string | undefined
+  /** Whether the answer may carry structured alternatives. */
+  alternatives?: true | undefined
   onProgress?: ((state: InquiryProgressState) => void) | undefined
 }
 

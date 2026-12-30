@@ -1,9 +1,21 @@
 import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { LlmTool, StructuredCallInput, ToolLlmPort } from '../../ports/llm'
-import type { InquiryAnswer, InquiryCallOptions, InquiryThread } from '../conversation/conversation.types'
+import type {
+  InquiryAlternatives,
+  InquiryAnswer,
+  InquiryCallOptions,
+  InquiryThread
+} from '../conversation/conversation.types'
 import { createInquiryStepBuilder, inquiryElapsedOf, inquiryStepsOf } from '../progress'
-import { answerOf, instructionsOf, promptOf } from './investigator.helpers'
-import { investigatorAnswerSchema } from './investigator.schema'
+import { WEB_CONSENT_ANSWER } from './investigator.constants'
+import {
+  answerOf,
+  instructionsOf,
+  needsWebConsent,
+  promptOf,
+  refusesExternalEvidence
+} from './investigator.helpers'
+import { investigatorAnswerSchema, investigatorAnswerWithAlternativesSchema } from './investigator.schema'
 
 /**
  * Answers a question about one suggestion with one model call and no write. The model sees only the
@@ -11,6 +23,9 @@ import { investigatorAnswerSchema } from './investigator.schema'
  * when the call fails or the answer is empty. It runs through the port's tool capability with the call's
  * tools, cleans uncited markers, returns only the sources the answer cites and records what tools ran.
  * The web tool is offered by the caller only when allowWeb is true, and webSuggested is kept only without it.
+ * An unambiguous request for external evidence without permission answers with the fixed consent offer
+ * before any model or tool call; with permission the model handles the question with the web tool. An explicit
+ * refusal keeps the model path and drops any web suggestion it returns.
  */
 export async function askInvestigator(
   llm: ToolLlmPort,
@@ -21,11 +36,20 @@ export async function askInvestigator(
   allowWeb = false,
   options: InquiryCallOptions = {}
 ): Promise<InquiryAnswer> {
+  if (needsWebConsent(question, allowWeb)) {
+    signal?.throwIfAborted()
+    return answerOf({ answer: WEB_CONSENT_ANSWER, webSuggested: true }, [], false)
+  }
+  const alternatives = options.alternatives === true
   const builder = options.onProgress ? createInquiryStepBuilder(options.onProgress) : undefined
-  const request: StructuredCallInput<{ answer: string; webSuggested?: true | undefined }> = {
-    system: instructionsOf(allowWeb),
+  const request: StructuredCallInput<{
+    answer: string
+    webSuggested?: true | undefined
+    alternatives?: InquiryAlternatives | undefined
+  }> = {
+    system: instructionsOf(allowWeb, alternatives),
     prompt: promptOf({ context, turns }, question),
-    schema: investigatorAnswerSchema,
+    schema: alternatives ? investigatorAnswerWithAlternativesSchema : investigatorAnswerSchema,
     step: PIPELINE_STEP.editorialInquiry,
     ...(signal ? { signal } : {}),
     ...(options.model === undefined ? {} : { model: options.model }),
@@ -37,7 +61,12 @@ export async function askInvestigator(
       : {})
   }
   const { answer, toolCalls } = await llm.callWithTools({ ...request, tools })
-  const result = answerOf(answer, toolCalls, allowWeb)
+  const result = answerOf(
+    answer,
+    toolCalls,
+    allowWeb || refusesExternalEvidence(question),
+    alternatives ? context.card : undefined
+  )
   if (!builder) return result
   const state = builder.finish()
   return { ...result, steps: inquiryStepsOf(state), elapsedMs: inquiryElapsedOf(state) }

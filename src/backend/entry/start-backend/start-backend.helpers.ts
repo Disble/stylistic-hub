@@ -24,7 +24,8 @@ import {
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
 import { createDlexaSource } from '../../adapters/dlexa'
-import { createExaSource, readExaKeyFile } from '../../adapters/exa'
+import { createExaSource, readExaKeyFile, withQuotaFallback } from '../../adapters/exa'
+import { createKeenableSource } from '../../adapters/keenable'
 import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { apiV1, createAgentActivity } from '../../adapters/http/api-v1'
@@ -140,15 +141,19 @@ export function readLaunchOptions(): LaunchOptions {
 }
 
 /**
- * The tools of one question over the packaged dlexa executable and Exa's web search. Without the executable
- * or with a missing file the RAE tools are absent; the web tool is offered only when the question allows it.
+ * The tools of one question over the packaged dlexa executable and Exa's web search, with the keyless
+ * Keenable source as its optional quota backup. Without the executable or with a missing file the RAE
+ * tools are absent; the web tool is offered only when the question allows it, so consent stays in
+ * createResearchTools.
  */
 export function inquiryToolsFor(
   dlexaPath: string | undefined,
-  web?: WebSearchSource
+  web?: WebSearchSource,
+  backup?: WebSearchSource
 ): (allowWeb?: boolean) => LlmTool[] {
   const source = dlexaPath && existsSync(dlexaPath) ? createDlexaSource({ executable: dlexaPath }) : undefined
-  return (allowWeb = false) => createResearchTools(source, allowWeb ? web : undefined)
+  const webSource = web && backup ? withQuotaFallback(web, backup) : web
+  return (allowWeb = false) => createResearchTools(source, allowWeb ? webSource : undefined)
 }
 
 /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
@@ -370,7 +375,8 @@ export function createHub(
   const agent = createAgentActivity()
   const inquiryTools = inquiryToolsFor(
     options.dlexaPath,
-    createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) })
+    createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) }),
+    createKeenableSource()
   )
   /** The live steps of the editorial questions, in memory only, keyed by the client's progress id. */
   const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)

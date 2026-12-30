@@ -171,6 +171,24 @@ describe('SqliteInquiryRepository', () => {
     expect(loaded).not.toHaveProperty('steps')
   })
 
+  it('keeps alternatives of a turn across connections and loads older turns unchanged', () => {
+    const thread = newThread('alternatives')
+    const withAlternatives = {
+      ...first,
+      alternatives: {
+        title: 'Opciones',
+        options: [{ intent: 'Más breve.', text: 'Sí.' }]
+      }
+    }
+    new SqliteInquiryRepository(temp.open()).append(thread, withAlternatives)
+    temp.close()
+
+    expect(new SqliteInquiryRepository(temp.open()).get('alternatives')).toEqual({
+      ...thread,
+      turns: [withAlternatives]
+    })
+  })
+
   it('keeps elapsedMs of a turn with steps and still loads an old turn with steps but no elapsedMs', () => {
     const thread = newThread('elapsed')
     const withElapsed = {

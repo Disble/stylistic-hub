@@ -1,21 +1,69 @@
 import type { LlmToolCall } from '../../ports/llm'
 import type {
   InquiryActivity,
+  InquiryAlternative,
+  InquiryAlternatives,
   InquiryAnswer,
   InquirySource,
   InquiryThread
 } from '../conversation/conversation.types'
 import {
+  ALTERNATIVE_DEFAULT_INTENT,
+  ALTERNATIVE_TEXT_MAX_LENGTH,
+  ALTERNATIVES_DEFAULT_TITLE,
+  ALTERNATIVES_INSTRUCTIONS,
+  ALTERNATIVES_MAX_OPTIONS,
+  EXTERNAL_DENIED,
+  EXTERNAL_REQUEST,
   INVESTIGATOR_INSTRUCTIONS,
+  LOCAL_SOURCE,
+  MANUAL_ASK,
+  MANUAL_TARGET,
   NO_WEB_INSTRUCTIONS,
   SOURCE_EXCERPT_MAX_LENGTH,
-  WEB_ALLOWED_INSTRUCTIONS
+  WEB_ALLOWED_INSTRUCTIONS,
+  WEB_REQUEST
 } from './investigator.constants'
-import { investigatorAnswerSchema, toolSourcesSchema } from './investigator.schema'
+import {
+  investigatorAnswerSchema,
+  investigatorAnswerWithAlternativesSchema,
+  toolSourcesSchema
+} from './investigator.schema'
 
-/** The system instructions for this question, depending on whether its author allowed the web. */
-export function instructionsOf(allowWeb: boolean): string {
-  return `${INVESTIGATOR_INSTRUCTIONS}\n\n${allowWeb ? WEB_ALLOWED_INSTRUCTIONS : NO_WEB_INSTRUCTIONS}`
+/** Lowercase plain text without accents or quoted passages, so quoted lookup text is not a request. */
+function normalizedQuestion(question: string): string {
+  return question
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/«[^»]*»|“[^”]*”|"[^"]*"/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Whether the question asks for external evidence or an open-web search rather than mentioning it. */
+function asksForExternalEvidence(question: string): boolean {
+  const text = normalizedQuestion(question)
+  if (EXTERNAL_DENIED.test(text) || LOCAL_SOURCE.test(text)) return false
+  if (WEB_REQUEST.test(text)) return true
+  if (!MANUAL_TARGET.test(text)) return false
+  return EXTERNAL_REQUEST.test(text) || (question.includes('?') && MANUAL_ASK.test(text))
+}
+
+/** Whether the fixed consent offer must answer this question before any model or tool call. */
+export function needsWebConsent(question: string, allowWeb: boolean): boolean {
+  return !allowWeb && asksForExternalEvidence(question)
+}
+
+/** Whether the author explicitly refuses or prohibits external evidence in the current question. */
+export function refusesExternalEvidence(question: string): boolean {
+  return EXTERNAL_DENIED.test(normalizedQuestion(question))
+}
+
+/** The system instructions for this question, depending on its web permission and alternatives flag. */
+export function instructionsOf(allowWeb: boolean, alternatives = false): string {
+  const web = allowWeb ? WEB_ALLOWED_INSTRUCTIONS : NO_WEB_INSTRUCTIONS
+  return `${INVESTIGATOR_INSTRUCTIONS}\n\n${web}${alternatives ? `\n\n${ALTERNATIVES_INSTRUCTIONS}` : ''}`
 }
 
 /** Text without citation markers, so an old turn's numbers cannot collide with this turn's. */
@@ -27,7 +75,8 @@ function withoutMarkers(text: string): string {
 export function promptOf(thread: Pick<InquiryThread, 'context' | 'turns'>, question: string): string {
   const turns = thread.turns.map((turn) => ({
     question: withoutMarkers(turn.question),
-    answer: withoutMarkers(turn.answer)
+    answer: withoutMarkers(turn.answer),
+    ...(turn.alternatives ? { alternatives: turn.alternatives } : {})
   }))
   return JSON.stringify({ context: thread.context, turns, question }, null, 2)
 }
@@ -154,17 +203,53 @@ function citedAnswer(answer: string, available: readonly InquirySource[]) {
   return { answer: text, sources: cited }
 }
 
+/** Drops every option S2 excludes and omits the field when no option remains. */
+function cleanedAlternatives(
+  alternatives: InquiryAlternatives | undefined,
+  card: { anchor?: string | undefined; original?: string | undefined; suggestedText?: string | undefined }
+): InquiryAlternatives | undefined {
+  if (!alternatives) return undefined
+  const shownOriginal = card.original ?? card.anchor
+  const excluded = [shownOriginal, card.suggestedText]
+    .filter((value): value is string => value !== undefined)
+    .map((value) => value.trim())
+  const options: InquiryAlternative[] = []
+  const seen = new Set<string>()
+  for (const option of alternatives.options) {
+    if (options.length >= ALTERNATIVES_MAX_OPTIONS) break
+    const text = option.text.trim()
+    if (text === '' || text.length > ALTERNATIVE_TEXT_MAX_LENGTH || excluded.includes(text) || seen.has(text))
+      continue
+    seen.add(text)
+    options.push({ intent: option.intent.trim() || ALTERNATIVE_DEFAULT_INTENT, text })
+  }
+  const title = alternatives.title.trim() || ALTERNATIVES_DEFAULT_TITLE
+  return options.length === 0 ? undefined : { title, options }
+}
+
 /** The investigator's answer with its cited sources, activity and optional web suggestion. */
 export function answerOf(
-  raw: { answer: string; webSuggested?: true | undefined },
+  raw: {
+    answer: string
+    webSuggested?: true | undefined
+    alternatives?: InquiryAlternatives | undefined
+  },
   toolCalls: readonly LlmToolCall[],
-  allowWeb: boolean
+  allowWeb: boolean,
+  card?: { anchor?: string | undefined; original?: string | undefined; suggestedText?: string | undefined }
 ): InquiryAnswer {
   const { answer, sources } = citedAnswer(raw.answer, sourcesOf(toolCalls))
-  investigatorAnswerSchema.parse({ ...raw, answer })
+  let alternatives: InquiryAlternatives | undefined
+  if (card) {
+    const validated = investigatorAnswerWithAlternativesSchema.parse({ ...raw, answer })
+    alternatives = cleanedAlternatives(validated.alternatives, card)
+  } else {
+    investigatorAnswerSchema.parse({ ...raw, answer })
+  }
   const activity = activityOf(toolCalls)
   return {
     answer,
+    ...(alternatives ? { alternatives } : {}),
     ...(sources.length > 0 ? { sources } : {}),
     ...(activity.length > 0 ? { activity } : {}),
     ...(!allowWeb && raw.webSuggested === true ? { webSuggested: true as const } : {})

@@ -15,10 +15,13 @@ export const EXA_MAX_OUTPUT_BYTES = 128_000
 
 /** The fixed goal sent with every search, so no excerpt of the author's text leaves the computer. */
 export const EXA_OBJECTIVE =
-  'Find authoritative general reference pages for an editorial doubt; prefer normative Spanish-language sources and avoid manuscript text.'
+  'Find authoritative general reference pages for an editorial writing doubt; prefer sources conceived for writing in Spanish by Spanish-speaking authors, publishers, universities and academies, not English manuals or their translations; avoid manuscript text.'
 
 /** The complete result header, in the order Exa writes it. */
 export const EXA_RESULT_HEADER = ['Title:', 'URL:', 'Published:', 'Author:', 'Highlights:'] as const
+
+/** The header lines that follow URL, in Exa's order. */
+export const EXA_URL_HEADER = EXA_RESULT_HEADER.slice(2)
 
 /** The MCP result metadata key Exa uses to report rate limiting in a 200 reply. */
 export const EXA_RATE_LIMITED_KEY = 'ai.exa/rateLimited'

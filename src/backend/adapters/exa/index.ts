@@ -1,2 +1,2 @@
 export { createExaSource } from './exa'
-export { readExaKeyFile } from './exa.helpers'
+export { readExaKeyFile, withQuotaFallback } from './exa.helpers'

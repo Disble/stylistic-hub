@@ -57,6 +57,7 @@ export function createConversation(
       }
       signal?.throwIfAborted()
       const allowWeb = input.allowWeb === true
+      const alternatives = input.alternatives === true
       const report =
         progressId === undefined
           ? undefined
@@ -65,9 +66,13 @@ export function createConversation(
             : (state: InquiryProgressState) => tracker?.set(ownedId, 'steps', 0, state)
       const callOptions: InquiryCallOptions = {
         ...(model === undefined ? {} : { model }),
+        ...(alternatives ? { alternatives: true as const } : {}),
         ...(report ? { onProgress: report } : {})
       }
-      const hasCallOptions = callOptions.model !== undefined || callOptions.onProgress !== undefined
+      const hasCallOptions =
+        callOptions.model !== undefined ||
+        callOptions.alternatives !== undefined ||
+        callOptions.onProgress !== undefined
       const startedAt = Date.now()
       try {
         const reply = await (hasCallOptions
@@ -76,6 +81,7 @@ export function createConversation(
         signal?.throwIfAborted()
         const steps = progressId === undefined ? undefined : reply.steps
         const extra = {
+          ...(alternatives && reply.alternatives ? { alternatives: reply.alternatives } : {}),
           ...(reply.sources?.length ? { sources: reply.sources } : {}),
           ...(reply.activity?.length ? { activity: reply.activity } : {}),
           ...(!allowWeb && reply.webSuggested === true ? { webSuggested: true as const } : {}),

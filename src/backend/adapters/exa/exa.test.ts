@@ -134,7 +134,8 @@ describe('Exa web search source', () => {
       name: 'web_search_exa',
       arguments: {
         query: 'coma entre sujeto y verbo',
-        objective: expect.any(String),
+        objective:
+          'Find authoritative general reference pages for an editorial writing doubt; prefer sources conceived for writing in Spanish by Spanish-speaking authors, publishers, universities and academies, not English manuals or their translations; avoid manuscript text.',
         numResults: 5
       }
     })

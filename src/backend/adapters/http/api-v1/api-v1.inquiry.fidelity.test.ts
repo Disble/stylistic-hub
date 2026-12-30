@@ -104,6 +104,7 @@ describe('API v1 editorial inquiries, progress, model choice and fidelity', { ti
     expect(await result.json()).toEqual({
       available: true,
       progress: true,
+      alternatives: true,
       models,
       defaultModel: 'anthropic/claude-opus-5-5'
     })
@@ -376,7 +377,7 @@ describe('API v1 editorial inquiries, progress, model choice and fidelity', { ti
 
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(await response.json()).toEqual({ available: true, progress: true })
+    expect(await response.json()).toEqual({ available: true, progress: true, alternatives: true })
     expect(calls).toEqual([])
   })
 
