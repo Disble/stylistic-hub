@@ -80,4 +80,14 @@ describe('ProgressTracker', () => {
     expect(tracker.of('a1')).toBeNull()
     expect(tracker.of('a2')).toEqual({ pass: 'instructions', section: 'reading' })
   })
+
+  it('orders stored values with the given comparison', () => {
+    const tracker = new ProgressTracker<number>((first, second) => first - second)
+    tracker.set('x', '0', 0, 5)
+    tracker.set('x', '1', 0, 2)
+
+    expect(tracker.of('x')).toBe(2)
+    tracker.clearAll('x')
+    expect(tracker.of('x')).toBeNull()
+  })
 })

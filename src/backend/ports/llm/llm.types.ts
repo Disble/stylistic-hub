@@ -12,6 +12,31 @@ export type LlmProgress =
   /** The model finished; the answer is being checked against its schema. */
   | { type: 'checking' }
 
+/**
+ * What a tool-enabled call reports about its model rounds and caller tools, kept apart from the model's
+ * stage progress so callers that only follow stages keep receiving exactly what they did before.
+ */
+export type LlmStepProgress =
+  /** One model round started: a request that may call caller tools or submit the answer. */
+  | { type: 'round-start' }
+  /**
+   * One model round ended; a failed or aborted response is an error. `answer` says whether this round
+   * closed as the final answer (a submit call that counts, not one ignored beside caller tools).
+   */
+  | { type: 'round-end'; outcome: 'ok' | 'error'; answer: boolean }
+  /** The model started writing its final submit call; caller tool calls never report this. */
+  | { type: 'answer-start' }
+  /** One caller tool call started; submit and non-caller tools are not reported. */
+  | { type: 'tool-start'; id: string; name: string; input: unknown }
+  /** One caller tool call ended, with its output only when it succeeded. */
+  | {
+      type: 'tool-end'
+      id: string
+      name: string
+      outcome: 'ok' | 'error'
+      output?: unknown
+    }
+
 /** A picture that goes to the model with the prompt: its type and its bytes in base64. */
 export interface LlmImage {
   mimeType: string
@@ -44,8 +69,12 @@ export interface StructuredCallInput<T> {
   images?: LlmImage[]
   /** Called with each event of the model's response, in order, before the call settles. */
   onProgress?: (progress: LlmProgress) => void
+  /** Called with each model round and caller tool boundary of a tool-enabled call, in order. */
+  onStepProgress?: (progress: LlmStepProgress) => void
   /** The pipeline step id; the adapter picks that step's model. */
   step?: string
+  /** One model to use for this call only, as `provider/model`, instead of the step's or the chosen one. */
+  model?: string
   /** The analysis this call works for; recorded with the request, never sent to the model. */
   trace?: CallTrace
   /**

@@ -1,9 +1,12 @@
 import type { Api, AssistantMessage, Model, ProviderStreamOptions } from '@earendil-works/pi-ai'
 import type { StructuredCallInput, ToolLlmPort } from '../../../ports/llm'
+import { Problem } from '../../../analysis/errors'
 import { fastTierOf, type FastTier } from '../fast-tier'
+import { SUBMIT } from './pi-llm.constants'
 import { runToolAgent } from './agent'
 import {
   agentSpanOf,
+  answeredInRound,
   follow,
   forcedToolChoice,
   imagesRefusal,
@@ -29,6 +32,7 @@ export function createPiLlm({
   stream,
   getModel,
   modelFor,
+  modelById,
   timeoutMs = 180_000,
   fastMode = () => false,
   log = (message) => console.error(`backend: ${message}`),
@@ -43,13 +47,19 @@ export function createPiLlm({
     input: StructuredCallInput<T>,
     model: Model<Api>,
     timeout: AbortSignal,
-    fast: FastTier | undefined
+    fast: FastTier | undefined,
+    onToolCallStart?: (name: string) => void
   ): Promise<AssistantMessage> {
     const [context, options] = requestOf(input, model, timeout, fast)
     const times: RequestTimes = { startedAt: new Date(), firstTokenAt: undefined }
-    const message = await follow(send(model, context, options), input.onProgress, () => {
-      times.firstTokenAt ??= new Date()
-    })
+    const message = await follow(
+      send(model, context, options),
+      input.onProgress,
+      () => {
+        times.firstTokenAt ??= new Date()
+      },
+      onToolCallStart
+    )
     await recorder?.recordSpan(spanOf(input, model, context, fast, message, times))
     return message
   }
@@ -63,7 +73,8 @@ export function createPiLlm({
     model: Model<Api>,
     signal: AbortSignal | undefined,
     timeout: AbortSignal,
-    send: (fast: FastTier | undefined) => Promise<AssistantMessage>
+    send: (fast: FastTier | undefined) => Promise<AssistantMessage>,
+    onRetry?: () => void
   ): Promise<AssistantMessage> {
     const name = `${model.provider}/${model.id}`
     const fast = (await fastMode()) && !withoutFast.has(name) ? fastTierOf(model) : undefined
@@ -73,6 +84,7 @@ export function createPiLlm({
     log(
       `fast mode failed for ${name} (${oneLine(message.errorMessage)}); retrying at the standard tier and not asking for fast again until the server restarts`
     )
+    onRetry?.()
     return send(undefined)
   }
 
@@ -80,25 +92,76 @@ export function createPiLlm({
   function answer<T>(
     input: StructuredCallInput<T>,
     model: Model<Api>,
-    timeout: AbortSignal
+    timeout: AbortSignal,
+    onToolCallStart?: (name: string) => void,
+    onRetry?: () => void
   ): Promise<AssistantMessage> {
-    return withFast(model, input.signal, timeout, (fast) => attempt(stream, input, model, timeout, fast))
+    return withFast(
+      model,
+      input.signal,
+      timeout,
+      (fast) => {
+        let started = false
+        const attemptCallback = onToolCallStart
+          ? (name: string) => {
+              if (started) return
+              started = true
+              onToolCallStart(name)
+            }
+          : undefined
+        return attempt(stream, input, model, timeout, fast, attemptCallback)
+      },
+      onRetry
+    )
   }
 
-  /** The model a call runs with: its step's own model when it names a step and steps have models, else the chosen one. */
-  const modelOf = (step: string | undefined) => (step && modelFor ? modelFor(step) : getModel())
+  /**
+   * The model a call runs with: the one it named for itself, else its step's own model when steps have
+   * models, else the chosen one.
+   */
+  const modelOf = async (input: {
+    step?: string | undefined
+    model?: string | undefined
+  }): Promise<Model<Api> | undefined> => {
+    if (input.model !== undefined) {
+      return modelById ? modelById(input.model) : modelFor?.(input.model)
+    }
+    return input.step && modelFor ? modelFor(input.step) : getModel()
+  }
+
+  /** The error when a call has no usable model. */
+  function noModel(input: { model?: string }): Error {
+    if (input.model !== undefined) {
+      return new Problem('no_model', `Model ${input.model} is not available`)
+    }
+    return new Error('Choose a model on the Provider screen first')
+  }
 
   /** One structured call: the model forced to submit its answer, validated against `input.schema`. */
-  async function structured<T>(input: StructuredCallInput<T>): Promise<T> {
+  async function structured<T>(input: StructuredCallInput<T>, withRounds = false): Promise<T> {
     const { schema, images } = input
-    const model = await modelOf(input.step)
-    if (!model) throw new Error('Choose a model on the Provider screen first')
+    const model = await modelOf(input)
+    if (!model) throw noModel(input)
     if (images?.length && !readsImages(model)) throw new Error(imagesRefusal(model))
 
     const timeout = AbortSignal.timeout(timeoutMs)
-    // Pi's events arrive as the provider sends them; the final message is the same one `complete` returned.
-    const message = await answer(input, model, timeout)
-    return parseSubmitted(schema, submittedArguments(message, model, timeout.aborted, timeoutMs))
+    const onToolCallStart = withRounds
+      ? (name: string) => {
+          if (name === SUBMIT) input.onStepProgress?.({ type: 'answer-start' })
+        }
+      : undefined
+    const onRetry = withRounds ? () => input.onStepProgress?.({ type: 'round-start' }) : undefined
+    if (withRounds) input.onStepProgress?.({ type: 'round-start' })
+    try {
+      // Pi's events arrive as the provider sends them; the final message is the same one `complete` returned.
+      const message = await answer(input, model, timeout, onToolCallStart, onRetry)
+      const parsed = parseSubmitted(schema, submittedArguments(message, model, timeout.aborted, timeoutMs))
+      if (withRounds) input.onStepProgress?.({ type: 'round-end', outcome: 'ok', answer: true })
+      return parsed
+    } catch (error) {
+      if (withRounds) input.onStepProgress?.({ type: 'round-end', outcome: 'error', answer: false })
+      throw error
+    }
   }
 
   return {
@@ -106,11 +169,11 @@ export function createPiLlm({
 
     async callWithTools(input) {
       if (input.tools.length === 0) {
-        return { answer: await structured(input), toolCalls: [] }
+        return { answer: await structured(input, true), toolCalls: [] }
       }
       const { images } = input
-      const model = await modelOf(input.step)
-      if (!model) throw new Error('Choose a model on the Provider screen first')
+      const model = await modelOf(input)
+      if (!model) throw noModel(input)
       if (images?.length && !readsImages(model)) throw new Error(imagesRefusal(model))
       const timeout = AbortSignal.timeout(timeoutMs)
       const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout
@@ -122,25 +185,57 @@ export function createPiLlm({
         ...(recorder ? { recorder } : {}),
         request: (context, options, forceSubmit) => {
           const toolChoice = forceSubmit ? forcedToolChoice(model) : undefined
-          return withFast(model, input.signal, timeout, async (fast) => {
-            const times: RequestTimes = { startedAt: new Date(), firstTokenAt: undefined }
-            const providerOptions = {
-              ...options,
-              ...(toolChoice === undefined ? {} : { toolChoice }),
-              ...(fast ?? {})
-            } as ProviderStreamOptions
-            const message = await follow(stream(model, context, providerOptions), input.onProgress, () => {
-              times.firstTokenAt ??= new Date()
-            })
-            await recorder?.recordSpan(agentSpanOf(input, model, context, fast, message, times))
-            return message
-          })
+          input.onStepProgress?.({ type: 'round-start' })
+          return withFast(
+            model,
+            input.signal,
+            timeout,
+            async (fast) => {
+              const times: RequestTimes = { startedAt: new Date(), firstTokenAt: undefined }
+              let answerStarted = false
+              const onToolCallStart = (name: string) => {
+                if (name !== SUBMIT || answerStarted) return
+                answerStarted = true
+                input.onStepProgress?.({ type: 'answer-start' })
+              }
+              const providerOptions = {
+                ...options,
+                ...(toolChoice === undefined ? {} : { toolChoice }),
+                ...(fast ?? {})
+              } as ProviderStreamOptions
+              const message = await follow(
+                stream(model, context, providerOptions),
+                input.onProgress,
+                () => {
+                  times.firstTokenAt ??= new Date()
+                },
+                onToolCallStart
+              )
+              await recorder?.recordSpan(agentSpanOf(input, model, context, fast, message, times))
+              return message
+            },
+            () => input.onStepProgress?.({ type: 'round-start' })
+          ).then(
+            (message) => {
+              const failed = message.stopReason === 'error' || message.stopReason === 'aborted'
+              input.onStepProgress?.({
+                type: 'round-end',
+                outcome: failed ? 'error' : 'ok',
+                answer: !failed && answeredInRound(message, forceSubmit)
+              })
+              return message
+            },
+            (error: unknown) => {
+              input.onStepProgress?.({ type: 'round-end', outcome: 'error', answer: false })
+              throw error
+            }
+          )
         }
       })
     },
 
     async imageSupport(step) {
-      const model = await modelOf(step)
+      const model = await modelOf({ step })
       return { supported: model !== undefined && readsImages(model), model: model?.name }
     }
   }

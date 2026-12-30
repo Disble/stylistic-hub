@@ -241,4 +241,45 @@ describe('createPiLlm, tool call recording', () => {
     )
     expect(spans).toEqual([])
   })
+
+  it('records the model a question named for itself, not the step default', async () => {
+    const spans: Span[] = []
+    const named = { id: 'gpt-6.1-sol', name: 'Sol', api: 'openai-codex-responses', provider: 'openai-codex' }
+    const stream = vi.fn<StreamFn>(() =>
+      playing(calling('submit', { answer: 'Listo.' }, usage(10, 5, 0.01), 'resp-named'))
+    )
+    const modelFor = vi.fn(async () => model as unknown as Model<Api>)
+    const modelById = vi.fn(async (id: string) =>
+      id === 'openai-codex/gpt-6.1-sol' ? (named as unknown as Model<Api>) : undefined
+    )
+    const llm = createPiLlm({
+      stream,
+      getModel: async () => model as unknown as Model<Api>,
+      modelFor,
+      modelById,
+      recorder: { recordSpan: async (span) => void spans.push(span) }
+    })
+    const tool: LlmTool = {
+      name: 'lookup',
+      description: 'Looks a term up.',
+      input: z.object({}),
+      run: async () => undefined
+    }
+
+    await llm.callWithTools({
+      system: 'You are an editor.',
+      prompt: 'Check this text.',
+      schema,
+      tools: [tool],
+      step: 'editorial-inquiry',
+      model: 'openai-codex/gpt-6.1-sol'
+    })
+
+    expect(modelFor).not.toHaveBeenCalled()
+    expect(modelById).toHaveBeenCalledWith('openai-codex/gpt-6.1-sol')
+    expect(spans.find((span) => span.kind === 'model')).toMatchObject({
+      provider: 'openai-codex',
+      model: 'gpt-6.1-sol'
+    })
+  })
 })

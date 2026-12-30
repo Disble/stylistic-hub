@@ -2,6 +2,7 @@ import { createAssistantMessageEventStream, fauxAssistantMessage, fauxToolCall }
 import type { Api, AssistantMessage, Model } from '@earendil-works/pi-ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import type { Span } from '../../../ports/recorder'
 import { createPiLlm } from './pi-llm'
 import type { StreamFn } from './pi-llm.types'
 
@@ -113,5 +114,41 @@ describe('createPiLlm, model by pipeline step', () => {
     })
 
     expect(await llm.imageSupport('profile-chat')).toEqual({ supported: true, model: 'Own' })
+  })
+
+  it('runs a call with its own model id and records the model it really used', async () => {
+    const fn = answering(answer)
+    const spans: Span[] = []
+    const modelFor = vi.fn(async () => global)
+    const modelById = vi.fn(async (id: string) => (id === 'openai-codex/gpt-6.1-sol' ? own : undefined))
+    const llm = createPiLlm({
+      stream: fn,
+      getModel: async () => global,
+      modelFor,
+      modelById,
+      recorder: { recordSpan: async (span) => void spans.push(span) }
+    })
+
+    await llm.structuredCall({ ...request, step: 'correction', model: 'openai-codex/gpt-6.1-sol' })
+
+    expect(modelById).toHaveBeenCalledWith('openai-codex/gpt-6.1-sol')
+    expect(modelFor).not.toHaveBeenCalled()
+    expect(fn.mock.calls[0]?.[0]).toBe(own)
+    expect(spans[0]).toMatchObject({ provider: 'openai-codex', model: 'gpt-6.1-sol' })
+  })
+
+  it('refuses a per-call model that is no longer offered instead of falling back silently', async () => {
+    const fn = answering(answer)
+    const llm = createPiLlm({
+      stream: fn,
+      getModel: async () => global,
+      modelFor: async () => global,
+      modelById: async () => undefined
+    })
+
+    await expect(
+      llm.structuredCall({ ...request, step: 'correction', model: 'gone/model' })
+    ).rejects.toMatchObject({ code: 'no_model', message: expect.stringContaining('gone/model') })
+    expect(fn).not.toHaveBeenCalled()
   })
 })

@@ -24,6 +24,8 @@ export interface PiLlmDeps {
    * screen. Without it every call runs with `getModel`; a call without a step always does.
    */
   modelFor?(step: string): Promise<Model<Api> | undefined>
+  /** The exact available model for a `provider/id`, for one call that chose its own model. */
+  modelById?(id: string): Promise<Model<Api> | undefined>
   /** How long one call may take before it is abandoned; a hung call would hold a worker slot. */
   timeoutMs?: number
   /**
