@@ -49,6 +49,8 @@ import {
   PROCESS_FEEDBACK_WORKFLOW,
   processFeedbackWorkflow
 } from '../../feedback/feedback-workflow'
+import { ProgressTracker } from '../../analysis/analysis-progress'
+import type { InquiryProgressState } from '../../inquiry/progress'
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
@@ -340,6 +342,14 @@ export function createHub(
     options.dlexaPath,
     createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) })
   )
+  /** The live steps of the editorial questions, in memory only, keyed by the client's progress id. */
+  const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)
+  const inquiryModels = async () => {
+    const models = await pi.listModels()
+    const view = await pipeline.view()
+    const step = view.steps.find((candidate) => candidate.id === PIPELINE_STEP.editorialInquiry)
+    return { models, defaultModel: step?.model?.effective ?? null }
+  }
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
@@ -352,14 +362,17 @@ export function createHub(
     inquire: createConversation(
       repositories.inquiries,
       analysisService.readiness,
-      (thread, question, signal, allowWeb) =>
-        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb)
+      (thread, question, signal, allowWeb, options) =>
+        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb, options),
+      { progress: inquiryProgress, models: async () => (await inquiryModels()).models }
     ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,
     observability,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
+    inquiryModels,
+    inquiryProgress: (progressId) => inquiryProgress.of(progressId),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),

@@ -12,6 +12,7 @@ import type { ProfileProposer } from '../../../profile/profile-proposal'
 import type { ProfileUpdater } from '../../../profile/profile-updater'
 import type { SqlitePreferencesRepository } from '../../sqlite/preferences-repository'
 import type { AgentActivity } from './agent-activity'
+import type { InquiryProgressState } from '../../../inquiry/progress'
 import type { ApplyFailureSchema } from './api-v1.schema'
 
 /** What the API needs from the composition root. */
@@ -38,6 +39,10 @@ export interface ApiV1Options {
   agent: Pick<AgentActivity, 'lastRequestAt'>
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */
   fastSupport: () => Promise<{ supported: boolean; model: string | null }>
+  /** The usable models of the signed-in providers and the editorial-inquiry step's default model. */
+  inquiryModels: () => Promise<{ models: { id: string; name: string }[]; defaultModel: string | null }>
+  /** The live step records of one question, or null when its progress id is unknown. */
+  inquiryProgress?: ((progressId: string) => InquiryProgressState | null) | undefined
   /** The stored suggestions an apply failure is joined with, and the running analyses the hub lists. */
   suggestions: Pick<AnalysisRepository, 'suggestion' | 'runningIds'>
   /** Hands an apply failure to whoever logs it: the main process, which writes it only when the user opted in. */
