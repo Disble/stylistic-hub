@@ -289,6 +289,40 @@ describe('askInvestigator', () => {
     })
   })
 
+  it('removes nested unknown markers without leaving a visible citation or naming the wrong source', async () => {
+    const withoutSources = modelAnswering({ answer: '[[99]1] fin ]' })
+    expect(await askInvestigator(withoutSources.llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'fin ]'
+    })
+
+    const withSource = modelAnswering({ answer: '[[99]1] y [1]' }, [
+      {
+        name: 'search_rae',
+        input: { query: 'uno' },
+        outcome: 'ok',
+        output: { sources: [source(1, 'https://www.rae.es/dpd/uno')] },
+        durationMs: 1
+      }
+    ])
+    expect(await askInvestigator(withSource.llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'y [1]',
+      sources: [source(1, 'https://www.rae.es/dpd/uno')],
+      activity: [{ tool: 'search_rae', query: 'uno', outcome: 'ok', durationMs: 1 }]
+    })
+  })
+
+  it('rejects an answer that is empty once its invalid markers are removed like the model empty answer', async () => {
+    const empty = modelAnswering({ answer: '' })
+    const modelFailure = await askInvestigator(empty.llm, THREAD, '¿Por qué?').catch((error: Error) => error)
+    const cleaned = modelAnswering({ answer: ' [99] ' })
+    const cleanedFailure = await askInvestigator(cleaned.llm, THREAD, '¿Por qué?').catch(
+      (error: Error) => error
+    )
+
+    expect(cleanedFailure).toMatchObject({ name: 'ZodError' })
+    expect((cleanedFailure as Error).message).toBe((modelFailure as Error).message)
+  })
+
   it('omits sources when the answer cites none and ignores malformed tool sources', async () => {
     const { llm } = modelAnswering({ answer: 'Sin fuentes.' }, [
       {

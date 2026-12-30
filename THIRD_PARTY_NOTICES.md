@@ -24,6 +24,22 @@ downloads the speech model once, on first use, and never bundles it.
   includes the license texts for transcribe.cpp, ggml, miniz and Silero VAD in its `licenses/` directory.
 - [Koffi](https://koffi.dev/) (MIT), the native bindings, ships with its license in `koffi/LICENSE.txt`.
 
+## dlexa (bundled command-line tool)
+
+- [dlexa](https://github.com/Disble/dlexa) v0.1.0, Copyright (c) 2026 Disble, under the MIT License. The
+  v0.1.0 tag predates the LICENSE file.
+- The Windows executable `dlexa.exe` also includes these third-party components:
+  - [Cobra](https://github.com/spf13/cobra) v1.10.2, Copyright 2013-2023 The Cobra Authors, under the Apache
+    License 2.0 (https://github.com/spf13/cobra/blob/v1.10.2/LICENSE.txt).
+  - [pflag](https://github.com/spf13/pflag) v1.0.9, Copyright (c) 2012 Alex Ogier. All rights reserved.
+    Copyright (c) 2012 The Go Authors. All rights reserved. Under the BSD 3-Clause License
+    (https://github.com/spf13/pflag/blob/v1.0.9/LICENSE).
+  - [mousetrap](https://github.com/inconshreveable/mousetrap) v1.1.0, Copyright 2022 Alan Shreve
+    (@inconshreveable), under the Apache License 2.0
+    (https://github.com/inconshreveable/mousetrap/blob/v1.1.0/LICENSE).
+  - The Go runtime and standard library, Copyright 2009 The Go Authors, under the BSD 3-Clause License
+    (https://go.dev/LICENSE).
+
 ## Product logos
 
 The hub shows the logos of the apps its modules work in, to say which app a module belongs to. It claims no
