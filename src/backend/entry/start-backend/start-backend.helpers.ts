@@ -69,7 +69,7 @@ import type { LlmPort, LlmTool } from '../../ports/llm'
 import type { ObservabilityReader } from '../../ports/observability-reader'
 import type { Recorder } from '../../ports/recorder'
 import type { WebSearchSource } from '../../ports/research'
-import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
+import { AVAILABILITY_TIMEOUT_MS, LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
   HubApp,
@@ -300,6 +300,36 @@ export function createExperiments(
 }
 
 /**
+ * The usable models and the default model of the editorial step, with Pi's sign-in check bounded so a stalled
+ * sign-in never delays availability past its deadline; each call starts a fresh check.
+ */
+export async function inquiryModelsOf(
+  pi: Pick<ChosenPi, 'listModels'>,
+  pipeline: Pick<PipelineService, 'view'>
+): Promise<{ models: { id: string; name: string }[]; defaultModel: string | null }> {
+  const signal = AbortSignal.timeout(AVAILABILITY_TIMEOUT_MS)
+  const pending = pi.listModels(signal)
+  const models = await new Promise<{ id: string; name: string }[]>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason)
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+    pending.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      }
+    )
+  })
+  const view = await pipeline.view()
+  const step = view.steps.find((candidate) => candidate.id === PIPELINE_STEP.editorialInquiry)
+  return { models, defaultModel: step?.model?.effective ?? null }
+}
+
+/**
  * The hub's two shells over one API: the `/api/v1` router and its services are built once and mounted in the
  * trusted HTTPS shell and in the local plain-HTTP one, whose policies come from `HUB_ACCESS` and `LOCAL_ACCESS`.
  */
@@ -344,12 +374,7 @@ export function createHub(
   )
   /** The live steps of the editorial questions, in memory only, keyed by the client's progress id. */
   const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)
-  const inquiryModels = async () => {
-    const models = await pi.listModels()
-    const view = await pipeline.view()
-    const step = view.steps.find((candidate) => candidate.id === PIPELINE_STEP.editorialInquiry)
-    return { models, defaultModel: step?.model?.effective ?? null }
-  }
+  const inquiryModels = () => inquiryModelsOf(pi, pipeline)
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,

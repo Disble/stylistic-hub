@@ -26,7 +26,7 @@ All additions are optional, so the published betas and older Hubs keep working.
 
 - [x] T1 | S1, S3 | worker | Steps through the LLM port, progress route, excerpts | Risk: item 3
 - [x] T2 | S2, S4 | worker | Model list and per-question model, instructions about the paragraphs | Risk: item 3
-- [ ] T3 | S1-S4 | verifier | Independent review
+- [x] T3 | S1-S4 | verifier | Independent review
 
 ## Log
 
@@ -36,3 +36,4 @@ L3. First version listed a running `write_answer` between two lookups and droppe
 L4. User on separators: «no puedes presuponer que ese será el separador en otros textos, sería un error quemar eso en el código. […] Simplemente no puedes asumir un grupo de separadores.» The instructions name no mark. 3,400 tests, 583 focused. Known and accepted: a provider that submits an answer beside a lookup may show the writing step early.
 L5. Independent review of c1ea54f (openai-codex/gpt-6.3-astra), 583 tests passed. Blockers, reproduced and fixed: a lookup could stay `running` in the reply and in the stored turn when writing had started early; two questions with the same `progressId` wiped each other's steps. Also fixed: excerpts no longer go to the model, a failed model listing no longer hides the entry, models added after startup are listed, a model lost before the call answers 409, `model` has a maximum length. Writing that was not the final answer is the only step that may be taken back. 3,411 tests.
 L6. Recheck of 42144b5: every finding closed except three narrow cases, now fixed: a failed fast attempt gives its writing time back at the retry; the `progressId` is claimed before any wait; a question's own model is looked up in a fresh list. The first fix of the last one refreshed the list on every model call of the hub and was sent back: only a question that names its model refreshes.
+L7. Split for review into 4005fc3, 270173b and 2b3eabf (tree identical to 964aa6e). Native review approved the three. Its non-blocking findings, fixed here: availability answers within 3 seconds even if a sign-in check stalls; an answer cut by length is not the answer; the right lookup resumes after a withdrawn writing when lookups ran in parallel. Its fourth finding, that web lookups showed no count, was unfounded: they return the same shape as the others.

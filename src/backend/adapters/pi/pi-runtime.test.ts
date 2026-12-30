@@ -228,6 +228,18 @@ describe('available models', () => {
     expect(await pi.modelById('x/')).toBeUndefined()
   })
 
+  it('stops waiting for a stalled listing when the signal aborts, and lists models again later', async () => {
+    const pi = await createChosenModel(agentDir)
+    const [first] = pi.runtime.getModels('anthropic')
+    if (!first) throw new Error('expected an Anthropic model')
+    choose('anthropic', first.id)
+    const controller = new AbortController()
+    controller.abort()
+
+    await expect(pi.listModels(controller.signal)).rejects.toThrow()
+    expect(await pi.listModels()).toContainEqual({ id: `anthropic/${first.id}`, name: first.name })
+  })
+
   it('resolves a model against the current list, so one removed after it was listed is gone', async () => {
     const pi = await createChosenModel(agentDir)
     writeFileSync(
