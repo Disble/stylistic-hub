@@ -203,6 +203,47 @@ describe('specialist research tools', () => {
     })
   })
 
+  it('stops contacting the web after three searches per question and leaves RAE lookups unlimited', async () => {
+    let webCalls = 0
+    const web: WebSearchSource = {
+      search: async () => {
+        webCalls += 1
+        return {
+          outcome: 'found',
+          hits: [{ title: `Web ${webCalls}`, url: `https://example.org/${webCalls}` }]
+        }
+      }
+    }
+    let raeCalls = 0
+    const source = fakeSource({
+      search: async () => {
+        raeCalls += 1
+        return { outcome: 'not_found' }
+      }
+    })
+    const tools = createResearchTools(source, web)
+    const webTool = toolNamed(tools, 'search_web')
+    const raeTool = toolNamed(tools, 'search_rae')
+
+    for (let index = 1; index <= 3; index += 1) {
+      expect(await webTool.run({ query: `q${index}` })).toMatchObject({ outcome: 'found' })
+    }
+    expect(webCalls).toBe(3)
+    await expect(webTool.run({ query: 'q4' })).rejects.toThrow(
+      'Se alcanzó el límite de búsquedas web de esta pregunta. Responde con lo que ya tienes.'
+    )
+    expect(webCalls).toBe(3)
+
+    for (let index = 1; index <= 4; index += 1) {
+      await raeTool.run({ query: `r${index}` })
+    }
+    expect(raeCalls).toBe(4)
+
+    const nextQuestion = toolNamed(createResearchTools(source, web), 'search_web')
+    expect(await nextQuestion.run({ query: 'q5' })).toMatchObject({ outcome: 'found' })
+    expect(webCalls).toBe(4)
+  })
+
   it('keeps web emptiness normal and forwards the signal and failure of a web source', async () => {
     const seen: (AbortSignal | undefined)[] = []
     const failure = new Error('exa caída')

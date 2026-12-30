@@ -6,6 +6,8 @@ import {
   ENTRY_TOOL_NAME,
   SEARCH_TOOL_DESCRIPTION,
   SEARCH_TOOL_NAME,
+  WEB_SEARCH_LIMIT,
+  WEB_SEARCH_LIMIT_MESSAGE,
   WEB_SEARCH_TOOL_DESCRIPTION,
   WEB_SEARCH_TOOL_NAME
 } from './sources.constants'
@@ -105,13 +107,16 @@ export function entryTool(source: SpecialistSource, registry: SourceRegistry): L
   }
 }
 
-/** The open-web search tool over one source and one question's numbering. */
+/** The open-web search tool over one source and one question's numbering, capped per question. */
 export function webSearchTool(web: WebSearchSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
+  let searches = 0
   return {
     name: WEB_SEARCH_TOOL_NAME,
     description: WEB_SEARCH_TOOL_DESCRIPTION,
     input: webResearchQuerySchema,
     async run({ query }, signal) {
+      if (searches >= WEB_SEARCH_LIMIT) throw new Error(WEB_SEARCH_LIMIT_MESSAGE)
+      searches += 1
       const result = await web.search(query, signal)
       if (result.outcome === 'not_found') return { outcome: 'not_found' }
       const results = result.hits.map((hit) => ({
