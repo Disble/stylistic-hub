@@ -5,6 +5,7 @@
 - Windows 10/11 x64
 - [Bun](https://bun.com) 1.5+ (package manager and script runner; `lint` and `typecheck` use the `bun lint` and `bun check` built into 1.5)
 - Node 24.15+ only for tooling that shells out to `node`; the app runs on Electron's bundled Node
+- [Go](https://go.dev) on the PATH only to build the installer: `scripts/stage-dlexa.ts` runs `go install` for the pinned dlexa release. Development and running the hub do not need Go
 
 The Electron binary downloads on first run (`bunx electron --version`).
 
@@ -27,6 +28,7 @@ The Electron binary downloads on first run (`bunx electron --version`).
 | `bun run test` | Unit tests (vitest) |
 | `bun run addin:bundle [path]` | Builds an add-in checkout (default `../stylistic-addon`) with its `build:hub` script, or `build` when it has none, checks the build against [the add-in contract](addin-contract.md), points its manifest at the hub and copies its `dist/` into `resources/addin`, plus `Stylistic.docx`. Development only: the installer ships no add-in, and Word registers the downloaded module, not this copy; the backend still serves this folder at `https://localhost:41730` when it exists |
 | `bun scripts/stage-word.ts [dir]` | Stages the Word directory into `dir` (default `out/word`, gitignored): the session loader plus its trigger document with the production add-in id, outside any content bundle. Run it once for development; `bun run dist` runs it before packaging |
+| `bun scripts/stage-dlexa.ts [dir]` | Stages the dlexa executable into `dir` (default `out/dlexa`, gitignored): installs the pinned release `github.com/Disble/dlexa/cmd/dlexa@v0.1.0` for windows/amd64 with `go install` and a dedicated GOBIN, so Go verifies the module checksum. Needs Go; `bun run dist` and `bun run dist:dir` run it before packaging |
 | `bun run check:providers [piDir]` | Sends one small structured call to every provider signed in on this hub (default `%APPDATA%/stylistic-hub/pi`); spends a few tokens per provider |
 | `bun run prompt:tokens` | Prints the tokens of every fixed piece sent to the model (agent instructions, answer schema, prompts without the author's text, each norm section), against the recorded baseline, with the change of each piece and of a correction call with all norms. Counts use the Claude encoding of `ai-tokenizer` for every provider: they track growth, not a model's bill |
 | `bun run prompt:tokens:update` | Records the current counts in `scripts/prompt-tokens/prompt-tokens.baseline.json`. The test suite fails while a prompt change is not recorded; commit the baseline with the change, so its diff shows the growth that change caused |
@@ -34,7 +36,7 @@ The Electron binary downloads on first run (`bunx electron --version`).
 | `bun run test:coverage` | Tests with the coverage tiers enforced (CORE 100%, IMPORTANT 80%) |
 | `bun run release:server [--no-ci] [--dry-run]` | semantic-release for the Local server: version from the commits under `src/backend/`, `src/backend/CHANGELOG.md`, tag `server-vX.Y.Z`. Releases only from `main` (stable) and `dev` (test releases, `X.Y.Z-beta.N`), per [Git Flow](git-flow.md). Steps: the `release` skill |
 | `bun run release:hub [--no-ci] [--dry-run]` | semantic-release for the hub: version from all commits, `CHANGELOG.md`, builds the installer, tag `hub-vX.Y.Z`; run it after `release:server` |
-| `bun run dist` | Build the unsigned per-user NSIS installer into `release/` (production): the hub and its built-in backend only, no add-in. Stages the Word loader and its trigger document with `scripts/stage-word.ts`; a stale `out/addin` is never packed |
+| `bun run dist` | Build the unsigned per-user NSIS installer into `release/` (production): the hub and its built-in backend only, no add-in. Stages the Word loader and its trigger document with `scripts/stage-word.ts` and the dlexa executable with `scripts/stage-dlexa.ts` (needs Go); a stale `out/addin` is never packed |
 | `bun run dist:dir` | Same packaged hub as `dist` in `release/win-unpacked/`, without the NSIS installer (~35 s instead of ~55 s); use it to try the packaged hub during development. |
 
 ## Branches

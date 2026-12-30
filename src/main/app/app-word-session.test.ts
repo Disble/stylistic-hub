@@ -158,6 +158,27 @@ describe('Hub history', () => {
   })
 })
 
+describe('the dlexa executable', () => {
+  it.each([
+    { packaged: true, path: join('isolated-resources', 'dlexa', 'dlexa.exe') },
+    { packaged: false, path: join('isolated-app', 'out', 'dlexa', 'dlexa.exe') }
+  ])('tells the backend where the executable is (packaged: $packaged)', async ({ packaged, path }) => {
+    hub.flags.isPackaged = packaged
+    hub.triggers.add(path)
+    await boot()
+
+    const [options] = hub.createBackend.mock.calls[0] as unknown as [{ dlexaPath?: string }]
+    expect(options.dlexaPath).toBe(path)
+  })
+
+  it('passes no path when the executable is not staged', async () => {
+    await boot()
+
+    const [options] = hub.createBackend.mock.calls[0] as unknown as [{ dlexaPath?: string }]
+    expect(options.dlexaPath).toBeUndefined()
+  })
+})
+
 describe('LanguageTool server', () => {
   /** What the main process passed when it created the backend. */
   function backendOptions() {

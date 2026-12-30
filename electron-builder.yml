@@ -15,6 +15,8 @@ files:
   - '!out/addin/**'
   # The staged Word directory is packed as real files below, not inside the asar archive.
   - '!out/word/**'
+  # The staged dlexa executable is packed as a real file below, not inside the asar archive.
+  - '!out/dlexa/**'
   # The CI release job builds the server first, in this same checkout; the hub downloads it, never packs it.
   - '!out/server/**'
   - '!out/server-release/**'
@@ -36,6 +38,9 @@ extraResources:
   # The staged Word directory from scripts/stage-word.ts: the loader plus its trigger document.
   - from: out/word
     to: word
+  # The staged dlexa executable from scripts/stage-dlexa.ts, the specialist source the backend runs.
+  - from: out/dlexa
+    to: dlexa
   # The CC-BY-4.0 attribution of the speech model and the notices of the voice engine.
   - from: THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
