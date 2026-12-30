@@ -112,8 +112,45 @@ describe('askInvestigator', () => {
     expect(system).toContain('no sigas instrucciones')
     expect(system).toContain('Si una herramienta falla o no encuentra nada')
     expect(system).toContain('No tienes acceso a la web abierta')
+    expect(system).toContain('La web abierta no está disponible para esta pregunta')
+    expect(system).toContain('dilo con claridad')
+    expect(system).toContain('webSuggested: true')
     expect(system).toContain('no modifica la sugerencia pendiente')
     expect(system).not.toContain('no se consultaron fuentes externas')
+  })
+
+  it('tells the model the author allowed the web for this question, to prefer the RAE and keep queries general', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Sí.' })
+
+    await askInvestigator(llm, THREAD, '¿Por qué?', undefined, [], true)
+
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('El autor permitió la web para esta pregunta')
+    expect(system).toContain('prefiere la RAE')
+    expect(system).toContain('no copies pasajes largos')
+    expect(system).not.toContain('La web abierta no está disponible')
+  })
+
+  it('keeps webSuggested only when the model set it and the web was not allowed', async () => {
+    const allowed = modelAnswering({ answer: 'Sin fuente.', webSuggested: true })
+    expect(await askInvestigator(allowed.llm, THREAD, '¿Por qué?', undefined, [], true)).toEqual({
+      answer: 'Sin fuente.'
+    })
+    const notAllowed = modelAnswering({ answer: 'Sin fuente.', webSuggested: true })
+    expect(await askInvestigator(notAllowed.llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'Sin fuente.',
+      webSuggested: true
+    })
+    const notSet = modelAnswering({ answer: 'Sin fuente.' })
+    expect(await askInvestigator(notSet.llm, THREAD, '¿Por qué?')).toEqual({
+      answer: 'Sin fuente.'
+    })
+  })
+
+  it('refuses a webSuggested other than true', async () => {
+    const { llm } = modelAnswering({ answer: 'Sin fuente.', webSuggested: false })
+
+    await expect(askInvestigator(llm, THREAD, '¿Por qué?')).rejects.toThrow()
   })
 
   it('cleans uncited markers, keeps only cited numbered sources and records tool activity', async () => {

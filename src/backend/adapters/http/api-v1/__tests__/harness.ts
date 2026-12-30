@@ -29,7 +29,7 @@ import type {
   StructuredCallInput,
   ToolLlmPort
 } from '../../../../ports/llm'
-import type { SpecialistSource } from '../../../../ports/research'
+import type { SpecialistSource, WebSearchSource } from '../../../../ports/research'
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
 import { createConversation } from '../../../../inquiry/conversation'
 import { askInvestigator } from '../../../../inquiry/investigator'
@@ -133,11 +133,13 @@ export function useApiV1() {
     fast?: { supported: boolean; model: string | null }
     /** The `provider/id` models Pi offers besides the chosen one, which a step may pick for itself. */
     offered?: string[]
-    /** A fake specialist source and the tool calls the model makes for an editorial question. */
+    /** A fake specialist source, an optional web source and the tool calls the model makes for an editorial question. */
     inquiry?: {
       source: SpecialistSource
+      webSource?: WebSearchSource
       calls: { name: string; input: { query: string } }[]
       answer: string
+      webSuggested?: true
     }
   } = {}) {
     const documents = new SqliteDocumentRepository(db)
@@ -218,7 +220,13 @@ export function useApiV1() {
               durationMs: Date.now() - started
             })
           }
-          return { answer: input.schema.parse({ answer: inquiry.answer }), toolCalls }
+          return {
+            answer: input.schema.parse({
+              answer: inquiry.answer,
+              ...(inquiry.webSuggested ? { webSuggested: true } : {})
+            }),
+            toolCalls
+          }
         }
         return {
           answer: input.schema.parse(await structuredCall(input)),
@@ -276,8 +284,15 @@ export function useApiV1() {
       inquire: createConversation(
         new SqliteInquiryRepository(db),
         analysisService.readiness,
-        (thread, question, signal) =>
-          askInvestigator(llm, thread, question, signal, inquiry ? createResearchTools(inquiry.source) : [])
+        (thread, question, signal, allowWeb) =>
+          askInvestigator(
+            llm,
+            thread,
+            question,
+            signal,
+            inquiry ? createResearchTools(inquiry.source, allowWeb ? inquiry.webSource : undefined) : [],
+            allowWeb
+          )
       ),
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences,

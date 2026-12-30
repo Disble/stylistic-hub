@@ -5,7 +5,17 @@ import type {
   InquirySource,
   InquiryThread
 } from '../conversation/conversation.types'
+import {
+  INVESTIGATOR_INSTRUCTIONS,
+  NO_WEB_INSTRUCTIONS,
+  WEB_ALLOWED_INSTRUCTIONS
+} from './investigator.constants'
 import { toolSourcesSchema } from './investigator.schema'
+
+/** The system instructions for this question, depending on whether its author allowed the web. */
+export function instructionsOf(allowWeb: boolean): string {
+  return `${INVESTIGATOR_INSTRUCTIONS}\n\n${allowWeb ? WEB_ALLOWED_INSTRUCTIONS : NO_WEB_INSTRUCTIONS}`
+}
 
 /** Text without citation markers, so an old turn's numbers cannot collide with this turn's. */
 function withoutMarkers(text: string): string {
@@ -71,13 +81,18 @@ function citedAnswer(answer: string, available: readonly InquirySource[]) {
   }
 }
 
-/** The investigator's answer with its cited sources and activity, omitting both when empty. */
-export function answerOf(raw: string, toolCalls: readonly LlmToolCall[]): InquiryAnswer {
-  const { answer, sources } = citedAnswer(raw, sourcesOf(toolCalls))
+/** The investigator's answer with its cited sources, activity and optional web suggestion. */
+export function answerOf(
+  raw: { answer: string; webSuggested?: true | undefined },
+  toolCalls: readonly LlmToolCall[],
+  allowWeb: boolean
+): InquiryAnswer {
+  const { answer, sources } = citedAnswer(raw.answer, sourcesOf(toolCalls))
   const activity = activityOf(toolCalls)
   return {
     answer,
     ...(sources.length > 0 ? { sources } : {}),
-    ...(activity.length > 0 ? { activity } : {})
+    ...(activity.length > 0 ? { activity } : {}),
+    ...(!allowWeb && raw.webSuggested === true ? { webSuggested: true as const } : {})
   }
 }

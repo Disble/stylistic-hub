@@ -19,6 +19,8 @@ export interface LaunchOptions {
   languageToolUrl: string | undefined
   /** The absolute path of the packaged dlexa executable, from the environment; absent when it is not shipped. */
   dlexaPath: string | undefined
+  /** The absolute path of the author's optional Exa key file, from the environment; the file may be absent. */
+  exaKeyFile: string | undefined
 }
 
 /** How the analysis reaches LanguageTool: its address, and a request that the main process start it. */

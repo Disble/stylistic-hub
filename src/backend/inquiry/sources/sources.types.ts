@@ -10,6 +10,7 @@ interface SourceCandidate {
   title: string
   url: string | undefined
   consultedAt?: string
+  kind?: InquirySource['kind']
 }
 
 /** The numbered sources returned during one question, numbered in first-seen order. */

@@ -38,10 +38,13 @@ const snapshot = z.strictObject({
     card.extend({ type: z.literal('track-change'), suggestedText: excerpt }),
     card.extend({ type: z.literal('comment-only') })
   ]),
-  surrounding: z.strictObject({ before: excerpt, after: excerpt })
+  surrounding: z.strictObject({ before: excerpt, after: excerpt }),
+  allowWeb: z.literal(true).optional()
 })
 /** A first question or the next one of a conversation. */
-const request = z.union([snapshot, z.strictObject({ question, threadId })]).openapi('InquiryRequest')
+const request = z
+  .union([snapshot, z.strictObject({ question, threadId, allowWeb: z.literal(true).optional() })])
+  .openapi('InquiryRequest')
 /** One source the answer cites, numbered within its turn and only http or https. */
 const source = z.object({
   number: z.number().int().positive(),
@@ -57,13 +60,14 @@ const activity = z.object({
   outcome: z.enum(['ok', 'error']),
   durationMs: z.number()
 })
-/** The answer, the conversation to continue and the optional sources and activity of the turn. */
+/** The answer, the conversation to continue and the optional sources, activity and web suggestion of the turn. */
 const reply = z
   .object({
     threadId,
     answer: z.string(),
     sources: z.array(source).optional(),
-    activity: z.array(activity).optional()
+    activity: z.array(activity).optional(),
+    webSuggested: z.literal(true).optional()
   })
   .openapi('InquiryReply')
 

@@ -24,6 +24,7 @@ import {
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
 import { createDlexaSource } from '../../adapters/dlexa'
+import { createExaSource, readExaKeyFile } from '../../adapters/exa'
 import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { apiV1, createAgentActivity } from '../../adapters/http/api-v1'
@@ -65,6 +66,7 @@ import { createReplay } from '../../experiments/replay'
 import type { LlmPort, LlmTool } from '../../ports/llm'
 import type { ObservabilityReader } from '../../ports/observability-reader'
 import type { Recorder } from '../../ports/recorder'
+import type { WebSearchSource } from '../../ports/research'
 import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
@@ -130,18 +132,21 @@ export function readLaunchOptions(): LaunchOptions {
     modules: readModules(),
     // The environment, not an argument: older hubs do not set it, and a server told more than it knows must start.
     languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined,
-    dlexaPath: process.env['STYLISTIC_DLEXA_PATH'] || undefined
+    dlexaPath: process.env['STYLISTIC_DLEXA_PATH'] || undefined,
+    exaKeyFile: process.env['STYLISTIC_EXA_KEY_FILE'] || undefined
   }
 }
 
 /**
- * The specialist tools of one question over the packaged dlexa executable. Without its environment
- * variable or with a missing file the list is empty, so the investigator works as before.
+ * The tools of one question over the packaged dlexa executable and Exa's web search. Without the executable
+ * or with a missing file the RAE tools are absent; the web tool is offered only when the question allows it.
  */
-export function inquiryToolsFor(dlexaPath: string | undefined): () => LlmTool[] {
-  if (!dlexaPath || !existsSync(dlexaPath)) return () => []
-  const source = createDlexaSource({ executable: dlexaPath })
-  return () => createResearchTools(source)
+export function inquiryToolsFor(
+  dlexaPath: string | undefined,
+  web?: WebSearchSource
+): (allowWeb?: boolean) => LlmTool[] {
+  const source = dlexaPath && existsSync(dlexaPath) ? createDlexaSource({ executable: dlexaPath }) : undefined
+  return (allowWeb = false) => createResearchTools(source, allowWeb ? web : undefined)
 }
 
 /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
@@ -331,7 +336,10 @@ export function createHub(
   })
   /** When an agent last called the MCP endpoint: counted by the app, read by the route the Settings screen polls. */
   const agent = createAgentActivity()
-  const inquiryTools = inquiryToolsFor(options.dlexaPath)
+  const inquiryTools = inquiryToolsFor(
+    options.dlexaPath,
+    createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) })
+  )
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
@@ -344,7 +352,8 @@ export function createHub(
     inquire: createConversation(
       repositories.inquiries,
       analysisService.readiness,
-      (thread, question, signal) => askInvestigator(llm, thread, question, signal, inquiryTools())
+      (thread, question, signal, allowWeb) =>
+        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb)
     ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,

@@ -37,6 +37,7 @@ export interface InquiryTurn {
   answer: string
   sources?: InquirySource[]
   activity?: InquiryActivity[]
+  webSuggested?: true | undefined
 }
 
 /** What the investigator gives back for one question, before the thread is stored. */
@@ -44,6 +45,7 @@ export interface InquiryAnswer {
   answer: string
   sources?: InquirySource[]
   activity?: InquiryActivity[]
+  webSuggested?: true | undefined
 }
 
 /** The reply to one question: the conversation, the answer and what that turn used. */
@@ -52,6 +54,7 @@ export interface InquiryReply {
   answer: string
   sources?: InquirySource[]
   activity?: InquiryActivity[]
+  webSuggested?: true | undefined
 }
 
 /** The first request pins the context. Later questions refer to the thread only. */
@@ -61,5 +64,7 @@ export interface InquiryThread {
   turns: InquiryTurn[]
 }
 
-/** A question: the first one brings the context, the next ones only name the thread. */
-export type InquiryRequest = { question: string } & (InquiryContext | { threadId: string })
+/** A question: the first one brings the context, the next ones only name the thread; allowWeb covers one question only. */
+export type InquiryRequest = { question: string; allowWeb?: true | undefined } & (
+  InquiryContext | { threadId: string }
+)

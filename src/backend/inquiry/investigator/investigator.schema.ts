@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
-/** The investigator's answer; one with no text is refused. */
-export const investigatorAnswerSchema = z.object({ answer: z.string().trim().min(1) })
+/** The investigator's answer; one with no text is refused, and webSuggested may only be true. */
+export const investigatorAnswerSchema = z.object({
+  answer: z.string().trim().min(1),
+  webSuggested: z.literal(true).optional()
+})
 
 /** One numbered source as a specialist or web tool returned it in this turn. */
 const toolSourceSchema = z.object({

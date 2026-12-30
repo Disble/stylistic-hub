@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DOC, useApiV1 } from './__tests__/harness'
 
 /** A first question about a deletion. */
@@ -122,7 +122,7 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
     expect(calls[1]?.prompt).toContain('La norma lo pide')
   })
 
-  it('publishes the optional sources and activity of a reply in the OpenAPI document', async () => {
+  it('publishes the optional sources, activity and web suggestion of a reply in the OpenAPI document', async () => {
     const { send } = await setup()
     const doc = (await (await send('GET', '/openapi.json')).json()) as {
       components: {
@@ -138,6 +138,174 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
     expect(reply.required).toEqual(['threadId', 'answer'])
     expect(reply.properties).toHaveProperty('sources')
     expect(reply.properties).toHaveProperty('activity')
+    expect(reply.properties).toHaveProperty('webSuggested')
+  })
+
+  it('accepts allowWeb only as the literal true on both request variants', async () => {
+    const { send, calls } = await setup()
+    for (const request of [
+      { ...start, allowWeb: false },
+      { ...start, allowWeb: 'true' },
+      { threadId: DOC, question: 'Otra', allowWeb: false },
+      { threadId: DOC, question: 'Otra', allowWeb: 1 }
+    ]) {
+      const refused = await send('POST', '/inquiries', request)
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toMatchObject({ code: 'validation_failed' })
+    }
+    expect(calls).toEqual([])
+  })
+
+  it('omits the web tool without allowWeb, keeps webSuggested when set, and never reaches the web source', async () => {
+    const webSearch = vi.fn(async () => ({
+      outcome: 'found' as const,
+      hits: [{ title: 'Web', url: 'https://example.org/web', snippet: 'x' }]
+    }))
+    const { send, calls } = await setup({
+      inquiry: {
+        source: {
+          search: async () => ({ outcome: 'not_found' }),
+          entry: async () => ({ outcome: 'not_found' })
+        },
+        webSource: { search: webSearch },
+        calls: [],
+        answer: 'No tengo fuente para eso.',
+        webSuggested: true
+      }
+    })
+
+    const result = await send('POST', '/inquiries', start)
+
+    expect(result.status).toBe(200)
+    expect(await result.json()).toEqual({
+      threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      answer: 'No tengo fuente para eso.',
+      webSuggested: true
+    })
+    const call = calls[0] as unknown as { system: string; tools: { name: string }[] }
+    expect(call.tools.map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry'])
+    expect(call.system).toContain('La web abierta no está disponible para esta pregunta')
+    expect(webSearch).not.toHaveBeenCalled()
+  })
+
+  it('offers the web tool with allowWeb, shares numbering and marks web sources', async () => {
+    const webSearch = vi.fn(async () => ({
+      outcome: 'found' as const,
+      hits: [
+        { title: 'Coma web', url: 'https://academia.org.mx/coma', snippet: 'Web repite.' },
+        { title: 'Otra web', url: 'https://example.org/coma', snippet: 'Otra.' }
+      ]
+    }))
+    const { send, calls } = await setup({
+      inquiry: {
+        source: {
+          search: async () => ({ outcome: 'not_found' }),
+          entry: async () => ({
+            outcome: 'found',
+            entries: [
+              {
+                title: 'coma',
+                url: 'https://academia.org.mx/coma',
+                text: 'Norma.'
+              }
+            ]
+          })
+        },
+        webSource: { search: webSearch },
+        calls: [
+          { name: 'read_rae_entry', input: { query: 'coma' } },
+          { name: 'search_web', input: { query: 'coma entre sujeto y verbo' } }
+        ],
+        answer: 'Según [1] y [2].'
+      }
+    })
+
+    const first = await send('POST', '/inquiries', { ...start, allowWeb: true })
+
+    expect(first.status).toBe(200)
+    expect(await first.json()).toEqual({
+      threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      answer: 'Según [1] y [2].',
+      sources: [
+        {
+          number: 1,
+          title: 'coma',
+          url: 'https://academia.org.mx/coma',
+          kind: 'specialist'
+        },
+        {
+          number: 2,
+          title: 'Otra web',
+          url: 'https://example.org/coma',
+          kind: 'web'
+        }
+      ],
+      activity: [
+        {
+          tool: 'read_rae_entry',
+          query: 'coma',
+          outcome: 'ok',
+          durationMs: expect.any(Number)
+        },
+        {
+          tool: 'search_web',
+          query: 'coma entre sujeto y verbo',
+          outcome: 'ok',
+          durationMs: expect.any(Number)
+        }
+      ]
+    })
+    expect(webSearch).toHaveBeenCalledOnce()
+    const call = calls[0] as unknown as { system: string; tools: { name: string }[] }
+    expect(call.system).toContain('El autor permitió la web para esta pregunta')
+    expect(call.tools.map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry', 'search_web'])
+  })
+
+  it('does not store the permission, so the next question starts without the web tool', async () => {
+    const webSearch = vi.fn(async () => ({ outcome: 'not_found' as const }))
+    const { send, calls } = await setup({
+      inquiry: {
+        source: {
+          search: async () => ({ outcome: 'not_found' }),
+          entry: async () => ({ outcome: 'not_found' })
+        },
+        webSource: { search: webSearch },
+        calls: [],
+        answer: 'Sin fuentes.'
+      }
+    })
+    const first = await send('POST', '/inquiries', { ...start, allowWeb: true })
+    const { threadId } = (await first.json()) as { threadId: string }
+
+    await send('POST', '/inquiries', { threadId, question: '¿Y ahora?' })
+
+    expect(calls).toHaveLength(2)
+    const names = (index: number) =>
+      (calls[index] as unknown as { tools: { name: string }[] }).tools.map((tool) => tool.name)
+    expect(names(0)).toContain('search_web')
+    expect(names(1)).toEqual(['search_rae', 'read_rae_entry'])
+    expect(webSearch).not.toHaveBeenCalled()
+  })
+
+  it('omits webSuggested when the web was allowed even if the model set it', async () => {
+    const { send } = await setup({
+      inquiry: {
+        source: {
+          search: async () => ({ outcome: 'not_found' }),
+          entry: async () => ({ outcome: 'not_found' })
+        },
+        calls: [],
+        answer: 'Respuesta.',
+        webSuggested: true
+      }
+    })
+
+    const result = await send('POST', '/inquiries', { ...start, allowWeb: true })
+
+    expect(await result.json()).toEqual({
+      threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      answer: 'Respuesta.'
+    })
   })
 
   it('rejects extra context, substituted snapshots, blank questions, and unknown threads before Pi', async () => {
