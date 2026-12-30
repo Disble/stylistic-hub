@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createChosenModel } from './pi-runtime'
 
 /** Fresh Pi directory for each test. */
@@ -154,5 +154,99 @@ describe('modelFor', () => {
       provider: 'local',
       id: 'library/qwen3:8b'
     })
+  })
+
+  it('does not reread the model list when the chosen or step model is already known', async () => {
+    const pi = await createChosenModel(agentDir)
+    const [first, second] = pi.runtime.getModels('anthropic')
+    if (!first || !second) throw new Error('expected two Anthropic models')
+    choose('anthropic', first.id)
+    const refresh = vi.spyOn(pi.runtime, 'refresh')
+
+    expect(await pi.getModel()).toMatchObject({ provider: 'anthropic', id: first.id })
+    expect(await pi.modelFor(`anthropic/${second.id}`)).toMatchObject({
+      provider: 'anthropic',
+      id: second.id
+    })
+    expect(await pi.modelFor(null)).toMatchObject({ provider: 'anthropic', id: first.id })
+    expect(refresh).not.toHaveBeenCalled()
+  })
+})
+
+describe('available models', () => {
+  it('lists the usable models of signed-in providers as provider/id and name, without credentials', async () => {
+    const pi = await createChosenModel(agentDir)
+    const [first] = pi.runtime.getModels('anthropic')
+    if (!first) throw new Error('expected an Anthropic model')
+    choose('anthropic', first.id)
+
+    const models = await pi.listModels()
+
+    expect(models).toContainEqual({ id: `anthropic/${first.id}`, name: first.name })
+    expect(models.every((model) => Object.keys(model).sort().join(',') === 'id,name')).toBe(true)
+    expect(JSON.stringify(models)).not.toContain('sk-test')
+  })
+
+  it('lists a model added to models.json after the runtime started', async () => {
+    const pi = await createChosenModel(agentDir)
+    const [first] = pi.runtime.getModels('anthropic')
+    if (!first) throw new Error('expected an Anthropic model')
+    choose('anthropic', first.id)
+    expect((await pi.listModels()).map((model) => model.id)).not.toContain('local/qwen3:8b')
+
+    writeFileSync(
+      join(agentDir, 'models.json'),
+      JSON.stringify({
+        providers: {
+          local: {
+            baseUrl: 'http://localhost:11434/v1',
+            api: 'openai-completions',
+            apiKey: 'local',
+            models: [{ id: 'qwen3:8b' }]
+          }
+        }
+      })
+    )
+
+    expect(await pi.listModels()).toContainEqual(expect.objectContaining({ id: 'local/qwen3:8b' }))
+    expect(await pi.modelById('local/qwen3:8b')).toMatchObject({ provider: 'local', id: 'qwen3:8b' })
+  })
+
+  it('finds one available model by its provider/id and nothing when it is unknown or malformed', async () => {
+    const pi = await createChosenModel(agentDir)
+    const [first] = pi.runtime.getModels('anthropic')
+    if (!first) throw new Error('expected an Anthropic model')
+    choose('anthropic', first.id)
+
+    expect(await pi.modelById(`anthropic/${first.id}`)).toMatchObject({
+      provider: 'anthropic',
+      id: first.id
+    })
+    expect(await pi.modelById('anthropic/missing-model')).toBeUndefined()
+    expect(await pi.modelById('no-slash')).toBeUndefined()
+    expect(await pi.modelById('/x')).toBeUndefined()
+    expect(await pi.modelById('x/')).toBeUndefined()
+  })
+
+  it('resolves a model against the current list, so one removed after it was listed is gone', async () => {
+    const pi = await createChosenModel(agentDir)
+    writeFileSync(
+      join(agentDir, 'models.json'),
+      JSON.stringify({
+        providers: {
+          local: {
+            baseUrl: 'http://localhost:11434/v1',
+            api: 'openai-completions',
+            apiKey: 'local',
+            models: [{ id: 'qwen3:8b' }]
+          }
+        }
+      })
+    )
+    expect(await pi.listModels()).toContainEqual(expect.objectContaining({ id: 'local/qwen3:8b' }))
+
+    writeFileSync(join(agentDir, 'models.json'), JSON.stringify({ providers: {} }))
+
+    expect(await pi.modelById('local/qwen3:8b')).toBeUndefined()
   })
 })

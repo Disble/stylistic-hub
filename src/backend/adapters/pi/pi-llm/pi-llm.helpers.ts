@@ -173,23 +173,50 @@ export function oneLine(text: string | undefined): string {
   return flat.length > 200 ? `${flat.slice(0, 200)}...` : flat
 }
 
+/** The name of a tool call event, when the provider has already reported it. */
+function toolCallNameOf(event: AssistantMessageEvent): string | undefined {
+  if (event.type !== 'toolcall_start' && event.type !== 'toolcall_delta' && event.type !== 'toolcall_end') {
+    return undefined
+  }
+  const block = event.type === 'toolcall_end' ? event.toolCall : event.partial.content[event.contentIndex]
+  return block?.type === 'toolCall' ? block.name : undefined
+}
+
 /**
  * Passes each event of Pi's response on as progress, as it arrives, and returns the final message.
  * `onContent` is called for each event that carries part of the response, not for its start or its end.
+ * `onToolCallStart` receives the name of each tool call once, as soon as the provider reports it.
  */
 export async function follow(
   response: AssistantMessageEventStream,
   onProgress: ((progress: LlmProgress) => void) | undefined,
-  onContent?: () => void
+  onContent?: () => void,
+  onToolCallStart?: (name: string) => void
 ): Promise<AssistantMessage> {
   let writing = false
+  const reportedTools = new Set<number>()
   for await (const event of response) {
     if (event.type !== 'start' && event.type !== 'done' && event.type !== 'error') onContent?.()
+    if (event.type === 'toolcall_start' || event.type === 'toolcall_delta' || event.type === 'toolcall_end') {
+      const name = toolCallNameOf(event)
+      if (name !== undefined && !reportedTools.has(event.contentIndex)) {
+        reportedTools.add(event.contentIndex)
+        onToolCallStart?.(name)
+      }
+    }
     const progress = progressOf(event, writing)
     if (progress?.type === 'writing') writing = true
     if (progress) onProgress?.(progress)
   }
   return response.result()
+}
+
+/** Whether the round's final message closes as the accepted answer, not an ignored submit beside caller tools. */
+export function answeredInRound(message: AssistantMessage, forceSubmit: boolean): boolean {
+  if (message.stopReason === 'error' || message.stopReason === 'aborted') return false
+  const submitted = message.content.some((block) => block.type === 'toolCall' && block.name === SUBMIT)
+  const calledTools = message.content.some((block) => block.type === 'toolCall' && block.name !== SUBMIT)
+  return submitted && (!calledTools || forceSubmit)
 }
 
 /**

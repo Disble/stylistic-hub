@@ -10,6 +10,7 @@ import { runAgentLoop } from '@earendil-works/pi-agent-core'
 import type { AgentEvent, AgentLoopConfig } from '@earendil-works/pi-agent-core'
 import { randomUUID } from 'node:crypto'
 import type { LlmToolCall, ToolCallInput, ToolCallResult } from '../../../../ports/llm'
+import { SUBMIT } from '../pi-llm.constants'
 import {
   agentFailureOf,
   agentNextTurn,
@@ -49,8 +50,25 @@ export async function runToolAgent<T>(
 
   const emit = async (event: AgentEvent): Promise<void> => {
     trackToolStart(tracker, event)
+    if (event.type === 'tool_execution_start' && event.toolName !== SUBMIT) {
+      input.onStepProgress?.({
+        type: 'tool-start',
+        id: event.toolCallId,
+        name: event.toolName,
+        input: event.args
+      })
+    }
     const ended = trackToolEnd(tracker, event, input)
     if (!ended) return
+    if (event.type === 'tool_execution_end') {
+      input.onStepProgress?.({
+        type: 'tool-end',
+        id: event.toolCallId,
+        name: ended.call.name,
+        outcome: ended.call.outcome,
+        ...(ended.call.outcome === 'ok' ? { output: ended.call.output } : {})
+      })
+    }
     toolCalls.push({ seq: ended.seq, call: ended.call })
     await recorder?.recordSpan(ended.span)
   }

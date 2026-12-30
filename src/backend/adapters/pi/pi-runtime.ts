@@ -22,6 +22,12 @@ export async function createChosenModel(agentDir: string) {
     return (await offered()) ?? (await runtime.refresh({ allowNetwork: false }), await offered())
   }
 
+  /** The model Pi offers right now for a `provider/id`, rereading the list so a removal counts immediately. */
+  const findCurrent = async (provider: string, id: string): Promise<Model<Api> | undefined> => {
+    await runtime.refresh({ allowNetwork: false })
+    return (await runtime.getAvailable(provider)).find((m) => m.id === id)
+  }
+
   /** The chosen model while its provider is signed in; re-read on every call, since main changes it. */
   const getModel = async (): Promise<Model<Api> | undefined> => {
     await settings.reload()
@@ -45,5 +51,22 @@ export async function createChosenModel(agentDir: string) {
     return own ?? getModel()
   }
 
-  return { runtime, getModel, modelFor }
+  /** The exact model for a `provider/id` against the current list, only while Pi still offers it and its provider is signed in. */
+  const modelById = async (id: string | null): Promise<Model<Api> | undefined> => {
+    const slash = id?.indexOf('/') ?? -1
+    return id && slash > 0 && slash < id.length - 1
+      ? findCurrent(id.slice(0, slash), id.slice(slash + 1))
+      : undefined
+  }
+
+  /** The usable models of the signed-in providers, as `{ id: 'provider/model', name }`; never credentials. */
+  const listModels = async (): Promise<{ id: string; name: string }[]> => {
+    await runtime.refresh({ allowNetwork: false })
+    return (await runtime.getAvailable()).map((model) => ({
+      id: `${model.provider}/${model.id}`,
+      name: model.name
+    }))
+  }
+
+  return { runtime, getModel, modelFor, modelById, listModels }
 }
