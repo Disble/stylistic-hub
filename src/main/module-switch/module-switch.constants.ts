@@ -8,6 +8,7 @@ export const MODULE_SCOPES = [
   'documents',
   'analyses',
   'feedback',
+  'inquiries',
   'preferences',
   'modules',
   'diagnostics',

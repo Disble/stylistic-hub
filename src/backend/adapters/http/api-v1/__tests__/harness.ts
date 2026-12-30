@@ -24,6 +24,9 @@ import {
 import { processFeedbackResultSchema } from '../../../../feedback/schemas'
 import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../ports/llm'
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
+import { createConversation } from '../../../../inquiry/conversation'
+import { askInvestigator } from '../../../../inquiry/investigator'
+import { SqliteInquiryRepository } from '../../../sqlite/inquiry-repository'
 import { createProfileProposer } from '../../../../profile/profile-proposal'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
 import { createDuckDbFile } from '../../../duckdb/file'
@@ -135,6 +138,7 @@ export function useApiV1() {
     const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined
     const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
       calls.push(input)
+      if (input.step === 'editorial-inquiry') return input.schema.parse({ answer: 'The adjective repeats.' })
       if (fail && input.prompt.includes(fail))
         throw new Error('The model request failed: 400 {"type":"MissingSessionID"}')
       if (input.schema === updateDocumentStyleProfileResultSchema) {
@@ -222,6 +226,11 @@ export function useApiV1() {
       feedback: createFeedbackService({ analyses, feedback, engine }),
       documents,
       profile,
+      inquire: createConversation(
+        new SqliteInquiryRepository(db),
+        analysisService.readiness,
+        (thread, question, signal) => askInvestigator(llm, thread, question, signal)
+      ),
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences,
       pipeline,
