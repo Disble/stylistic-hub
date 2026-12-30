@@ -27,6 +27,7 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
     expect(await result.json()).toEqual({
       available: true,
       progress: true,
+      alternatives: true,
       models: [],
       defaultModel: null
     })

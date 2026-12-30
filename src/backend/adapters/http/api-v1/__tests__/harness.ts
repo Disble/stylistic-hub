@@ -155,6 +155,7 @@ export function useApiV1() {
       callsFor?: (index: number) => InquiryCall[]
       answer: string
       webSuggested?: true
+      alternatives?: { title: string; options: { intent: string; text: string }[] }
       throws?: Error
       modelGone?: boolean
     }
@@ -297,7 +298,8 @@ export function useApiV1() {
           return {
             answer: input.schema.parse({
               answer: inquiry.answer,
-              ...(inquiry.webSuggested ? { webSuggested: true } : {})
+              ...(inquiry.webSuggested ? { webSuggested: true } : {}),
+              ...(inquiry.alternatives ? { alternatives: inquiry.alternatives } : {})
             }),
             toolCalls
           }

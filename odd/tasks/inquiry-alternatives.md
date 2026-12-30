@@ -68,7 +68,7 @@ Structure of one option: `li.alt > p.small + p.new + div(button.diff-toggle + di
 
 ## Tasks
 
-- [ ] T1 | S1 | worker, Hub | Search and cite sources conceived for Spanish
+- [x] T1 | S1 | worker, Hub | Search and cite sources conceived for Spanish | 8b0923fc6197149ee44c07e66b190c35d86c313f
 - [ ] T2 | S2, S3 | worker, Hub | Structured alternatives in the reply, stored and sent back | Risk: item 3
 - [ ] T3 | S3, S5 | worker, modules | Shared client, session and word changes | Risk: item 3
 - [ ] T4 | S4 | two workers, modules | Panel of Word and Obsidian; panel of Word before 2024
@@ -78,3 +78,4 @@ Structure of one option: `li.alt > p.small + p.new + div(button.diff-toggle + di
 
 L1. «dale, entonces continua», after the user confirmed in Obsidian that web research works and the parent named what was left of delivery 1: Spanish sources, alternatives with visual comparison and the check in the three hosts.
 L2. Parent's choices, open to change: at most three options, 2,000 characters each, `alternatives` announced and requested like `progressId`.
+L3. T1: 3,477 tests; live Exa and Keenable with two generic Spanish queries returned 20 pages in Spanish, no translated English manual. What query a real model writes is still to be seen.

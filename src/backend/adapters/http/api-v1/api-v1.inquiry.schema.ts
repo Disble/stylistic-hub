@@ -9,6 +9,7 @@ const inquiryModel = z.object({ id: z.string(), name: z.string() })
 const inquiryAvailability = z.object({
   available: z.literal(true),
   progress: z.literal(true),
+  alternatives: z.literal(true),
   models: z.array(inquiryModel).optional(),
   defaultModel: z.string().nullable().optional()
 })
@@ -66,10 +67,11 @@ const card = z.strictObject({
   category: z.string().min(1).max(256),
   severity: z.enum(['low', 'medium', 'high']).optional()
 })
-/** Optional fields a question may add besides its web permission: its progress id and a model for it only. */
+/** Optional fields a question may add besides its web permission: progress id, a model and alternatives. */
 const questionExtras = {
   progressId: progressId.optional(),
-  model: z.string().min(1).max(200).optional()
+  model: z.string().min(1).max(200).optional(),
+  alternatives: z.literal(true).optional()
 }
 /** The first question, with the card and the excerpt the conversation keeps, as published. */
 const snapshot = z.strictObject({
@@ -123,11 +125,19 @@ const activity = z.object({
   outcome: z.enum(['ok', 'error']),
   durationMs: z.number()
 })
-/** The answer, the conversation to continue and the optional sources, activity and web suggestion of the turn. */
+/** One complete wording an answer offers in place of the card's passage. */
+const alternativeOption = z.object({ intent: z.string(), text: z.string().max(2000) })
+/** The optional structured alternatives an answer offers for the author to compare. */
+const alternatives = z.object({
+  title: z.string(),
+  options: z.array(alternativeOption).min(1).max(3)
+})
+/** The answer, the conversation to continue and the optional alternatives, sources, activity and web suggestion. */
 const reply = z
   .object({
     threadId,
     answer: z.string(),
+    alternatives: alternatives.optional(),
     sources: z.array(source).optional(),
     activity: z.array(activity).optional(),
     webSuggested: z.literal(true).optional(),

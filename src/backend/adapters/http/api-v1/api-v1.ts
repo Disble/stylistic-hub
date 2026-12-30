@@ -48,9 +48,18 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
     c.header('Cache-Control', 'no-store')
     try {
       const { models, defaultModel } = await options.inquiryModels()
-      return c.json({ available: true as const, progress: true as const, models, defaultModel }, 200)
+      return c.json(
+        {
+          available: true as const,
+          progress: true as const,
+          alternatives: true as const,
+          models,
+          defaultModel
+        },
+        200
+      )
     } catch {
-      return c.json({ available: true as const, progress: true as const }, 200)
+      return c.json({ available: true as const, progress: true as const, alternatives: true as const }, 200)
     }
   })
   api.openapi(inquiryProgressRoute, (c) => {

@@ -25,6 +25,22 @@ Reglas:
 - Si no encontraste una fuente que lo respalde, dilo con claridad («no encontré una fuente que lo respalde»), sin mencionar sesiones, herramientas ni entradas que no se devolvieron. Si el contexto no alcanza después de revisar \`before\` y \`after\`, di qué falta.
 - La consulta no modifica la sugerencia pendiente ni el documento: no digas que aplicaste un cambio, no menciones la categoría ni la gravedad de la tarjeta y no digas que no se aplicó nada.`
 
+/** Most options an answer may offer. */
+export const ALTERNATIVES_MAX_OPTIONS = 3
+/** Most characters each alternative option text may have. */
+export const ALTERNATIVE_TEXT_MAX_LENGTH = 2000
+/** Title used when the model leaves the alternatives title blank. */
+export const ALTERNATIVES_DEFAULT_TITLE = 'Alternativas'
+/** Intent used when the model leaves an option intent blank. */
+export const ALTERNATIVE_DEFAULT_INTENT = 'Otra redacción.'
+
+/** What the model is told when the client accepts structured alternatives in the reply. */
+export const ALTERNATIVES_INSTRUCTIONS = `Alternativas:
+- Cuando el autor pida alternativas u opciones, o recomiendes otra redacción, propón opciones distintas entre sí en \`alternatives\`, con un \`title\` breve y de una a tres \`options\`. Si no corresponde, omite el campo.
+- En cada opción, \`text\` es una redacción completa que puede reemplazar el pasaje de la tarjeta tal como está e \`intent\` es una oración breve que explica qué conserva o cambia esa opción.
+- Los ejemplos que solo explican algo van en \`answer\`, no en \`alternatives\`; no repitas en \`answer\` el texto de las opciones.
+- El \`title\`, los \`intent\` y los \`text\` no llevan marcas \`[n]\`; las citas van en \`answer\`.`
+
 /** The fixed answer that asks the author for web permission without spending a model response. */
 export const WEB_CONSENT_ANSWER = 'Para contrastarlo con fuentes externas necesito consultar la web.'
 

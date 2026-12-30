@@ -1,6 +1,11 @@
 import { PIPELINE_STEP } from '../../pipeline/pipeline-catalog'
 import type { LlmTool, StructuredCallInput, ToolLlmPort } from '../../ports/llm'
-import type { InquiryAnswer, InquiryCallOptions, InquiryThread } from '../conversation/conversation.types'
+import type {
+  InquiryAlternatives,
+  InquiryAnswer,
+  InquiryCallOptions,
+  InquiryThread
+} from '../conversation/conversation.types'
 import { createInquiryStepBuilder, inquiryElapsedOf, inquiryStepsOf } from '../progress'
 import { WEB_CONSENT_ANSWER } from './investigator.constants'
 import {
@@ -10,7 +15,7 @@ import {
   promptOf,
   refusesExternalEvidence
 } from './investigator.helpers'
-import { investigatorAnswerSchema } from './investigator.schema'
+import { investigatorAnswerSchema, investigatorAnswerWithAlternativesSchema } from './investigator.schema'
 
 /**
  * Answers a question about one suggestion with one model call and no write. The model sees only the
@@ -35,11 +40,16 @@ export async function askInvestigator(
     signal?.throwIfAborted()
     return answerOf({ answer: WEB_CONSENT_ANSWER, webSuggested: true }, [], false)
   }
+  const alternatives = options.alternatives === true
   const builder = options.onProgress ? createInquiryStepBuilder(options.onProgress) : undefined
-  const request: StructuredCallInput<{ answer: string; webSuggested?: true | undefined }> = {
-    system: instructionsOf(allowWeb),
+  const request: StructuredCallInput<{
+    answer: string
+    webSuggested?: true | undefined
+    alternatives?: InquiryAlternatives | undefined
+  }> = {
+    system: instructionsOf(allowWeb, alternatives),
     prompt: promptOf({ context, turns }, question),
-    schema: investigatorAnswerSchema,
+    schema: alternatives ? investigatorAnswerWithAlternativesSchema : investigatorAnswerSchema,
     step: PIPELINE_STEP.editorialInquiry,
     ...(signal ? { signal } : {}),
     ...(options.model === undefined ? {} : { model: options.model }),
@@ -51,7 +61,12 @@ export async function askInvestigator(
       : {})
   }
   const { answer, toolCalls } = await llm.callWithTools({ ...request, tools })
-  const result = answerOf(answer, toolCalls, allowWeb || refusesExternalEvidence(question))
+  const result = answerOf(
+    answer,
+    toolCalls,
+    allowWeb || refusesExternalEvidence(question),
+    alternatives ? context.card : undefined
+  )
   if (!builder) return result
   const state = builder.finish()
   return { ...result, steps: inquiryStepsOf(state), elapsedMs: inquiryElapsedOf(state) }
