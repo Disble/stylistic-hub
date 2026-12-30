@@ -35,12 +35,15 @@ export function errorWithoutKey(error: unknown, key: string | undefined): Error 
   return safe
 }
 
-/** The caller signal combined with the transport's own signal, so an abort stops every HTTP request. */
+/** The caller signal combined with the transport's own signal, and redirects refused. */
 export function fetchWithSignal(base: McpFetch, signal: AbortSignal | undefined): McpFetch {
-  if (!signal) return base
   return (input, init) => {
-    const combined = init?.signal ? AbortSignal.any([signal, init.signal]) : signal
-    return base(input, { ...init, signal: combined })
+    const combined = signal ? (init?.signal ? AbortSignal.any([signal, init.signal]) : signal) : init?.signal
+    return base(input, {
+      ...init,
+      redirect: 'error',
+      ...(combined ? { signal: combined } : {})
+    })
   }
 }
 

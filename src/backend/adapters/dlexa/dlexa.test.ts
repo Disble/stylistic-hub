@@ -322,15 +322,40 @@ describe('dlexa specialist source', () => {
     expect(calls).toEqual([])
   })
 
-  it('propagates a failed or aborted process as a source failure', async () => {
-    const failure = new Error('The operation was aborted')
+  it('reports short fixed process errors without the executable, arguments or stderr', async () => {
+    const leaked = 'C:/secret/dlexa.exe --format json dpd tilde\nstderr boom'
+    const cases: [Record<string, unknown>, string][] = [
+      [{ code: 'ENOENT' }, 'No se pudo iniciar dlexa.'],
+      [{ killed: true, signal: 'SIGTERM' }, 'dlexa tardó demasiado.'],
+      [{ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }, 'La respuesta de dlexa superó el límite de tamaño.'],
+      [{ cmd: leaked, stderr: leaked }, 'dlexa falló.']
+    ]
+    for (const [fields, expected] of cases) {
+      const source = createDlexaSource({
+        executable: 'C:/secret/dlexa.exe',
+        run: async () => {
+          throw Object.assign(new Error(leaked), fields)
+        }
+      })
+      const failure = await source.entry('tilde').catch((error: Error) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect((failure as Error).message).toBe(expected)
+      expect(String(failure)).not.toContain('secret')
+      expect(String(failure)).not.toContain('tilde')
+      expect(String(failure)).not.toContain('stderr')
+      expect((failure as { stderr?: string }).stderr).toBeUndefined()
+    }
+  })
+
+  it('keeps a caller abort as an abort', async () => {
+    const abort = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })
     const source = createDlexaSource({
       executable: 'C:/hub/dlexa.exe',
       run: async () => {
-        throw failure
+        throw abort
       }
     })
 
-    await expect(source.entry('tilde')).rejects.toBe(failure)
+    await expect(source.entry('tilde')).rejects.toMatchObject({ name: 'AbortError' })
   })
 })

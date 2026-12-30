@@ -29,7 +29,7 @@ S6. Approved mockup, permission prompt: "Buscar en la web" / "No buscar", "El pe
 - [x] T2 | S1, S2, S4 | worker | Specialist source adapter and citations | dlexa, shipped with the Hub | commit: 95d4dee and the one that checks this item
 - [x] T3 | S1, S2, S3, S6 | worker | Web search behind permission, contract and `docs/api.md` | Exa, no key by default | commit: the one that checks this item
 - [x] T3b | S1 | worker | Optional own Exa key in the Hub settings, with `ui-review` | commit: `feat(settings)` after T3; screenshots wait for the user
-- [ ] T4 | S1-S6 | verifier | Independent review (permissions, shared LLM port) | commit: pending
+- [x] T4 | S1-S6 | verifier | Independent review (permissions, shared LLM port) | commit: 62d861e and the one that checks this item
 
 ## Log
 
@@ -42,3 +42,5 @@ L6. T2 checked live against rae.es with the author's local dlexa.exe. «solo» f
 L7. Exa recorded live without a key: `web_search_exa` now requires `objective` besides `query`; one text content with `Title:`/`URL:`/`Highlights:` blocks.
 L8. T3b contract: main passes `STYLISTIC_EXA_KEY_FILE` (absolute path, always set) to the backend; the file holds `{"key": "..."}` and is absent when no key is saved. No approved mockup covers this Settings section: it reuses the existing Settings patterns and its screenshots go to the user.
 L9. T3 checked live against Exa without a key: two invented queries, five results each, about one second. Parent review found that a `---` line in a page broke the whole search or could pose as another result; now only `---` plus a complete header separates results. Known limit: Exa sends text only, so a page that copies the complete header cannot be told apart.
+L10. T4 first review of a76fa9c..848b143: 479 tests passed, changes needed. Reproduced and fixed: Exa redirects could forward the query and the key; an answer sent in the same turn as a source call was accepted before the model saw the result; an answer in a failed response was accepted; dlexa errors exposed local paths; RAE queries had no maximum length; the Settings caption promised provider terms. Compared and left as in `structuredCall`: a stream that throws before finishing is not recorded. Not fixed on purpose: nested markers such as `[[99]1]`.
+L11. T4 recheck of 62d861e: every finding closed (232 tests). It found one regression by inspection: a response cut by length ended the question instead of asking for the final answer. Reproduced (RED: "did not call submit (stop reason: length)") and fixed by removing that condition; 152 tests of the adapter and the inquiry passed. Not proved: a real model, the panels, and the real build of dlexa.exe.

@@ -62,4 +62,36 @@ describe('createPiLlm, tool round bound', () => {
     expect(options.at(-1)).toMatchObject({ toolChoice: { type: 'tool', name: 'submit' } })
     expect(options[0]).not.toHaveProperty('toolChoice')
   })
+
+  it('still bounds rounds when submit comes with caller tools each turn and ends with a forced answer', async () => {
+    const contexts: Context[] = []
+    const stream = vi.fn<StreamFn>((_model, context) => {
+      contexts.push(context)
+      const offered = getCurrentTools(context.messages).some((tool) => tool.name === 'lookup')
+      const message = offered
+        ? fauxAssistantMessage([fauxToolCall('lookup', {}), fauxToolCall('submit', { answer: 'Antes.' })], {
+            stopReason: 'toolUse'
+          })
+        : fauxAssistantMessage(fauxToolCall('submit', { answer: 'Final.' }), { stopReason: 'toolUse' })
+      return playing(message)
+    })
+    const tool: LlmTool = {
+      name: 'lookup',
+      description: 'Looks a term up.',
+      input: z.object({}),
+      run: async () => undefined
+    }
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const result = await llm.callWithTools({
+      system: 'You are an editor.',
+      prompt: 'Check this text.',
+      schema: z.object({ answer: z.string() }),
+      tools: [tool]
+    })
+
+    expect(result.answer).toEqual({ answer: 'Final.' })
+    expect(result.toolCalls).toHaveLength(MAX_TOOL_ROUNDS)
+    expect(contexts).toHaveLength(MAX_TOOL_ROUNDS + 1)
+  })
 })

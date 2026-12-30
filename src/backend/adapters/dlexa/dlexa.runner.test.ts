@@ -61,7 +61,7 @@ describe('runDlexaProcess', () => {
         timeout: 1000,
         maxBuffer: 2048
       })
-    ).rejects.toBe(failure)
+    ).rejects.toThrow('dlexa falló.')
     expect(execFile.mock.calls[0]?.[2]).not.toHaveProperty('signal')
   })
 })

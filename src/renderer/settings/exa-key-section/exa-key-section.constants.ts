@@ -5,7 +5,7 @@ export const TITLE = 'Web search'
 
 /** Under the title: when Exa runs, what it receives and what an own key changes. */
 export const CAPTION =
-  'Web searches run only when you allow them for a question, and Exa receives the search text. A key of your own is optional and only lifts the free limit; without one, searches keep working.'
+  "Web searches run only when you allow them for a question, and Exa receives the search text. A key of your own is optional; without one, searches use Exa's free limit."
 
 /** The secret field's name. */
 export const FIELD_LABEL = 'Exa API key'

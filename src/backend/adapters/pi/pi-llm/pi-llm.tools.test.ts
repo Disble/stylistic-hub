@@ -204,6 +204,69 @@ describe('createPiLlm, tools', () => {
     await expect(llm.callWithTools({ ...request, tools: [tool] })).rejects.toThrow(/rate limited/)
   })
 
+  it('ignores a submit in the same turn as caller tools and answers after seeing their results', async () => {
+    const { tool, run } = lookupTool()
+    const both = fauxAssistantMessage(
+      [fauxToolCall('lookup', { term: 'uno' }), fauxToolCall('submit', { answer: 'Antes.' })],
+      { stopReason: 'toolUse' }
+    )
+    const { stream, calls } = scripted([both, calling('submit', { answer: 'Después.' })])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const result = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(result.answer).toEqual({ answer: 'Después.' })
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(result.toolCalls.map((call) => call.name)).toEqual(['lookup'])
+    expect(calls).toHaveLength(2)
+    expect(JSON.stringify(calls[1]?.context.messages)).toContain('{"found":"uno"}')
+  })
+
+  it('treats a submit from a failed or truncated response like structuredCall', async () => {
+    const { tool } = lookupTool()
+    const failed = fauxAssistantMessage(fauxToolCall('submit', { answer: 'No.' }), {
+      stopReason: 'error',
+      errorMessage: 'rate limited'
+    })
+    const truncated = fauxAssistantMessage(fauxToolCall('submit', { answer: 'Truncado.' }), {
+      stopReason: 'length'
+    })
+    for (const [message, outcome] of [
+      [failed, /The model request failed: rate limited/],
+      [truncated, { answer: 'Truncado.' }]
+    ] as const) {
+      const plain = createPiLlm({
+        stream: scripted([message]).stream,
+        getModel: async () => modelOf('anthropic-messages')
+      })
+      const agent = createPiLlm({
+        stream: scripted([message]).stream,
+        getModel: async () => modelOf('anthropic-messages')
+      })
+      if (outcome instanceof RegExp) {
+        await expect(plain.structuredCall(request)).rejects.toThrow(outcome)
+        await expect(agent.callWithTools({ ...request, tools: [tool] })).rejects.toThrow(outcome)
+      } else {
+        await expect(plain.structuredCall(request)).resolves.toEqual(outcome)
+        expect((await agent.callWithTools({ ...request, tools: [tool] })).answer).toEqual(outcome)
+      }
+    }
+  })
+
+  it('asks for the final answer when a response is cut before it submits one', async () => {
+    const { tool } = lookupTool()
+    const { stream, calls } = scripted([
+      fauxAssistantMessage(fauxText('Una respuesta cort'), { stopReason: 'length' }),
+      calling('submit', { answer: 'Listo.' })
+    ])
+    const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
+
+    const { answer } = await llm.callWithTools({ ...request, tools: [tool] })
+
+    expect(answer).toEqual({ answer: 'Listo.' })
+    expect(calls).toHaveLength(2)
+  })
+
   it('asks for the final answer without tools when the model answers in prose', async () => {
     const { tool } = lookupTool()
     const { stream, calls } = scripted([

@@ -38,7 +38,7 @@ describe('ExaKeySection', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Web search' })).toBeTruthy()
     expect(
       screen.getByText(
-        'Web searches run only when you allow them for a question, and Exa receives the search text. A key of your own is optional and only lifts the free limit; without one, searches keep working.'
+        "Web searches run only when you allow them for a question, and Exa receives the search text. A key of your own is optional; without one, searches use Exa's free limit."
       )
     ).toBeTruthy()
     expect(screen.getByText('No key saved')).toBeTruthy()

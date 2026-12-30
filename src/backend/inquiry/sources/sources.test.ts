@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LlmTool } from '../../ports/llm'
 import type { SpecialistSource, WebSearchSource } from '../../ports/research'
 import { createResearchTools } from './index'
-import { WEB_QUERY_MAX_LENGTH } from './sources.constants'
+import { RAE_QUERY_MAX_LENGTH, WEB_QUERY_MAX_LENGTH } from './sources.constants'
 
 /** A specialist source answering nothing unless a test says otherwise. */
 function fakeSource(overrides: Partial<SpecialistSource> = {}): SpecialistSource {
@@ -34,6 +34,10 @@ describe('specialist research tools', () => {
     expect(tools.map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry'])
     expect(tools[0]?.input.parse({ query: '  tilde  ' })).toEqual({ query: 'tilde' })
     expect(tools[0]?.input.safeParse({ query: '  ' }).success).toBe(false)
+    for (const tool of tools) {
+      expect(tool.input.safeParse({ query: 'x'.repeat(RAE_QUERY_MAX_LENGTH) }).success).toBe(true)
+      expect(tool.input.safeParse({ query: 'x'.repeat(RAE_QUERY_MAX_LENGTH + 1) }).success).toBe(false)
+    }
     expect(tools[1]?.description).toContain('Diccionario panhispánico de dudas')
   })
 

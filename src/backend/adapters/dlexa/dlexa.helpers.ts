@@ -1,6 +1,15 @@
 import { execFile } from 'node:child_process'
 import type { SpecialistEntry, SpecialistSearchHit } from '../../ports/research'
-import { DLEXA_FORMAT_FLAG, DLEXA_FORMAT_JSON } from './dlexa.constants'
+import {
+  DLEXA_FAILED_MESSAGE,
+  DLEXA_FIXED_FAILURES,
+  DLEXA_FORMAT_FLAG,
+  DLEXA_FORMAT_JSON,
+  DLEXA_START_FAILED_MESSAGE,
+  DLEXA_START_FAILURE_CODES,
+  DLEXA_TIMEOUT_MESSAGE,
+  DLEXA_TOO_LARGE_MESSAGE
+} from './dlexa.constants'
 import {
   dlexaFallbackSchema,
   dlexaLookupSchema,
@@ -10,6 +19,33 @@ import {
   type DlexaLookupEntry
 } from './dlexa.schema'
 import type { DlexaProcessOptions, DlexaProcessOutput } from './dlexa.types'
+
+/** A clean abort error that keeps the caller abort an abort without process details. */
+function abortFailure(): Error {
+  const error = new Error('The operation was aborted')
+  error.name = 'AbortError'
+  return error
+}
+
+/** A short fixed message for a dlexa process failure, never its path, arguments or stderr. */
+export function processFailureOf(error: unknown, signal: AbortSignal | undefined): Error {
+  const candidate = error as
+    { code?: unknown; killed?: unknown; message?: unknown; name?: unknown } | undefined
+  if (signal?.aborted || candidate?.name === 'AbortError' || candidate?.code === 'ABORT_ERR') {
+    return abortFailure()
+  }
+  if (typeof candidate?.message === 'string' && DLEXA_FIXED_FAILURES.includes(candidate.message)) {
+    return error instanceof Error ? error : new Error(candidate.message)
+  }
+  if (candidate?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return new Error(DLEXA_TOO_LARGE_MESSAGE)
+  if (candidate?.killed === true || candidate?.code === 'ETIMEDOUT') {
+    return new Error(DLEXA_TIMEOUT_MESSAGE)
+  }
+  if (typeof candidate?.code === 'string' && DLEXA_START_FAILURE_CODES.includes(candidate.code)) {
+    return new Error(DLEXA_START_FAILED_MESSAGE)
+  }
+  return new Error(DLEXA_FAILED_MESSAGE)
+}
 
 /** Runs the executable directly from an argument array, with no shell, timeout, output limit and signal. */
 export function runDlexaProcess(
@@ -30,7 +66,7 @@ export function runDlexaProcess(
         ...(options.signal ? { signal: options.signal } : {})
       },
       (error, stdout) => {
-        if (error) reject(error)
+        if (error) reject(processFailureOf(error, options.signal))
         else resolve({ stdout })
       }
     )

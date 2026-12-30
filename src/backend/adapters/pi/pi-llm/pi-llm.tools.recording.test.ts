@@ -1,5 +1,5 @@
 import { createAssistantMessageEventStream, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai'
-import type { Api, AssistantMessage, Model } from '@earendil-works/pi-ai'
+import type { Api, AssistantMessage, AssistantMessageEventStream, Model } from '@earendil-works/pi-ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { LlmTool } from '../../../ports/llm'
@@ -11,6 +11,8 @@ import type { StreamFn } from './pi-llm.types'
 const schema = z.object({ answer: z.string() })
 /** A model whose provider has no faster tier. */
 const model = { id: 'claude-opus-5-5', name: 'Opus', api: 'anthropic-messages', provider: 'anthropic' }
+/** A model whose provider has a faster tier. */
+const codex = { id: 'gpt-6.1-sol', name: 'Sol', api: 'openai-codex-responses', provider: 'openai-codex' }
 
 /** What the provider says it used and billed, as Pi reports it. */
 function usage(input: number, output: number, total: number): AssistantMessage['usage'] {
@@ -162,5 +164,81 @@ describe('createPiLlm, tool call recording', () => {
       output: null,
       error: 'fuente caída'
     })
+  })
+
+  it('records each model attempt and each tool call once on a fast-tier retry with tools', async () => {
+    const spans: Span[] = []
+    const failure = fauxAssistantMessage([], { stopReason: 'error', errorMessage: '429 rate limited' })
+    const answers = [
+      failure,
+      calling('lookup', { term: 'uno' }, usage(100, 20, 0.01), 'resp-1'),
+      calling('submit', { answer: 'Listo.' }, usage(200, 30, 0.02), 'resp-2')
+    ]
+    let calls = 0
+    const stream = vi.fn<StreamFn>(() => playing(answers[calls++] ?? failure))
+    const llm = createPiLlm({
+      stream,
+      getModel: async () => codex as unknown as Model<Api>,
+      fastMode: () => true,
+      log: () => {},
+      recorder: { recordSpan: async (span) => void spans.push(span) }
+    })
+    const tool: LlmTool<{ term: string }> = {
+      name: 'lookup',
+      description: 'Looks a term up.',
+      input: z.object({ term: z.string() }),
+      run: async () => ({ found: 'uno' })
+    }
+
+    const result = await llm.callWithTools({
+      system: 'You are an editor.',
+      prompt: 'Check this text.',
+      schema,
+      tools: [tool]
+    })
+
+    expect(result.answer).toEqual({ answer: 'Listo.' })
+    expect(result.toolCalls).toHaveLength(1)
+    expect(spans.filter((span) => span.kind === 'model').map((span) => span.fastTier)).toEqual([
+      true,
+      false,
+      false
+    ])
+    expect(spans.filter((span) => span.kind === 'local')).toHaveLength(1)
+  })
+
+  it('records no span when the stream throws before finishing, matching structuredCall', async () => {
+    const spans: Span[] = []
+    const broken = () =>
+      ({
+        [Symbol.asyncIterator]() {
+          return {
+            next: async () => {
+              throw new Error('stream broke')
+            }
+          }
+        },
+        result: async () => {
+          throw new Error('stream broke')
+        }
+      }) as unknown as AssistantMessageEventStream
+    const llm = createPiLlm({
+      stream: broken,
+      getModel: async () => model as unknown as Model<Api>,
+      log: () => {},
+      recorder: { recordSpan: async (span) => void spans.push(span) }
+    })
+    const tool: LlmTool = {
+      name: 'lookup',
+      description: 'Looks a term up.',
+      input: z.object({}),
+      run: async () => undefined
+    }
+
+    await expect(llm.structuredCall({ system: 's', prompt: 'p', schema })).rejects.toThrow('stream broke')
+    await expect(llm.callWithTools({ system: 's', prompt: 'p', schema, tools: [tool] })).rejects.toThrow(
+      'stream broke'
+    )
+    expect(spans).toEqual([])
   })
 })

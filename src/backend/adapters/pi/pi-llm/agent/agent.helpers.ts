@@ -190,6 +190,11 @@ function isStopped(message: AssistantMessage): boolean {
   return message.stopReason === 'error' || message.stopReason === 'aborted'
 }
 
+/** Whether the turn called any caller tool besides submit. */
+function calledCallerTools(message: AssistantMessage): boolean {
+  return message.content.some((block) => block.type === 'toolCall' && block.name !== SUBMIT)
+}
+
 /** Decides whether the loop continues after a turn with tool calls or has nothing more to ask. */
 function continueAfter<T>(state: AgentRunState<T>, message: AssistantMessage): AgentTurnDecision | undefined {
   const calledTools = message.content.some((block) => block.type === 'toolCall')
@@ -211,9 +216,13 @@ export function agentTurnDecision<T>(
 ): AgentTurnDecision | undefined {
   state.lastAssistant = turn.message
   if (turnSignal?.aborted) return { action: 'end' }
+  const stopped = isStopped(turn.message)
+  const withCallerTools = calledCallerTools(turn.message)
   const submit = submitCallOf(turn.message)
-  if (submit) return applySubmit(state, schema, submit)
-  if (isStopped(turn.message) || state.finalizing) return { action: 'end' }
+  if (!stopped && submit && (!withCallerTools || state.finalizing)) {
+    return applySubmit(state, schema, submit)
+  }
+  if (stopped || state.finalizing) return { action: 'end' }
   return continueAfter(state, turn.message)
 }
 
