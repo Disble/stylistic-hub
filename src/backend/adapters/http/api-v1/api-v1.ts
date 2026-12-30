@@ -53,13 +53,22 @@ export function apiV1(options: ApiV1Options): OpenAPIHono {
           available: true as const,
           progress: true as const,
           alternatives: true as const,
+          proposalText: true as const,
           models,
           defaultModel
         },
         200
       )
     } catch {
-      return c.json({ available: true as const, progress: true as const, alternatives: true as const }, 200)
+      return c.json(
+        {
+          available: true as const,
+          progress: true as const,
+          alternatives: true as const,
+          proposalText: true as const
+        },
+        200
+      )
     }
   })
   api.openapi(inquiryProgressRoute, (c) => {

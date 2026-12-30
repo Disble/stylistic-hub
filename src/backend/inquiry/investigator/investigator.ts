@@ -48,7 +48,7 @@ export async function askInvestigator(
     alternatives?: InquiryAlternatives | undefined
   }> = {
     system: instructionsOf(allowWeb, alternatives),
-    prompt: promptOf({ context, turns }, question),
+    prompt: promptOf({ context, turns }, question, options.currentText),
     schema: alternatives ? investigatorAnswerWithAlternativesSchema : investigatorAnswerSchema,
     step: PIPELINE_STEP.editorialInquiry,
     ...(signal ? { signal } : {}),

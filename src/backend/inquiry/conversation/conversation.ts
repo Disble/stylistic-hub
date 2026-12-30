@@ -58,6 +58,7 @@ export function createConversation(
       signal?.throwIfAborted()
       const allowWeb = input.allowWeb === true
       const alternatives = input.alternatives === true
+      const currentText = 'threadId' in input ? input.currentText : undefined
       const report =
         progressId === undefined
           ? undefined
@@ -67,11 +68,13 @@ export function createConversation(
       const callOptions: InquiryCallOptions = {
         ...(model === undefined ? {} : { model }),
         ...(alternatives ? { alternatives: true as const } : {}),
+        ...(currentText === undefined ? {} : { currentText }),
         ...(report ? { onProgress: report } : {})
       }
       const hasCallOptions =
         callOptions.model !== undefined ||
         callOptions.alternatives !== undefined ||
+        callOptions.currentText !== undefined ||
         callOptions.onProgress !== undefined
       const startedAt = Date.now()
       try {

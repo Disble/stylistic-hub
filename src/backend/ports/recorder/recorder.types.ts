@@ -1,3 +1,5 @@
+import type { FeedbackProposal } from '../../feedback/feedback'
+
 /**
  * One row of the `span` table. Fields that do not apply to the span are left out (stored as null).
  * Times are ISO 8601 instants. `system`, `input` and `output` are text: for a model request the exact system
@@ -76,6 +78,8 @@ export interface DecisionRecord {
   suggestionId: string
   action: string
   hasComment: boolean
+  /** The final proposal the author decided on, when it differs from the initial suggestion. */
+  proposal?: FeedbackProposal | undefined
   /** An ISO 8601 instant. */
   createdAt: string
 }

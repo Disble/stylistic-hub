@@ -65,8 +65,16 @@ CREATE TABLE IF NOT EXISTS decision (
   suggestion_id VARCHAR,
   action VARCHAR,
   has_comment BOOLEAN,
-  created_at TIMESTAMPTZ
+  created_at TIMESTAMPTZ,
+  proposal_text VARCHAR,
+  proposal_origin VARCHAR
 )`
+
+/** Adds the proposal columns to a `decision` table recorded before them, keeping its rows. */
+export const ADD_DECISION_PROPOSAL_COLUMNS = [
+  'ALTER TABLE decision ADD COLUMN IF NOT EXISTS proposal_text VARCHAR',
+  'ALTER TABLE decision ADD COLUMN IF NOT EXISTS proposal_origin VARCHAR'
+]
 
 /** Whether the file already has its tables; `suggestion` stands for the three, made together. */
 export const HAS_TABLES = "SELECT 1 FROM information_schema.tables WHERE table_name = 'suggestion'"
@@ -77,7 +85,7 @@ export const INSERT_SUGGESTION =
 
 /** Writes one decision, unless its id is already there; its time is text in the parameters and an instant in the table. */
 export const INSERT_DECISION =
-  'INSERT OR IGNORE INTO decision VALUES ($1, $2, $3, $4, CAST($5 AS TIMESTAMPTZ))'
+  'INSERT OR IGNORE INTO decision (id, suggestion_id, action, has_comment, created_at, proposal_text, proposal_origin) VALUES ($1, $2, $3, $4, CAST($5 AS TIMESTAMPTZ), $6, $7)'
 
 /** Writes one span; the three times are text in the parameters and instants in the table. */
 export const INSERT_SPAN = `

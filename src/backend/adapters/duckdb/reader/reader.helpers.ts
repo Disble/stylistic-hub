@@ -71,9 +71,11 @@ export function previousPeriod(filter: ObservabilityFilter): ObservabilityFilter
   return { ...filter, from: new Date(from - length).toISOString(), to: new Date(from).toISOString() }
 }
 
-/** A suggestion's stored JSON text as the object it holds. */
-export function parseBody(body: string): Record<string, unknown> {
-  return JSON.parse(body) as Record<string, unknown>
+/** A suggestion's stored JSON text as the object it holds, with the final proposal the author decided on when there is one. */
+export function parseBody(body: string, proposalText?: string | null): Record<string, unknown> {
+  const parsed = JSON.parse(body) as Record<string, unknown>
+  if (proposalText === null || proposalText === undefined || !('suggestedText' in parsed)) return parsed
+  return { ...parsed, suggestedText: proposalText }
 }
 
 /** The two figures a period is summed up by, from its categories and its analyses. */

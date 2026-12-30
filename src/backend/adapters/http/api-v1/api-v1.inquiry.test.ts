@@ -28,6 +28,7 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
       available: true,
       progress: true,
       alternatives: true,
+      proposalText: true,
       models: [],
       defaultModel: null
     })

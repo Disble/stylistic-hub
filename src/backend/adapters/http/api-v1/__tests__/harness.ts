@@ -127,7 +127,8 @@ export function useApiV1() {
     models,
     defaultModel,
     failInquiryModels = false,
-    inquiry
+    inquiry,
+    recordAnalysis = false
   }: {
     model?: ChosenModel | null
     fail?: string
@@ -147,6 +148,8 @@ export function useApiV1() {
     defaultModel?: string | null
     /** Makes the availability lookup for models and default fail, as a broken provider listing would. */
     failInquiryModels?: boolean
+    /** Whether the analysis workflow records its suggestions and steps in the observability file. */
+    recordAnalysis?: boolean
     /** A fake specialist source, an optional web source and the tool calls the model makes for an editorial question. */
     inquiry?: {
       source: SpecialistSource
@@ -310,7 +313,19 @@ export function useApiV1() {
         }
       }
     }
-    const deps = { llm, documents, analyses, profile, correctionInstructions: async () => undefined }
+    /** This test's observability file, which does not exist until the recorder writes to it. */
+    const observabilityPath = join(dir, 'observability.duckdb')
+    const observabilityFile = createDuckDbFile({ path: observabilityPath })
+    closeFile = () => observabilityFile.close()
+    const recorder = createDuckDbRecorder({ path: observabilityPath, log: () => {}, file: observabilityFile })
+    const deps = {
+      llm,
+      documents,
+      analyses,
+      profile,
+      correctionInstructions: async () => undefined,
+      ...(recordAnalysis ? { recorder } : {})
+    }
     const feedbackDeps = { llm, analyses, feedback, profile }
     const engine = await createOpenWorkflowEngine({
       file: join(dir, 'workflows.db'),
@@ -358,11 +373,6 @@ export function useApiV1() {
     }
     const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)
     const inquiries = new SqliteInquiryRepository(db)
-    /** This test's observability file, which does not exist until the recorder writes to it. */
-    const observabilityPath = join(dir, 'observability.duckdb')
-    const observabilityFile = createDuckDbFile({ path: observabilityPath })
-    closeFile = () => observabilityFile.close()
-    const recorder = createDuckDbRecorder({ path: observabilityPath, log: () => {}, file: observabilityFile })
     /** What the API reports of the agents' MCP calls; a test records one as the app would. */
     const agent = createAgentActivity()
     const api = apiV1({
@@ -371,7 +381,7 @@ export function useApiV1() {
       experiments,
       canvas,
       analyses: analysisService,
-      feedback: createFeedbackService({ analyses, feedback, engine }),
+      feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
       documents,
       profile,
       inquire: createConversation(

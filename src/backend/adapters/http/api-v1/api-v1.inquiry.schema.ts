@@ -10,6 +10,7 @@ const inquiryAvailability = z.object({
   available: z.literal(true),
   progress: z.literal(true),
   alternatives: z.literal(true),
+  proposalText: z.literal(true),
   models: z.array(inquiryModel).optional(),
   defaultModel: z.string().nullable().optional()
 })
@@ -87,8 +88,11 @@ const snapshot = z.strictObject({
 const followUp = z.strictObject({ question, threadId, allowWeb: z.literal(true).optional() })
 /** The first published shape with the optional fields a question may add. */
 const extendedSnapshot = snapshot.extend(questionExtras)
-/** The next published shape with the optional fields a question may add. */
-const extendedFollowUp = followUp.extend(questionExtras)
+/** The next published shape with the optional fields a follow-up may add. */
+const extendedFollowUp = followUp.extend({
+  ...questionExtras,
+  currentText: excerpt.optional()
+})
 /** The request with only the extended shapes, which words a refusal as it always has. */
 const extendedRequest = z.union([extendedSnapshot, extendedFollowUp])
 /** A first question or the next one of a conversation: the published shapes and the extended named ones. */

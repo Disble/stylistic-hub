@@ -216,6 +216,40 @@ describe('createDuckDbReader suggestions', () => {
   })
 
   it.each([
+    ['the last decision has no proposal', true],
+    ['the last decision has a proposal', false]
+  ])('takes the proposal from the latest decision when %s', async (_name, proposalFirst) => {
+    const { reader, recorder } = setup()
+    await recorder.recordSuggestions([
+      saved('g1', { body: '{"anchor":"celeste","suggestedText":"celeste"}' })
+    ])
+    const older = {
+      id: 'd1',
+      suggestionId: 'g1',
+      action: 'reject',
+      hasComment: false,
+      createdAt: '2026-12-18T10:00:00.000Z'
+    }
+    const newer = {
+      id: 'd2',
+      suggestionId: 'g1',
+      action: 'accept',
+      hasComment: false,
+      createdAt: '2026-12-18T11:00:00.000Z'
+    }
+    const proposal = { text: 'turquesa', origin: 'alternative' as const }
+    await recorder.recordDecision(proposalFirst ? { ...older, proposal } : older)
+    await recorder.recordDecision(proposalFirst ? newer : { ...newer, proposal })
+
+    const { items } = await reader.suggestions({}, {}, first)
+
+    expect(items[0]).toMatchObject({
+      decision: 'accept',
+      body: { anchor: 'celeste', suggestedText: proposalFirst ? 'celeste' : 'turquesa' }
+    })
+  })
+
+  it.each([
     ['decision accept', { decision: 'accept' as const }, ['g3']],
     ['decision reject', { decision: 'reject' as const }, ['g4', 'g1']],
     ['decision none', { decision: 'none' as const }, ['g2', 'h1']],

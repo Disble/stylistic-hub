@@ -31,7 +31,12 @@ const DURATION = 'CAST(epoch_ms(sp.ended_at) - epoch_ms(sp.started_at) AS DOUBLE
  */
 const VIEWS = `
 latest AS (
-  SELECT suggestion_id, arg_max(action, created_at) AS action FROM decision GROUP BY suggestion_id
+  SELECT suggestion_id, arg_max_null(struct_pack(
+    action := action,
+    proposal_text := proposal_text,
+    proposal_origin := proposal_origin
+  ), created_at) AS d
+  FROM decision GROUP BY suggestion_id
 ),
 corrected AS (
   SELECT analysis_id, chunk_id, part,
@@ -43,7 +48,8 @@ corrected AS (
 sug AS (
   SELECT s.id, s.analysis_id, s.chunk_id, s.part, s.position, s.category, s.severity, s."case" AS "case",
     s.origin, s.body, c.span_id, c.step, c.model, c.prompt_version, c.document_key,
-    c.ended_at AS suggested_at, l.action AS decision
+    c.ended_at AS suggested_at, (l.d).action AS decision,
+    (l.d).proposal_text AS proposal_text, (l.d).proposal_origin AS proposal_origin
   FROM suggestion s
   LEFT JOIN corrected c ON c.analysis_id = s.analysis_id AND c.chunk_id = s.chunk_id AND c.part = s.part
   LEFT JOIN latest l ON l.suggestion_id = s.id
@@ -251,11 +257,13 @@ export const SUGGESTIONS = `
 WITH ${VIEWS}
 SELECT g.id AS id, g.analysis_id AS analysisId, strftime(g.suggested_at AT TIME ZONE 'UTC', ${ISO}) AS suggestedAt, g."case" AS "case",
   g.origin AS origin, g.category AS category, g.severity AS severity, g.body AS body,
-  g.decision AS decision, g.document_key AS documentKey, g.step AS step, g.part AS part, g.span_id AS spanId
+  g.proposal_text AS proposalText, g.decision AS decision, g.document_key AS documentKey,
+  g.step AS step, g.part AS part, g.span_id AS spanId
 FROM sug g WHERE true ${SUGGESTION_FILTER}
   AND (CAST($decision AS VARCHAR) IS NULL
     OR (CAST($decision AS VARCHAR) = 'none' AND g.decision IS NULL) OR g.decision = $decision)
-  AND (CAST($search AS VARCHAR) IS NULL OR contains(lower(g.body), lower($search)))`
+  AND (CAST($search AS VARCHAR) IS NULL
+    OR contains(lower(coalesce(g.proposal_text, g.body)), lower($search)))`
 
 /** Where the matching suggestions come from; wraps the suggestions query. */
 export const SUGGESTIONS_SOURCES = `
@@ -305,7 +313,7 @@ export const ANALYSIS_SUGGESTIONS = `
 WITH ${VIEWS}
 SELECT g.id AS id, g.span_id AS spanId, g.chunk_id AS chunkId, g.part AS part, g.position AS position,
   g.category AS category, g.severity AS severity, g."case" AS "case", g.origin AS origin, g.body AS body,
-  g.decision AS decision
+  g.proposal_text AS proposalText, g.decision AS decision
 FROM sug g WHERE g.analysis_id = $analysisId ORDER BY g.chunk_id, g.part, g.position, g.id`
 
 /** The suggestions of the filters per week (the computer's, starting on Monday) of when they were made. */

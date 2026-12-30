@@ -1,4 +1,5 @@
 import {
+  ADD_DECISION_PROPOSAL_COLUMNS,
   CREATE_DECISION_TABLE,
   CREATE_SPAN_TABLE,
   CREATE_SUGGESTION_TABLE,
@@ -28,6 +29,7 @@ export function createDuckDbFile({ path, history }: DuckDbFileDeps): DuckDbFile 
       const fresh = (await connection.runAndReadAll(HAS_TABLES)).getRows().length === 0
       for (const table of [CREATE_SPAN_TABLE, CREATE_SUGGESTION_TABLE, CREATE_DECISION_TABLE])
         await connection.run(table)
+      for (const alter of ADD_DECISION_PROPOSAL_COLUMNS) await connection.run(alter)
       const { suggestions, decisions } = (fresh && history?.()) || { suggestions: [], decisions: [] }
       for (const s of suggestions) await connection.run(INSERT_SUGGESTION, suggestionParameters(s))
       for (const d of decisions) await connection.run(INSERT_DECISION, decisionParameters(d))
