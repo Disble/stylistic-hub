@@ -103,7 +103,8 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
           title: 'tilde',
           url: 'https://www.rae.es/dpd/tilde',
           kind: 'specialist',
-          consultedAt: '10/03/2026'
+          consultedAt: '10/03/2026',
+          excerpt: 'La tilde permite distinguir usos.'
         }
       ],
       activity: [
@@ -231,13 +232,15 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
           number: 1,
           title: 'coma',
           url: 'https://academia.org.mx/coma',
-          kind: 'specialist'
+          kind: 'specialist',
+          excerpt: 'Norma.'
         },
         {
           number: 2,
           title: 'Otra web',
           url: 'https://example.org/coma',
-          kind: 'web'
+          kind: 'web',
+          excerpt: 'Otra.'
         }
       ],
       activity: [

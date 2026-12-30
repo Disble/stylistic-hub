@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { Problem } from '../../analysis/errors'
 import type { InquiryRepository } from '../../ports/inquiry-repository'
+import type { InquiryProgressState } from '../progress'
 import type {
   InquiryAnswer,
+  InquiryCallOptions,
+  InquiryConversationOptions,
   InquiryReply,
   InquiryRequest,
   InquiryThread,
@@ -11,8 +14,9 @@ import type {
 
 /**
  * Reads the first card once; follow-ups can supply a question, never substitute the original text.
- * The turn keeps the optional cited sources and tool activity only when they are non-empty, so a
- * question without tools answers and stores exactly as before.
+ * The turn keeps the optional cited sources, tool activity and steps only when they are non-empty, so a
+ * question without tools answers and stores exactly as before. A question model applies to that question
+ * only, and live steps are removed when it ends or fails.
  */
 export function createConversation(
   repository: InquiryRepository,
@@ -21,30 +25,88 @@ export function createConversation(
     thread: InquiryThread,
     question: string,
     signal?: AbortSignal,
-    allowWeb?: boolean
-  ) => Promise<InquiryAnswer>
+    allowWeb?: boolean,
+    options?: InquiryCallOptions
+  ) => Promise<InquiryAnswer>,
+  options: InquiryConversationOptions = {}
 ) {
+  const activeProgressIds = new Set<string>()
   return async (input: InquiryRequest, signal?: AbortSignal): Promise<InquiryReply> => {
-    const thread: InquiryThread | undefined =
-      'threadId' in input
-        ? repository.get(input.threadId)
-        : { id: randomUUID(), context: { card: input.card, surrounding: input.surrounding }, turns: [] }
-    if (!thread) throw new Problem('not_found', 'Unknown editorial conversation.')
-    const state = await readiness()
-    if (!state.ready) throw new Problem('no_model', state.reason)
-    signal?.throwIfAborted()
-    const allowWeb = input.allowWeb === true
-    const reply = await ask(thread, input.question, signal, allowWeb)
-    signal?.throwIfAborted()
-    const extra = {
-      ...(reply.sources?.length ? { sources: reply.sources } : {}),
-      ...(reply.activity?.length ? { activity: reply.activity } : {}),
-      ...(!allowWeb && reply.webSuggested === true ? { webSuggested: true as const } : {})
+    const progressId = input.progressId
+    const tracker = options.progress
+    const ownedId = progressId !== undefined && !activeProgressIds.has(progressId) ? progressId : undefined
+    if (ownedId !== undefined) {
+      activeProgressIds.add(ownedId)
+      tracker?.clearAll(ownedId)
     }
-    const turn: InquiryTurn = { question: input.question, answer: reply.answer, ...extra }
-    if (!repository.append(thread, turn)) {
-      throw new Problem('conflict', 'The conversation changed while the investigator was answering.')
+    try {
+      const thread: InquiryThread | undefined =
+        'threadId' in input
+          ? repository.get(input.threadId)
+          : { id: randomUUID(), context: { card: input.card, surrounding: input.surrounding }, turns: [] }
+      if (!thread) throw new Problem('not_found', 'Unknown editorial conversation.')
+      const model = input.model
+      if (model === undefined) {
+        const state = await readiness()
+        if (!state.ready) throw new Problem('no_model', state.reason)
+      } else {
+        const models = (await options.models?.()) ?? []
+        if (!models.some((candidate) => candidate.id === model)) {
+          throw new Problem('no_model', `The model ${model} is not available.`)
+        }
+      }
+      signal?.throwIfAborted()
+      const allowWeb = input.allowWeb === true
+      const report =
+        progressId === undefined
+          ? undefined
+          : ownedId === undefined
+            ? () => {}
+            : (state: InquiryProgressState) => tracker?.set(ownedId, 'steps', 0, state)
+      const callOptions: InquiryCallOptions = {
+        ...(model === undefined ? {} : { model }),
+        ...(report ? { onProgress: report } : {})
+      }
+      const hasCallOptions = callOptions.model !== undefined || callOptions.onProgress !== undefined
+      const startedAt = Date.now()
+      try {
+        const reply = await (hasCallOptions
+          ? ask(thread, input.question, signal, allowWeb, callOptions)
+          : ask(thread, input.question, signal, allowWeb))
+        signal?.throwIfAborted()
+        const steps = progressId === undefined ? undefined : reply.steps
+        const extra = {
+          ...(reply.sources?.length ? { sources: reply.sources } : {}),
+          ...(reply.activity?.length ? { activity: reply.activity } : {}),
+          ...(!allowWeb && reply.webSuggested === true ? { webSuggested: true as const } : {}),
+          ...(steps !== undefined
+            ? {
+                steps,
+                elapsedMs: reply.elapsedMs ?? Math.max(0, Date.now() - startedAt)
+              }
+            : {})
+        }
+        const turn: InquiryTurn = { question: input.question, answer: reply.answer, ...extra }
+        if (!repository.append(thread, turn)) {
+          throw new Problem('conflict', 'The conversation changed while the investigator was answering.')
+        }
+        return { threadId: thread.id, answer: reply.answer, ...extra }
+      } catch (error) {
+        if (error instanceof Problem) throw error
+        if (
+          model !== undefined &&
+          error instanceof Error &&
+          error.message === `Model ${model} is not available`
+        ) {
+          throw new Problem('no_model', error.message)
+        }
+        throw error
+      }
+    } finally {
+      if (ownedId !== undefined) {
+        activeProgressIds.delete(ownedId)
+        tracker?.clearAll(ownedId)
+      }
     }
-    return { threadId: thread.id, answer: reply.answer, ...extra }
   }
 }

@@ -1,3 +1,6 @@
+import type { ProgressTracker } from '../../analysis/analysis-progress'
+import type { InquiryProgressState, InquiryStep } from '../progress'
+
 /** A single editorial card and its fixed local excerpt, never the document or analysis history. */
 interface InquiryContext {
   card: {
@@ -21,6 +24,7 @@ export interface InquirySource {
   url: string
   kind: 'specialist' | 'web'
   consultedAt?: string | undefined
+  excerpt?: string | undefined
 }
 
 /** One tool call the investigator made while answering, as it happened. */
@@ -38,6 +42,8 @@ export interface InquiryTurn {
   sources?: InquirySource[]
   activity?: InquiryActivity[]
   webSuggested?: true | undefined
+  steps?: InquiryStep[] | undefined
+  elapsedMs?: number | undefined
 }
 
 /** What the investigator gives back for one question, before the thread is stored. */
@@ -46,6 +52,8 @@ export interface InquiryAnswer {
   sources?: InquirySource[]
   activity?: InquiryActivity[]
   webSuggested?: true | undefined
+  steps?: InquiryStep[] | undefined
+  elapsedMs?: number | undefined
 }
 
 /** The reply to one question: the conversation, the answer and what that turn used. */
@@ -55,6 +63,8 @@ export interface InquiryReply {
   sources?: InquirySource[]
   activity?: InquiryActivity[]
   webSuggested?: true | undefined
+  steps?: InquiryStep[] | undefined
+  elapsedMs?: number | undefined
 }
 
 /** The first request pins the context. Later questions refer to the thread only. */
@@ -64,7 +74,29 @@ export interface InquiryThread {
   turns: InquiryTurn[]
 }
 
-/** A question: the first one brings the context, the next ones only name the thread; allowWeb covers one question only. */
-export type InquiryRequest = { question: string; allowWeb?: true | undefined } & (
-  InquiryContext | { threadId: string }
-)
+/** What a question may carry besides its text: web permission, its progress id and a model for that question only. */
+interface InquiryQuestionOptions {
+  question: string
+  allowWeb?: true | undefined
+  /** The client-made id under which the live steps of this question can be read; new for each question. */
+  progressId?: string | undefined
+  /** A usable `provider/model` for this question only, never the saved choice. */
+  model?: string | undefined
+}
+
+/** A question: the first one brings the context, the next ones only name the thread. */
+export type InquiryRequest = InquiryQuestionOptions & (InquiryContext | { threadId: string })
+
+/** What the model call of one question may receive besides its inputs: its own model and its live step reporter. */
+export interface InquiryCallOptions {
+  model?: string | undefined
+  onProgress?: ((state: InquiryProgressState) => void) | undefined
+}
+
+/** What a conversation may use beyond its store and model: live progress and the usable models. */
+export interface InquiryConversationOptions {
+  /** The one progress store of the backend process, keyed by the client-made progress id. */
+  progress?: ProgressTracker<InquiryProgressState> | undefined
+  /** The usable models of the signed-in providers, for refusing a question model that is not one. */
+  models?: (() => Promise<readonly { id: string }[]>) | undefined
+}
