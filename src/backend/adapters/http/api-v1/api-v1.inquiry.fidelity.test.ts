@@ -17,6 +17,73 @@ const start = {
   surrounding: { before: 'A quiet evening.', after: 'Nothing stirred.' }
 }
 
+/** The first-question request shape the server published before `progressId` and `model` existed. */
+const publishedSnapshot = {
+  type: 'object',
+  properties: {
+    question: { type: 'string', minLength: 1, maxLength: 4000 },
+    card: {
+      oneOf: [
+        {
+          type: 'object',
+          properties: {
+            id: { type: 'string', pattern: '^[0-9a-f]{16}$/i' },
+            context: { type: 'string', minLength: 1, maxLength: 16000 },
+            anchor: { type: 'string', minLength: 1, maxLength: 16000 },
+            original: { type: 'string', maxLength: 16000 },
+            justification: { type: 'string', maxLength: 16000 },
+            category: { type: 'string', minLength: 1, maxLength: 256 },
+            severity: { type: 'string', enum: ['low', 'medium', 'high'] },
+            type: { type: 'string', enum: ['track-change'] },
+            suggestedText: { type: 'string', maxLength: 16000 }
+          },
+          required: ['id', 'context', 'anchor', 'justification', 'category', 'type', 'suggestedText'],
+          additionalProperties: false
+        },
+        {
+          type: 'object',
+          properties: {
+            id: { type: 'string', pattern: '^[0-9a-f]{16}$/i' },
+            context: { type: 'string', minLength: 1, maxLength: 16000 },
+            anchor: { type: 'string', minLength: 1, maxLength: 16000 },
+            original: { type: 'string', maxLength: 16000 },
+            justification: { type: 'string', maxLength: 16000 },
+            category: { type: 'string', minLength: 1, maxLength: 256 },
+            severity: { type: 'string', enum: ['low', 'medium', 'high'] },
+            type: { type: 'string', enum: ['comment-only'] }
+          },
+          required: ['id', 'context', 'anchor', 'justification', 'category', 'type'],
+          additionalProperties: false
+        }
+      ]
+    },
+    surrounding: {
+      type: 'object',
+      properties: {
+        before: { type: 'string', maxLength: 16000 },
+        after: { type: 'string', maxLength: 16000 }
+      },
+      required: ['before', 'after'],
+      additionalProperties: false
+    },
+    allowWeb: { type: 'boolean', enum: [true] }
+  },
+  required: ['question', 'card', 'surrounding'],
+  additionalProperties: false
+}
+
+/** The follow-up request shape the server published before `progressId` and `model` existed. */
+const publishedFollowUp = {
+  type: 'object',
+  properties: {
+    question: { type: 'string', minLength: 1, maxLength: 4000 },
+    threadId: { type: 'string', format: 'uuid' },
+    allowWeb: { type: 'boolean', enum: [true] }
+  },
+  required: ['question', 'threadId'],
+  additionalProperties: false
+}
+
 describe('API v1 editorial inquiries, progress, model choice and fidelity', { timeout: 30000 }, () => {
   const setup = useApiV1()
 
@@ -336,5 +403,72 @@ describe('API v1 editorial inquiries, progress, model choice and fidelity', { ti
 
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ code: 'no_model' })
+  })
+
+  it('publishes the two published request shapes unchanged beside the two extended named components', async () => {
+    const { send } = await setup()
+    const doc = (await (await send('GET', '/openapi.json')).json()) as {
+      components: {
+        schemas: Record<string, { anyOf?: unknown[]; properties?: Record<string, unknown> }>
+      }
+    }
+
+    expect(doc.components.schemas.InquiryRequest?.anyOf).toEqual([
+      publishedSnapshot,
+      publishedFollowUp,
+      { $ref: '#/components/schemas/InquirySnapshot' },
+      { $ref: '#/components/schemas/InquiryFollowUp' }
+    ])
+    expect(doc.components.schemas.InquirySnapshot).toMatchObject({
+      type: 'object',
+      properties: {
+        question: { type: 'string', minLength: 1, maxLength: 4000 },
+        allowWeb: { type: 'boolean', enum: [true] },
+        progressId: { type: 'string', pattern: '^[A-Za-z0-9-]{16,64}$' },
+        model: { type: 'string', minLength: 1, maxLength: 200 }
+      },
+      required: ['question', 'card', 'surrounding'],
+      additionalProperties: false
+    })
+    expect(doc.components.schemas.InquiryFollowUp).toMatchObject({
+      type: 'object',
+      properties: {
+        question: { type: 'string', minLength: 1, maxLength: 4000 },
+        threadId: { type: 'string', format: 'uuid' },
+        allowWeb: { type: 'boolean', enum: [true] },
+        progressId: { type: 'string', pattern: '^[A-Za-z0-9-]{16,64}$' },
+        model: { type: 'string', minLength: 1, maxLength: 200 }
+      },
+      required: ['question', 'threadId'],
+      additionalProperties: false
+    })
+  })
+
+  it('rejects unknown fields with the same messages as before on both request shapes', async () => {
+    const { send, calls } = await setup()
+
+    const unknown = await send('POST', '/inquiries', { ...start, history: [] })
+    expect(unknown.status).toBe(400)
+    expect(await unknown.json()).toMatchObject({
+      code: 'validation_failed',
+      detail: '✖ Unrecognized key: "history"'
+    })
+    const unknownNext = await send('POST', '/inquiries', {
+      threadId: DOC,
+      question: 'Otra',
+      history: []
+    })
+    expect(unknownNext.status).toBe(400)
+    expect(await unknownNext.json()).toMatchObject({
+      code: 'validation_failed',
+      detail: '✖ Unrecognized key: "history"'
+    })
+    const badProgress = await send('POST', '/inquiries', { ...start, progressId: 'short' })
+    expect(badProgress.status).toBe(400)
+    expect(await badProgress.json()).toMatchObject({
+      code: 'validation_failed',
+      detail: '✖ Invalid string: must match pattern /^[A-Za-z0-9-]{16,64}$/\n  → at progressId'
+    })
+    expect(calls).toEqual([])
   })
 })

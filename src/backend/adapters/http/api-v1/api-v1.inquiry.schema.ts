@@ -66,13 +66,12 @@ const card = z.strictObject({
   category: z.string().min(1).max(256),
   severity: z.enum(['low', 'medium', 'high']).optional()
 })
-/** Optional fields a question may carry: web permission, its progress id and a model for it only. */
+/** Optional fields a question may add besides its web permission: its progress id and a model for it only. */
 const questionExtras = {
-  allowWeb: z.literal(true).optional(),
   progressId: progressId.optional(),
   model: z.string().min(1).max(200).optional()
 }
-/** The first question, with the card and the excerpt the conversation keeps. */
+/** The first question, with the card and the excerpt the conversation keeps, as published. */
 const snapshot = z.strictObject({
   question,
   card: z.discriminatedUnion('type', [
@@ -80,11 +79,33 @@ const snapshot = z.strictObject({
     card.extend({ type: z.literal('comment-only') })
   ]),
   surrounding: z.strictObject({ before: excerpt, after: excerpt }),
-  ...questionExtras
+  allowWeb: z.literal(true).optional()
 })
-/** A first question or the next one of a conversation. */
+/** The next question of a conversation, as published. */
+const followUp = z.strictObject({ question, threadId, allowWeb: z.literal(true).optional() })
+/** The first published shape with the optional fields a question may add. */
+const extendedSnapshot = snapshot.extend(questionExtras)
+/** The next published shape with the optional fields a question may add. */
+const extendedFollowUp = followUp.extend(questionExtras)
+/** The request with only the extended shapes, which words a refusal as it always has. */
+const extendedRequest = z.union([extendedSnapshot, extendedFollowUp])
+/** A first question or the next one of a conversation: the published shapes and the extended named ones. */
 const request = z
-  .union([snapshot, z.strictObject({ question, threadId, ...questionExtras })])
+  .union(
+    [
+      snapshot,
+      followUp,
+      extendedSnapshot.openapi('InquirySnapshot'),
+      extendedFollowUp.openapi('InquiryFollowUp')
+    ],
+    {
+      error: (issue) => {
+        // The extended shapes accept everything the published ones do, so a refused request always fails them.
+        const refused = extendedRequest.safeParse(issue.input) as { error: z.ZodError }
+        return z.prettifyError(refused.error).replace(/^✖ /, '')
+      }
+    }
+  )
   .openapi('InquiryRequest')
 /** One source the answer cites, numbered within its turn and only http or https. */
 const source = z.object({
