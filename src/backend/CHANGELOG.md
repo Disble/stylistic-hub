@@ -1,5 +1,18 @@
 # Local server changelog
 
+## [server-v1.9.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0-beta.1...server-v1.9.0-beta.2) (2026-12-30)
+
+### Features
+
+* **api:** serve live inquiry steps and the models a question can use ([2b3eabf](https://github.com/Disble/stylistic-hub/commit/2b3eabfe3a37dcaa17a342b68075a44903cdbbe4))
+* **inquiry:** time each step of a question and quote its sources ([270173b](https://github.com/Disble/stylistic-hub/commit/270173bcc6141cebeddc615c5d7fe2e02a006129))
+* **llm:** report model rounds and tool calls, and let one call name its model ([4005fc3](https://github.com/Disble/stylistic-hub/commit/4005fc35f9bd98b989c04dfda92aa4881e52a9d2))
+
+### Bug Fixes
+
+* **api:** keep the published inquiry requests in the contract ([ecbdc37](https://github.com/Disble/stylistic-hub/commit/ecbdc370a628926750bdc0e53386fc8e642ab034))
+* **inquiry:** answer availability in time and resume the right lookup ([04cf4b4](https://github.com/Disble/stylistic-hub/commit/04cf4b49220d2c0d05718abdbc43cc539fde7219))
+
 ## [server-v1.9.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.8.0...server-v1.9.0-beta.1) (2026-12-30)
 
 ### Features
