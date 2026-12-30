@@ -31,7 +31,7 @@ describe('stageDlexa', () => {
     expect(staged).toBe(target)
     expect(existsSync(join(target, 'dlexa.exe'))).toBe(true)
     expect(install).toHaveBeenCalledExactlyOnceWith(
-      ['install', 'github.com/Disble/dlexa/cmd/dlexa@v0.1.0'],
+      ['install', 'github.com/Disble/dlexa/cmd/dlexa@v0.1.1'],
       expect.objectContaining({ GOOS: 'windows', GOARCH: 'amd64', GOBIN: target })
     )
   })
@@ -45,7 +45,7 @@ describe('stageDlexa', () => {
     {
       name: 'go install fails',
       error: new Error('exit status 1'),
-      message: /dlexa v0\.1\.0/
+      message: /dlexa v0\.1\.1/
     }
   ])('stops with a clear message when $name', ({ error, message }) => {
     const runner: GoRunner = () => {
