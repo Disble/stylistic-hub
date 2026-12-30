@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stepById } from '../../pipeline/pipeline-catalog'
-import type { LlmPort, StructuredCallInput } from '../../ports/llm'
+import type { ToolCallInput, ToolLlmPort } from '../../ports/llm'
 import type { InquiryThread } from '../conversation/conversation.types'
 import { askInvestigator } from './index'
 
@@ -29,13 +29,16 @@ const THREAD: InquiryThread = {
 
 /** A model that submits `submitted`, checked against the call's schema as the Pi adapter does, recording each call. */
 function modelAnswering(submitted: unknown) {
-  const calls: StructuredCallInput<unknown>[] = []
-  const llm: LlmPort = {
-    structuredCall: async (input) => {
-      calls.push(input as StructuredCallInput<unknown>)
-      return input.schema.parse(submitted)
+  const calls: ToolCallInput<unknown>[] = []
+  const llm: ToolLlmPort = {
+    structuredCall: async () => {
+      throw new Error('structuredCall is not used by the investigator')
     },
-    imageSupport: async () => ({ supported: false, model: undefined })
+    imageSupport: async () => ({ supported: false, model: undefined }),
+    callWithTools: async (input) => {
+      calls.push(input as ToolCallInput<unknown>)
+      return { answer: input.schema.parse(submitted), toolCalls: [] }
+    }
   }
   return { llm, calls }
 }
@@ -84,12 +87,15 @@ describe('askInvestigator', () => {
     const { signal } = new AbortController()
     const failure = new Error('The model request failed: 529')
     const seen: (AbortSignal | undefined)[] = []
-    const llm: LlmPort = {
-      structuredCall: async (input) => {
+    const llm: ToolLlmPort = {
+      structuredCall: async () => {
+        throw new Error('structuredCall is not used by the investigator')
+      },
+      imageSupport: async () => ({ supported: false, model: undefined }),
+      callWithTools: async (input) => {
         seen.push(input.signal)
         throw failure
-      },
-      imageSupport: async () => ({ supported: false, model: undefined })
+      }
     }
 
     await expect(askInvestigator(llm, THREAD, '¿Por qué?', signal)).rejects.toBe(failure)

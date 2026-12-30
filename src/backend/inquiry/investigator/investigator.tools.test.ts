@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import type { LlmTool, StructuredCallInput, ToolCallInput, ToolLlmPort } from '../../ports/llm'
+import type { InquiryThread } from '../conversation/conversation.types'
+import { askInvestigator } from './index'
+
+/** A consultation with one completed turn about a pending track change. */
+const THREAD: InquiryThread = {
+  id: 'thread-1',
+  context: {
+    card: {
+      id: 'card-1',
+      type: 'track-change',
+      category: 'lexico',
+      severity: 'low',
+      context: 'Subió para arriba sin mirar.',
+      anchor: 'Subió para arriba',
+      original: 'Subió para arriba',
+      suggestedText: 'Subió',
+      justification: 'Pleonasmo.'
+    },
+    surrounding: { before: 'La puerta se cerró.', after: 'Nadie lo siguió.' }
+  },
+  turns: [{ question: '¿Es un error?', answer: 'Es un pleonasmo expresivo.' }]
+}
+
+/** A model with the tool capability that records each call it receives. */
+function toolModel() {
+  const structured: StructuredCallInput<unknown>[] = []
+  const toolCalls: ToolCallInput<unknown>[] = []
+  const llm: ToolLlmPort = {
+    structuredCall: async (input) => {
+      structured.push(input as StructuredCallInput<unknown>)
+      return input.schema.parse({ answer: 'Respuesta sin herramientas.' })
+    },
+    imageSupport: async () => ({ supported: false, model: undefined }),
+    callWithTools: async (input) => {
+      toolCalls.push(input as ToolCallInput<unknown>)
+      return { answer: input.schema.parse({ answer: 'Respuesta con herramientas.' }), toolCalls: [] }
+    }
+  }
+  return { llm, structured, toolCalls }
+}
+
+describe('askInvestigator, tools', () => {
+  it('uses the tool capability with an empty tool list and returns its answer', async () => {
+    const { llm, structured, toolCalls } = toolModel()
+
+    expect(await askInvestigator(llm, THREAD, '¿Qué alternativas hay?')).toBe('Respuesta con herramientas.')
+
+    expect(structured).toHaveLength(0)
+    expect(toolCalls).toHaveLength(1)
+    expect(toolCalls[0]).toMatchObject({
+      step: 'editorial-inquiry',
+      system: expect.stringContaining('no se consultaron fuentes externas'),
+      tools: []
+    })
+    expect(JSON.parse(toolCalls[0]?.prompt ?? '')).toEqual({
+      context: THREAD.context,
+      turns: THREAD.turns,
+      question: '¿Qué alternativas hay?'
+    })
+  })
+
+  it('hands the caller tools and the signal to the tool capability', async () => {
+    const { llm, toolCalls } = toolModel()
+    const { signal } = new AbortController()
+    const tool: LlmTool = {
+      name: 'lookup',
+      description: 'Looks a term up.',
+      input: z.object({ term: z.string() }),
+      run: vi.fn(async () => 'ok')
+    }
+
+    expect(await askInvestigator(llm, THREAD, '¿Por qué?', signal, [tool])).toBe(
+      'Respuesta con herramientas.'
+    )
+
+    expect(toolCalls[0]?.tools).toEqual([tool])
+    expect(toolCalls[0]?.signal).toBe(signal)
+  })
+})

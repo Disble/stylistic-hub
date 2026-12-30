@@ -9,18 +9,21 @@ import type {
   ProviderStreamOptions,
   TextContent,
   Tool,
+  ToolCall,
+  TranscriptContext,
   UserMessage
 } from '@earendil-works/pi-ai'
+import { getCurrentSystemPrompt, getCurrentTools } from '@earendil-works/pi-ai'
 import { createHash, randomUUID } from 'node:crypto'
 import { z, type ZodType } from 'zod'
-import type { LlmImage, LlmProgress, StructuredCallInput } from '../../../ports/llm'
+import type { LlmImage, LlmProgress, StructuredCallInput, ToolCallInput } from '../../../ports/llm'
 import type { Span } from '../../../ports/recorder'
 import type { FastTier } from '../fast-tier'
 import { FORCED_TOOL_CHOICE, SUBMIT, SUBMIT_INSTRUCTION } from './pi-llm.constants'
 import type { RequestTimes } from './pi-llm.types'
 
 /** The answer schema as tool parameters, without the `$schema` marker providers do not need. */
-function parametersOf(schema: ZodType): Tool['parameters'] {
+export function parametersOf(schema: ZodType): Tool['parameters'] {
   const parameters: Record<string, unknown> = z.toJSONSchema(schema)
   delete parameters['$schema']
   return parameters as Tool['parameters']
@@ -31,7 +34,7 @@ function parametersOf(schema: ZodType): Tool['parameters'] {
  * always sends adaptive thinking to `supportsMidConvoEffort` models, and models it marks `off: null`
  * cannot turn thinking off, as DeepSeek on OpenCode Go.
  */
-function forcedToolChoice(model: Model<Api>): unknown {
+export function forcedToolChoice(model: Model<Api>): unknown {
   const adaptive = (model.compat as { supportsMidConvoEffort?: boolean } | undefined)?.supportsMidConvoEffort
   const alwaysOn = model.reasoning && model.thinkingLevelMap?.off === null
   return adaptive || alwaysOn ? undefined : FORCED_TOOL_CHOICE[model.api]
@@ -116,7 +119,7 @@ export function imagesRefusal(model: Model<Api>): string {
 }
 
 /** The user's message: the prompt alone, or the prompt followed by its pictures. */
-function userContent(prompt: string, images: readonly LlmImage[] | undefined): UserMessage['content'] {
+export function userContent(prompt: string, images: readonly LlmImage[] | undefined): UserMessage['content'] {
   if (!images?.length) return prompt
   const text: TextContent = { type: 'text', text: prompt }
   const pictures = images.map(({ data, mimeType }): ImageContent => ({ type: 'image', data, mimeType }))
@@ -128,7 +131,7 @@ function userContent(prompt: string, images: readonly LlmImage[] | undefined): U
  * tool. A text that already ends with that instruction (a recorded system prompt sent again as it was) goes as it
  * is, so the instruction is never added twice; every other text is followed by it exactly as before.
  */
-function systemPromptOf(system: string): string {
+export function systemPromptOf(system: string): string {
   return system.endsWith(SUBMIT_INSTRUCTION) ? system : `${system}\n\n${SUBMIT_INSTRUCTION}`
 }
 
@@ -198,6 +201,94 @@ function promptVersion(context: Context, fixedPrompt: string | undefined): strin
   return createHash('sha256').update(fixed).digest('hex').slice(0, 12)
 }
 
+/** The fields a model request span carries beyond the call's trace and step. */
+interface SpanContent {
+  system: string | null
+  input: string
+  output: string | null
+  images: boolean
+}
+
+/** A value or nothing, as the span stores it. */
+function nullable<T>(value: T | undefined | null): T | null {
+  return value ?? null
+}
+
+/** The trace fields a model span carries, with missing ones left null. */
+function traceFieldsOf<T>(input: Pick<StructuredCallInput<T>, 'trace' | 'step'>) {
+  const trace = input.trace
+  return {
+    analysisId: nullable(trace?.analysisId),
+    chunkId: nullable(trace?.chunkId),
+    part: nullable(trace?.part),
+    documentKey: nullable(trace?.documentKey),
+    step: nullable(input.step)
+  }
+}
+
+/** The token and cost fields Pi reports for one model response. */
+function usageFieldsOf(message: AssistantMessage) {
+  const { usage } = message
+  return {
+    inputTokens: usage.input,
+    outputTokens: usage.output,
+    cacheReadTokens: usage.cacheRead,
+    cacheWriteTokens: usage.cacheWrite,
+    reasoningTokens: nullable(usage.reasoning),
+    cost: usage.cost.total,
+    inputCost: usage.cost.input,
+    outputCost: usage.cost.output,
+    cacheReadCost: usage.cost.cacheRead,
+    cacheWriteCost: usage.cost.cacheWrite
+  }
+}
+
+/** The fields of one model attempt, independent of what it sent and received. */
+function attemptFieldsOf<T>(
+  input: Pick<StructuredCallInput<T>, 'trace' | 'step' | 'fixedPrompt'>,
+  model: Model<Api>,
+  context: Context,
+  fast: FastTier | undefined,
+  message: AssistantMessage,
+  { startedAt, firstTokenAt }: RequestTimes
+) {
+  return {
+    id: randomUUID(),
+    ...traceFieldsOf(input),
+    kind: 'model' as const,
+    startedAt: startedAt.toISOString(),
+    endedAt: new Date().toISOString(),
+    firstTokenAt: firstTokenAt === undefined ? null : firstTokenAt.toISOString(),
+    provider: model.provider,
+    model: model.id,
+    fastTier: fast !== undefined,
+    promptVersion: promptVersion(context, input.fixedPrompt),
+    responseId: nullable(message.responseId),
+    stopReason: message.stopReason,
+    error: nullable(message.errorMessage),
+    ...usageFieldsOf(message)
+  }
+}
+
+/** One model request span with the trace, timing, usage and cost Pi reported. */
+function spanRecord<T>(
+  input: Pick<StructuredCallInput<T>, 'trace' | 'step' | 'fixedPrompt'>,
+  model: Model<Api>,
+  context: Context,
+  fast: FastTier | undefined,
+  message: AssistantMessage,
+  times: RequestTimes,
+  content: SpanContent
+): Span {
+  return {
+    ...attemptFieldsOf(input, model, context, fast, message, times),
+    system: content.system,
+    input: content.input,
+    output: content.output,
+    images: content.images
+  }
+}
+
 /** The record of one request to the provider: what was sent, what Pi's final message reports, and when. */
 export function spanOf<T>(
   input: StructuredCallInput<T>,
@@ -205,40 +296,48 @@ export function spanOf<T>(
   context: Context,
   fast: FastTier | undefined,
   message: AssistantMessage,
-  { startedAt, firstTokenAt }: RequestTimes
+  times: RequestTimes
 ): Span {
   const call = message.content.find((block) => block.type === 'toolCall' && block.name === SUBMIT)
-  return {
-    id: randomUUID(),
-    analysisId: input.trace?.analysisId ?? null,
-    chunkId: input.trace?.chunkId ?? null,
-    part: input.trace?.part ?? null,
-    documentKey: input.trace?.documentKey ?? null,
-    step: input.step ?? null,
-    kind: 'model',
-    startedAt: startedAt.toISOString(),
-    endedAt: new Date().toISOString(),
-    firstTokenAt: firstTokenAt?.toISOString() ?? null,
-    provider: model.provider,
-    model: model.id,
-    fastTier: fast !== undefined,
-    promptVersion: promptVersion(context, input.fixedPrompt),
-    responseId: message.responseId ?? null,
-    stopReason: message.stopReason,
-    error: message.errorMessage ?? null,
-    inputTokens: message.usage.input,
-    outputTokens: message.usage.output,
-    cacheReadTokens: message.usage.cacheRead,
-    cacheWriteTokens: message.usage.cacheWrite,
-    reasoningTokens: message.usage.reasoning ?? null,
-    cost: message.usage.cost.total,
-    inputCost: message.usage.cost.input,
-    outputCost: message.usage.cost.output,
-    cacheReadCost: message.usage.cost.cacheRead,
-    cacheWriteCost: message.usage.cost.cacheWrite,
+  return spanRecord(input, model, context, fast, message, times, {
     system: context.systemPrompt ?? null,
     input: input.prompt,
     output: call?.type === 'toolCall' ? JSON.stringify(call.arguments) : null,
     images: (input.images?.length ?? 0) > 0
+  })
+}
+
+/** The output a model response carries for the record: its tool call arguments, or its text. */
+function messageOutput(message: AssistantMessage): string | null {
+  const calls = message.content.filter((block): block is ToolCall => block.type === 'toolCall')
+  const [only] = calls
+  if (calls.length === 1 && only) return JSON.stringify(only.arguments)
+  if (calls.length > 1) {
+    return JSON.stringify(calls.map((call) => ({ name: call.name, arguments: call.arguments })))
   }
+  const text = message.content
+    .filter((block): block is TextContent => block.type === 'text')
+    .map((block) => block.text)
+    .join('')
+  return text.length > 0 ? text : null
+}
+
+/** The record of one model request made by a tool-enabled call, from its transcript and answer. */
+export function agentSpanOf<T>(
+  input: ToolCallInput<T>,
+  model: Model<Api>,
+  context: TranscriptContext,
+  fast: FastTier | undefined,
+  message: AssistantMessage,
+  times: RequestTimes
+): Span {
+  const systemPrompt = getCurrentSystemPrompt(context.messages)
+  const tools = getCurrentTools(context.messages)
+  const view: Context = { systemPrompt, messages: context.messages, tools }
+  return spanRecord(input, model, view, fast, message, times, {
+    system: systemPrompt,
+    input: JSON.stringify(context.messages.filter((message) => message.role !== 'system')),
+    output: messageOutput(message),
+    images: (input.images?.length ?? 0) > 0
+  })
 }
