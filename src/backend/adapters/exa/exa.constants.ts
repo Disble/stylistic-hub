@@ -20,6 +20,9 @@ export const EXA_OBJECTIVE =
 /** The complete result header, in the order Exa writes it. */
 export const EXA_RESULT_HEADER = ['Title:', 'URL:', 'Published:', 'Author:', 'Highlights:'] as const
 
+/** The header lines that follow URL, in Exa's order. */
+export const EXA_URL_HEADER = EXA_RESULT_HEADER.slice(2)
+
 /** The MCP result metadata key Exa uses to report rate limiting in a 200 reply. */
 export const EXA_RATE_LIMITED_KEY = 'ai.exa/rateLimited'
 

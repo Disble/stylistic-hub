@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 import type { CallToolResult, McpFetch } from '@earendil-works/pi-mcp'
-import type { WebSearchHit } from '../../ports/research'
+import type { WebSearchHit, WebSearchResult, WebSearchSource } from '../../ports/research'
+import {
+  KEENABLE_MALFORMED_MESSAGE,
+  KEENABLE_RATE_LIMIT_MESSAGE,
+  KEENABLE_TRANSPORT_MESSAGE
+} from '../keenable/keenable.constants'
 import {
   EXA_FREE_LIMIT_MESSAGE,
   EXA_FREE_LIMIT_PREFIX,
@@ -8,8 +13,10 @@ import {
   EXA_RATE_LIMIT_MESSAGE,
   EXA_RESULT_HEADER,
   EXA_RESULT_LIMIT,
-  EXA_SEARCH_FAILED_MESSAGE
+  EXA_SEARCH_FAILED_MESSAGE,
+  EXA_URL_HEADER
 } from './exa.constants'
+import type { ExaResultHeader } from './exa.types'
 
 /** Reads `{"key": "..."}` from the author's Exa key file; missing, damaged, empty or multi-line means no key. */
 export function readExaKeyFile(file: string | undefined): string | undefined {
@@ -104,9 +111,39 @@ function headerValue(line: string | undefined, prefix: string): string | undefin
   return line?.startsWith(prefix) ? line.slice(prefix.length).trim() : undefined
 }
 
-/** Whether lines from `index` start with a complete result header in Exa's order. */
-function isResultHeader(lines: readonly string[], index: number): boolean {
-  return EXA_RESULT_HEADER.every((prefix, offset) => lines[index + offset]?.startsWith(prefix))
+/**
+ * Reads a complete result header at `start`, allowing a multi-line title between `Title:` and `URL:`.
+ * A blank line, a separator or any other header line before `URL:`, or an incomplete header after it,
+ * means no result starts here, so the existing complete-header safeguard stays in place.
+ */
+function readResultHeader(lines: readonly string[], start: number): ExaResultHeader | undefined {
+  const titleLine = lines[start]
+  if (!titleLine?.startsWith('Title:')) return undefined
+  const titleLines = [headerValue(titleLine, 'Title:') ?? '']
+  for (let line = start + 1; line < lines.length; line += 1) {
+    const candidate = lines[line] ?? ''
+    if (candidate.startsWith('URL:')) {
+      const url = headerValue(candidate, 'URL:')
+      if (url === undefined) return undefined
+      if (!EXA_URL_HEADER.every((prefix, offset) => lines[line + 1 + offset]?.startsWith(prefix))) {
+        return undefined
+      }
+      return {
+        title: titleLines.join(' ').trim(),
+        url,
+        bodyStart: line + 1 + EXA_URL_HEADER.length
+      }
+    }
+    if (
+      candidate.trim() === '' ||
+      candidate.trim() === '---' ||
+      EXA_RESULT_HEADER.some((prefix) => candidate.startsWith(prefix))
+    ) {
+      return undefined
+    }
+    titleLines.push(candidate.trim())
+  }
+  return undefined
 }
 
 /** The first line index at or after `from` that is not blank, or the line count. */
@@ -133,7 +170,7 @@ function hitOf(title: string, rawUrl: string, snippetLines: readonly string[]): 
 function nextResultStart(lines: readonly string[], index: number): number | undefined {
   if (lines[index]?.trim() !== '---') return undefined
   const next = nextContentLine(lines, index + 1)
-  return isResultHeader(lines, next) ? next : undefined
+  return readResultHeader(lines, next) ? next : undefined
 }
 
 /** One result starting at `start`, and the next header line when another complete result follows. */
@@ -141,13 +178,11 @@ function parseBlockAt(
   lines: readonly string[],
   start: number
 ): { hit: WebSearchHit; next: number } | undefined {
-  if (!isResultHeader(lines, start)) return undefined
-  const title = headerValue(lines[start], 'Title:') ?? ''
-  const rawUrl = headerValue(lines[start + 1], 'URL:')
-  if (rawUrl === undefined) return undefined
+  const header = readResultHeader(lines, start)
+  if (!header) return undefined
   const snippetLines: string[] = []
   let next = lines.length
-  for (let index = start + EXA_RESULT_HEADER.length; index < lines.length; index += 1) {
+  for (let index = header.bodyStart; index < lines.length; index += 1) {
     const following = nextResultStart(lines, index)
     if (following !== undefined) {
       next = following
@@ -155,7 +190,7 @@ function parseBlockAt(
     }
     snippetLines.push(lines[index] ?? '')
   }
-  return { hit: hitOf(title, rawUrl, snippetLines), next }
+  return { hit: hitOf(header.title, header.url, snippetLines), next }
 }
 
 /**
@@ -179,4 +214,55 @@ export function parseWebResults(text: string): WebSearchHit[] | undefined {
     if (start < lines.length) start = nextContentLine(lines, start)
   }
   return hits
+}
+
+/** Whether an error is one of Exa's fixed limit failures. */
+function isLimitFailure(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    (error.message === EXA_FREE_LIMIT_MESSAGE || error.message === EXA_RATE_LIMIT_MESSAGE)
+  )
+}
+
+/** Whether a fixed failure message may be combined without forwarding arbitrary error text. */
+function isSafeFailureMessage(message: string): boolean {
+  return [
+    EXA_FREE_LIMIT_MESSAGE,
+    EXA_RATE_LIMIT_MESSAGE,
+    EXA_SEARCH_FAILED_MESSAGE,
+    KEENABLE_MALFORMED_MESSAGE,
+    KEENABLE_RATE_LIMIT_MESSAGE,
+    KEENABLE_TRANSPORT_MESSAGE
+  ].includes(message)
+}
+
+/** The fixed combined failure when Exa and its backup both fail, keeping only safe messages. */
+function fallbackFailure(quota: Error, backup: unknown): Error {
+  const backupMessage = backup instanceof Error && isSafeFailureMessage(backup.message) ? backup.message : ''
+  return new Error(backupMessage ? `${quota.message} ${backupMessage}` : quota.message)
+}
+
+/**
+ * Wraps a web source so an injected backup is consulted only when Exa reports a rate limit. A normal
+ * empty result or another failure passes unchanged. A backup failure keeps both fixed messages, so the
+ * quota is never hidden and a backup rate, transport or malformed failure stays distinguishable.
+ */
+export function withQuotaFallback(primary: WebSearchSource, backup: WebSearchSource): WebSearchSource {
+  return {
+    async search(query, signal): Promise<WebSearchResult> {
+      signal?.throwIfAborted()
+      try {
+        return await primary.search(query, signal)
+      } catch (error) {
+        if (!isLimitFailure(error)) throw error
+        signal?.throwIfAborted()
+        try {
+          return await backup.search(query, signal)
+        } catch (backupError) {
+          signal?.throwIfAborted()
+          throw fallbackFailure(error, backupError)
+        }
+      }
+    }
+  }
 }
