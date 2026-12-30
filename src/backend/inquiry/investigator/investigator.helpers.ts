@@ -8,6 +8,7 @@ import type {
 import {
   INVESTIGATOR_INSTRUCTIONS,
   NO_WEB_INSTRUCTIONS,
+  SOURCE_EXCERPT_MAX_LENGTH,
   WEB_ALLOWED_INSTRUCTIONS
 } from './investigator.constants'
 import { investigatorAnswerSchema, toolSourcesSchema } from './investigator.schema'
@@ -31,11 +32,55 @@ export function promptOf(thread: Pick<InquiryThread, 'context' | 'turns'>, quest
   return JSON.stringify({ context: thread.context, turns, question }, null, 2)
 }
 
-/** The sources one tool output carries, or none when it is not a source result. */
+/** A short plain excerpt of the text a tool returned, literal up to 280 characters and cut at a word. */
+function excerptOf(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined
+  const trimmed = text.trim()
+  if (trimmed === '') return undefined
+  if (trimmed.length <= SOURCE_EXCERPT_MAX_LENGTH) return trimmed
+  const cut = trimmed.slice(0, SOURCE_EXCERPT_MAX_LENGTH)
+  let boundary = cut.length
+  for (let index = cut.length - 1; index >= 0; index -= 1) {
+    if (/\s/.test(cut[index] as string)) {
+      boundary = index
+      break
+    }
+  }
+  return cut.slice(0, boundary).trimEnd()
+}
+
+/** The text a tool output returned for each numbered result or entry, by number. */
+function excerptsIn(output: unknown): Map<number, string> {
+  const value = output as { results?: unknown; entries?: unknown } | undefined
+  const items = [
+    ...(Array.isArray(value?.results) ? value.results : []),
+    ...(Array.isArray(value?.entries) ? value.entries : [])
+  ]
+  const excerpts = new Map<number, string>()
+  for (const item of items) {
+    const candidate = item as { number?: unknown; snippet?: unknown; text?: unknown }
+    if (typeof candidate.number !== 'number' || excerpts.has(candidate.number)) continue
+    const text =
+      typeof candidate.snippet === 'string'
+        ? candidate.snippet
+        : typeof candidate.text === 'string'
+          ? candidate.text
+          : undefined
+    if (text !== undefined) excerpts.set(candidate.number, text)
+  }
+  return excerpts
+}
+
+/** The sources one tool output carries, with an excerpt built from what that output returned, never an error. */
 function sourcesIn(output: unknown): InquirySource[] {
   const candidate = (output as { sources?: unknown } | undefined)?.sources
   const parsed = toolSourcesSchema.safeParse(candidate)
-  return parsed.success ? parsed.data : []
+  if (!parsed.success) return []
+  const excerpts = excerptsIn(output)
+  return parsed.data.map((source) => {
+    const excerpt = excerptOf(excerpts.get(source.number))
+    return excerpt === undefined ? source : { ...source, excerpt }
+  })
 }
 
 /** Every cited candidate a turn's successful tool calls returned, numbered in order and deduplicated. */
@@ -43,7 +88,11 @@ function sourcesOf(toolCalls: readonly LlmToolCall[]): InquirySource[] {
   const byNumber = new Map<number, InquirySource>()
   for (const call of toolCalls) {
     if (call.outcome === 'ok') {
-      for (const source of sourcesIn(call.output)) byNumber.set(source.number, source)
+      for (const source of sourcesIn(call.output)) {
+        const previous = byNumber.get(source.number)
+        const excerpt = previous?.excerpt ?? source.excerpt
+        byNumber.set(source.number, excerpt === undefined ? source : { ...source, excerpt })
+      }
     }
   }
   return [...byNumber.values()].sort((first, second) => first.number - second.number)

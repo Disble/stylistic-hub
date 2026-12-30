@@ -125,4 +125,71 @@ describe('SqliteInquiryRepository', () => {
 
     expect(new SqliteInquiryRepository(temp.open()).get('t1')).toEqual({ ...thread, turns: [cited] })
   })
+
+  it('keeps the optional excerpt of sources and the steps of a turn across connections', () => {
+    const thread = newThread('t1')
+    const rich = {
+      ...first,
+      sources: [
+        {
+          number: 1,
+          title: 'tilde',
+          url: 'https://www.rae.es/dpd/tilde',
+          kind: 'specialist' as const,
+          excerpt: 'La tilde permite distinguir usos.'
+        }
+      ],
+      steps: [
+        { kind: 'read_card' as const, state: 'ok' as const, durationMs: 12 },
+        {
+          kind: 'search_rae' as const,
+          state: 'ok' as const,
+          durationMs: 8,
+          query: 'tilde',
+          result: '1 resultado'
+        },
+        { kind: 'write_answer' as const, state: 'ok' as const, durationMs: 20 }
+      ]
+    }
+    new SqliteInquiryRepository(temp.open()).append(thread, rich)
+    temp.close()
+
+    expect(new SqliteInquiryRepository(temp.open()).get('t1')).toEqual({ ...thread, turns: [rich] })
+  })
+
+  it('loads a turn stored before steps existed without adding them', () => {
+    const thread = newThread('legacy-no-steps')
+    const db = temp.open()
+    db.prepare('INSERT INTO inquiry (id, context, turns) VALUES (?, ?, ?)').run(
+      thread.id,
+      JSON.stringify(thread.context),
+      JSON.stringify([first])
+    )
+
+    const loaded = new SqliteInquiryRepository(db).get('legacy-no-steps')?.turns[0]
+    expect(loaded).toEqual(first)
+    expect(loaded).not.toHaveProperty('steps')
+  })
+
+  it('keeps elapsedMs of a turn with steps and still loads an old turn with steps but no elapsedMs', () => {
+    const thread = newThread('elapsed')
+    const withElapsed = {
+      ...first,
+      steps: [{ kind: 'read_card' as const, state: 'ok' as const, durationMs: 12 }],
+      elapsedMs: 34
+    }
+    const oldWithSteps = {
+      ...second,
+      steps: [{ kind: 'write_answer' as const, state: 'ok' as const, durationMs: 9 }]
+    }
+    const repository = new SqliteInquiryRepository(temp.open())
+    repository.append(thread, withElapsed)
+    repository.append({ ...thread, turns: [withElapsed] }, oldWithSteps)
+    temp.close()
+
+    expect(new SqliteInquiryRepository(temp.open()).get('elapsed')).toEqual({
+      ...thread,
+      turns: [withElapsed, oldWithSteps]
+    })
+  })
 })

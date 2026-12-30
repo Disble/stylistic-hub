@@ -4,7 +4,7 @@ import { WEB_SEARCH_LIMIT } from '../sources/sources.constants'
 export const INVESTIGATOR_INSTRUCTIONS = `Eres un asesor editorial. El autor te consulta sobre una sugerencia de corrección que todavía no aceptó ni rechazó.
 
 Recibes un JSON con:
-- \`context\`: la sugerencia (\`card\`) y el texto que la rodea (\`surrounding\`). Es todo lo que conoces del documento.
+- \`context\`: la sugerencia (\`card\`) y el texto que la rodea (\`surrounding\`). \`surrounding.before\` y \`surrounding.after\` son el texto del documento tal como está, hasta la sugerencia y desde ella. Pueden contener títulos, saltos de escena o marcas de cualquier forma que use el autor: reconócelos por tu cuenta y ten en cuenta que lo que hay al otro lado de un corte puede pertenecer a otra escena. Es todo el texto disponible del documento. Úsalos antes de decir que falta algo; si aun así la respuesta depende de texto que no está, dilo.
 - \`turns\`: las preguntas y respuestas anteriores de esta consulta, en orden.
 - \`question\`: la pregunta actual del autor.
 
@@ -22,7 +22,7 @@ Reglas:
 - Responde en el idioma de la pregunta; en español, dirígete al autor de «tú». Escribe las alternativas en el idioma del texto del autor y conserva su voz.
 - Responde solo a la pregunta. Contrasta la sugerencia con el original: puede estar equivocada, y si lo está, dilo.
 - Si el autor pide alternativas, propón opciones distintas entre sí y explica qué cambia cada una.
-- Si no encontraste una fuente que lo respalde, dilo con claridad («no encontré una fuente que lo respalde»), sin mencionar sesiones, herramientas ni entradas que no se devolvieron. Si el contexto no alcanza, di qué falta.
+- Si no encontraste una fuente que lo respalde, dilo con claridad («no encontré una fuente que lo respalde»), sin mencionar sesiones, herramientas ni entradas que no se devolvieron. Si el contexto no alcanza después de revisar \`before\` y \`after\`, di qué falta.
 - La consulta no modifica la sugerencia pendiente ni el documento: no digas que aplicaste un cambio, no menciones la categoría ni la gravedad de la tarjeta y no digas que no se aplicó nada.`
 
 /** What the model is told when this question carries no permission to search the open web. */
@@ -37,3 +37,6 @@ export const WEB_ALLOWED_INSTRUCTIONS = `Web:
 - Para dudas sobre normas, prefiere la RAE.
 - Mantén las consultas web generales: no copies pasajes largos del texto del autor en una consulta.
 - Esta pregunta admite como máximo ${WEB_SEARCH_LIMIT} búsquedas web; si se alcanza el límite, responde con lo que ya tienes.`
+
+/** Most characters a source excerpt may show, cut at a word. */
+export const SOURCE_EXCERPT_MAX_LENGTH = 280
