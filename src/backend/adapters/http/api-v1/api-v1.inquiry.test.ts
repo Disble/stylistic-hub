@@ -337,6 +337,160 @@ describe('API v1 editorial inquiries', { timeout: 30000 }, () => {
     expect(calls).toEqual([])
   })
 
+  it('offers web permission at the first external-evidence request without a model or tool call', async () => {
+    const sourceSearch = vi.fn(async () => ({ outcome: 'not_found' as const }))
+    const sourceEntry = vi.fn(async () => ({ outcome: 'not_found' as const }))
+    const webSearch = vi.fn(async () => ({
+      outcome: 'found' as const,
+      hits: [{ title: 'Web', url: 'https://example.org/web', snippet: 'x' }]
+    }))
+    const { send, calls } = await setup({
+      inquiry: {
+        source: { search: sourceSearch, entry: sourceEntry },
+        webSource: { search: webSearch },
+        calls: [],
+        answer: 'No debería llamarse.'
+      }
+    })
+
+    for (const question of [
+      'pero eso en los manuales de escritura no es redundancia?',
+      'quiero una segunda opinión de internet',
+      '¿Qué dicen las guías de estilo sobre la coma?',
+      'Busca en internet si es redundancia',
+      '¿Puedes buscar una segunda opinión en línea?'
+    ]) {
+      const result = await send('POST', '/inquiries', { ...start, question })
+      expect(result.status).toBe(200)
+      const body = (await result.json()) as { answer: string; webSuggested?: boolean }
+      expect(body).toEqual({
+        threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+        answer: expect.any(String),
+        webSuggested: true
+      })
+      expect(body.answer.trim().length).toBeGreaterThan(0)
+    }
+    expect(calls).toEqual([])
+    expect(sourceSearch).not.toHaveBeenCalled()
+    expect(sourceEntry).not.toHaveBeenCalled()
+    expect(webSearch).not.toHaveBeenCalled()
+  })
+
+  it('keeps normal and negative questions on the model path and the offer scoped to the current question', async () => {
+    const sourceSearch = vi.fn(async () => ({ outcome: 'not_found' as const }))
+    const sourceEntry = vi.fn(async () => ({ outcome: 'not_found' as const }))
+    const webSearch = vi.fn(async () => ({
+      outcome: 'found' as const,
+      hits: [{ title: 'Web', url: 'https://example.org/web', snippet: 'x' }]
+    }))
+    const { send, calls } = await setup({
+      inquiry: {
+        source: { search: sourceSearch, entry: sourceEntry },
+        webSource: { search: webSearch },
+        calls: [],
+        answer: 'Respuesta del modelo.'
+      }
+    })
+
+    const negatives = [
+      'Why this deletion?',
+      '¿Es redundancia decir «subir para arriba»?',
+      'En internet dicen que eso no es redundancia',
+      'Vi en internet que los manuales de escritura dicen que es redundancia.',
+      'En el manual de estilo que te pasé dice que eso no es redundancia, ¿es cierto?',
+      'No busques en internet, ¿es redundancia?',
+      'No consultes los manuales de escritura; respóndeme con lo que sabes'
+    ]
+    for (const question of negatives) {
+      const result = await send('POST', '/inquiries', { ...start, question })
+      expect(result.status).toBe(200)
+      expect(await result.json()).toEqual({
+        threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+        answer: 'Respuesta del modelo.'
+      })
+    }
+    expect(calls).toHaveLength(negatives.length)
+
+    const offered = await send('POST', '/inquiries', {
+      ...start,
+      question: 'quiero una segunda opinión de internet',
+      surrounding: { before: 'Los manuales de escritura dicen algo.', after: 'Busca en internet.' }
+    })
+    const { threadId } = (await offered.json()) as { threadId: string }
+    expect(calls).toHaveLength(negatives.length)
+
+    const declined = await send('POST', '/inquiries', {
+      threadId,
+      question: 'No busques en internet; ¿es redundancia decir «subir para arriba»?'
+    })
+    expect(declined.status).toBe(200)
+    expect(await declined.json()).toEqual({ threadId, answer: 'Respuesta del modelo.' })
+    expect(calls).toHaveLength(negatives.length + 1)
+    const names = (calls[negatives.length] as unknown as { tools: { name: string }[] }).tools.map(
+      (tool) => tool.name
+    )
+    expect(names).toEqual(['search_rae', 'read_rae_entry'])
+    expect(webSearch).not.toHaveBeenCalled()
+  })
+
+  it('uses the web tool on the granted question and tells the model to prioritize it', async () => {
+    const webSearch = vi.fn(async () => ({
+      outcome: 'found' as const,
+      hits: [
+        {
+          title: 'Manual de estilo',
+          url: 'https://example.org/estilo',
+          snippet: 'La redundancia es válida en diálogos.'
+        }
+      ]
+    }))
+    const { send, calls } = await setup({
+      inquiry: {
+        source: {
+          search: async () => ({ outcome: 'not_found' }),
+          entry: async () => ({ outcome: 'not_found' })
+        },
+        webSource: { search: webSearch },
+        calls: [{ name: 'search_web', input: { query: 'redundancia en manuales de escritura' } }],
+        answer: 'Según [1].'
+      }
+    })
+
+    const result = await send('POST', '/inquiries', {
+      ...start,
+      question: 'quiero una segunda opinión de internet',
+      allowWeb: true
+    })
+
+    expect(result.status).toBe(200)
+    expect(await result.json()).toEqual({
+      threadId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+      answer: 'Según [1].',
+      sources: [
+        {
+          number: 1,
+          title: 'Manual de estilo',
+          url: 'https://example.org/estilo',
+          kind: 'web',
+          excerpt: 'La redundancia es válida en diálogos.'
+        }
+      ],
+      activity: [
+        {
+          tool: 'search_web',
+          query: 'redundancia en manuales de escritura',
+          outcome: 'ok',
+          durationMs: expect.any(Number)
+        }
+      ]
+    })
+    expect(webSearch).toHaveBeenCalledOnce()
+    const call = calls[0] as unknown as { system: string; tools: { name: string }[] }
+    expect(call.tools.map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry', 'search_web'])
+    expect(call.system).toContain('prioriza `search_web`')
+    expect(call.system).toContain('no respondas solo con la RAE')
+  })
+
   it('uses the existing no_model problem without calling Pi', async () => {
     const { send, calls } = await setup({ model: null })
     const result = await send('POST', '/inquiries', start)

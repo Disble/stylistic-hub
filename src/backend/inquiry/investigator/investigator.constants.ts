@@ -25,18 +25,47 @@ Reglas:
 - Si no encontraste una fuente que lo respalde, dilo con claridad («no encontré una fuente que lo respalde»), sin mencionar sesiones, herramientas ni entradas que no se devolvieron. Si el contexto no alcanza después de revisar \`before\` y \`after\`, di qué falta.
 - La consulta no modifica la sugerencia pendiente ni el documento: no digas que aplicaste un cambio, no menciones la categoría ni la gravedad de la tarjeta y no digas que no se aplicó nada.`
 
+/** The fixed answer that asks the author for web permission without spending a model response. */
+export const WEB_CONSENT_ANSWER = 'Para contrastarlo con fuentes externas necesito consultar la web.'
+
 /** What the model is told when this question carries no permission to search the open web. */
 export const NO_WEB_INSTRUCTIONS = `Web:
 - No tienes acceso a la web abierta. La web abierta no está disponible para esta pregunta y no puedes buscar en ella.
-- Si la respuesta depende de información de la web, dilo con claridad en la respuesta.
-- Si la web ayudaría a responder y no tienes fuente suficiente, puedes marcar \`webSuggested: true\` en tu respuesta.`
+- Si la respuesta depende de información de la web, dilo con claridad en la respuesta; no respondas solo que no puedes acceder.
+- Si la web ayudaría a responder y no tienes fuente suficiente, o si te falta una fuente que respalde lo que dices, marca \`webSuggested: true\` en esa misma respuesta para ofrecer al autor buscar en la web de inmediato, sin esperar a otra pregunta.
+- Si el autor rechaza o prohíbe la web o las fuentes externas, respétalo: responde con lo que sabes y no marques \`webSuggested: true\`.`
 
 /** What the model is told when the author allowed the web for this question. */
 export const WEB_ALLOWED_INSTRUCTIONS = `Web:
-- El autor permitió la web para esta pregunta: puedes usar la herramienta de búsqueda web.
-- Para dudas sobre normas, prefiere la RAE.
-- Mantén las consultas web generales: no copies pasajes largos del texto del autor en una consulta.
-- Esta pregunta admite como máximo ${WEB_SEARCH_LIMIT} búsquedas web; si se alcanza el límite, responde con lo que ya tienes.`
+- El autor permitió la web para esta pregunta: usa la herramienta de búsqueda web.
+- En esta pregunta confirmada, prioriza \`search_web\`: úsalo primero antes de responder, también cuando la duda sea sobre manuales de escritura o estilo, y no respondas solo con la RAE.
+- Para dudas sobre normas cuando la búsqueda web no sea lo pedido, prefiere la RAE.
+- Mantén las consultas web generales: no copies pasajes largos del texto del autor en una consulta y no incluyas texto del manuscrito.
+- Esta pregunta admite como máximo ${WEB_SEARCH_LIMIT} búsquedas web; si se alcanza el límite, responde con lo que ya tienes.
+- Si \`search_web\` falla, di al autor en la respuesta la causa fija que devolvió la herramienta; no ocultes el fallo y no copies mensajes de error arbitrarios.`
+
+/** A request or wish that asks for a lookup in the current question, in lowercase text without accents. */
+export const EXTERNAL_REQUEST =
+  /\b(?:quiero|necesito|me gustaria|puedes|podrias|podes|me ayudas|ayudame|se puede)\b|(?:^|[¿¡]\s*|\b(?:por favor|me)\s+)(?:busca\w*|consulta\w*|mira\w*|revisa\w*|averigua\w*|investiga\w*|compara\w*|dame|pasame|traeme|dime)\b/
+
+/** A decline or prohibition of looking outside in the current question. */
+export const EXTERNAL_DENIED =
+  /\b(?:no|sin|nunca|jamas|tampoco)\b[^.!?;,]*\b(?:busc(?:a|ar)\w*|busqu\w*|consult\w*|mir\w*|revis\w*|averigu\w*|investig\w*|compar\w*|us(?:a|ar|e|en|es|emos)\b|necesit\w*|quier\w*|pued(?:es|e|en|as)\b|podrias?|podes|pid\w*|solicit\w*|prefier\w*)\b[^.!?;,]*\b(?:internet|la web|la red|web|web abierta|en linea|online|manual(?:es)?|guias?|libros?|fuentes? externas?|referencias? externas?)\b|\b(?:sin|no)\s+(?:internet|la web|la red|web|web abierta|en linea|online|manual(?:es)?|guias?|libros?|fuentes? externas?|referencias? externas?)\b/
+
+/** A manual, guide or document supplied locally rather than an external source. */
+export const LOCAL_SOURCE =
+  /\b(?:mi(?:s)? (?:manual(?:es)?|guias?|libros?)|(?:manual(?:es)?|guias?|libros?)(?: de (?:estilo|escritura|redaccion))? (?:adjunt[oa]s?|que te (?:pase|di|comparti|envie|adjunte|deje|mande|subi)))\b/
+
+/** A request for open-web or external evidence with its target in the same phrase. */
+export const WEB_REQUEST =
+  /\b(?:busca\w*|consult\w*|mir\w*|revis\w*|averigu\w*|investig\w*|compar\w*)\b[^.!?;,]*\b(?:en internet|en la web|en la red|en linea|online|desde internet|de internet|de la web|la web|la red|web abierta|fuentes? externas?|referencias? externas?)\b|\b(?:quiero|necesito|me gustaria|puedes|podrias|podes|me ayudas|ayudame|dame|pasame)\b[^.!?;,]*\b(?:opini\w*|fuentes?|referencias?|datos?|informacion)\b[^.!?;,]*\b(?:de internet|de la web|en internet|en la web|en linea|online|externas?)\b/
+
+/** A writing or style manual named as an external authority. */
+export const MANUAL_TARGET = /\b(?:manual(?:es)?|guias?|libros?) de (?:estilo|escritura|redaccion)\b/
+
+/** Whether the question asks what external manuals say, explain or recommend. */
+export const MANUAL_ASK =
+  /\b(?:en|segun) (?:(?:los|las|el|la|un|una|algun|alguna) )?(?:manual(?:es)?|guias?|libros?)\b|\b(?:dic\w*|explic\w*|recomiend\w*|senal\w*|consider\w*)\b/
 
 /** Most characters a source excerpt may show, cut at a word. */
 export const SOURCE_EXCERPT_MAX_LENGTH = 280

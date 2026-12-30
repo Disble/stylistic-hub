@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { stepById } from '../../pipeline/pipeline-catalog'
-import type { LlmToolCall, ToolCallInput, ToolLlmPort } from '../../ports/llm'
+import type { LlmTool, LlmToolCall, ToolCallInput, ToolLlmPort } from '../../ports/llm'
 import type { InquiryThread } from '../conversation/conversation.types'
 import { askInvestigator } from './index'
 
@@ -398,6 +399,113 @@ describe('askInvestigator', () => {
 
     await expect(askInvestigator(llm, THREAD, '¿Por qué?', signal)).rejects.toBe(failure)
     expect(seen).toEqual([signal])
+  })
+
+  it.each([
+    'pero eso en los manuales de escritura no es redundancia?',
+    'quiero una segunda opinión de internet',
+    '¿Qué dicen las guías de estilo sobre la coma antes de pero?',
+    'Busca en internet si es redundancia',
+    '¿Puedes buscar una segunda opinión en línea?',
+    'Consulta el manual de estilo sobre el uso de la coma'
+  ])(
+    'offers web consent immediately for the unambiguous request %j without calling the model',
+    async (question) => {
+      const { llm, calls } = modelAnswering({ answer: 'No debería llamarse.' })
+      const toolRun = vi.fn(async () => 'no debería ejecutarse')
+      const tools: LlmTool[] = [
+        { name: 'search_web', description: 'Busca en la web.', input: z.object({}), run: toolRun }
+      ]
+
+      const answer = await askInvestigator(llm, THREAD, question, undefined, tools)
+
+      expect(answer).toEqual({ answer: expect.any(String), webSuggested: true })
+      expect(answer.answer.trim().length).toBeGreaterThan(0)
+      expect(answer).not.toHaveProperty('activity')
+      expect(answer).not.toHaveProperty('sources')
+      expect(answer).not.toHaveProperty('steps')
+      expect(calls).toEqual([])
+      expect(toolRun).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    '¿Por qué?',
+    '¿Es redundancia decir «subir para arriba»?',
+    'En internet dicen que eso no es redundancia',
+    'Vi en internet que los manuales de escritura dicen que es redundancia.',
+    'En el manual de estilo que te pasé dice que eso no es redundancia, ¿es cierto?',
+    'En mi manual de escritura no es redundancia, ¿verdad?',
+    'No busques en internet, ¿es redundancia?',
+    'No consultes los manuales de escritura; respóndeme con lo que sabes',
+    'No necesito internet para esto',
+    '¿Esto aparece en internet?'
+  ])('does not offer web consent for the normal or negative question %j', async (question) => {
+    const { llm, calls } = modelAnswering({ answer: 'Respuesta normal.' })
+
+    expect(await askInvestigator(llm, THREAD, question)).toEqual({ answer: 'Respuesta normal.' })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('decides only from the current question, never from the document or earlier turns', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Respuesta normal.' })
+    const thread: InquiryThread = {
+      ...THREAD,
+      context: {
+        ...THREAD.context,
+        card: {
+          ...THREAD.context.card,
+          context: 'En los manuales de escritura dice que buscar en internet ayuda.'
+        },
+        surrounding: {
+          before: 'Quiero una segunda opinión de internet.',
+          after: 'Consulta el manual de estilo.'
+        }
+      },
+      turns: [{ question: 'quiero una segunda opinión de internet', answer: 'Busca en internet.' }]
+    }
+
+    await askInvestigator(llm, thread, '¿Es redundancia?')
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.prompt).toContain('manuales de escritura')
+  })
+
+  it('keeps the ordinary web path when the web is granted and tells the model to prioritize search_web', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Respuesta normal.' })
+    const tools: LlmTool[] = [
+      {
+        name: 'search_web',
+        description: 'Busca en la web.',
+        input: z.object({ query: z.string() }),
+        run: vi.fn(async () => ({ outcome: 'found', results: [], sources: [] }))
+      }
+    ]
+
+    expect(
+      await askInvestigator(llm, THREAD, 'quiero una segunda opinión de internet', undefined, tools, true)
+    ).toEqual({
+      answer: 'Respuesta normal.'
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.tools).toEqual(tools)
+    expect(calls[0]?.system).toContain('prioriza `search_web`')
+    expect(calls[0]?.system).toContain('no respondas solo con la RAE')
+    expect(calls[0]?.system).toContain('no incluyas texto del manuscrito')
+    expect(calls[0]?.system).toContain('causa fija que devolvió la herramienta')
+    expect(calls[0]?.system).toContain('no copies mensajes de error arbitrarios')
+  })
+
+  it('requires a timely web offer when source support is missing without telling the author only that access is unavailable', async () => {
+    const { llm, calls } = modelAnswering({ answer: 'Respuesta.' })
+
+    await askInvestigator(llm, THREAD, '¿Por qué?')
+
+    const system = calls[0]?.system ?? ''
+    expect(system).toContain('te falta una fuente que respalde')
+    expect(system).toContain('en esa misma respuesta')
+    expect(system).toContain('sin esperar a otra pregunta')
+    expect(system).toContain('no respondas solo que no puedes acceder')
   })
 
   it('adds literal excerpts cut at a word to cited reply sources only', async () => {

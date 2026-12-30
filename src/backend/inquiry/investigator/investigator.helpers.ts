@@ -6,12 +6,48 @@ import type {
   InquiryThread
 } from '../conversation/conversation.types'
 import {
+  EXTERNAL_DENIED,
+  EXTERNAL_REQUEST,
   INVESTIGATOR_INSTRUCTIONS,
+  LOCAL_SOURCE,
+  MANUAL_ASK,
+  MANUAL_TARGET,
   NO_WEB_INSTRUCTIONS,
   SOURCE_EXCERPT_MAX_LENGTH,
-  WEB_ALLOWED_INSTRUCTIONS
+  WEB_ALLOWED_INSTRUCTIONS,
+  WEB_REQUEST
 } from './investigator.constants'
 import { investigatorAnswerSchema, toolSourcesSchema } from './investigator.schema'
+
+/** Lowercase plain text without accents or quoted passages, so quoted lookup text is not a request. */
+function normalizedQuestion(question: string): string {
+  return question
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/«[^»]*»|“[^”]*”|"[^"]*"/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Whether the question asks for external evidence or an open-web search rather than mentioning it. */
+function asksForExternalEvidence(question: string): boolean {
+  const text = normalizedQuestion(question)
+  if (EXTERNAL_DENIED.test(text) || LOCAL_SOURCE.test(text)) return false
+  if (WEB_REQUEST.test(text)) return true
+  if (!MANUAL_TARGET.test(text)) return false
+  return EXTERNAL_REQUEST.test(text) || (question.includes('?') && MANUAL_ASK.test(text))
+}
+
+/** Whether the fixed consent offer must answer this question before any model or tool call. */
+export function needsWebConsent(question: string, allowWeb: boolean): boolean {
+  return !allowWeb && asksForExternalEvidence(question)
+}
+
+/** Whether the author explicitly refuses or prohibits external evidence in the current question. */
+export function refusesExternalEvidence(question: string): boolean {
+  return EXTERNAL_DENIED.test(normalizedQuestion(question))
+}
 
 /** The system instructions for this question, depending on whether its author allowed the web. */
 export function instructionsOf(allowWeb: boolean): string {
