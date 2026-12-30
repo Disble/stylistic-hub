@@ -1,5 +1,18 @@
 # Stylistic Hub changelog
 
+## [1.17.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0-beta.2...hub-v1.17.0-beta.3) (2026-12-30)
+
+### Features
+
+* **inquiry:** offer structured alternatives to clients that ask for them ([6970cde](https://github.com/Disble/stylistic-hub/commit/6970cded9684e131b51b46c546de81c383a07364))
+
+### Bug Fixes
+
+* **inquiry:** keep an alternative that differs from the original on screen ([5aa60b0](https://github.com/Disble/stylistic-hub/commit/5aa60b0c9811693127535e91baf102fb117f8f41))
+* **inquiry:** offer web consent on the first external reference request ([44ef554](https://github.com/Disble/stylistic-hub/commit/44ef554d0dfe45bffaa19da687f3d12273b4cd68))
+* **inquiry:** recover from Exa quota with a keyless web source ([fd14e73](https://github.com/Disble/stylistic-hub/commit/fd14e7386a8ade49795ed8a585353fa1cd3205bb))
+* **inquiry:** search sources conceived for writing in Spanish ([8b0923f](https://github.com/Disble/stylistic-hub/commit/8b0923fc6197149ee44c07e66b190c35d86c313f))
+
 ## [1.17.0-beta.2](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0-beta.1...hub-v1.17.0-beta.2) (2026-12-30)
 
 ### Features
