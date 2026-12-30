@@ -29,6 +29,16 @@ describe('fakeHub', () => {
     expect(await fakeHub().developer.get()).toEqual({ metrics: false, experiments: false })
   })
 
+  it('answers with no Exa key until one is saved, and forgets it when removed', async () => {
+    const hub = fakeHub()
+
+    await expect(hub.exaKey.saved()).resolves.toBe(false)
+    await hub.exaKey.save('exa-secret')
+    await expect(hub.exaKey.saved()).resolves.toBe(true)
+    await hub.exaKey.remove()
+    await expect(hub.exaKey.saved()).resolves.toBe(false)
+  })
+
   it('answers the observability area with an empty record, and has no analysis to give', async () => {
     const hub = fakeHub()
 

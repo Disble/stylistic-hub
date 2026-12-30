@@ -33,6 +33,20 @@ import {
 } from './preview.experiments'
 import { metricsPreview } from './preview.metrics'
 
+/** The Settings Exa key state of `exa=empty|saved`: invented save and remove, never a key. */
+function exaKeyScene(scene: string) {
+  let saved = scene === 'saved'
+  return {
+    saved: async () => saved,
+    save: async () => {
+      saved = true
+    },
+    remove: async () => {
+      saved = false
+    }
+  }
+}
+
 /** A deep copy that keeps only what crosses the bridge, like the real IPC does. */
 export function plain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -163,6 +177,7 @@ export function mountPreview(): void {
     effectiveModel: (chosen) => Promise.resolve(chosen ?? global)
   })
 
+  const exa = params.get('exa')
   const metrics = metricsPreview()
   // `exp=<scene>` shows the Experiments screens: the developer switch on and invented experiments.
   const experiments = sceneOf(params.get('exp') ?? null)
@@ -204,6 +219,7 @@ export function mountPreview(): void {
       useModelEverywhere: async () => plain(await service.clearModels())
     },
     languageTool: languageToolScene(params.get('lt')),
+    ...(exa && { exaKey: exaKeyScene(exa) }),
     // voice=preparing: the model is downloaded and its first load never ends.
     voice: params.get('voice') === 'preparing' ? { prepare: () => new Promise(() => undefined) } : {},
     library: libraryScene(params.get('library')),

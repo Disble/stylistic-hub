@@ -30,6 +30,7 @@ function forkWith(extra: Partial<BackendOptions>) {
     port: 41730,
     token: 'secret',
     logFile: join(scratch, 'server.log'),
+    exaKeyFile: join(scratch, 'exa-key.json'),
     status: { started: vi.fn(), exited: vi.fn() } as unknown as BackendOptions['status'],
     onCrashLoop: () => false,
     ...extra
@@ -61,6 +62,7 @@ describe('createBackend', () => {
       port: 41730,
       token: 'secret',
       logFile: join(scratch, 'server.log'),
+      exaKeyFile: join(scratch, 'exa-key.json'),
       status: { started, exited: vi.fn() } as unknown as BackendOptions['status'],
       onCrashLoop: () => false,
       listening: probe
@@ -103,12 +105,24 @@ describe('createBackend', () => {
       given: { dlexaPath: 'C:/Stylistic Hub/resources/dlexa/dlexa.exe' },
       variable: 'STYLISTIC_DLEXA_PATH',
       value: 'C:/Stylistic Hub/resources/dlexa/dlexa.exe'
+    },
+    {
+      given: { exaKeyFile: join(scratch, 'exa-key.json') },
+      variable: 'STYLISTIC_EXA_KEY_FILE',
+      value: join(scratch, 'exa-key.json')
     }
   ])('passes $variable through the environment, never as an argument', ({ given, variable, value }) => {
     const [, args, options] = forkWith(given)
 
     expect(options.env[variable]).toBe(value)
     expect(args.join(' ')).not.toContain(value)
+  })
+
+  it('always passes STYLISTIC_EXA_KEY_FILE, even when no key is saved', () => {
+    const [, args, options] = forkWith({})
+
+    expect(options.env.STYLISTIC_EXA_KEY_FILE).toBe(join(scratch, 'exa-key.json'))
+    expect(args.join(' ')).not.toContain('exa-key.json')
   })
 
   it.each(['STYLISTIC_LANGUAGETOOL_URL', 'STYLISTIC_DLEXA_PATH'])(
