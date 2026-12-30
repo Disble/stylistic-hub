@@ -1,5 +1,6 @@
 import type { WebSearchResult, WebSearchSource } from '../../ports/research'
 import {
+  KEENABLE_OBJECTIVE,
   KEENABLE_RESULT_LIMIT,
   KEENABLE_SEARCH_URL,
   KEENABLE_SNIPPET_MAX_LENGTH,
@@ -35,6 +36,7 @@ export function createKeenableSource({ fetch: injected }: KeenableSourceOptions 
           },
           body: JSON.stringify({
             query: rawQuery.trim(),
+            objective: KEENABLE_OBJECTIVE,
             max_results: KEENABLE_RESULT_LIMIT,
             snippet_max_length: KEENABLE_SNIPPET_MAX_LENGTH
           }),

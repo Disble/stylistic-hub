@@ -84,6 +84,8 @@ describe('Keenable web search source', () => {
     expect(request?.body).toBe(
       JSON.stringify({
         query: 'coma entre sujeto y verbo',
+        objective:
+          'Find authoritative general reference pages for an editorial writing doubt; prefer sources conceived for writing in Spanish by Spanish-speaking authors, publishers, universities and academies, not English manuals or their translations; avoid manuscript text.',
         max_results: 5,
         snippet_max_length: 500
       })

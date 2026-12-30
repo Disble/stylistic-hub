@@ -4,6 +4,10 @@ export const KEENABLE_SEARCH_URL = 'https://api.keenable.ai/v1/search/public'
 /** The fixed application name sent with every Keenable request. */
 export const KEENABLE_TITLE = 'Stylistic Hub'
 
+/** The fixed goal sent with every search, so no author text leaves the computer. */
+export const KEENABLE_OBJECTIVE =
+  'Find authoritative general reference pages for an editorial writing doubt; prefer sources conceived for writing in Spanish by Spanish-speaking authors, publishers, universities and academies, not English manuals or their translations; avoid manuscript text.'
+
 /** Most results asked of Keenable for one query. */
 export const KEENABLE_RESULT_LIMIT = 5
 

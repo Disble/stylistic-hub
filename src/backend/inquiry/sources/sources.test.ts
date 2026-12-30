@@ -160,6 +160,9 @@ describe('specialist research tools', () => {
     const webTool = toolNamed(all, 'search_web')
 
     expect(all.map((tool) => tool.name)).toEqual(['search_rae', 'read_rae_entry', 'search_web'])
+    expect(webTool.description).toContain('Escribe la consulta en español')
+    expect(webTool.description).toContain('fuentes concebidas para escribir en español')
+    expect(webTool.description).toContain('no manuales en inglés ni sus traducciones')
     expect(webTool.input.parse({ query: '  usos de la coma  ' })).toEqual({
       query: 'usos de la coma'
     })

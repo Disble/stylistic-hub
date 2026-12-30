@@ -120,6 +120,7 @@ describe('askInvestigator', () => {
     expect(system).toContain('webSuggested: true')
     expect(system).toContain('no modifica la sugerencia pendiente')
     expect(system).not.toContain('no se consultaron fuentes externas')
+    expect(system).not.toMatch(/Escribe las consultas en español|manuales en inglés/)
   })
 
   it('tells the model surrounding is raw document text with any breaks and marks, recognised by itself', async () => {
@@ -197,6 +198,8 @@ describe('askInvestigator', () => {
     expect(system).toContain('no copies pasajes largos')
     expect(system).toContain('máximo 3 búsquedas web')
     expect(system).not.toContain('La web abierta no está disponible')
+    expect(system).toMatch(/Escribe las consultas en español.*no manuales en inglés ni sus traducciones/)
+    expect(system).toMatch(/solo puede apoyar.*aplica la misma regla a ese idioma/)
   })
 
   it('keeps webSuggested only when the model set it and the web was not allowed', async () => {

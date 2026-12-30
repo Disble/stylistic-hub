@@ -40,7 +40,8 @@ export const WEB_ALLOWED_INSTRUCTIONS = `Web:
 - El autor permitió la web para esta pregunta: usa la herramienta de búsqueda web.
 - En esta pregunta confirmada, prioriza \`search_web\`: úsalo primero antes de responder, también cuando la duda sea sobre manuales de escritura o estilo, y no respondas solo con la RAE.
 - Para dudas sobre normas cuando la búsqueda web no sea lo pedido, prefiere la RAE.
-- Mantén las consultas web generales: no copies pasajes largos del texto del autor en una consulta y no incluyas texto del manuscrito.
+- Escribe las consultas en español, generales y breves, y busca fuentes concebidas para escribir en español (autores, editoriales, universidades y academias hispanohablantes), no manuales en inglés ni sus traducciones; no copies pasajes largos del texto del autor en una consulta y no incluyas texto del manuscrito.
+- Una fuente extranjera o traducida solo puede apoyar una idea narrativa general y dilo así en la respuesta; nunca respalda lo correcto o lo que suena natural en español, y sus ejemplos no se ofrecen como modelo de español. Si el texto o la pregunta son sobre otro idioma, aplica la misma regla a ese idioma.
 - Esta pregunta admite como máximo ${WEB_SEARCH_LIMIT} búsquedas web; si se alcanza el límite, responde con lo que ya tienes.
 - Si \`search_web\` falla, di al autor en la respuesta la causa fija que devolvió la herramienta; no ocultes el fallo y no copies mensajes de error arbitrarios.`
 

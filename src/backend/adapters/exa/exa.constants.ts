@@ -15,7 +15,7 @@ export const EXA_MAX_OUTPUT_BYTES = 128_000
 
 /** The fixed goal sent with every search, so no excerpt of the author's text leaves the computer. */
 export const EXA_OBJECTIVE =
-  'Find authoritative general reference pages for an editorial doubt; prefer normative Spanish-language sources and avoid manuscript text.'
+  'Find authoritative general reference pages for an editorial writing doubt; prefer sources conceived for writing in Spanish by Spanish-speaking authors, publishers, universities and academies, not English manuals or their translations; avoid manuscript text.'
 
 /** The complete result header, in the order Exa writes it. */
 export const EXA_RESULT_HEADER = ['Title:', 'URL:', 'Published:', 'Author:', 'Highlights:'] as const
