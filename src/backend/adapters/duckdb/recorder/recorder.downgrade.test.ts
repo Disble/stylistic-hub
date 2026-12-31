@@ -83,6 +83,12 @@ describe('a candidate file opened and written by an older server', () => {
     await oldConnection.run(
       "INSERT INTO decision VALUES ('d0', 'g0', 'accept', false, CAST('2026-01-01T00:00:00Z' AS TIMESTAMPTZ))"
     )
+    await oldConnection.run(`CREATE TABLE decision_proposal (
+      decision_id VARCHAR PRIMARY KEY,
+      text VARCHAR,
+      origin VARCHAR
+    )`)
+    await oldConnection.run("INSERT INTO decision_proposal VALUES ('d0', 'azul', 'author')")
     oldConnection.closeSync()
     oldFile.closeSync()
 
@@ -162,6 +168,7 @@ describe('a candidate file opened and written by an older server', () => {
     ])
     expect(rows.map((row) => row.id)).toEqual(['d0', 'd1', 'd2', 'd3'])
     expect(proposals).toEqual([
+      { decision_id: 'd0', text: 'azul', origin: 'author', consulted: null },
       { decision_id: 'd1', text: 'turquesa', origin: 'alternative', consulted: true },
       { decision_id: 'd3', text: null, origin: null, consulted: true }
     ])

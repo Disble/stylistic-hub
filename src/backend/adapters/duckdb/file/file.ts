@@ -39,6 +39,8 @@ export function createDuckDbFile({ path, history }: DuckDbFileDeps): DuckDbFile 
         CREATE_DECISION_PROPOSAL_TABLE
       ])
         await connection.run(table)
+      // The previous three-column side table gains the nullable flag before any write or read uses it.
+      await connection.run('ALTER TABLE decision_proposal ADD COLUMN IF NOT EXISTS consulted BOOLEAN')
       const legacyColumns = (
         await connection.runAndReadAll(
           `SELECT 1 FROM information_schema.columns
