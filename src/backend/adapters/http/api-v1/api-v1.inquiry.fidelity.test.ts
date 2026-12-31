@@ -89,8 +89,8 @@ describe('API v1 editorial inquiries, progress, model choice and fidelity', { ti
 
   it('advertises the default model and the usable models of signed-in providers', async () => {
     const models = [
-      { id: 'opencode-go/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
-      { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5' }
+      { id: 'opencode-go/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', provider: 'OpenCode Go' },
+      { id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'Anthropic' }
     ]
     const { send } = await setup({
       models,
@@ -243,7 +243,40 @@ describe('API v1 editorial inquiries, progress, model choice and fidelity', { ti
     expect(await after.json()).toEqual({ steps: [] })
   })
 
-  it('removes the progress of a failed question', async () => {
+  it('answers quota and connection problems with fixed details, keeps overload and rate limits generic and removes progress', async () => {
+    const failures = [
+      {
+        code: 'quota',
+        status: 429,
+        progressId: 'progress-quota-01',
+        detail: 'The model provider’s quota or usage limit is exhausted.',
+        message: 'The model request failed: 429 {"type":"GoUsageLimitError"} at C:/secret/provider-cache'
+      },
+      {
+        code: 'connection',
+        status: 502,
+        progressId: 'progress-connection-1',
+        detail: 'The hub could not reach the model provider, or the connection dropped.',
+        message:
+          'The model request failed: fetch failed: connect ECONNREFUSED 127.0.0.1:443 at C:/secret/provider-cache'
+      },
+      {
+        code: undefined,
+        status: undefined,
+        progressId: 'progress-overloaded-1',
+        detail: undefined,
+        message: 'The model request failed: 500 overloaded at C:/secret/provider-cache',
+        expected: '500 overloaded'
+      },
+      {
+        code: undefined,
+        status: undefined,
+        progressId: 'progress-rate-limit',
+        detail: undefined,
+        message: 'The model request failed: 429 rate limit exceeded at C:/secret/provider-cache',
+        expected: 'rate limit exceeded'
+      }
+    ] as const
     const { send } = await setup({
       inquiry: {
         source: {
@@ -252,15 +285,31 @@ describe('API v1 editorial inquiries, progress, model choice and fidelity', { ti
         },
         calls: [],
         answer: 'No.',
-        throws: new Error('provider error with C:/secret/path and sk-key')
+        throws: (index) => new Error(failures[index]?.message ?? 'unexpected failure')
       }
     })
-    const progressId = 'progress-failed-01'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    await expect(send('POST', '/inquiries', { ...start, progressId })).rejects.toThrow('provider error')
-    expect(await (await send('GET', `/inquiries/progress/${progressId}`)).json()).toEqual({
-      steps: []
-    })
+    try {
+      for (const failure of failures) {
+        const request = send('POST', '/inquiries', { ...start, progressId: failure.progressId })
+        if (failure.code === undefined) {
+          await expect(request).rejects.toThrow(failure.expected)
+        } else {
+          const response = await request
+          const body = (await response.json()) as { detail: string }
+          expect(response.status).toBe(failure.status)
+          expect(body).toMatchObject({ code: failure.code, status: failure.status, detail: failure.detail })
+          expect(JSON.stringify(body)).not.toContain('C:/secret/provider-cache')
+        }
+        expect(await (await send('GET', `/inquiries/progress/${failure.progressId}`)).json()).toEqual({
+          steps: []
+        })
+      }
+      expect(logged.mock.calls.flat().map(String).join(' ')).toContain('C:/secret/provider-cache')
+    } finally {
+      logged.mockRestore()
+    }
   })
 
   it('keeps two questions apart with their own progress ids and steps', async () => {

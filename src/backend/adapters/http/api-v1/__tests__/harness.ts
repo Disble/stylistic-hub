@@ -51,6 +51,7 @@ import { SqlitePreferencesRepository } from '../../../sqlite/preferences-reposit
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
 import { createAgentActivity } from '../agent-activity'
 import { experimentsOver } from './experiments'
+import { providerErrorCode } from '../../../pi/pi-llm'
 import { apiV1 } from '../api-v1'
 
 /** A document id as the add-in stores it. */
@@ -143,7 +144,7 @@ export function useApiV1() {
     /** The `provider/id` models Pi offers besides the chosen one, which a step may pick for itself. */
     offered?: string[]
     /** The usable models the availability route lists; by default the chosen one and the offered ones. */
-    models?: { id: string; name: string }[]
+    models?: { id: string; name: string; provider?: string }[]
     /** The editorial-inquiry step's default model; by default the pipeline's effective one. */
     defaultModel?: string | null
     /** Makes the availability lookup for models and default fail, as a broken provider listing would. */
@@ -159,7 +160,11 @@ export function useApiV1() {
       answer: string
       webSuggested?: true
       alternatives?: { title: string; options: { intent: string; text: string }[] }
-      throws?: Error
+      /** Text pieces of the answer as the model writes them, before the round ends. */
+      answerParts?: string[]
+      /** Whether this call waits for `release()` or its signal before ending. */
+      holdFor?: (index: number) => boolean
+      throws?: Error | ((index: number) => Error | undefined)
       modelGone?: boolean
     }
   } = {}) {
@@ -235,19 +240,39 @@ export function useApiV1() {
           const wantedCalls = inquiry.callsFor ? inquiry.callsFor(index) : (inquiry.calls ?? [])
           const progress = input.onProgress
           const stepProgress = input.onStepProgress
-          if (inquiry.throws) {
+          const failure = typeof inquiry.throws === 'function' ? inquiry.throws(index) : inquiry.throws
+          if (failure) {
             stepProgress?.({ type: 'round-start' })
             stepProgress?.({
               type: 'round-end',
               outcome: 'error',
               answer: false
             })
-            throw inquiry.throws
+            throw failure
           }
           const toolCalls: LlmToolCall[] = []
-          const finalRound = () => {
+          const finalRound = async () => {
             stepProgress?.({ type: 'answer-start' })
             progress?.({ type: 'writing' })
+            for (const text of inquiry.answerParts ?? []) progress?.({ type: 'writing', text })
+            const wait = inquiry.holdFor?.(index) ?? hold
+            if (wait) {
+              await new Promise<void>((resolve, reject) => {
+                const signal = input.signal
+                if (signal?.aborted) {
+                  reject(new Error('The model request failed: aborted'))
+                  return
+                }
+                const onAbort = () => reject(new Error('The model request failed: aborted'))
+                signal?.addEventListener('abort', onAbort, { once: true })
+                const done = () => {
+                  signal?.removeEventListener('abort', onAbort)
+                  resolve()
+                }
+                if (held) void held.then(done)
+                else if (inquiry.holdFor === undefined) done()
+              })
+            }
             progress?.({ type: 'checking' })
             stepProgress?.({ type: 'round-end', outcome: 'ok', answer: true })
           }
@@ -294,9 +319,9 @@ export function useApiV1() {
           }
           if (wantedCalls.length > 0) {
             stepProgress?.({ type: 'round-start' })
-            finalRound()
+            await finalRound()
           } else {
-            finalRound()
+            await finalRound()
           }
           return {
             answer: input.schema.parse({
@@ -397,7 +422,11 @@ export function useApiV1() {
             allowWeb,
             options
           ),
-        { progress: inquiryProgress, models: async () => availableModels }
+        {
+          progress: inquiryProgress,
+          models: async () => availableModels,
+          classifyProviderError: providerErrorCode
+        }
       ),
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences,

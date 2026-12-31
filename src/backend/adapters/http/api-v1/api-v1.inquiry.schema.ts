@@ -1,10 +1,21 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { problemResponse } from '../problem'
+import { ProblemSchema } from '../problem/problem.constants'
 import { refused, security } from './api-v1.constants'
 import { json } from './api-v1.helpers'
 
-/** One usable model the composer may offer: its `provider/model` id and its name, never credentials. */
-const inquiryModel = z.object({ id: z.string(), name: z.string() })
+/** The problem of a failed inquiry model call: quota exhausted or provider unreachable. */
+const ProviderProblemSchema = ProblemSchema.extend({
+  code: z.enum(['quota', 'connection'])
+}).openapi('ProviderProblem')
+
+/** The content of a provider problem response, apart from the shared Problem schema so its `code` enum never grows there. */
+const providerProblemContent = {
+  content: { 'application/problem+json': { schema: ProviderProblemSchema } }
+}
+
+/** One usable model the composer may offer: its `provider/model` id, its name and its provider’s display name. */
+const inquiryModel = z.object({ id: z.string(), name: z.string(), provider: z.string().optional() })
 /** What the server can do for an editorial question and what the composer may offer. */
 const inquiryAvailability = z.object({
   available: z.literal(true),
@@ -43,10 +54,30 @@ export const inquiryProgressRoute = createRoute({
   method: 'get',
   path: '/inquiries/progress/{progressId}',
   security,
-  summary: 'Read the live steps of one editorial question',
+  summary: 'Read the live steps and answer text so far of one editorial question',
   request: { params: z.object({ progressId }) },
   responses: {
-    200: json(z.object({ steps: z.array(inquiryStep) }), 'The steps so far, empty for an unknown id'),
+    200: json(
+      z.object({
+        steps: z.array(inquiryStep),
+        partial: z.string().optional()
+      }),
+      'The steps so far, empty for an unknown id, and the answer text while it is being written'
+    ),
+    400: refused[400],
+    401: refused[401]
+  }
+})
+
+/** Stops one running question; an unknown or finished id is still accepted. */
+export const inquiryStopRoute = createRoute({
+  method: 'delete',
+  path: '/inquiries/progress/{progressId}',
+  security,
+  summary: 'Stop the editorial question with this progress id, if it is still running',
+  request: { params: z.object({ progressId }) },
+  responses: {
+    204: { description: 'Stopped, or nothing was running under that id' },
     400: refused[400],
     401: refused[401]
   }
@@ -162,6 +193,14 @@ export const inquiryRoute = createRoute({
     ...refused,
     404: problemResponse('Unknown conversation'),
     409: problemResponse('No model selected or another turn completed first'),
-    413: problemResponse('Request too large')
+    413: problemResponse('Request too large'),
+    429: {
+      description: 'The model provider’s quota or usage limit is exhausted',
+      ...providerProblemContent
+    },
+    502: {
+      description: 'The hub could not reach the model provider or the connection dropped',
+      ...providerProblemContent
+    }
   }
 })

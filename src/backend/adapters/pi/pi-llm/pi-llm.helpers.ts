@@ -88,12 +88,28 @@ export function parseSubmitted<T>(schema: ZodType<T>, submitted: unknown): T {
   return parsed.data
 }
 
+/** The answer text written so far in a partially received `submit` tool call. */
+function answerTextOf(event: AssistantMessageEvent): string | undefined {
+  if (event.type !== 'toolcall_start' && event.type !== 'toolcall_delta' && event.type !== 'toolcall_end') {
+    return undefined
+  }
+  if (toolCallNameOf(event) !== SUBMIT) return undefined
+  const block = event.type === 'toolcall_end' ? event.toolCall : event.partial.content[event.contentIndex]
+  if (block?.type !== 'toolCall') return undefined
+  const answer = (block.arguments as { answer?: unknown } | undefined)?.answer
+  return typeof answer === 'string' ? answer : undefined
+}
+
 /**
  * What one event of Pi's response tells the caller, or nothing for the events that change no stage (text,
  * tool-call arguments after the first, the start). The answer's first tool-call event is the model starting
  * to write; `done` is the model finishing, after which the answer is checked.
  */
-function progressOf(event: AssistantMessageEvent, writing: boolean): LlmProgress | undefined {
+function progressOf(
+  event: AssistantMessageEvent,
+  writing: boolean,
+  withPartial: boolean
+): LlmProgress | undefined {
   switch (event.type) {
     case 'thinking_start':
       return { type: 'thinking-start' }
@@ -101,6 +117,12 @@ function progressOf(event: AssistantMessageEvent, writing: boolean): LlmProgress
       return { type: 'thinking-delta', text: event.delta }
     case 'toolcall_start':
       return writing ? undefined : { type: 'writing' }
+    case 'toolcall_delta':
+    case 'toolcall_end': {
+      if (!withPartial) return undefined
+      const text = answerTextOf(event)
+      return text === undefined ? undefined : { type: 'writing', text }
+    }
     case 'done':
       return { type: 'checking' }
     default:
@@ -167,6 +189,27 @@ export function requestOf<T>(
   ]
 }
 
+/**
+ * The problem code of a provider failure, or nothing when it is neither a consumption limit nor an actual
+ * connection or transport failure. Overload, plain 5xx and plain 429 stay generic.
+ */
+export function providerErrorCode(error: unknown): 'quota' | 'connection' | undefined {
+  const message = error instanceof Error ? error.message : String(error)
+  if (
+    /GoUsageLimitError|FreeUsageLimitError|Monthly usage limit reached|available balance|insufficient_quota|out of budget|quota exceeded|billing|subscription_sharing_usage_limit_exceeded|subscription_sharing_workplace_individual_usage_limit_exceeded|"code"\s*:\s*"?1308(?![0-9])|reached (?:your monthly|today's) .*?(?:allowance|limit)|Monthly Google AI Ultra allowance reached|is not available on the Google AI Ultra plan|\bquota\b[^\n]{0,30}?(?:exhausted|exceeded|limit|reached)|(?:exhausted|exceeded|limit|reached)[^\n]{0,30}?\bquota\b|usage[\s_-]?limit|insufficient[\s_-]?credits|out of credits/i.test(
+      message
+    )
+  )
+    return 'quota'
+  if (
+    /\bfetch failed\b|\bnetwork[\s_-]?error\b|\bconnection[\s_-]?(?:error|refused|lost|closed|reset|dropped)\b|\bconnection (?:was )?dropped\b|\bconnection reset by peer\b|\bother side closed\b|\bsocket hang up\b|\bsocket connection was closed\b|\bgetaddrinfo\b|\bENOTFOUND\b|\bEAI_AGAIN\b|(?<![a-z0-9_])(?:ECONNRESET|ECONNABORTED|ECONNREFUSED|ETIMEDOUT|EPIPE)(?![a-z0-9_])|\brequest to \S+ failed, reason:|\breset before headers\b|\bupstream[\s_-]?connect\b|\bstream (?:was )?interrupted\b|\bstream ended before\b|\bstream disconnected before completion\b|\bended without\b|\bended the response before it was complete\b|\bcut short after the reply had begun\b|\bpending stream has been canceled\b|\bhttp2 request did not get a response\b|\bconnection to the provider was reset\b|\bwebsocket[\s_-]?(?:closed|error)\b|\bcould not (?:reach|connect)\b|\bunable to (?:reach|connect)\b|\bfailed to connect\b|\bconnect(?:ion)? failed\b|\btimed? out\b|\btimeout\b/i.test(
+      message
+    )
+  )
+    return 'connection'
+  return undefined
+}
+
 /** One line for the log from a provider's error: its text on a single line, cut at 200 characters. */
 export function oneLine(text: string | undefined): string {
   const flat = (text ?? 'no message').replace(/\s+/g, ' ').trim()
@@ -191,7 +234,8 @@ export async function follow(
   response: AssistantMessageEventStream,
   onProgress: ((progress: LlmProgress) => void) | undefined,
   onContent?: () => void,
-  onToolCallStart?: (name: string) => void
+  onToolCallStart?: (name: string) => void,
+  withPartial = false
 ): Promise<AssistantMessage> {
   let writing = false
   const reportedTools = new Set<number>()
@@ -204,8 +248,8 @@ export async function follow(
         onToolCallStart?.(name)
       }
     }
-    const progress = progressOf(event, writing)
-    if (progress?.type === 'writing') writing = true
+    const progress = progressOf(event, writing, withPartial)
+    if (progress?.type === 'writing' && progress.text === undefined) writing = true
     if (progress) onProgress?.(progress)
   }
   return response.result()

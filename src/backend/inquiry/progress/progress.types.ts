@@ -20,6 +20,8 @@ export interface InquiryStepRecord {
   durationMs?: number | undefined
   query?: string | undefined
   result?: string | undefined
+  /** The final answer text written so far while its `write_answer` step runs. */
+  partial?: string | undefined
 }
 
 /** Every step of one question, in the order they first happened. */

@@ -132,4 +132,13 @@ export interface InquiryConversationOptions {
   progress?: ProgressTracker<InquiryProgressState> | undefined
   /** The usable models of the signed-in providers, for refusing a question model that is not one. */
   models?: (() => Promise<readonly { id: string }[]>) | undefined
+  /** Classifies a provider failure as an exhausted quota or a dropped connection; other errors stay generic. */
+  classifyProviderError?: ((error: unknown) => 'quota' | 'connection' | undefined) | undefined
+}
+
+/** One conversation function, with the way to stop the question running under a progress id. */
+export interface InquiryConversation {
+  (input: InquiryRequest, signal?: AbortSignal): Promise<InquiryReply>
+  /** Aborts the question running under `progressId`, if one is. */
+  stop(progressId: string): void
 }

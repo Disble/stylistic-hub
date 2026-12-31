@@ -64,7 +64,8 @@ export function createPiLlm({
     input: Pick<StructuredCallInput<unknown>, 'onProgress'>,
     times: RequestTimes,
     onToolCallStart: ((name: string) => void) | undefined,
-    spanOfMessage: (message: AssistantMessage) => Span
+    spanOfMessage: (message: AssistantMessage) => Span,
+    withPartial = false
   ): Promise<AssistantMessage> {
     const message = await follow(
       pending,
@@ -72,7 +73,8 @@ export function createPiLlm({
       () => {
         times.firstTokenAt ??= new Date()
       },
-      onToolCallStart
+      onToolCallStart,
+      withPartial
     )
     await recorder?.recordSpan(spanOfMessage(message))
     return message
@@ -85,12 +87,18 @@ export function createPiLlm({
     model: Model<Api>,
     timeout: AbortSignal,
     fast: FastTier | undefined,
-    onToolCallStart?: (name: string) => void
+    onToolCallStart?: (name: string) => void,
+    withPartial = false
   ): Promise<AssistantMessage> {
     const [context, options] = requestOf(input, model, timeout, fast)
     const times: RequestTimes = { startedAt: new Date(), firstTokenAt: undefined }
-    return recordedMessage(send(model, context, options), input, times, onToolCallStart, (message) =>
-      spanOf(input, model, context, fast, message, times)
+    return recordedMessage(
+      send(model, context, options),
+      input,
+      times,
+      onToolCallStart,
+      (message) => spanOf(input, model, context, fast, message, times),
+      withPartial
     )
   }
 
@@ -124,7 +132,8 @@ export function createPiLlm({
     model: Model<Api>,
     timeout: AbortSignal,
     onToolCallStart?: (name: string) => void,
-    onRetry?: () => void
+    onRetry?: () => void,
+    withPartial = false
   ): Promise<AssistantMessage> {
     return withFast(
       model,
@@ -139,7 +148,7 @@ export function createPiLlm({
               onToolCallStart(name)
             }
           : undefined
-        return attempt(stream, input, model, timeout, fast, attemptCallback)
+        return attempt(stream, input, model, timeout, fast, attemptCallback, withPartial)
       },
       onRetry
     )
@@ -182,7 +191,7 @@ export function createPiLlm({
     if (withRounds) input.onStepProgress?.({ type: 'round-start' })
     try {
       // Pi's events arrive as the provider sends them; the final message is the same one `complete` returned.
-      const message = await answer(input, model, timeout, onToolCallStart, onRetry)
+      const message = await answer(input, model, timeout, onToolCallStart, onRetry, withRounds)
       const parsed = parseSubmitted(schema, submittedArguments(message, model, timeout.aborted, timeoutMs))
       if (withRounds) input.onStepProgress?.({ type: 'round-end', outcome: 'ok', answer: true })
       return parsed
@@ -233,7 +242,8 @@ export function createPiLlm({
                 input,
                 times,
                 onToolCallStart,
-                (message) => agentSpanOf(input, model, context, fast, message, times)
+                (message) => agentSpanOf(input, model, context, fast, message, times),
+                true
               )
             },
             () => input.onStepProgress?.({ type: 'round-start' })

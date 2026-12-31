@@ -7,8 +7,11 @@ import type { ZodType } from 'zod'
 export type LlmProgress =
   | { type: 'thinking-start' }
   | { type: 'thinking-delta'; text: string }
-  /** The model started writing its answer (the `submit` tool's arguments). */
-  | { type: 'writing' }
+  /**
+   * The model started writing its answer (the `submit` tool's arguments); `text` carries the answer
+   * written so far as its arguments stream in, when the caller follows partial text.
+   */
+  | { type: 'writing'; text?: string }
   /** The model finished; the answer is being checked against its schema. */
   | { type: 'checking' }
 

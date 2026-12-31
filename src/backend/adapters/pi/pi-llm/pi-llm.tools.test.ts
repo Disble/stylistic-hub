@@ -6,7 +6,14 @@ import {
   getCurrentSystemPrompt,
   getCurrentTools
 } from '@earendil-works/pi-ai'
-import type { Api, AssistantMessage, Context, Model, ProviderStreamOptions } from '@earendil-works/pi-ai'
+import type {
+  Api,
+  AssistantMessage,
+  AssistantMessageEvent,
+  Context,
+  Model,
+  ProviderStreamOptions
+} from '@earendil-works/pi-ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { LlmProgress, LlmStepProgress, LlmTool } from '../../../ports/llm'
@@ -321,25 +328,63 @@ describe('createPiLlm, tools', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('with no tools sends the same request as structuredCall and returns no tool calls', async () => {
-    const answers = [calling('submit', { answer: 'Listo.' })]
-    const plain = scripted(answers)
-    const withTools = scripted(answers)
+  it('with no tools sends the same request as structuredCall, returns no tool calls and only the inquiry path carries partial answer text', async () => {
+    const message = calling('submit', { answer: 'Hola mundo.' })
+    const partial: AssistantMessage = {
+      ...message,
+      content: [{ type: 'toolCall', id: 'submit-1', name: 'submit', arguments: { answer: 'Hola' } }]
+    }
+    const events: AssistantMessageEvent[] = [
+      { type: 'toolcall_start', contentIndex: 0, partial: message },
+      { type: 'toolcall_delta', contentIndex: 0, delta: '{"answer":"Hola"', partial }
+    ]
+    const play = () => {
+      const response = createAssistantMessageEventStream()
+      for (const event of events) response.push(event)
+      response.push({ type: 'done', reason: 'stop', message })
+      return response
+    }
+    const plainCalls: { context?: Context | undefined; options?: ProviderStreamOptions | undefined }[] = []
+    const toolsCalls: { context?: Context | undefined; options?: ProviderStreamOptions | undefined }[] = []
+    const plain = vi.fn<StreamFn>((_model, context, options) => {
+      plainCalls.push({ context, options })
+      return play()
+    })
+    const withTools = vi.fn<StreamFn>((_model, context, options) => {
+      toolsCalls.push({ context, options })
+      return play()
+    })
     const model = modelOf('anthropic-messages')
-    const plainLlm = createPiLlm({ stream: plain.stream, getModel: async () => model })
-    const toolsLlm = createPiLlm({ stream: withTools.stream, getModel: async () => model })
+    const plainLlm = createPiLlm({ stream: plain, getModel: async () => model })
+    const toolsLlm = createPiLlm({ stream: withTools, getModel: async () => model })
+    const plainProgress: LlmProgress[] = []
+    const toolsProgress: LlmProgress[] = []
+    const toolsSteps: LlmStepProgress[] = []
 
-    const answer = await plainLlm.structuredCall(request)
-    const result = await toolsLlm.callWithTools({ ...request, tools: [] })
+    const answer = await plainLlm.structuredCall({
+      ...request,
+      onProgress: (progress) => plainProgress.push(progress)
+    })
+    const result = await toolsLlm.callWithTools({
+      ...request,
+      tools: [],
+      onProgress: (progress) => toolsProgress.push(progress),
+      onStepProgress: (progress) => toolsSteps.push(progress)
+    })
 
     expect(result).toEqual({ answer, toolCalls: [] })
+    expect(plainProgress.some((progress) => progress.type === 'writing' && progress.text !== undefined)).toBe(
+      false
+    )
+    expect(toolsProgress).toContainEqual({ type: 'writing', text: 'Hola' })
+    expect(toolsSteps).toContainEqual({ type: 'answer-start' })
     const requestOf = (context: Context | undefined) => ({
       systemPrompt: context?.systemPrompt,
       tools: context?.tools,
       messages: context?.messages.map(({ role, content }) => ({ role, content }))
     })
-    expect(requestOf(withTools.calls[0]?.context)).toEqual(requestOf(plain.calls[0]?.context))
-    expect(withTools.calls[0]?.options).toMatchObject({
+    expect(requestOf(toolsCalls[0]?.context)).toEqual(requestOf(plainCalls[0]?.context))
+    expect(toolsCalls[0]?.options).toMatchObject({
       temperature: 0,
       toolChoice: { type: 'tool', name: 'submit' }
     })
@@ -459,14 +504,38 @@ describe('createPiLlm, tools', () => {
       const message = answers[index++] as AssistantMessage
       const response = createAssistantMessageEventStream()
       response.push({ type: 'toolcall_start', contentIndex: 0, partial: message })
+      if (index === 1) {
+        const partial: AssistantMessage = {
+          ...message,
+          content: [
+            { type: 'toolCall', id: 'lookup-1', name: 'lookup', arguments: { term: 'uno', answer: 'NO' } }
+          ]
+        }
+        response.push({ type: 'toolcall_delta', contentIndex: 0, delta: '{"term":"uno"', partial })
+      }
+      if (index === 2) {
+        const partial: AssistantMessage = {
+          ...message,
+          content: [{ type: 'toolCall', id: 'submit-1', name: 'submit', arguments: { answer: 'Listo' } }]
+        }
+        response.push({ type: 'toolcall_delta', contentIndex: 0, delta: '{"answer":"Listo"', partial })
+      }
       response.push({ type: 'done', reason: 'stop', message })
       return response
     })
     const llm = createPiLlm({ stream, getModel: async () => modelOf('anthropic-messages') })
     const seen: LlmStepProgress[] = []
+    const progressSeen: LlmProgress[] = []
 
-    await llm.callWithTools({ ...request, tools: [tool], onStepProgress: (event) => seen.push(event) })
+    await llm.callWithTools({
+      ...request,
+      tools: [tool],
+      onProgress: (event) => progressSeen.push(event),
+      onStepProgress: (event) => seen.push(event)
+    })
 
+    expect(progressSeen).toContainEqual({ type: 'writing', text: 'Listo' })
+    expect(progressSeen).not.toContainEqual({ type: 'writing', text: 'NO' })
     expect(seen.filter((event) => event.type === 'answer-start')).toHaveLength(1)
     const secondRound = seen.findIndex((event, position) => position > 0 && event.type === 'round-start')
     const answerStart = seen.findIndex((event) => event.type === 'answer-start')

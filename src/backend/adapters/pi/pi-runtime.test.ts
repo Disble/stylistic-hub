@@ -182,8 +182,8 @@ describe('available models', () => {
 
     const models = await pi.listModels()
 
-    expect(models).toContainEqual({ id: `anthropic/${first.id}`, name: first.name })
-    expect(models.every((model) => Object.keys(model).sort().join(',') === 'id,name')).toBe(true)
+    expect(models).toContainEqual({ id: `anthropic/${first.id}`, name: first.name, provider: 'Anthropic' })
+    expect(models.every((model) => Object.keys(model).sort().join(',') === 'id,name,provider')).toBe(true)
     expect(JSON.stringify(models)).not.toContain('sk-test')
   })
 
@@ -237,7 +237,11 @@ describe('available models', () => {
     controller.abort()
 
     await expect(pi.listModels(controller.signal)).rejects.toThrow()
-    expect(await pi.listModels()).toContainEqual({ id: `anthropic/${first.id}`, name: first.name })
+    expect(await pi.listModels()).toContainEqual({
+      id: `anthropic/${first.id}`,
+      name: first.name,
+      provider: 'Anthropic'
+    })
   })
 
   it('resolves a model against the current list, so one removed after it was listed is gone', async () => {
