@@ -8,6 +8,7 @@ import { BASELINE_COLUMNS, BASELINE_INSERT_SPAN, BASELINE_PARAMETERS } from '../
 import { createDuckDbFile } from '../file'
 import { createDuckDbReader } from '../reader'
 import { createDuckDbRecorder } from './recorder'
+import { CREATE_SUGGESTION_TABLE } from './recorder.constants'
 import type { DuckDbRecorder } from './recorder.types'
 
 /** Fresh folder, outside the worktree, for each test's file. */
@@ -145,5 +146,49 @@ describe('a candidate file opened and written by an older server', () => {
       anchor: 'celeste',
       suggestedText: 'turquesa'
     })
+  })
+
+  it('copies proposals from a 3dc3a6f decision table once, for list, detail and search', async () => {
+    const path = join(dir, 'observability.duckdb')
+    const old = await DuckDBInstance.create(path)
+    const connection = await old.connect()
+    await connection.run(`CREATE TABLE decision (
+      id VARCHAR PRIMARY KEY, suggestion_id VARCHAR, action VARCHAR, has_comment BOOLEAN,
+      created_at TIMESTAMPTZ, proposal_text VARCHAR, proposal_origin VARCHAR
+    )`)
+    await connection.run(`INSERT INTO decision VALUES
+      ('d1', 'g1', 'accept', false, CAST('2026-12-18T10:00:00Z' AS TIMESTAMPTZ), 'turquesa', 'alternative'),
+      ('d2', 'g2', 'reject', true, CAST('2026-12-18T11:00:00Z' AS TIMESTAMPTZ), NULL, NULL)`)
+    await connection.run(CREATE_SUGGESTION_TABLE)
+    await connection.run(`INSERT INTO suggestion VALUES
+      ('g1', 'a1', '0', 0, 0, 'gramatica', 'high', NULL, 'model', '{"anchor":"celeste","suggestedText":"celeste"}'),
+      ('g2', 'a1', '0', 1, 0, 'gramatica', 'high', NULL, 'model', '{"anchor":"rojo","suggestedText":"rojo"}')`)
+    connection.closeSync()
+    old.closeSync()
+
+    const first = createDuckDbFile({ path })
+    await first.open()
+    await first.close()
+    const file = createDuckDbFile({ path })
+    const reader = createDuckDbReader({ path, file })
+    const opened = await file.open()
+    const [count] = (
+      await opened.connection.runAndReadAll('SELECT CAST(count(*) AS INTEGER) AS n FROM decision_proposal')
+    ).getRowObjectsJson() as { n: number }[]
+    const { items } = await reader.suggestions({}, {}, { limit: 50, offset: 0 })
+    const found = await reader.suggestions({}, { search: 'turquesa' }, { limit: 50, offset: 0 })
+    const detail = await reader.analysis('a1')
+    await file.close()
+
+    expect(count?.n).toBe(1)
+    expect(items.map((item) => [item.id, item.body, item.decision])).toEqual([
+      ['g1', { anchor: 'celeste', suggestedText: 'turquesa' }, 'accept'],
+      ['g2', { anchor: 'rojo', suggestedText: 'rojo' }, 'reject']
+    ])
+    expect(found.items.map((item) => item.id)).toEqual(['g1'])
+    expect(detail?.suggestions.map((item) => [item.id, item.body, item.decision])).toEqual([
+      ['g1', { anchor: 'celeste', suggestedText: 'turquesa' }, 'accept'],
+      ['g2', { anchor: 'rojo', suggestedText: 'rojo' }, 'reject']
+    ])
   })
 })
