@@ -44,13 +44,10 @@ export function suggestionParameters(s: SuggestionRecord): DuckDBValue[] {
 
 /** The parameters of `INSERT_DECISION`, in the column order of the table. */
 export function decisionParameters(d: DecisionRecord): DuckDBValue[] {
-  return [
-    d.id,
-    d.suggestionId,
-    d.action,
-    d.hasComment,
-    d.createdAt,
-    d.proposal?.text ?? null,
-    d.proposal?.origin ?? null
-  ]
+  return [d.id, d.suggestionId, d.action, d.hasComment, d.createdAt]
+}
+
+/** The parameters of `INSERT_DECISION_PROPOSAL`, or nothing when the decision had no final proposal. */
+export function decisionProposalParameters(d: DecisionRecord): DuckDBValue[] | undefined {
+  return d.proposal ? [d.id, d.proposal.text, d.proposal.origin] : undefined
 }

@@ -31,12 +31,13 @@ const DURATION = 'CAST(epoch_ms(sp.ended_at) - epoch_ms(sp.started_at) AS DOUBLE
  */
 const VIEWS = `
 latest AS (
-  SELECT suggestion_id, arg_max_null(struct_pack(
-    action := action,
-    proposal_text := proposal_text,
-    proposal_origin := proposal_origin
-  ), created_at) AS d
-  FROM decision GROUP BY suggestion_id
+  SELECT d.suggestion_id, arg_max_null(struct_pack(
+    action := d.action,
+    proposal_text := p.text,
+    proposal_origin := p.origin
+  ), d.created_at) AS d
+  FROM decision d LEFT JOIN decision_proposal p ON p.decision_id = d.id
+  GROUP BY d.suggestion_id
 ),
 corrected AS (
   SELECT analysis_id, chunk_id, part,
@@ -263,7 +264,8 @@ FROM sug g WHERE true ${SUGGESTION_FILTER}
   AND (CAST($decision AS VARCHAR) IS NULL
     OR (CAST($decision AS VARCHAR) = 'none' AND g.decision IS NULL) OR g.decision = $decision)
   AND (CAST($search AS VARCHAR) IS NULL
-    OR contains(lower(coalesce(g.proposal_text, g.body)), lower($search)))`
+    OR contains(lower(g.body), lower($search))
+    OR (g.proposal_text IS NOT NULL AND contains(lower(g.proposal_text), lower($search))))`
 
 /** Where the matching suggestions come from; wraps the suggestions query. */
 export const SUGGESTIONS_SOURCES = `

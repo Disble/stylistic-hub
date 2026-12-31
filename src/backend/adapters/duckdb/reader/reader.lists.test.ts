@@ -249,6 +249,58 @@ describe('createDuckDbReader suggestions', () => {
     })
   })
 
+  it('finds a suggestion by its stored body fields and by its final proposal', async () => {
+    const { reader, recorder } = setup()
+    await recorder.recordSuggestions([
+      saved('g1', {
+        body: '{"anchor":"celeste","suggestedText":"celeste","context":"cielo","justification":"color"}'
+      })
+    ])
+    await recorder.recordDecision({
+      id: 'd1',
+      suggestionId: 'g1',
+      action: 'accept',
+      hasComment: false,
+      createdAt: '2026-12-18T10:00:00.000Z',
+      proposal: { text: 'turquesa', origin: 'alternative' }
+    })
+
+    const idsFor = async (search: string) =>
+      (await reader.suggestions({}, { search }, first)).items.map((item) => item.id)
+
+    expect(await idsFor('celeste')).toEqual(['g1'])
+    expect(await idsFor('cielo')).toEqual(['g1'])
+    expect(await idsFor('color')).toEqual(['g1'])
+    expect(await idsFor('turquesa')).toEqual(['g1'])
+  })
+
+  it('includes the final proposal in the list and the detail when the stored body has no suggestedText', async () => {
+    const { reader, recorder } = setup()
+    await recorder.recordSuggestions([saved('g1', { body: '{"anchor":"celeste","justification":"color"}' })])
+    await recorder.recordDecision({
+      id: 'd1',
+      suggestionId: 'g1',
+      action: 'accept',
+      hasComment: false,
+      createdAt: '2026-12-18T10:00:00.000Z',
+      proposal: { text: 'turquesa', origin: 'author' }
+    })
+
+    const { items } = await reader.suggestions({}, {}, first)
+    const detail = await reader.analysis('a1')
+
+    expect(items[0]?.body).toEqual({
+      anchor: 'celeste',
+      justification: 'color',
+      suggestedText: 'turquesa'
+    })
+    expect(detail?.suggestions[0]?.body).toEqual({
+      anchor: 'celeste',
+      justification: 'color',
+      suggestedText: 'turquesa'
+    })
+  })
+
   it.each([
     ['decision accept', { decision: 'accept' as const }, ['g3']],
     ['decision reject', { decision: 'reject' as const }, ['g4', 'g1']],
