@@ -5,6 +5,7 @@ import type { InquiryProgressState } from '../progress'
 import type {
   InquiryAnswer,
   InquiryCallOptions,
+  InquiryConversation,
   InquiryConversationOptions,
   InquiryReply,
   InquiryRequest,
@@ -29,16 +30,24 @@ export function createConversation(
     options?: InquiryCallOptions
   ) => Promise<InquiryAnswer>,
   options: InquiryConversationOptions = {}
-) {
-  const activeProgressIds = new Set<string>()
-  return async (input: InquiryRequest, signal?: AbortSignal): Promise<InquiryReply> => {
+): InquiryConversation {
+  const active = new Map<string, AbortController>()
+  const converse = async (input: InquiryRequest, callerSignal?: AbortSignal): Promise<InquiryReply> => {
     const progressId = input.progressId
     const tracker = options.progress
-    const ownedId = progressId !== undefined && !activeProgressIds.has(progressId) ? progressId : undefined
+    const ownedId = progressId !== undefined && !active.has(progressId) ? progressId : undefined
+    let controller: AbortController | undefined
     if (ownedId !== undefined) {
-      activeProgressIds.add(ownedId)
+      controller = new AbortController()
+      active.set(ownedId, controller)
       tracker?.clearAll(ownedId)
     }
+    const signal =
+      controller === undefined
+        ? callerSignal
+        : callerSignal
+          ? AbortSignal.any([callerSignal, controller.signal])
+          : controller.signal
     try {
       const thread: InquiryThread | undefined =
         'threadId' in input
@@ -58,6 +67,7 @@ export function createConversation(
       signal?.throwIfAborted()
       const allowWeb = input.allowWeb === true
       const alternatives = input.alternatives === true
+      const currentText = 'threadId' in input ? input.currentText : undefined
       const report =
         progressId === undefined
           ? undefined
@@ -67,11 +77,13 @@ export function createConversation(
       const callOptions: InquiryCallOptions = {
         ...(model === undefined ? {} : { model }),
         ...(alternatives ? { alternatives: true as const } : {}),
+        ...(currentText === undefined ? {} : { currentText }),
         ...(report ? { onProgress: report } : {})
       }
       const hasCallOptions =
         callOptions.model !== undefined ||
         callOptions.alternatives !== undefined ||
+        callOptions.currentText !== undefined ||
         callOptions.onProgress !== undefined
       const startedAt = Date.now()
       try {
@@ -106,13 +118,28 @@ export function createConversation(
         ) {
           throw new Problem('no_model', error.message)
         }
+        const code = options.classifyProviderError?.(error)
+        if (code !== undefined) {
+          console.error(`backend: inquiry provider failure (${code})`, error)
+          throw new Problem(
+            code,
+            code === 'quota'
+              ? 'The model provider’s quota or usage limit is exhausted.'
+              : 'The hub could not reach the model provider, or the connection dropped.'
+          )
+        }
         throw error
       }
     } finally {
       if (ownedId !== undefined) {
-        activeProgressIds.delete(ownedId)
+        active.delete(ownedId)
         tracker?.clearAll(ownedId)
       }
     }
   }
+  return Object.assign(converse, {
+    stop(progressId: string): void {
+      active.get(progressId)?.abort()
+    }
+  })
 }

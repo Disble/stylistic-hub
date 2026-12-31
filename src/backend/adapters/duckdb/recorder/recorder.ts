@@ -4,11 +4,17 @@ import { createDuckDbFile } from '../file'
 import {
   CREATE_SPAN_IMAGES_TABLE,
   INSERT_DECISION,
+  INSERT_DECISION_PROPOSAL,
   INSERT_SPAN,
   INSERT_SPAN_IMAGES,
   INSERT_SUGGESTION
 } from './recorder.constants'
-import { decisionParameters, spanParameters, suggestionParameters } from './recorder.helpers'
+import {
+  decisionParameters,
+  decisionProposalParameters,
+  spanParameters,
+  suggestionParameters
+} from './recorder.helpers'
 import type { DuckDbRecorder, DuckDbRecorderDeps } from './recorder.types'
 
 /**
@@ -61,7 +67,11 @@ export function createDuckDbRecorder({ path, log, history, file }: DuckDbRecorde
     recordSuggestions: (suggestions: SuggestionRecord[]) =>
       write(INSERT_SUGGESTION, suggestions.map(suggestionParameters)),
 
-    recordDecision: (decision: DecisionRecord) => write(INSERT_DECISION, [decisionParameters(decision)]),
+    recordDecision: async (decision: DecisionRecord) => {
+      await write(INSERT_DECISION, [decisionParameters(decision)])
+      const proposal = decisionProposalParameters(decision)
+      if (proposal) await write(INSERT_DECISION_PROPOSAL, [proposal])
+    },
 
     async close(): Promise<void> {
       stopped = true

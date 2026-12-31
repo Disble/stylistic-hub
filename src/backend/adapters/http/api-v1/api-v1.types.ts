@@ -1,4 +1,4 @@
-import type { createConversation } from '../../../inquiry/conversation'
+import type { InquiryReply, InquiryRequest } from '../../../inquiry/conversation/conversation.types'
 import type { z } from '@hono/zod-openapi'
 import type { AnalysisService } from '../../../analysis/analysis-service'
 import type { CanvasService } from '../../../experiments/canvas'
@@ -18,7 +18,9 @@ import type { ApplyFailureSchema } from './api-v1.schema'
 /** What the API needs from the composition root. */
 export interface ApiV1Options {
   serverVersion: string
-  inquire: ReturnType<typeof createConversation>
+  inquire: ((input: InquiryRequest, signal?: AbortSignal) => Promise<InquiryReply>) & {
+    stop?: (progressId: string) => void
+  }
   analyses: AnalysisService
   feedback: FeedbackService
   documents: DocumentRepository
@@ -40,7 +42,10 @@ export interface ApiV1Options {
   /** Whether the chosen model has a faster provider tier, and its `provider/id`; no model gives `null`. */
   fastSupport: () => Promise<{ supported: boolean; model: string | null }>
   /** The usable models of the signed-in providers and the editorial-inquiry step's default model. */
-  inquiryModels: () => Promise<{ models: { id: string; name: string }[]; defaultModel: string | null }>
+  inquiryModels: () => Promise<{
+    models: { id: string; name: string; provider?: string }[]
+    defaultModel: string | null
+  }>
   /** The live step records of one question, or null when its progress id is unknown. */
   inquiryProgress?: ((progressId: string) => InquiryProgressState | null) | undefined
   /** The stored suggestions an apply failure is joined with, and the running analyses the hub lists. */

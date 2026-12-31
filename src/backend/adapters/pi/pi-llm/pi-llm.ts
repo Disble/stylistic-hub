@@ -1,5 +1,12 @@
-import type { Api, AssistantMessage, Model, ProviderStreamOptions } from '@earendil-works/pi-ai'
+import type {
+  Api,
+  AssistantMessage,
+  AssistantMessageEventStream,
+  Model,
+  ProviderStreamOptions
+} from '@earendil-works/pi-ai'
 import type { StructuredCallInput, ToolLlmPort } from '../../../ports/llm'
+import type { Span } from '../../../ports/recorder'
 import { Problem } from '../../../analysis/errors'
 import { fastTierOf, type FastTier } from '../fast-tier'
 import { SUBMIT } from './pi-llm.constants'
@@ -41,6 +48,38 @@ export function createPiLlm({
   /** The `provider/id` of every model whose fast call failed; they go out at the standard tier from then on. */
   const withoutFast = new Set<string>()
 
+  /** The model of a call, or the reason it cannot be used or read its pictures. */
+  async function usableModel(
+    input: Pick<StructuredCallInput<unknown>, 'model' | 'step' | 'images'>
+  ): Promise<Model<Api>> {
+    const model = await modelOf(input)
+    if (!model) throw noModel(input)
+    if (input.images?.length && !readsImages(model)) throw new Error(imagesRefusal(model))
+    return model
+  }
+
+  /** Follows a request to its final message and records its span. */
+  async function recordedMessage(
+    pending: AssistantMessageEventStream,
+    input: Pick<StructuredCallInput<unknown>, 'onProgress'>,
+    times: RequestTimes,
+    onToolCallStart: ((name: string) => void) | undefined,
+    spanOfMessage: (message: AssistantMessage) => Span,
+    withPartial = false
+  ): Promise<AssistantMessage> {
+    const message = await follow(
+      pending,
+      input.onProgress,
+      () => {
+        times.firstTokenAt ??= new Date()
+      },
+      onToolCallStart,
+      withPartial
+    )
+    await recorder?.recordSpan(spanOfMessage(message))
+    return message
+  }
+
   /** One attempt: the request with `fast` (or none), followed to its final message and then recorded. */
   async function attempt<T>(
     send: StreamFn,
@@ -48,20 +87,19 @@ export function createPiLlm({
     model: Model<Api>,
     timeout: AbortSignal,
     fast: FastTier | undefined,
-    onToolCallStart?: (name: string) => void
+    onToolCallStart?: (name: string) => void,
+    withPartial = false
   ): Promise<AssistantMessage> {
     const [context, options] = requestOf(input, model, timeout, fast)
     const times: RequestTimes = { startedAt: new Date(), firstTokenAt: undefined }
-    const message = await follow(
+    return recordedMessage(
       send(model, context, options),
-      input.onProgress,
-      () => {
-        times.firstTokenAt ??= new Date()
-      },
-      onToolCallStart
+      input,
+      times,
+      onToolCallStart,
+      (message) => spanOf(input, model, context, fast, message, times),
+      withPartial
     )
-    await recorder?.recordSpan(spanOf(input, model, context, fast, message, times))
-    return message
   }
 
   /**
@@ -94,7 +132,8 @@ export function createPiLlm({
     model: Model<Api>,
     timeout: AbortSignal,
     onToolCallStart?: (name: string) => void,
-    onRetry?: () => void
+    onRetry?: () => void,
+    withPartial = false
   ): Promise<AssistantMessage> {
     return withFast(
       model,
@@ -109,7 +148,7 @@ export function createPiLlm({
               onToolCallStart(name)
             }
           : undefined
-        return attempt(stream, input, model, timeout, fast, attemptCallback)
+        return attempt(stream, input, model, timeout, fast, attemptCallback, withPartial)
       },
       onRetry
     )
@@ -139,10 +178,8 @@ export function createPiLlm({
 
   /** One structured call: the model forced to submit its answer, validated against `input.schema`. */
   async function structured<T>(input: StructuredCallInput<T>, withRounds = false): Promise<T> {
-    const { schema, images } = input
-    const model = await modelOf(input)
-    if (!model) throw noModel(input)
-    if (images?.length && !readsImages(model)) throw new Error(imagesRefusal(model))
+    const { schema } = input
+    const model = await usableModel(input)
 
     const timeout = AbortSignal.timeout(timeoutMs)
     const onToolCallStart = withRounds
@@ -154,7 +191,7 @@ export function createPiLlm({
     if (withRounds) input.onStepProgress?.({ type: 'round-start' })
     try {
       // Pi's events arrive as the provider sends them; the final message is the same one `complete` returned.
-      const message = await answer(input, model, timeout, onToolCallStart, onRetry)
+      const message = await answer(input, model, timeout, onToolCallStart, onRetry, withRounds)
       const parsed = parseSubmitted(schema, submittedArguments(message, model, timeout.aborted, timeoutMs))
       if (withRounds) input.onStepProgress?.({ type: 'round-end', outcome: 'ok', answer: true })
       return parsed
@@ -171,10 +208,7 @@ export function createPiLlm({
       if (input.tools.length === 0) {
         return { answer: await structured(input, true), toolCalls: [] }
       }
-      const { images } = input
-      const model = await modelOf(input)
-      if (!model) throw noModel(input)
-      if (images?.length && !readsImages(model)) throw new Error(imagesRefusal(model))
+      const model = await usableModel(input)
       const timeout = AbortSignal.timeout(timeoutMs)
       const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout
       return runToolAgent(input, {
@@ -203,16 +237,14 @@ export function createPiLlm({
                 ...(toolChoice === undefined ? {} : { toolChoice }),
                 ...(fast ?? {})
               } as ProviderStreamOptions
-              const message = await follow(
+              return recordedMessage(
                 stream(model, context, providerOptions),
-                input.onProgress,
-                () => {
-                  times.firstTokenAt ??= new Date()
-                },
-                onToolCallStart
+                input,
+                times,
+                onToolCallStart,
+                (message) => agentSpanOf(input, model, context, fast, message, times),
+                true
               )
-              await recorder?.recordSpan(agentSpanOf(input, model, context, fast, message, times))
-              return message
             },
             () => input.onStepProgress?.({ type: 'round-start' })
           ).then(

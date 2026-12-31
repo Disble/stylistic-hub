@@ -32,6 +32,13 @@ export function inquiryStepsOf(state: InquiryProgressState | null, now: number =
   })
 }
 
+/** The answer text written so far while the final answer is being written, or nothing. */
+export function inquiryPartialOf(state: InquiryProgressState | null): string | undefined {
+  if (state === null) return undefined
+  const answer = state.findLast((record) => record.kind === 'write_answer' && record.state === 'running')
+  return answer?.partial
+}
+
 /** The real elapsed time of the whole question, from the first step start to the last end, or now if still open. */
 export function inquiryElapsedOf(state: InquiryProgressState | null, now: number = Date.now()): number {
   if (state === null || state.length === 0) return 0
@@ -98,6 +105,7 @@ export function createInquiryStepBuilder(
       if (step.state === 'ok' && step.pendingResult !== undefined) step.result = step.pendingResult
     } else {
       step.state = 'ok'
+      delete step.partial
     }
   }
 
@@ -226,9 +234,14 @@ export function createInquiryStepBuilder(
           publish()
           return
         }
+        case 'writing': {
+          if (progress.text === undefined || writeAnswer === undefined) return
+          writeAnswer.partial = progress.text
+          publish()
+          return
+        }
         case 'thinking-start':
         case 'thinking-delta':
-        case 'writing':
         case 'checking':
           return
       }

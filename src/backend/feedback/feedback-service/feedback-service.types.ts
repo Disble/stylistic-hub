@@ -2,7 +2,7 @@ import type { AnalysisRepository } from '../../ports/analysis-repository'
 import type { FeedbackRepository } from '../../ports/feedback-repository'
 import type { Recorder } from '../../ports/recorder'
 import type { WorkflowEngine } from '../../ports/workflow-engine'
-import type { Feedback } from '../feedback'
+import type { Feedback, FeedbackProposal } from '../feedback'
 import type { createFeedbackService } from './feedback-service'
 
 /** What the feedback service needs. */
@@ -19,6 +19,8 @@ export interface FeedbackRequest {
   suggestionId: string
   action: Feedback['action']
   comment?: string | undefined
+  proposal?: FeedbackProposal | undefined
+  consulted?: true | undefined
 }
 
 /** The feedback service as the API sees it. */

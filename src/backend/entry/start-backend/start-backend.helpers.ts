@@ -35,6 +35,7 @@ import { createDuckDbReader } from '../../adapters/duckdb/reader'
 import { createDuckDbRecorder } from '../../adapters/duckdb/recorder'
 import { createObservabilityMcp } from '../../adapters/mcp'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
+import { providerErrorCode } from '../../adapters/pi/pi-llm'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
@@ -311,10 +312,10 @@ export function createExperiments(
 export async function inquiryModelsOf(
   pi: Pick<ChosenPi, 'listModels'>,
   pipeline: Pick<PipelineService, 'view'>
-): Promise<{ models: { id: string; name: string }[]; defaultModel: string | null }> {
+): Promise<{ models: { id: string; name: string; provider?: string }[]; defaultModel: string | null }> {
   const signal = AbortSignal.timeout(AVAILABILITY_TIMEOUT_MS)
   const pending = pi.listModels(signal)
-  const models = await new Promise<{ id: string; name: string }[]>((resolve, reject) => {
+  const models = await new Promise<{ id: string; name: string; provider?: string }[]>((resolve, reject) => {
     const onAbort = () => reject(signal.reason)
     if (signal.aborted) onAbort()
     else signal.addEventListener('abort', onAbort, { once: true })
@@ -395,7 +396,11 @@ export function createHub(
       analysisService.readiness,
       (thread, question, signal, allowWeb, options) =>
         askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb, options),
-      { progress: inquiryProgress, models: async () => (await inquiryModels()).models }
+      {
+        progress: inquiryProgress,
+        models: async () => (await inquiryModels()).models,
+        classifyProviderError: providerErrorCode
+      }
     ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,

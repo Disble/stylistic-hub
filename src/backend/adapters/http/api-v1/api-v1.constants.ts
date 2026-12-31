@@ -25,14 +25,29 @@ export const PROPOSAL_IMAGE_MAX_LENGTH = 2_000_000
 export const PROPOSAL_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
 
 /** The status of each domain problem. */
-export const PROBLEM_STATUS = { not_found: 404, no_model: 409, conflict: 409, invalid_value: 422 } as const
+export const PROBLEM_STATUS = {
+  not_found: 404,
+  no_model: 409,
+  conflict: 409,
+  invalid_value: 422,
+  quota: 429,
+  connection: 502
+} as const
 
 /** The API's code for each domain problem: a value an option refuses is a failed validation, as for any other body. */
 export const API_CODE = {
   not_found: 'not_found',
   no_model: 'no_model',
   conflict: 'conflict',
-  invalid_value: 'validation_failed'
+  invalid_value: 'validation_failed',
+  quota: 'quota',
+  connection: 'connection'
+} as const
+
+/** The RFC 9457 titles of the provider problem codes, published only by the inquiry route. */
+export const PROVIDER_PROBLEM_TITLE = {
+  quota: 'The model provider’s quota or usage limit is exhausted',
+  connection: 'The model provider could not be reached'
 } as const
 
 /** Every route requires the hub token. */

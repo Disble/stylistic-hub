@@ -1,5 +1,10 @@
 import { z } from '@hono/zod-openapi'
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import {
+  createMcpHandler,
+  McpServer,
+  type StandardSchemaWithJSON,
+  type ToolCallback
+} from '@modelcontextprotocol/server'
 import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService } from '../../experiments/experiments-service'
 import type { ObservabilityService } from '../../observability/observability-service'
@@ -31,60 +36,24 @@ export function createObservabilityMcp(
 
   const handler = createMcpHandler(() => {
     const server = new McpServer(MCP_SERVER_INFO)
-    server.registerTool(
-      'totals',
-      {
-        description: MCP_TOOL_DESCRIPTIONS.totals,
-        inputSchema: routes.totals.request.query,
-        annotations: readOnly
-      },
-      (query) => answered(reads.totals(query))
-    )
-    server.registerTool(
-      'breakdown',
-      {
-        description: MCP_TOOL_DESCRIPTIONS.breakdown,
-        inputSchema: routes.breakdown.request.query,
-        annotations: readOnly
-      },
-      (query) => answered(reads.breakdown(query))
-    )
-    server.registerTool(
-      'series',
-      {
-        description: MCP_TOOL_DESCRIPTIONS.series,
-        inputSchema: routes.series.request.query,
-        annotations: readOnly
-      },
-      (query) => answered(reads.series(query))
-    )
-    server.registerTool(
-      'analyses',
-      {
-        description: MCP_TOOL_DESCRIPTIONS.analyses,
-        inputSchema: routes.analyses.request.query,
-        annotations: readOnly
-      },
-      (query) => answered(reads.analyses(query))
-    )
-    server.registerTool(
-      'requests',
-      {
-        description: MCP_TOOL_DESCRIPTIONS.requests,
-        inputSchema: routes.requests.request.query,
-        annotations: readOnly
-      },
-      (query) => answered(reads.requests(query))
-    )
-    server.registerTool(
-      'suggestions',
-      {
-        description: MCP_TOOL_DESCRIPTIONS.suggestions,
-        inputSchema: routes.suggestions.request.query,
-        annotations: readOnly
-      },
-      (query) => answered(reads.suggestions(query))
-    )
+    const registerQueryTool = <S extends StandardSchemaWithJSON>(
+      name: 'totals' | 'breakdown' | 'series' | 'analyses' | 'requests' | 'suggestions',
+      inputSchema: S,
+      run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
+    ): void => {
+      const callback = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
+      server.registerTool(
+        name,
+        { description: MCP_TOOL_DESCRIPTIONS[name], inputSchema, annotations: readOnly },
+        callback as ToolCallback<S>
+      )
+    }
+    registerQueryTool('totals', routes.totals.request.query, reads.totals)
+    registerQueryTool('breakdown', routes.breakdown.request.query, reads.breakdown)
+    registerQueryTool('series', routes.series.request.query, reads.series)
+    registerQueryTool('analyses', routes.analyses.request.query, reads.analyses)
+    registerQueryTool('requests', routes.requests.request.query, reads.requests)
+    registerQueryTool('suggestions', routes.suggestions.request.query, reads.suggestions)
     server.registerTool(
       'analysis',
       {

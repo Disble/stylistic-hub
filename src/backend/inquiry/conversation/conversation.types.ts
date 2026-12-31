@@ -103,14 +103,26 @@ interface InquiryQuestionOptions {
   alternatives?: true | undefined
 }
 
+/** The first question brings the pinned context. */
+type InquirySnapshotRequest = InquiryQuestionOptions & InquiryContext
+
+/** A follow-up only names the thread, and may bring the proposal as the card shows it now. */
+type InquiryFollowUpRequest = InquiryQuestionOptions & {
+  threadId: string
+  /** The current proposal when it differs from the one of the first question; the stored card never changes. */
+  currentText?: string | undefined
+}
+
 /** A question: the first one brings the context, the next ones only name the thread. */
-export type InquiryRequest = InquiryQuestionOptions & (InquiryContext | { threadId: string })
+export type InquiryRequest = InquirySnapshotRequest | InquiryFollowUpRequest
 
 /** What the model call of one question may receive besides its inputs: its own model and its live step reporter. */
 export interface InquiryCallOptions {
   model?: string | undefined
   /** Whether the answer may carry structured alternatives. */
   alternatives?: true | undefined
+  /** The proposal the card shows now on a follow-up, when it is not the first question's suggestion. */
+  currentText?: string | undefined
   onProgress?: ((state: InquiryProgressState) => void) | undefined
 }
 
@@ -120,4 +132,13 @@ export interface InquiryConversationOptions {
   progress?: ProgressTracker<InquiryProgressState> | undefined
   /** The usable models of the signed-in providers, for refusing a question model that is not one. */
   models?: (() => Promise<readonly { id: string }[]>) | undefined
+  /** Classifies a provider failure as an exhausted quota or a dropped connection; other errors stay generic. */
+  classifyProviderError?: ((error: unknown) => 'quota' | 'connection' | undefined) | undefined
+}
+
+/** One conversation function, with the way to stop the question running under a progress id. */
+export interface InquiryConversation {
+  (input: InquiryRequest, signal?: AbortSignal): Promise<InquiryReply>
+  /** Aborts the question running under `progressId`, if one is. */
+  stop(progressId: string): void
 }

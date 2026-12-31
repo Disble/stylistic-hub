@@ -59,14 +59,23 @@ export async function createChosenModel(agentDir: string) {
       : undefined
   }
 
-  /** The usable models of the signed-in providers, as `{ id: 'provider/model', name }`; never credentials. */
-  const listModels = async (signal?: AbortSignal): Promise<{ id: string; name: string }[]> => {
+  /**
+   * The usable models of the signed-in providers, as `{ id: 'provider/model', name, provider? }`, where
+   * `provider` is Pi's display name for its provider when it has one; never credentials.
+   */
+  const listModels = async (
+    signal?: AbortSignal
+  ): Promise<{ id: string; name: string; provider?: string }[]> => {
     await runtime.refresh({ allowNetwork: false })
     const available = await runtime.getAvailable(undefined, signal ? { signal } : undefined)
-    return available.map((model) => ({
-      id: `${model.provider}/${model.id}`,
-      name: model.name
-    }))
+    return available.map((model) => {
+      const provider = runtime.getProvider(model.provider)?.name
+      return {
+        id: `${model.provider}/${model.id}`,
+        name: model.name,
+        ...(provider ? { provider } : {})
+      }
+    })
   }
 
   return { runtime, getModel, modelFor, modelById, listModels }

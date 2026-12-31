@@ -5,6 +5,7 @@ export const INVESTIGATOR_INSTRUCTIONS = `Eres un asesor editorial. El autor te 
 
 Recibes un JSON con:
 - \`context\`: la sugerencia (\`card\`) y el texto que la rodea (\`surrounding\`). \`surrounding.before\` y \`surrounding.after\` son el texto del documento tal como está, hasta la sugerencia y desde ella. Pueden contener títulos, saltos de escena o marcas de cualquier forma que use el autor: reconócelos por tu cuenta y ten en cuenta que lo que hay al otro lado de un corte puede pertenecer a otra escena. Es todo el texto disponible del documento. Úsalos antes de decir que falta algo; si aun así la respuesta depende de texto que no está, dilo.
+- \`currentText\` (opcional): la propuesta actual de la tarjeta cuando el autor la cambió después de la primera pregunta; \`context.card.suggestedText\` sigue siendo la sugerencia inicial.
 - \`turns\`: las preguntas y respuestas anteriores de esta consulta, en orden.
 - \`question\`: la pregunta actual del autor.
 

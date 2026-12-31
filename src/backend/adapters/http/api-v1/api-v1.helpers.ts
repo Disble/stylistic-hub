@@ -99,6 +99,30 @@ export function resourceRoute<K extends string, T extends z.ZodType>(route: {
   })
 }
 
+/** A POST action over a named id, with its summary, answer schema and the errors the hub answers. */
+export function idActionRoute<P extends z.ZodRawShape>(
+  path: string,
+  param: P,
+  summary: string,
+  schema: z.ZodType,
+  answer: string,
+  errors: { missing: string; conflict: string }
+) {
+  return createRoute({
+    method: 'post',
+    path,
+    security,
+    summary,
+    request: { params: z.object(param) },
+    responses: {
+      200: json(schema, answer),
+      ...refused,
+      404: problemResponse(errors.missing),
+      409: conflictResponse(errors.conflict)
+    }
+  })
+}
+
 /** A route the user's choice or comment on one card goes through: its JSON body, and the card it answers. */
 export function cardRoute<B extends z.ZodType, A extends z.ZodType>(route: {
   path: string

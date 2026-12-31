@@ -49,6 +49,23 @@ describe('readHistory', () => {
       action: 'reject',
       comment: 'No.'
     })
+    const proposed = feedback.create({
+      id: 'f3',
+      suggestionId: id as string,
+      action: 'accept',
+      proposal: { text: 'personas mayores todavía', origin: 'alternative' },
+      consulted: true
+    })
+    const consulted = feedback.create({
+      id: 'f5',
+      suggestionId: id as string,
+      action: 'reject',
+      consulted: true
+    })
+    db.prepare(
+      `INSERT INTO feedback (id, suggestion_id, action, status, proposal_text, created_at)
+       VALUES ('f4', ?, 'accept', 'completed', 'sin origen', '2026-12-01T00:00:00.000Z')`
+    ).run(id as string)
 
     const history = readHistory(db)
 
@@ -68,7 +85,31 @@ describe('readHistory', () => {
     ])
     expect(history.decisions).toEqual([
       { id: 'f1', suggestionId: id, action: 'accept', hasComment: false, createdAt: plain.createdAt },
-      { id: 'f2', suggestionId: id, action: 'reject', hasComment: true, createdAt: commented.createdAt }
+      { id: 'f2', suggestionId: id, action: 'reject', hasComment: true, createdAt: commented.createdAt },
+      {
+        id: 'f3',
+        suggestionId: id,
+        action: 'accept',
+        hasComment: false,
+        proposal: { text: 'personas mayores todavía', origin: 'alternative' },
+        consulted: true,
+        createdAt: proposed.createdAt
+      },
+      {
+        id: 'f5',
+        suggestionId: id,
+        action: 'reject',
+        hasComment: false,
+        consulted: true,
+        createdAt: consulted.createdAt
+      },
+      {
+        id: 'f4',
+        suggestionId: id,
+        action: 'accept',
+        hasComment: false,
+        createdAt: '2026-12-01T00:00:00.000Z'
+      }
     ])
     db.close()
   })

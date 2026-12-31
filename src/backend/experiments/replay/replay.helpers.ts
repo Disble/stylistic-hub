@@ -65,12 +65,22 @@ export function throwawayAnalyses(): AnalysisRepository {
 }
 
 /** `text` with every edit applied; `matched` gains the edits that changed it. */
-function edited(text: string, edits: readonly TextEdit[], matched: Set<TextEdit>): string {
+function edited<E extends TextEdit>(text: string, edits: readonly E[], matched: Set<E>): string {
   return edits.reduce((current, edit) => {
     if (!current.includes(edit.old)) return current
     matched.add(edit)
     return current.replaceAll(edit.old, () => edit.new)
   }, text)
+}
+
+/** Applies one list of edits to a system text and a prompt, saying which edit changed neither. */
+function editTexts<E extends TextEdit>(system: string, prompt: string, edits: readonly E[]) {
+  const matched = new Set<E>()
+  return {
+    system: edited(system, edits, matched),
+    prompt: edited(prompt, edits, matched),
+    missing: edits.find((edit) => !matched.has(edit))
+  }
 }
 
 /** The pipeline step an edit's pass is run under; nothing for a pass no part runs. */
@@ -89,10 +99,7 @@ export function withEdits(llm: LlmPort, edits: TestEdit[]): LlmPort {
     ...llm,
     structuredCall: <T>(input: StructuredCallInput<T>): Promise<T> => {
       const mine = edits.filter((edit) => passStep(edit.pass) === input.step)
-      const matched = new Set<TestEdit>()
-      const system = edited(input.system, mine, matched)
-      const prompt = edited(input.prompt, mine, matched)
-      const missing = mine.find((edit) => !matched.has(edit))
+      const { system, prompt, missing } = editTexts(input.system, input.prompt, mine)
       if (missing)
         return Promise.reject(
           new ReplayError(`The edit for the ${missing.pass} pass matches nothing: "${missing.old}"`)
@@ -168,10 +175,7 @@ export function spanTexts(
   span: ReplayableSpan,
   edits: readonly TextEdit[]
 ): { system: string; prompt: string } {
-  const matched = new Set<TextEdit>()
-  const system = edited(span.system, edits, matched)
-  const prompt = edited(span.input, edits, matched)
-  const missing = edits.find((edit) => !matched.has(edit))
+  const { system, prompt, missing } = editTexts(span.system, span.input, edits)
   if (missing) throw new ReplayError(`The edit matches nothing in step ${span.id}: "${missing.old}"`)
   return { system, prompt }
 }

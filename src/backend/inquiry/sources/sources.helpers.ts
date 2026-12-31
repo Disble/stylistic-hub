@@ -52,7 +52,7 @@ export function createSourceRegistry(): SourceRegistry {
 }
 
 /** The result of a normal lookup that found nothing, keeping the suggested next lookup when present. */
-function notFoundResult(nextLookup: string | undefined) {
+function notFoundResult(nextLookup: string | undefined): { outcome: 'not_found'; nextLookup?: string } {
   return { outcome: 'not_found', ...(nextLookup ? { nextLookup } : {}) }
 }
 
@@ -61,50 +61,64 @@ function numbered(number: number | undefined) {
   return number === undefined ? {} : { number }
 }
 
-/** The search tool over one source and one question's numbering. */
-export function searchTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
+/** A specialist lookup's answer before the sources numbered so far are added. */
+type LookupAnswer =
+  | { outcome: 'not_found'; nextLookup?: string }
+  | { outcome: 'found'; results: unknown[] }
+  | { outcome: 'found'; entries: unknown[] }
+
+/** One specialist tool over one source and one question's numbering. */
+function specialistTool(
+  name: string,
+  description: string,
+  registry: SourceRegistry,
+  lookup: (query: string, signal?: AbortSignal) => Promise<LookupAnswer>
+): LlmTool<ResearchQuery> {
   return {
-    name: SEARCH_TOOL_NAME,
-    description: SEARCH_TOOL_DESCRIPTION,
+    name,
+    description,
     input: researchQuerySchema,
     async run({ query }, signal) {
-      const result = await source.search(query, signal)
-      if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
-      const results = result.hits.map((hit) => ({
-        ...numbered(registry.numberFor({ title: hit.title, url: hit.url })),
-        title: hit.title,
-        ...(hit.snippet ? { snippet: hit.snippet } : {}),
-        ...(hit.nextLookup ? { nextLookup: hit.nextLookup } : {})
-      }))
-      return { outcome: 'found', results, sources: registry.all() }
+      const result = await lookup(query, signal)
+      return result.outcome === 'not_found' ? result : { ...result, sources: registry.all() }
     }
   }
 }
 
+/** The search tool over one source and one question's numbering. */
+export function searchTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
+  return specialistTool(SEARCH_TOOL_NAME, SEARCH_TOOL_DESCRIPTION, registry, async (query, signal) => {
+    const result = await source.search(query, signal)
+    if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
+    const results = result.hits.map((hit) => ({
+      ...numbered(registry.numberFor({ title: hit.title, url: hit.url })),
+      title: hit.title,
+      ...(hit.snippet ? { snippet: hit.snippet } : {}),
+      ...(hit.nextLookup ? { nextLookup: hit.nextLookup } : {})
+    }))
+    return { outcome: 'found', results }
+  })
+}
+
 /** The read-entry tool over one source and one question's numbering. */
 export function entryTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
-  return {
-    name: ENTRY_TOOL_NAME,
-    description: ENTRY_TOOL_DESCRIPTION,
-    input: researchQuerySchema,
-    async run({ query }, signal) {
-      const result = await source.entry(query, signal)
-      if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
-      const entries = result.entries.map((entry) => ({
-        ...numbered(
-          registry.numberFor({
-            title: entry.title,
-            url: entry.url,
-            ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
-          })
-        ),
-        title: entry.title,
-        text: entry.text,
-        ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
-      }))
-      return { outcome: 'found', entries, sources: registry.all() }
-    }
-  }
+  return specialistTool(ENTRY_TOOL_NAME, ENTRY_TOOL_DESCRIPTION, registry, async (query, signal) => {
+    const result = await source.entry(query, signal)
+    if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
+    const entries = result.entries.map((entry) => ({
+      ...numbered(
+        registry.numberFor({
+          title: entry.title,
+          url: entry.url,
+          ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
+        })
+      ),
+      title: entry.title,
+      text: entry.text,
+      ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
+    }))
+    return { outcome: 'found', entries }
+  })
 }
 
 /** The open-web search tool over one source and one question's numbering, capped per question. */

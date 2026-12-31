@@ -71,14 +71,27 @@ function withoutMarkers(text: string): string {
   return text.replace(/\[\d+\]/g, '')
 }
 
-/** The prompt JSON: the fixed context, the past turns without markers or optional data, and the question. */
-export function promptOf(thread: Pick<InquiryThread, 'context' | 'turns'>, question: string): string {
+/** The prompt JSON: the fixed context, the current proposal when it changed, the past turns without markers, and the question. */
+export function promptOf(
+  thread: Pick<InquiryThread, 'context' | 'turns'>,
+  question: string,
+  currentText?: string
+): string {
   const turns = thread.turns.map((turn) => ({
     question: withoutMarkers(turn.question),
     answer: withoutMarkers(turn.answer),
     ...(turn.alternatives ? { alternatives: turn.alternatives } : {})
   }))
-  return JSON.stringify({ context: thread.context, turns, question }, null, 2)
+  return JSON.stringify(
+    {
+      context: thread.context,
+      ...(currentText === undefined ? {} : { currentText }),
+      turns,
+      question
+    },
+    null,
+    2
+  )
 }
 
 /** A short plain excerpt of the text a tool returned, literal up to 280 characters and cut at a word. */
