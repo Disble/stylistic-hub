@@ -16,5 +16,6 @@ export interface DecisionRow {
   comment: string | null
   proposal_text: string | null
   proposal_origin: 'alternative' | 'author' | null
+  consulted: number | null
   created_at: string
 }

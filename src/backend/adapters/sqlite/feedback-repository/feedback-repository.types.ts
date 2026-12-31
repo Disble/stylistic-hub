@@ -8,6 +8,7 @@ export interface FeedbackRow {
   comment: string | null
   proposal_text: string | null
   proposal_origin: ProposalOrigin | null
+  consulted: number | null
   status: FeedbackStatus
   outcome: FeedbackOutcome | null
   summary: string | null

@@ -20,6 +20,8 @@ export interface Feedback {
   action: 'accept' | 'reject'
   comment?: string
   proposal?: FeedbackProposal
+  /** Whether the author asked the investigator about the suggestion before deciding. */
+  consulted?: true
   status: FeedbackStatus
   outcome?: FeedbackOutcome
   /** The feedback agent's reason, when it judged a comment. */

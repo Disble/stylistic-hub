@@ -20,6 +20,7 @@ export interface FeedbackRequest {
   action: Feedback['action']
   comment?: string | undefined
   proposal?: FeedbackProposal | undefined
+  consulted?: true | undefined
 }
 
 /** The feedback service as the API sees it. */

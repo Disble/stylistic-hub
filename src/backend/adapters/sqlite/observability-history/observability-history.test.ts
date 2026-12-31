@@ -53,7 +53,14 @@ describe('readHistory', () => {
       id: 'f3',
       suggestionId: id as string,
       action: 'accept',
-      proposal: { text: 'personas mayores todavía', origin: 'alternative' }
+      proposal: { text: 'personas mayores todavía', origin: 'alternative' },
+      consulted: true
+    })
+    const consulted = feedback.create({
+      id: 'f5',
+      suggestionId: id as string,
+      action: 'reject',
+      consulted: true
     })
     db.prepare(
       `INSERT INTO feedback (id, suggestion_id, action, status, proposal_text, created_at)
@@ -85,7 +92,16 @@ describe('readHistory', () => {
         action: 'accept',
         hasComment: false,
         proposal: { text: 'personas mayores todavía', origin: 'alternative' },
+        consulted: true,
         createdAt: proposed.createdAt
+      },
+      {
+        id: 'f5',
+        suggestionId: id,
+        action: 'reject',
+        hasComment: false,
+        consulted: true,
+        createdAt: consulted.createdAt
       },
       {
         id: 'f4',

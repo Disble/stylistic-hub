@@ -133,6 +133,7 @@ export const FeedbackSchema = z
     action: z.enum(['accept', 'reject']),
     comment: z.string().optional(),
     proposal: FeedbackProposalSchema.optional(),
+    consulted: z.literal(true).optional(),
     status: z.enum(['pending', 'completed', 'failed']),
     outcome: z.enum(['updated', 'ignored', 'acknowledged']).optional(),
     summary: z.string().optional(),
@@ -147,7 +148,8 @@ export const FeedbackRequestSchema = z
     suggestionId: z.string().regex(/^[0-9a-f]{16}$/),
     action: z.enum(['accept', 'reject']),
     comment: z.string().max(4000).optional(),
-    proposal: FeedbackProposalSchema.optional()
+    proposal: FeedbackProposalSchema.optional(),
+    consulted: z.literal(true).optional()
   })
   .strict()
   .openapi('FeedbackRequest')

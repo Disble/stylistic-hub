@@ -12,7 +12,7 @@ export function readHistory(db: DatabaseSync): RecorderHistory {
     .all() as unknown as SuggestionRow[]
   const decisions = db
     .prepare(
-      'SELECT id, suggestion_id, action, comment, proposal_text, proposal_origin, created_at FROM feedback ORDER BY rowid'
+      'SELECT id, suggestion_id, action, comment, proposal_text, proposal_origin, consulted, created_at FROM feedback ORDER BY rowid'
     )
     .all() as unknown as DecisionRow[]
   return {
@@ -39,6 +39,7 @@ export function readHistory(db: DatabaseSync): RecorderHistory {
       ...(row.proposal_text === null || row.proposal_origin === null
         ? {}
         : { proposal: { text: row.proposal_text, origin: row.proposal_origin } }),
+      ...(row.consulted === null ? {} : { consulted: true as const }),
       createdAt: row.created_at
     }))
   }

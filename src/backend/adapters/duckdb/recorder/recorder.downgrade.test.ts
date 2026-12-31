@@ -108,7 +108,16 @@ describe('a candidate file opened and written by an older server', () => {
       action: 'accept',
       hasComment: false,
       createdAt: '2026-12-18T10:00:00.000Z',
-      proposal: { text: 'turquesa', origin: 'alternative' }
+      proposal: { text: 'turquesa', origin: 'alternative' },
+      consulted: true
+    })
+    await recorder.recordDecision({
+      id: 'd3',
+      suggestionId: 'g2',
+      action: 'reject',
+      hasComment: false,
+      createdAt: '2026-12-18T11:00:00.000Z',
+      consulted: true
     })
     await recorder.close()
 
@@ -126,6 +135,16 @@ describe('a candidate file opened and written by an older server', () => {
     const rows = (
       await downgradedConnection.runAndReadAll('SELECT id FROM decision ORDER BY id')
     ).getRowObjectsJson() as { id: string }[]
+    const proposals = (
+      await downgradedConnection.runAndReadAll(
+        'SELECT decision_id, text, origin, consulted FROM decision_proposal ORDER BY decision_id'
+      )
+    ).getRowObjectsJson() as {
+      decision_id: string
+      text: string | null
+      origin: string | null
+      consulted: boolean | null
+    }[]
     downgradedConnection.closeSync()
     downgraded.closeSync()
 
@@ -141,7 +160,11 @@ describe('a candidate file opened and written by an older server', () => {
       'has_comment',
       'created_at'
     ])
-    expect(rows.map((row) => row.id)).toEqual(['d0', 'd1', 'd2'])
+    expect(rows.map((row) => row.id)).toEqual(['d0', 'd1', 'd2', 'd3'])
+    expect(proposals).toEqual([
+      { decision_id: 'd1', text: 'turquesa', origin: 'alternative', consulted: true },
+      { decision_id: 'd3', text: null, origin: null, consulted: true }
+    ])
     expect(items.find((item) => item.id === 'g1')?.body).toEqual({
       anchor: 'celeste',
       suggestedText: 'turquesa'

@@ -50,17 +50,19 @@ describe('API v1 suggestion update, proposal text and origin', { timeout: 30_000
         suggestionId,
         action,
         comment: 'Prefiero esta redacción.',
-        proposal: { text, origin }
+        proposal: { text, origin },
+        consulted: true
       })
 
       expect(submitted.status).toBe(202)
       const created = (await submitted.json()) as { id: string }
-      expect(created).toMatchObject({ suggestionId, action, proposal: { text, origin } })
+      expect(created).toMatchObject({ suggestionId, action, proposal: { text, origin }, consulted: true })
       expect(await api.settle(`/feedback/${created.id}`)).toMatchObject({
         suggestionId,
         action,
         status: 'completed',
-        proposal: { text, origin }
+        proposal: { text, origin },
+        consulted: true
       })
 
       const prompt = api.calls.find((call) => call.system === DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS)?.prompt
@@ -98,13 +100,17 @@ describe('API v1 suggestion update, proposal text and origin', { timeout: 30_000
       const submitted = await api.send('POST', '/feedback', {
         suggestionId,
         action,
-        comment: 'Está bien así.'
+        comment: 'Está bien así.',
+        consulted: true
       })
 
       expect(submitted.status).toBe(202)
       const created = (await submitted.json()) as { id: string }
       expect(created).not.toHaveProperty('proposal')
-      expect(await api.settle(`/feedback/${created.id}`)).not.toHaveProperty('proposal')
+      expect(created).toMatchObject({ consulted: true })
+      const settled = await api.settle(`/feedback/${created.id}`)
+      expect(settled).not.toHaveProperty('proposal')
+      expect(settled).toMatchObject({ consulted: true })
 
       const prompt = api.calls.find((call) => call.system === DOCUMENT_FEEDBACK_AGENT_INSTRUCTIONS)?.prompt
       expect(prompt).toContain(`"suggestedText": "${INITIAL}"`)

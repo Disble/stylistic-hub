@@ -80,6 +80,8 @@ export interface DecisionRecord {
   hasComment: boolean
   /** The final proposal the author decided on, when it differs from the initial suggestion. */
   proposal?: FeedbackProposal | undefined
+  /** Whether the author asked the investigator about the suggestion before deciding. */
+  consulted?: true | undefined
   /** An ISO 8601 instant. */
   createdAt: string
 }

@@ -44,7 +44,8 @@ describe('SqliteFeedbackRepository, proposal storage on an old database', () => 
       id: 'f-new',
       suggestionId: '0123456789abcdef',
       action: 'reject',
-      proposal: { text: 'turquesa', origin: 'alternative' }
+      proposal: { text: 'turquesa', origin: 'alternative' },
+      consulted: true
     })
 
     expect(feedback.get('f-old')).toEqual({
@@ -57,8 +58,10 @@ describe('SqliteFeedbackRepository, proposal storage on an old database', () => 
       createdAt: '2026-12-01T00:00:00.000Z'
     })
     expect(created.proposal).toEqual({ text: 'turquesa', origin: 'alternative' })
+    expect(created.consulted).toBe(true)
     expect(feedback.get('f-new')?.proposal).toEqual({ text: 'turquesa', origin: 'alternative' })
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 15 })
+    expect(feedback.get('f-new')?.consulted).toBe(true)
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 16 })
     expect(db.prepare('SELECT min_reader_schema FROM schema_meta').get()).toEqual({
       min_reader_schema: 3
     })

@@ -47,8 +47,8 @@ export function createDuckDbFile({ path, history }: DuckDbFileDeps): DuckDbFile 
       ).getRows().length
       if (legacyColumns === 2)
         await connection.run(
-          `INSERT OR IGNORE INTO decision_proposal (decision_id, text, origin)
-           SELECT id, proposal_text, proposal_origin FROM decision WHERE proposal_text IS NOT NULL`
+          `INSERT OR IGNORE INTO decision_proposal (decision_id, text, origin, consulted)
+           SELECT id, proposal_text, proposal_origin, NULL FROM decision WHERE proposal_text IS NOT NULL`
         )
       const { suggestions, decisions } = (fresh && history?.()) || { suggestions: [], decisions: [] }
       for (const s of suggestions) await connection.run(INSERT_SUGGESTION, suggestionParameters(s))

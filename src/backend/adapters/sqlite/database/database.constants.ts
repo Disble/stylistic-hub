@@ -206,6 +206,12 @@ export const MIGRATIONS: readonly Migration[] = [
     kind: 'expand',
     sql: `ALTER TABLE feedback ADD COLUMN proposal_text TEXT;
   ALTER TABLE feedback ADD COLUMN proposal_origin TEXT CHECK (proposal_origin IN ('alternative', 'author'))`
+  },
+  // Whether the author asked the investigator about the suggestion before deciding (S5, stored for metrics): null when
+  // unknown. Expand: a nullable column that schema-15 servers never read, and whose named-column inserts still succeed.
+  {
+    kind: 'expand',
+    sql: 'ALTER TABLE feedback ADD COLUMN consulted INTEGER CHECK (consulted IN (0, 1))'
   }
 ]
 

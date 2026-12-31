@@ -7,6 +7,7 @@ export interface NewFeedback {
   action: Feedback['action']
   comment?: string
   proposal?: FeedbackProposal
+  consulted?: true
 }
 
 /** The hub's record of each piece of feedback, written by its workflow and read by the API. */

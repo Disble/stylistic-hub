@@ -96,7 +96,7 @@ describe('openDatabase', () => {
     })
     expect(db.prepare('SELECT count(*) AS n FROM analysis').get()).toEqual({ n: 0 })
     db.close()
-    expect(userVersion(file)).toBe(15)
+    expect(userVersion(file)).toBe(16)
   })
 
   it('refuses a database written by a newer hub', () => {
@@ -131,12 +131,12 @@ describe('openDatabase', () => {
     expect(() => openDatabase(file)).toThrow(`this hub reads schema ${SCHEMA_VERSION}`)
   })
 
-  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title, fast_mode, step_settings, experiments, developer switches, canvas cards, card comments, the question and expectation, the span, inquiries and feedback proposal expands', () => {
+  it('records minReaderSchema in a new database: the 0.0.1 schemas are contracts, analysis_part, custom_title, fast_mode, step_settings, experiments, developer switches, canvas cards, card comments, the question and expectation, the span, inquiries, feedback proposal and consulted expands', () => {
     const file = join(dir, 'stylistic.db')
 
     openDatabase(file).close()
 
-    expect(SCHEMA_VERSION).toBe(15)
+    expect(SCHEMA_VERSION).toBe(16)
     expect(MIGRATIONS.map((m) => m.kind)).toEqual([
       'contract',
       'contract',
@@ -152,9 +152,10 @@ describe('openDatabase', () => {
       'expand',
       'expand',
       'expand',
+      'expand',
       'expand'
     ])
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
   })
 
   it('adds inquiries to a schema-13 database as an expand: data kept, minReaderSchema 3, one schema-13 backup', () => {
@@ -174,7 +175,7 @@ describe('openDatabase', () => {
 
     expect(preferences).toEqual({ correction_instructions: 'Respeta el voseo' })
     expect(inquiries).toEqual([])
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema13-\d{14}\.db$/)
@@ -197,7 +198,7 @@ describe('openDatabase', () => {
     db.close()
 
     expect(test).toEqual({ id: 't1', span_id: null, expects: null })
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema12-\d{14}\.db$/)
@@ -222,7 +223,7 @@ describe('openDatabase', () => {
 
     expect(experiment).toEqual({ id: 'e1', name: 'Voseo', question: null })
     expect(test).toEqual({ id: 't1', state: 'planned', expects: null })
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema11-\d{14}\.db$/)
@@ -296,7 +297,7 @@ describe('openDatabase', () => {
     ])
     expect(backup.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 })
     backup.close()
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
   })
 
   it('opens a 0.0.1 database, backs it up, keeps every row and reports minReaderSchema 3', () => {
@@ -319,7 +320,7 @@ describe('openDatabase', () => {
     db.close()
 
     expect(counts).toEqual([1, 1, 1, 1, 1, 1])
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     expect(existsSync(join(dir, 'backups'))).toBe(true)
   })
 
@@ -347,7 +348,7 @@ describe('openDatabase', () => {
       profile_updated_at: '2026-01-01T00:00:00.000Z',
       custom_title: null
     })
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema4-\d{14}\.db$/)
@@ -375,7 +376,7 @@ describe('openDatabase', () => {
       developer_metrics: 0,
       developer_experiments: 0
     })
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema5-\d{14}\.db$/)
@@ -415,7 +416,7 @@ describe('openDatabase', () => {
       developer_experiments: 0
     })
     expect(settings).toEqual([])
-    expect(readSchemaState(file)).toEqual({ userVersion: 15, minReaderSchema: 3 })
+    expect(readSchemaState(file)).toEqual({ userVersion: 16, minReaderSchema: 3 })
     const backups = readdirSync(join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0]).toMatch(/^stylistic-schema6-\d{14}\.db$/)
