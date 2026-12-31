@@ -1,5 +1,19 @@
 # Stylistic Hub changelog
 
+## [1.17.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0-beta.3...hub-v1.17.0-beta.4) (2026-12-31)
+
+### Features
+
+* **feedback:** record the final wording the author decided on ([3dc3a6f](https://github.com/Disble/stylistic-hub/commit/3dc3a6f63f1fba71c897bbf6761132aaa13155fc))
+* **feedback:** record when an editorial suggestion was consulted ([a084353](https://github.com/Disble/stylistic-hub/commit/a084353c21cd8c467e5c25fbe3393dce090f7e2e))
+* **inquiry:** offer live answers and manual cancellation ([598615b](https://github.com/Disble/stylistic-hub/commit/598615bc97b8cf3f4fde12dc08b1a8d42c8a6986))
+
+### Bug Fixes
+
+* **observability:** carry over proposals stored in the decision table ([ca6353c](https://github.com/Disble/stylistic-hub/commit/ca6353cb85cf7d1029a9eab5b5e0db4acf95de4d))
+* **observability:** expand existing decision proposal tables ([002b275](https://github.com/Disble/stylistic-hub/commit/002b2758037554fb015a3f14da4e42a749e3fce3))
+* **observability:** keep decisions writable by beta.3 and searchable by the original text ([3f76d8e](https://github.com/Disble/stylistic-hub/commit/3f76d8ec4ea56784e430f081022a983d5cc037e9))
+
 ## [1.17.0-beta.3](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0-beta.2...hub-v1.17.0-beta.3) (2026-12-30)
 
 ### Features
