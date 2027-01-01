@@ -70,6 +70,12 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
     return result.getRowObjectsJson() as unknown as T[]
   }
 
+  /** A suggestion row with its body JSON parsed and the final proposal text in place of the initial one. */
+  function stripProposal<T extends { body: string; proposalText: string | null }>(row: T) {
+    const { proposalText, ...rest } = row
+    return { ...rest, body: parseBody(row.body, proposalText) }
+  }
+
   /** One page of a list and how many rows the filters leave in all. */
   async function page<T>(
     query: string,
@@ -189,12 +195,9 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
         decision: query.decision ?? null,
         search: query.search ?? null
       }
-      const result = await page<Omit<RecordedSuggestion, 'body'> & { body: string }>(
-        `SELECT * EXCLUDE (spanId) FROM (${SUGGESTIONS})`,
-        SUGGESTIONS_ORDER,
-        values,
-        paging
-      )
+      const result = await page<
+        Omit<RecordedSuggestion, 'body'> & { body: string; proposalText: string | null }
+      >(`SELECT * EXCLUDE (spanId) FROM (${SUGGESTIONS})`, SUGGESTIONS_ORDER, values, paging)
       const [sources] = await rows<{ requests: number; analyses: number }>(
         SUGGESTIONS_SOURCES.replace('QUERY', () => SUGGESTIONS),
         values
@@ -203,7 +206,7 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
         total: result.total,
         requests: sources?.requests ?? 0,
         analyses: sources?.analyses ?? 0,
-        items: result.items.map((row) => ({ ...row, body: parseBody(row.body) }))
+        items: result.items.map(stripProposal)
       }
     },
 
@@ -211,16 +214,15 @@ export function createDuckDbReader({ path, file }: DuckDbReaderDeps): Observabil
       if (!existsSync(path)) return undefined
       const values = { ...filterValues({}), analysisId }
       const spans = await rows<RecordedSpan>(stepsQuery(ANALYSIS_SPANS, await pictures()), values)
-      const suggestions = await rows<Omit<RecordedAnalysisSuggestion, 'body'> & { body: string }>(
-        ANALYSIS_SUGGESTIONS,
-        values
-      )
+      const suggestions = await rows<
+        Omit<RecordedAnalysisSuggestion, 'body'> & { body: string; proposalText: string | null }
+      >(ANALYSIS_SUGGESTIONS, values)
       if (spans.length === 0 && suggestions.length === 0) return undefined
       return {
         analysisId,
         documentKey: spans.find((span) => span.documentKey !== null)?.documentKey ?? null,
         spans,
-        suggestions: suggestions.map((row) => ({ ...row, body: parseBody(row.body) }))
+        suggestions: suggestions.map(stripProposal)
       }
     },
 

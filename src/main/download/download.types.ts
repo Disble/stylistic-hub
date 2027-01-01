@@ -25,3 +25,34 @@ export interface DownloadFileOptions {
   /** Called with the size of each chunk written. */
   onBytes: (bytes: number) => void
 }
+
+/** The status shapes the download lifecycle manages; each feature adds its own fields where it differs. */
+export type DownloadLifecycleStatus =
+  | { state: 'absent' }
+  | { state: 'downloading'; receivedBytes: number; totalBytes: number }
+  | { state: 'ready' }
+  | { state: 'failed'; reason: string }
+
+/** What the feature's own download and install work receives from the shared lifecycle. */
+interface DownloadRunContext {
+  signal: AbortSignal
+  /** Publishes the starting status, once the feature prepared its folders. */
+  begin: () => void
+  /** Advances the received bytes, publishing progress every `PROGRESS_STEP` of the total. */
+  onBytes: (bytes: number) => void
+}
+
+/** What `createDownloadLifecycle` takes. */
+export interface DownloadLifecycleOptions<TStatus extends DownloadLifecycleStatus> {
+  /** The pinned size of everything the download writes. */
+  totalBytes: number
+  /** Reads where the download already stands on disk. */
+  probe: () => Promise<TStatus>
+  ready: () => TStatus
+  absent: () => TStatus
+  failed: (reason: string) => TStatus
+  /** The feature's own staging, downloading, verification and install work. */
+  install: (context: DownloadRunContext) => Promise<void>
+  /** Removes what a failed or cancelled attempt wrote, before the outcome is published. */
+  cleanup: () => Promise<void>
+}

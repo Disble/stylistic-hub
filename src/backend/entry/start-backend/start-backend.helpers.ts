@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -22,6 +23,9 @@ import {
   PROFILE_WORKFLOW,
   updateProfileWorkflow
 } from '../../analysis/analysis-workflow'
+import { createDlexaSource } from '../../adapters/dlexa'
+import { createExaSource, readExaKeyFile, withQuotaFallback } from '../../adapters/exa'
+import { createKeenableSource } from '../../adapters/keenable'
 import { createLanguageToolChecker } from '../../adapters/languagetool'
 import { createEchoChecker } from '../../adapters/stylistic-lint'
 import { apiV1, createAgentActivity } from '../../adapters/http/api-v1'
@@ -31,6 +35,7 @@ import { createDuckDbReader } from '../../adapters/duckdb/reader'
 import { createDuckDbRecorder } from '../../adapters/duckdb/recorder'
 import { createObservabilityMcp } from '../../adapters/mcp'
 import { fastSupportOf } from '../../adapters/pi/fast-tier'
+import { providerErrorCode } from '../../adapters/pi/pi-llm'
 import { createOpenWorkflowEngine } from '../../adapters/openworkflow/engine'
 import { SqliteAnalysisRepository } from '../../adapters/sqlite/analysis-repository'
 import { SqliteDocumentRepository } from '../../adapters/sqlite/document-repository'
@@ -46,9 +51,15 @@ import {
   PROCESS_FEEDBACK_WORKFLOW,
   processFeedbackWorkflow
 } from '../../feedback/feedback-workflow'
+import { ProgressTracker } from '../../analysis/analysis-progress'
+import type { InquiryProgressState } from '../../inquiry/progress'
 import { createPipelineService } from '../../pipeline/pipeline-service'
 import { PIPELINE_STEP, STATIC_CHECK_GROUPS_OPTION_ID } from '../../pipeline/pipeline-catalog'
 import { loadModules, type ServedModule } from '../../modules'
+import { createConversation } from '../../inquiry/conversation'
+import { askInvestigator } from '../../inquiry/investigator'
+import { createResearchTools } from '../../inquiry/sources'
+import { SqliteInquiryRepository } from '../../adapters/sqlite/inquiry-repository'
 import { createProfileProposer } from '../../profile/profile-proposal'
 import { createProfileUpdater } from '../../profile/profile-updater'
 import type { PipelineService } from '../../pipeline/pipeline-service'
@@ -56,10 +67,11 @@ import type { ObservabilityService } from '../../observability/observability-ser
 import { createCanvas, type CanvasService } from '../../experiments/canvas'
 import { createExperimentsService, type ExperimentsService } from '../../experiments/experiments-service'
 import { createReplay } from '../../experiments/replay'
-import type { LlmPort } from '../../ports/llm'
+import type { LlmPort, LlmTool } from '../../ports/llm'
 import type { ObservabilityReader } from '../../ports/observability-reader'
 import type { Recorder } from '../../ports/recorder'
-import { LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
+import type { WebSearchSource } from '../../ports/research'
+import { AVAILABILITY_TIMEOUT_MS, LOCAL_ADDRESS, LOOPBACK_ADDRESSES } from './start-backend.constants'
 import type {
   ChosenPi,
   HubApp,
@@ -123,8 +135,26 @@ export function readLaunchOptions(): LaunchOptions {
     token: hubToken,
     modules: readModules(),
     // The environment, not an argument: older hubs do not set it, and a server told more than it knows must start.
-    languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined
+    languageToolUrl: process.env['STYLISTIC_LANGUAGETOOL_URL'] || undefined,
+    dlexaPath: process.env['STYLISTIC_DLEXA_PATH'] || undefined,
+    exaKeyFile: process.env['STYLISTIC_EXA_KEY_FILE'] || undefined
   }
+}
+
+/**
+ * The tools of one question over the packaged dlexa executable and Exa's web search, with the keyless
+ * Keenable source as its optional quota backup. Without the executable or with a missing file the RAE
+ * tools are absent; the web tool is offered only when the question allows it, so consent stays in
+ * createResearchTools.
+ */
+export function inquiryToolsFor(
+  dlexaPath: string | undefined,
+  web?: WebSearchSource,
+  backup?: WebSearchSource
+): (allowWeb?: boolean) => LlmTool[] {
+  const source = dlexaPath && existsSync(dlexaPath) ? createDlexaSource({ executable: dlexaPath }) : undefined
+  const webSource = web && backup ? withQuotaFallback(web, backup) : web
+  return (allowWeb = false) => createResearchTools(source, allowWeb ? webSource : undefined)
 }
 
 /** The main process's end of this utilityProcess; absent when the backend runs on its own. */
@@ -183,6 +213,7 @@ export function createRepositories(db: DatabaseSync) {
     stepSettings: new SqliteStepSettingsRepository(db),
     documents,
     analyses: new SqliteAnalysisRepository(db),
+    inquiries: new SqliteInquiryRepository(db),
     feedback: new SqliteFeedbackRepository(db),
     profile: createProfileUpdater(documents)
   }
@@ -275,6 +306,36 @@ export function createExperiments(
 }
 
 /**
+ * The usable models and the default model of the editorial step, with Pi's sign-in check bounded so a stalled
+ * sign-in never delays availability past its deadline; each call starts a fresh check.
+ */
+export async function inquiryModelsOf(
+  pi: Pick<ChosenPi, 'listModels'>,
+  pipeline: Pick<PipelineService, 'view'>
+): Promise<{ models: { id: string; name: string; provider?: string }[]; defaultModel: string | null }> {
+  const signal = AbortSignal.timeout(AVAILABILITY_TIMEOUT_MS)
+  const pending = pi.listModels(signal)
+  const models = await new Promise<{ id: string; name: string; provider?: string }[]>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason)
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+    pending.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      }
+    )
+  })
+  const view = await pipeline.view()
+  const step = view.steps.find((candidate) => candidate.id === PIPELINE_STEP.editorialInquiry)
+  return { models, defaultModel: step?.model?.effective ?? null }
+}
+
+/**
  * The hub's two shells over one API: the `/api/v1` router and its services are built once and mounted in the
  * trusted HTTPS shell and in the local plain-HTTP one, whose policies come from `HUB_ACCESS` and `LOCAL_ACCESS`.
  */
@@ -313,6 +374,14 @@ export function createHub(
   })
   /** When an agent last called the MCP endpoint: counted by the app, read by the route the Settings screen polls. */
   const agent = createAgentActivity()
+  const inquiryTools = inquiryToolsFor(
+    options.dlexaPath,
+    createExaSource({ apiKey: () => readExaKeyFile(options.exaKeyFile) }),
+    createKeenableSource()
+  )
+  /** The live steps of the editorial questions, in memory only, keyed by the client's progress id. */
+  const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)
+  const inquiryModels = () => inquiryModelsOf(pi, pipeline)
   const router = apiV1({
     serverVersion: SERVER_VERSION,
     agent,
@@ -322,11 +391,24 @@ export function createHub(
     feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
     documents,
     profile,
+    inquire: createConversation(
+      repositories.inquiries,
+      analysisService.readiness,
+      (thread, question, signal, allowWeb, options) =>
+        askInvestigator(llm, thread, question, signal, inquiryTools(allowWeb), allowWeb, options),
+      {
+        progress: inquiryProgress,
+        models: async () => (await inquiryModels()).models,
+        classifyProviderError: providerErrorCode
+      }
+    ),
     proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
     preferences,
     pipeline,
     observability,
     fastSupport: async () => fastSupportOf(await pi.getModel()),
+    inquiryModels,
+    inquiryProgress: (progressId) => inquiryProgress.of(progressId),
     suggestions: analyses,
     // The main process owns the user's opt-in and the logs folder; it decides whether the line is written.
     reportApplyFailure: (line) => parentPort?.postMessage({ type: 'apply-failure', line }),

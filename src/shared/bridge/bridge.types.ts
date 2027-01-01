@@ -436,6 +436,14 @@ export interface HubBridge {
     /** Saves the choice, applies it at once and returns it; rejects with the reason it could not. */
     set(on: boolean): Promise<boolean>
   }
+  exaKey: {
+    /** Whether the author has saved an Exa key for web searches; the key itself never comes back. */
+    saved(): Promise<boolean>
+    /** Saves the trimmed key for the backend to read on each search; rejects when it is blank or multi-line. */
+    save(key: string): Promise<void>
+    /** Removes the saved key, leaving web searches to Exa's free limit. */
+    remove(): Promise<void>
+  }
   analyses: {
     /** The analyses running now, the most recent first; empty when none runs or the server is older than the list. */
     running(): Promise<RunningAnalysis[]>

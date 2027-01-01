@@ -10,10 +10,10 @@ import {
   OpenExperimentBodySchema,
   TestSchema as TestBase
 } from '../../../../shared/experiments'
-import { conflictResponse, problemResponse } from '../problem'
+import { problemResponse } from '../problem'
 import { refused, security } from './api-v1.constants'
 import { AnalysisDetailSchema } from './api-v1.observability.schema'
-import { cardRoute, json, resourceRoute } from './api-v1.helpers'
+import { cardRoute, idActionRoute, json, resourceRoute } from './api-v1.helpers'
 
 /** One test of an experiment. */
 const TestSchema = TestBase.openapi('ExperimentTest')
@@ -73,19 +73,14 @@ export const experimentRoutes = {
     description: 'The experiment',
     missing: 'No such experiment'
   }),
-  close: createRoute({
-    method: 'post',
-    path: '/experiments/{experimentId}/close',
-    security,
-    summary: 'Finish an experiment: the user ends the session, and the experiment is closed',
-    request: { params: z.object({ experimentId: z.uuid() }) },
-    responses: {
-      200: json(ExperimentDetailSchema, 'The experiment, now closed'),
-      ...refused,
-      404: problemResponse('No such experiment'),
-      409: conflictResponse('The experiment is already closed')
-    }
-  }),
+  close: idActionRoute(
+    '/experiments/{experimentId}/close',
+    { experimentId: z.uuid() },
+    'Finish an experiment: the user ends the session, and the experiment is closed',
+    ExperimentDetailSchema,
+    'The experiment, now closed',
+    { missing: 'No such experiment', conflict: 'The experiment is already closed' }
+  ),
   testRecord: resourceRoute({
     method: 'get',
     path: '/experiments/tests/{testId}/record',
@@ -96,20 +91,14 @@ export const experimentRoutes = {
     description: "The test's record; empty for a test that has not run",
     missing: 'No such test'
   }),
-  startTest: createRoute({
-    method: 'post',
-    path: '/experiments/tests/{testId}/start',
-    security,
-    summary:
-      'Start a planned test, which spends model tokens up to its estimate; it answers at once with the test running',
-    request: { params: z.object({ testId: z.uuid() }) },
-    responses: {
-      200: json(TestSchema, 'The test, now running'),
-      ...refused,
-      404: problemResponse('No such test'),
-      409: conflictResponse('The test is not planned: it already ran, so repeat it instead')
-    }
-  }),
+  startTest: idActionRoute(
+    '/experiments/tests/{testId}/start',
+    { testId: z.uuid() },
+    'Start a planned test, which spends model tokens up to its estimate; it answers at once with the test running',
+    TestSchema,
+    'The test, now running',
+    { missing: 'No such test', conflict: 'The test is not planned: it already ran, so repeat it instead' }
+  ),
   choose: cardRoute({
     path: '/experiments/cards/{cardId}/choice',
     summary: 'Store the option the user picked on a "Choose one" card, for the agent to read',

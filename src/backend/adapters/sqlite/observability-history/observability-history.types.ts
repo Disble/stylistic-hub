@@ -14,5 +14,8 @@ export interface DecisionRow {
   suggestion_id: string
   action: string
   comment: string | null
+  proposal_text: string | null
+  proposal_origin: 'alternative' | 'author' | null
+  consulted: number | null
   created_at: string
 }

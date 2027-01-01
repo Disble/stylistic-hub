@@ -19,7 +19,8 @@ Use when building the Windows installer on this machine (the current mode: there
 
 - Never edit `version` in `package.json` by hand: the installer carries the version semantic-release last wrote (`node -p "require('./package.json').version"`). A local build does not bump it, so two builds can share a file name; the commit tells them apart.
 - Build from `main` or a `release/*` branch. Another branch (`dev`, `feature/*`) is acceptable only for a local test build, and the report must say so.
-- No remote, no tags, no commits: this mode only writes `out/`, `out/word` and `release/`.
+- No remote, no tags, no commits: this mode only writes `out/`, `out/word`, `out/dlexa` and `release/`.
+- Go on the PATH is needed only to build the installer (`scripts/stage-dlexa.ts` runs `go install` for the pinned dlexa release); running the hub does not need it.
 
 ### Decision Gates
 
@@ -30,7 +31,7 @@ Use when building the Windows installer on this machine (the current mode: there
 
 1. `git branch --show-current` and `git status --short`: apply the gates; record `git rev-parse --short HEAD`.
 2. `bun run check`.
-3. `bun run dist`: the NSIS installer `release/StylisticHub-Setup-<version>.exe` (about a minute). It stages the Word loader and trigger into `out/word` first; no add-in checkout is needed, because the installer ships no add-in and Word loads the catalog module. For an unpacked app to try without installing: `bun run dist:dir` → `release/win-unpacked/`.
+3. `bun run dist`: the NSIS installer `release/StylisticHub-Setup-<version>.exe` (about a minute). It stages the Word loader and trigger into `out/word` and the dlexa executable into `out/dlexa` first (needs Go on the PATH, only for the installer); no add-in checkout is needed, because the installer ships no add-in and Word loads the catalog module. For an unpacked app to try without installing: `bun run dist:dir` → `release/win-unpacked/`.
 4. Verify the artifact: the file exists, its size (about 160 MB) and its timestamp is from this run (`ls -l release/*.exe`).
 5. To install here: stop `bun run dev` first (the installed hub and the dev hub both want port 41730), then run the `.exe`; it installs per user without asking.
 

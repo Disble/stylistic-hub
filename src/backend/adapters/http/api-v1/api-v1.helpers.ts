@@ -12,11 +12,6 @@ export function json<T extends z.ZodType>(schema: T, description: string) {
   return { description, content: { 'application/json': { schema } } }
 }
 
-/** The fields `keys` as nullable `type`s, so a schema of many of one kind states them once. */
-export function nullableOf<T extends z.ZodType, K extends string>(type: T, keys: readonly K[]) {
-  return Object.fromEntries(keys.map((key) => [key, type.nullable()])) as Record<K, z.ZodNullable<T>>
-}
-
 /** A page of a list: `total` is how many rows the filters leave in all. */
 export function pageOf<T extends z.ZodType, E extends z.ZodRawShape = Record<never, never>>(
   item: T,
@@ -96,6 +91,30 @@ export function resourceRoute<K extends string, T extends z.ZodType>(route: {
     summary: route.summary,
     request: { params: z.object({ [route.param]: z.uuid() } as Record<K, z.ZodUUID>) },
     responses: { 200: json(route.schema, route.description), ...refused, 404: problemResponse(route.missing) }
+  })
+}
+
+/** A POST action over a named id, with its summary, answer schema and the errors the hub answers. */
+export function idActionRoute<P extends z.ZodRawShape>(
+  path: string,
+  param: P,
+  summary: string,
+  schema: z.ZodType,
+  answer: string,
+  errors: { missing: string; conflict: string }
+) {
+  return createRoute({
+    method: 'post',
+    path,
+    security,
+    summary,
+    request: { params: z.object(param) },
+    responses: {
+      200: json(schema, answer),
+      ...refused,
+      404: problemResponse(errors.missing),
+      409: conflictResponse(errors.conflict)
+    }
   })
 }
 

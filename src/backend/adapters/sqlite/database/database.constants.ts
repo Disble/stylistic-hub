@@ -187,6 +187,31 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     kind: 'expand',
     sql: 'ALTER TABLE experiment_test ADD COLUMN span_id TEXT'
+  },
+  // The questions asked about a suggestion (odd/tasks/editorial-conversation.md S1, S4): the card and excerpt the first
+  // one pins, and the answered turns in order, as JSON. One row per conversation, so a turn is one atomic statement.
+  // Expand: a new table that schema-13 servers never read, so they can still open the database (minReaderSchema stays 3).
+  {
+    kind: 'expand',
+    sql: `CREATE TABLE inquiry (
+    id TEXT PRIMARY KEY,
+    context TEXT NOT NULL CHECK (json_valid(context)),
+    turns TEXT NOT NULL CHECK (json_valid(turns) AND json_type(turns) = 'array')
+  ) STRICT`
+  },
+  // The final proposal the author decided on (odd/tasks/suggestion-update.md S5): its text and origin, null when the
+  // decision was on the initial suggestion. Expand: nullable columns that schema-14 servers never read, and whose
+  // inserts (which name their columns) still succeed.
+  {
+    kind: 'expand',
+    sql: `ALTER TABLE feedback ADD COLUMN proposal_text TEXT;
+  ALTER TABLE feedback ADD COLUMN proposal_origin TEXT CHECK (proposal_origin IN ('alternative', 'author'))`
+  },
+  // Whether the author asked the investigator about the suggestion before deciding (S5, stored for metrics): null when
+  // unknown. Expand: a nullable column that schema-15 servers never read, and whose named-column inserts still succeed.
+  {
+    kind: 'expand',
+    sql: 'ALTER TABLE feedback ADD COLUMN consulted INTEGER CHECK (consulted IN (0, 1))'
   }
 ]
 

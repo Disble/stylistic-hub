@@ -68,6 +68,18 @@ CREATE TABLE IF NOT EXISTS decision (
   created_at TIMESTAMPTZ
 )`
 
+/**
+ * Creates the side table that keeps the final proposal and whether the suggestion was consulted, leaving
+ * `decision` exactly as older servers write it; a decision with no row here had neither.
+ */
+export const CREATE_DECISION_PROPOSAL_TABLE = `
+CREATE TABLE IF NOT EXISTS decision_proposal (
+  decision_id VARCHAR PRIMARY KEY,
+  text VARCHAR,
+  origin VARCHAR,
+  consulted BOOLEAN
+)`
+
 /** Whether the file already has its tables; `suggestion` stands for the three, made together. */
 export const HAS_TABLES = "SELECT 1 FROM information_schema.tables WHERE table_name = 'suggestion'"
 
@@ -77,7 +89,10 @@ export const INSERT_SUGGESTION =
 
 /** Writes one decision, unless its id is already there; its time is text in the parameters and an instant in the table. */
 export const INSERT_DECISION =
-  'INSERT OR IGNORE INTO decision VALUES ($1, $2, $3, $4, CAST($5 AS TIMESTAMPTZ))'
+  'INSERT OR IGNORE INTO decision (id, suggestion_id, action, has_comment, created_at) VALUES ($1, $2, $3, $4, CAST($5 AS TIMESTAMPTZ))'
+
+/** Writes the final proposal and consulted flag of one decision, unless its decision id is already there. */
+export const INSERT_DECISION_PROPOSAL = 'INSERT OR IGNORE INTO decision_proposal VALUES ($1, $2, $3, $4)'
 
 /** Writes one span; the three times are text in the parameters and instants in the table. */
 export const INSERT_SPAN = `

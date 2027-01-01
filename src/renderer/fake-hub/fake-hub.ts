@@ -8,6 +8,8 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
   let switches: DeveloperSwitches = SWITCHES_OFF
   /** Whether this hub starts with Windows, so a choice saved is read back as saved. */
   let startAtLogin = true
+  /** Whether this hub has an Exa key, so a save is read back and a removal forgotten. */
+  let exaKeySaved = false
   return {
     versions: { electron: '44.7.2', node: '24.21.0', ...overrides.versions },
     provider: {
@@ -47,6 +49,16 @@ export function fakeHub(overrides: { [K in keyof HubBridge]?: Partial<HubBridge[
       get: async () => startAtLogin,
       set: async (on) => (startAtLogin = on),
       ...overrides.startup
+    },
+    exaKey: {
+      saved: async () => exaKeySaved,
+      save: async () => {
+        exaKeySaved = true
+      },
+      remove: async () => {
+        exaKeySaved = false
+      },
+      ...overrides.exaKey
     },
     experiments: {
       open: async () => {

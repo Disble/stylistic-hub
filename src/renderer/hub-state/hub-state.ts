@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type {
   LanguageToolStatus,
   Library,
@@ -7,64 +7,31 @@ import type {
   ServerStatus,
   WordStatus
 } from '../../shared/bridge'
-import { withoutIpcPrefix } from './hub-state.helpers'
+import {
+  readLibrary,
+  readWordStatus,
+  useCheckedRead,
+  usePushedStatus,
+  withoutIpcPrefix
+} from './hub-state.helpers'
 import { LEGACY_WORD_MODULE_ID, WORD_MODULE_ID } from './hub-state.constants'
 import type { ProviderState } from './hub-state.types'
 
 /** The local server's status, kept current by the main process's notifications. */
 export function useServerStatus(): ServerStatus | undefined {
-  const [status, setStatus] = useState<ServerStatus | undefined>()
-
-  useEffect(() => {
-    let live = true
-    void window.hub.server.status().then((current) => live && setStatus(current))
-    const unsubscribe = window.hub.server.onStatus(setStatus)
-    return () => {
-      live = false
-      unsubscribe()
-    }
-  }, [])
-
-  return status
+  return usePushedStatus(window.hub.server)
 }
 
 /** The static checks' download state, read once and then kept current by the main process's notifications. */
 export function useLanguageToolStatus(): LanguageToolStatus | undefined {
-  const [status, setStatus] = useState<LanguageToolStatus | undefined>()
-
-  useEffect(() => {
-    let live = true
-    void window.hub.languageTool.status().then((current) => live && setStatus(current))
-    const unsubscribe = window.hub.languageTool.onStatus(setStatus)
-    return () => {
-      live = false
-      unsubscribe()
-    }
-  }, [])
-
-  return status
+  return usePushedStatus(window.hub.languageTool)
 }
 
 /** Word's status with this hub, read again whenever `refresh` is called and after each catalog check. */
 export function useWordStatus(): { status: WordStatus | undefined; refresh: () => void } {
-  const [status, setStatus] = useState<WordStatus | undefined>()
-  const [reloads, setReloads] = useState(0)
-  const refresh = useCallback(() => setReloads((n) => n + 1), [])
-
-  useEffect(() => {
-    let live = true
-    void window.hub.word
-      .status()
-      .then((current) => live && setStatus(current))
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [reloads])
   // A completed check can download the module Word was waiting for, so a mounted screen follows it.
-  useEffect(() => window.hub.library.onChecked(refresh), [refresh])
-
-  return { status, refresh }
+  const { value, refresh } = useCheckedRead(readWordStatus, window.hub.library)
+  return { status: value, refresh }
 }
 
 /** Reads which providers are signed in and the chosen model, once per mount. */
@@ -109,23 +76,8 @@ export function wordReady(status: WordStatus | undefined): boolean {
 
 /** The Library, read again after each catalog check and whenever `refresh` is called. */
 export function useLibrary(): { library: Library | undefined; refresh: () => void } {
-  const [library, setLibrary] = useState<Library | undefined>()
-  const [reloads, setReloads] = useState(0)
-  const refresh = useCallback(() => setReloads((n) => n + 1), [])
-
-  useEffect(() => {
-    let live = true
-    void window.hub.library
-      .list()
-      .then((current) => live && setLibrary(current))
-      .catch(() => undefined)
-    return () => {
-      live = false
-    }
-  }, [reloads])
-  useEffect(() => window.hub.library.onChecked(refresh), [refresh])
-
-  return { library, refresh }
+  const { value, refresh } = useCheckedRead(readLibrary, window.hub.library)
+  return { library: value, refresh }
 }
 
 /** The catalog module this Word needs, as the main process reports it; the normal one until it says otherwise. */

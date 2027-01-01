@@ -32,7 +32,8 @@ describe('buildPipelineView', () => {
       'suggestions',
       'feedback',
       'profile-update',
-      'profile-chat'
+      'profile-chat',
+      'editorial-inquiry'
     ])
   })
 

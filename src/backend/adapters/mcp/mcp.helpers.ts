@@ -6,8 +6,8 @@ import type {
 } from '@modelcontextprotocol/server'
 import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService, PlanInput } from '../../experiments/experiments-service'
-import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
-import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS } from './mcp.constants'
+import type { RecordedAnalysisDetail, RecordedSpan } from '../../ports/observability-reader'
+import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS, MCP_TOOL_DESCRIPTIONS } from './mcp.constants'
 import type { LongText, ShortAnalysis } from './mcp.types'
 
 /**
@@ -28,25 +28,40 @@ export async function answered<T>(
   }
 }
 
+/** A step whose long texts are replaced by their lengths in characters. */
+type ShortSpan = Omit<RecordedSpan, LongText> & { textLengths: Record<LongText, number> }
+
 /**
  * An analysis with the length of each step's system prompt, input and output in place of the text: in full, one
  * analysis of one part is some 260,000 characters, more than an agent takes from a tool (measured in Claude Code).
  * The `text` tool answers each of them.
  */
-export function withTextLengths(detail: RecordedAnalysisDetail): ShortAnalysis {
+export function withTextLengths<T extends RecordedAnalysisDetail>(
+  detail: T
+): Omit<T, 'spans'> & { spans: ShortSpan[] } {
   return {
     ...detail,
     spans: detail.spans.map(({ system, input, output, ...span }) => ({
       ...span,
       textLengths: { system: system?.length ?? 0, input: input?.length ?? 0, output: output?.length ?? 0 }
     }))
-  }
+  } as Omit<T, 'spans'> & { spans: ShortSpan[] }
+}
+
+/** One test's record with lengths in place of its long texts, in the shape `analysis` answers a recorded analysis. */
+function testRecordOf(detail: RecordedAnalysisDetail): ShortAnalysis & { status: null; documentTitle: null } {
+  return withTextLengths({ ...detail, status: null, documentTitle: null })
 }
 
 /** One long text of one step of an analysis, as it was; throws when the analysis has no step of that id. */
-export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: LongText): string {
+export function textOf(
+  detail: RecordedAnalysisDetail,
+  spanId: string,
+  text: LongText,
+  where = 'this analysis'
+): string {
   const step = detail.spans.find((span) => span.id === spanId)
-  if (!step) throw new Error(`No step ${spanId} in this analysis.`)
+  if (!step) throw new Error(`No step ${spanId} in ${where}.`)
   return step[text] ?? ''
 }
 
@@ -93,6 +108,37 @@ function planOf(input: StandardSchemaWithJSON.InferOutput<typeof EXPERIMENT_INPU
   }
 }
 
+/** Registers a tool whose answer is the read's JSON as text, with the metadata the caller gives. */
+function registerToolWith<S extends StandardSchemaWithJSON>(
+  server: McpServer,
+  name: string,
+  description: string,
+  inputSchema: S,
+  run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>,
+  annotations?: { readOnlyHint: true }
+): void {
+  // The SDK types the callback by the schema it is given; for a schema this function is generic over, TypeScript
+  // cannot resolve that type, so the callback is asserted to it: it takes exactly the schema's output.
+  const call = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
+  server.registerTool(
+    name,
+    { description, inputSchema, ...(annotations ? { annotations } : {}) },
+    call as ToolCallback<S>
+  )
+}
+
+/**
+ * Registers a read-only tool that answers the read's JSON as text; `annotations` tells an agent's client that it
+ * changes nothing.
+ */
+export const registerRead = <S extends StandardSchemaWithJSON>(
+  server: McpServer,
+  name: keyof typeof MCP_TOOL_DESCRIPTIONS,
+  inputSchema: S,
+  read: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
+): void =>
+  registerToolWith(server, name, MCP_TOOL_DESCRIPTIONS[name], inputSchema, read, { readOnlyHint: true })
+
 /**
  * Registers a tool that changes something with the whole of its checked input: no read-only hint, so an agent's client
  * asks its user before calling it.
@@ -103,14 +149,7 @@ function registerWrite<S extends StandardSchemaWithJSON>(
   inputSchema: S,
   run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
 ): void {
-  // The SDK types the callback by the schema it is given; for a schema this function is generic over, TypeScript
-  // cannot resolve that type, so the callback is asserted to it: it takes exactly the schema's output.
-  const call = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
-  server.registerTool(
-    name,
-    { description: EXPERIMENT_TOOL_DESCRIPTIONS[name], inputSchema },
-    call as ToolCallback<S>
-  )
+  registerToolWith(server, name, EXPERIMENT_TOOL_DESCRIPTIONS[name], inputSchema, run)
 }
 
 /**
@@ -121,7 +160,10 @@ function registerWrite<S extends StandardSchemaWithJSON>(
  */
 export function registerExperimentTools(
   server: McpServer,
-  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'setQuestion' | 'plan' | 'repeat'>,
+  experiments: Pick<
+    ExperimentsService,
+    'list' | 'get' | 'record' | 'open' | 'setQuestion' | 'plan' | 'repeat'
+  >,
   canvas: Pick<CanvasService, 'cards' | 'place' | 'change' | 'remove'>
 ): void {
   const readOnly = { readOnlyHint: true } as const
@@ -133,6 +175,15 @@ export function registerExperimentTools(
     'experiment',
     { description: described.experiment, inputSchema: EXPERIMENT_INPUTS.experiment, annotations: readOnly },
     ({ id }) => answered(experiments.get(id))
+  )
+  server.registerTool(
+    'test_record',
+    { description: described.test_record, inputSchema: EXPERIMENT_INPUTS.testRecord, annotations: readOnly },
+    ({ testId, spanId, text }) => {
+      if (spanId === undefined || text === undefined)
+        return answered(experiments.record(testId).then(testRecordOf))
+      return answered(experiments.record(testId), (detail) => textOf(detail, spanId, text, `test ${testId}`))
+    }
   )
   server.registerTool(
     'canvas',

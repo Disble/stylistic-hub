@@ -501,6 +501,9 @@ describe('API v1', { timeout: 30_000 }, () => {
       '/experiments/{experimentId}/close',
       '/feedback',
       '/feedback/{feedbackId}',
+      '/inquiries',
+      '/inquiries/availability',
+      '/inquiries/progress/{progressId}',
       '/modules',
       '/observability/agent',
       '/observability/analyses',
@@ -524,7 +527,21 @@ describe('API v1', { timeout: 30_000 }, () => {
     }
     expect(doc.components.securitySchemes['Bearer']).toMatchObject({ type: 'http', scheme: 'bearer' })
     expect(Object.keys(doc.components.schemas)).toEqual(
-      expect.arrayContaining(['Analysis', 'Chunk', 'Suggestion', 'Feedback', 'Problem', 'Status', 'Document'])
+      expect.arrayContaining([
+        'Analysis',
+        'Chunk',
+        'Suggestion',
+        'Feedback',
+        'FeedbackRequest',
+        'Problem',
+        'ProviderProblem',
+        'Status',
+        'Document'
+      ])
     )
+    expect(doc.components.schemas).toMatchObject({
+      FeedbackRequest: { properties: { consulted: { type: 'boolean', enum: [true] } } },
+      Feedback: { properties: { consulted: { type: 'boolean', enum: [true] } } }
+    })
   })
 })

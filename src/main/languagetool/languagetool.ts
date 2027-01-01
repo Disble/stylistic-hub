@@ -1,8 +1,7 @@
 import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { downloadFile } from '../download'
+import { createDownloadLifecycle, downloadFile } from '../download'
 import { extractZip } from '../updates/extract'
-import { PROGRESS_STEP } from './languagetool.constants'
 import {
   dropUnverified,
   isInstalledIn,
@@ -31,16 +30,6 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
   const stagingDir = `${finalDir}.partial`
   const zipsDir = `${finalDir}.zips`
   const totalBytes = manifest.jre.size + manifest.languageTool.size
-  const listeners = new Set<(status: LanguageToolStatus) => void>()
-  /** The download in flight or the failure of the last one; undefined when the disk decides. */
-  let current: LanguageToolStatus | undefined
-  let running: Promise<LanguageToolStatus> | undefined
-  let controller: AbortController | undefined
-
-  const publish = (status: LanguageToolStatus) => {
-    current = status.state === 'downloading' || status.state === 'failed' ? status : undefined
-    for (const listener of listeners) listener(status)
-  }
 
   const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -52,8 +41,6 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
       return { state: 'failed', reason: `Could not read the install: ${reasonOf(error)}` }
     }
   }
-
-  const status = async (): Promise<LanguageToolStatus> => current ?? probe()
 
   /** Unpacks the verified zip into `staging/<name>`, keeping what the archive's filter accepts. */
   const unpack = async (name: string, archive: LanguageToolArchive, signal: AbortSignal) => {
@@ -86,20 +73,16 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
     await renameWithRetry(stagingDir, finalDir)
   }
 
-  const run = async (signal: AbortSignal): Promise<LanguageToolStatus> => {
-    let received = 0
-    let published = 0
-    const count = (bytes: number) => {
-      received += bytes
-      if (received - published >= totalBytes * PROGRESS_STEP) {
-        published = received
-        publish({ state: 'downloading', receivedBytes: received, totalBytes })
-      }
-    }
-    try {
+  const lifecycle = createDownloadLifecycle<LanguageToolStatus>({
+    totalBytes,
+    probe,
+    ready: () => ({ state: 'ready' }),
+    absent: () => ({ state: 'absent' }),
+    failed: (reason) => ({ state: 'failed', reason }),
+    install: async ({ signal, begin, onBytes }) => {
       await removeQuietly(stagingDir)
       await mkdir(zipsDir, { recursive: true })
-      publish({ state: 'downloading', receivedBytes: 0, totalBytes })
+      begin()
       const archives = [
         ['jre', manifest.jre],
         ['languagetool', manifest.languageTool]
@@ -108,7 +91,7 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
         const zip = join(zipsDir, `${name}.zip`)
         // A zip kept from an earlier run that still matches its pin is not fetched again.
         if (await isVerifiedZip(zip, archive.size, archive.sha256)) {
-          count(archive.size)
+          onBytes(archive.size)
           continue
         }
         await removeQuietly(zip)
@@ -122,7 +105,7 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
           fetch,
           signal,
           stallMs,
-          onBytes: count
+          onBytes
         })
         await renameWithRetry(`${zip}.part`, zip)
       }
@@ -141,47 +124,20 @@ export function createLanguageTool({ root, manifest, fetch, stallMs }: LanguageT
       } catch {
         // Swept at the next launch.
       }
-      const ready: LanguageToolStatus = { state: 'ready' }
-      publish(ready)
-      return ready
-    } catch (error) {
+    },
+    cleanup: async () => {
       await removeQuietly(stagingDir)
       await dropUnverified(zipsDir)
-      const outcome: LanguageToolStatus = signal.aborted
-        ? { state: 'absent' }
-        : { state: 'failed', reason: reasonOf(error) }
-      publish(outcome)
-      return outcome
     }
-  }
+  })
 
   return {
-    status,
-    ensure() {
-      running ??= (async () => {
-        // A cancel can land while the disk is still being checked, so the controller exists before that.
-        const own = new AbortController()
-        controller = own
-        const found = await probe()
-        if (found.state === 'absent' && !own.signal.aborted) return run(own.signal)
-        publish(found)
-        return found
-      })().finally(() => {
-        controller = undefined
-        running = undefined
-      })
-      return running
-    },
-    async cancel() {
-      controller?.abort()
-      await running
-    },
-    onStatus(listener) {
-      listeners.add(listener)
-      return () => void listeners.delete(listener)
-    },
+    status: lifecycle.status,
+    ensure: lifecycle.start,
+    cancel: lifecycle.cancel,
+    onStatus: lifecycle.onStatus,
     paths: async () => {
-      if ((await status()).state !== 'ready') return undefined
+      if ((await lifecycle.status()).state !== 'ready') return undefined
       const { java, languageTool } = pathsIn(finalDir)
       return { java, languageTool }
     }

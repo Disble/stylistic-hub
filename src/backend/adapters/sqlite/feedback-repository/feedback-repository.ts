@@ -7,13 +7,23 @@ import type { FeedbackRow } from './feedback-repository.types'
 export class SqliteFeedbackRepository implements FeedbackRepository {
   constructor(private readonly db: DatabaseSync) {}
 
-  create({ id, suggestionId, action, comment }: NewFeedback): Feedback {
+  create({ id, suggestionId, action, comment, proposal, consulted }: NewFeedback): Feedback {
     this.db
       .prepare(
-        `INSERT INTO feedback (id, suggestion_id, action, comment, status, created_at)
-         VALUES (?, ?, ?, ?, 'pending', ?)`
+        `INSERT INTO feedback
+           (id, suggestion_id, action, comment, proposal_text, proposal_origin, consulted, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
       )
-      .run(id, suggestionId, action, comment ?? null, new Date().toISOString())
+      .run(
+        id,
+        suggestionId,
+        action,
+        comment ?? null,
+        proposal?.text ?? null,
+        proposal?.origin ?? null,
+        consulted ? 1 : null,
+        new Date().toISOString()
+      )
     return this.get(id) as Feedback
   }
 
@@ -27,6 +37,10 @@ export class SqliteFeedbackRepository implements FeedbackRepository {
       status: row.status,
       createdAt: row.created_at,
       ...(row.comment === null ? {} : { comment: row.comment }),
+      ...(row.proposal_text === null || row.proposal_origin === null
+        ? {}
+        : { proposal: { text: row.proposal_text, origin: row.proposal_origin } }),
+      ...(row.consulted === null ? {} : { consulted: true as const }),
       ...(row.outcome === null ? {} : { outcome: row.outcome }),
       ...(row.summary === null ? {} : { summary: row.summary }),
       ...(row.error === null ? {} : { error: row.error })

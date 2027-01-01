@@ -1,8 +1,5 @@
 import type { LanguageToolManifest } from './languagetool.types'
 
-/** Progress is published each time this share of the download arrived, not for every chunk. */
-export const PROGRESS_STEP = 0.005
-
 /** Times a rename is tried when Windows holds the folder (antivirus scanning a fresh java.exe, an indexer). */
 export const RENAME_ATTEMPTS = 5
 

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach } from 'vitest'
 import { createAnalysisService, type ChosenModel } from '../../../../analysis/analysis-service'
+import { ProgressTracker } from '../../../../analysis/analysis-progress'
 import {
   ANALYSIS_WORKFLOW,
   analysisWorkflow,
@@ -22,8 +23,20 @@ import {
   processFeedbackWorkflow
 } from '../../../../feedback/feedback-workflow'
 import { processFeedbackResultSchema } from '../../../../feedback/schemas'
-import type { LlmPort, LlmProgress, StructuredCallInput } from '../../../../ports/llm'
+import type {
+  LlmPort,
+  LlmProgress,
+  LlmToolCall,
+  StructuredCallInput,
+  ToolLlmPort
+} from '../../../../ports/llm'
+import type { SpecialistSource, WebSearchSource } from '../../../../ports/research'
 import { createPipelineService } from '../../../../pipeline/pipeline-service'
+import { createConversation } from '../../../../inquiry/conversation'
+import type { InquiryProgressState } from '../../../../inquiry/progress'
+import { askInvestigator } from '../../../../inquiry/investigator'
+import { createResearchTools } from '../../../../inquiry/sources'
+import { SqliteInquiryRepository } from '../../../sqlite/inquiry-repository'
 import { createProfileProposer } from '../../../../profile/profile-proposal'
 import { createProfileUpdater } from '../../../../profile/profile-updater'
 import { createDuckDbFile } from '../../../duckdb/file'
@@ -38,6 +51,7 @@ import { SqlitePreferencesRepository } from '../../../sqlite/preferences-reposit
 import { SqliteStepSettingsRepository } from '../../../sqlite/step-settings-repository'
 import { createAgentActivity } from '../agent-activity'
 import { experimentsOver } from './experiments'
+import { providerErrorCode } from '../../../pi/pi-llm'
 import { apiV1 } from '../api-v1'
 
 /** A document id as the add-in stores it. */
@@ -63,6 +77,9 @@ export const APPLY_FAILURE = {
 
 /** One chunk of the user's novel. */
 export const CHUNK = { id: '0', text: 'Huérfana, sin techo, ni persona mayores que cuidaran de ella.' }
+
+/** One tool call an investigation test scripts. */
+type InquiryCall = { name: string; input: { query: string } }
 
 /**
  * Opens a fresh hub database before each test and closes it after, and returns the `setup` that builds
@@ -107,7 +124,12 @@ export function useApiV1() {
     correctionProgress = [],
     hold = false,
     fast = { supported: false, model: `${FLASH.provider}/${FLASH.id}` },
-    offered = []
+    offered = [],
+    models,
+    defaultModel,
+    failInquiryModels = false,
+    inquiry,
+    recordAnalysis = false
   }: {
     model?: ChosenModel | null
     fail?: string
@@ -121,6 +143,30 @@ export function useApiV1() {
     fast?: { supported: boolean; model: string | null }
     /** The `provider/id` models Pi offers besides the chosen one, which a step may pick for itself. */
     offered?: string[]
+    /** The usable models the availability route lists; by default the chosen one and the offered ones. */
+    models?: { id: string; name: string; provider?: string }[]
+    /** The editorial-inquiry step's default model; by default the pipeline's effective one. */
+    defaultModel?: string | null
+    /** Makes the availability lookup for models and default fail, as a broken provider listing would. */
+    failInquiryModels?: boolean
+    /** Whether the analysis workflow records its suggestions and steps in the observability file. */
+    recordAnalysis?: boolean
+    /** A fake specialist source, an optional web source and the tool calls the model makes for an editorial question. */
+    inquiry?: {
+      source: SpecialistSource
+      webSource?: WebSearchSource
+      calls?: InquiryCall[]
+      callsFor?: (index: number) => InquiryCall[]
+      answer: string
+      webSuggested?: true
+      alternatives?: { title: string; options: { intent: string; text: string }[] }
+      /** Text pieces of the answer as the model writes them, before the round ends. */
+      answerParts?: string[]
+      /** Whether this call waits for `release()` or its signal before ending. */
+      holdFor?: (index: number) => boolean
+      throws?: Error | ((index: number) => Error | undefined)
+      modelGone?: boolean
+    }
   } = {}) {
     const documents = new SqliteDocumentRepository(db)
     const analyses = new SqliteAnalysisRepository(db)
@@ -133,26 +179,36 @@ export function useApiV1() {
     /** Lets the held correction calls answer. */
     let release: () => void = () => {}
     const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined
+    /** The answer of a profile update call, or nothing when the schema is another one. */
+    const profileAnswer = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
+      if (input.schema !== updateDocumentStyleProfileResultSchema) return undefined
+      for (const event of progress) input.onProgress?.(event)
+      if (throws) throw throws
+      if (hang) {
+        await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve()))
+        aborted.push(true)
+      }
+      return { profileMarkdown: '# Perfil actualizado', changeSummary: 'Añadido un patrón.' }
+    }
+    /** The answer of a feedback call, or nothing when the schema is another one. */
+    const feedbackAnswer = (input: StructuredCallInput<unknown>): unknown => {
+      if (input.schema !== processFeedbackResultSchema) return undefined
+      return {
+        status: 'updated',
+        decisionSummary: 'El autor usa voseo.',
+        profileMarkdown: '# Perfil con voseo'
+      }
+    }
+    const inquiryCallsSeen = { value: 0 }
     const structuredCall = async (input: StructuredCallInput<unknown>): Promise<unknown> => {
       calls.push(input)
+      if (input.step === 'editorial-inquiry') return input.schema.parse({ answer: 'The adjective repeats.' })
       if (fail && input.prompt.includes(fail))
         throw new Error('The model request failed: 400 {"type":"MissingSessionID"}')
-      if (input.schema === updateDocumentStyleProfileResultSchema) {
-        for (const event of progress) input.onProgress?.(event)
-        if (throws) throw throws
-        if (hang) {
-          await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve()))
-          aborted.push(true)
-        }
-        return { profileMarkdown: '# Perfil actualizado', changeSummary: 'Añadido un patrón.' }
-      }
-      if (input.schema === processFeedbackResultSchema) {
-        return {
-          status: 'updated',
-          decisionSummary: 'El autor usa voseo.',
-          profileMarkdown: '# Perfil con voseo'
-        }
-      }
+      const profile = await profileAnswer(input)
+      if (profile !== undefined) return profile
+      const feedback = feedbackAnswer(input)
+      if (feedback !== undefined) return feedback
       for (const event of correctionProgress) input.onProgress?.(event)
       await held
       return input.schema.parse({
@@ -171,11 +227,130 @@ export function useApiV1() {
         conventions: []
       })
     }
-    const llm: LlmPort = {
+    const llm: ToolLlmPort = {
       structuredCall: structuredCall as LlmPort['structuredCall'],
-      imageSupport: async () => ({ supported: images, model: model?.name })
+      imageSupport: async () => ({ supported: images, model: model?.name }),
+      callWithTools: async (input) => {
+        if (input.step === 'editorial-inquiry' && inquiry) {
+          calls.push(input)
+          if (inquiry.modelGone && input.model !== undefined) {
+            throw new Error(`Model ${input.model} is not available`)
+          }
+          const index = inquiryCallsSeen.value++
+          const wantedCalls = inquiry.callsFor ? inquiry.callsFor(index) : (inquiry.calls ?? [])
+          const progress = input.onProgress
+          const stepProgress = input.onStepProgress
+          const failure = typeof inquiry.throws === 'function' ? inquiry.throws(index) : inquiry.throws
+          if (failure) {
+            stepProgress?.({ type: 'round-start' })
+            stepProgress?.({
+              type: 'round-end',
+              outcome: 'error',
+              answer: false
+            })
+            throw failure
+          }
+          const toolCalls: LlmToolCall[] = []
+          const finalRound = async () => {
+            stepProgress?.({ type: 'answer-start' })
+            progress?.({ type: 'writing' })
+            for (const text of inquiry.answerParts ?? []) progress?.({ type: 'writing', text })
+            const wait = inquiry.holdFor?.(index) ?? hold
+            if (wait) {
+              await new Promise<void>((resolve, reject) => {
+                const signal = input.signal
+                if (signal?.aborted) {
+                  reject(new Error('The model request failed: aborted'))
+                  return
+                }
+                const onAbort = () => reject(new Error('The model request failed: aborted'))
+                signal?.addEventListener('abort', onAbort, { once: true })
+                const done = () => {
+                  signal?.removeEventListener('abort', onAbort)
+                  resolve()
+                }
+                if (held) void held.then(done)
+                else if (inquiry.holdFor === undefined) done()
+              })
+            }
+            progress?.({ type: 'checking' })
+            stepProgress?.({ type: 'round-end', outcome: 'ok', answer: true })
+          }
+          stepProgress?.({ type: 'round-start' })
+          if (wantedCalls.length > 0) {
+            progress?.({ type: 'writing' })
+            progress?.({ type: 'checking' })
+            stepProgress?.({ type: 'round-end', outcome: 'ok', answer: false })
+          }
+          for (const [position, wanted] of wantedCalls.entries()) {
+            const tool = input.tools.find((candidate) => candidate.name === wanted.name)
+            if (!tool) throw new Error(`Tool not offered: ${wanted.name}`)
+            const id = `call-${index}-${position}`
+            const started = Date.now()
+            stepProgress?.({ type: 'tool-start', id, name: tool.name, input: wanted.input })
+            let outcome: 'ok' | 'error' = 'ok'
+            let output: unknown
+            let error: string | undefined
+            try {
+              output = await tool.run(wanted.input, input.signal)
+            } catch (thrown) {
+              outcome = 'error'
+              error = thrown instanceof Error ? thrown.message : String(thrown)
+            }
+            const durationMs = Date.now() - started
+            stepProgress?.({
+              type: 'tool-end',
+              id,
+              name: tool.name,
+              outcome,
+              ...(outcome === 'ok' ? { output } : {})
+            })
+            toolCalls.push(
+              outcome === 'ok'
+                ? { name: tool.name, input: wanted.input, outcome: 'ok', output, durationMs }
+                : {
+                    name: tool.name,
+                    input: wanted.input,
+                    outcome: 'error',
+                    error: error ?? 'Tool failed',
+                    durationMs
+                  }
+            )
+          }
+          if (wantedCalls.length > 0) {
+            stepProgress?.({ type: 'round-start' })
+            await finalRound()
+          } else {
+            await finalRound()
+          }
+          return {
+            answer: input.schema.parse({
+              answer: inquiry.answer,
+              ...(inquiry.webSuggested ? { webSuggested: true } : {}),
+              ...(inquiry.alternatives ? { alternatives: inquiry.alternatives } : {})
+            }),
+            toolCalls
+          }
+        }
+        return {
+          answer: input.schema.parse(await structuredCall(input)),
+          toolCalls: []
+        }
+      }
     }
-    const deps = { llm, documents, analyses, profile, correctionInstructions: async () => undefined }
+    /** This test's observability file, which does not exist until the recorder writes to it. */
+    const observabilityPath = join(dir, 'observability.duckdb')
+    const observabilityFile = createDuckDbFile({ path: observabilityPath })
+    closeFile = () => observabilityFile.close()
+    const recorder = createDuckDbRecorder({ path: observabilityPath, log: () => {}, file: observabilityFile })
+    const deps = {
+      llm,
+      documents,
+      analyses,
+      profile,
+      correctionInstructions: async () => undefined,
+      ...(recordAnalysis ? { recorder } : {})
+    }
     const feedbackDeps = { llm, analyses, feedback, profile }
     const engine = await createOpenWorkflowEngine({
       file: join(dir, 'workflows.db'),
@@ -206,11 +381,23 @@ export function useApiV1() {
         chosen && offered.includes(chosen) ? chosen : model ? `${model.provider}/${model.id}` : null,
       fastSupported: async () => fast.supported
     })
-    /** This test's observability file, which does not exist until the recorder writes to it. */
-    const observabilityPath = join(dir, 'observability.duckdb')
-    const observabilityFile = createDuckDbFile({ path: observabilityPath })
-    closeFile = () => observabilityFile.close()
-    const recorder = createDuckDbRecorder({ path: observabilityPath, log: () => {}, file: observabilityFile })
+    const availableModels = models ?? [
+      ...(model ? [{ id: `${model.provider}/${model.id}`, name: model.name }] : []),
+      ...offered
+        .filter((id) => !model || id !== `${model.provider}/${model.id}`)
+        .map((id) => ({ id, name: id }))
+    ]
+    const inquiryModels = async () => {
+      if (failInquiryModels) throw new Error('provider list failed')
+      const view = await pipeline.view()
+      const step = view.steps.find((candidate) => candidate.id === 'editorial-inquiry')
+      return {
+        models: availableModels,
+        defaultModel: defaultModel !== undefined ? defaultModel : (step?.model?.effective ?? null)
+      }
+    }
+    const inquiryProgress = new ProgressTracker<InquiryProgressState>(() => 0)
+    const inquiries = new SqliteInquiryRepository(db)
     /** What the API reports of the agents' MCP calls; a test records one as the app would. */
     const agent = createAgentActivity()
     const api = apiV1({
@@ -219,13 +406,34 @@ export function useApiV1() {
       experiments,
       canvas,
       analyses: analysisService,
-      feedback: createFeedbackService({ analyses, feedback, engine }),
+      feedback: createFeedbackService({ analyses, feedback, engine, recorder }),
       documents,
       profile,
+      inquire: createConversation(
+        inquiries,
+        analysisService.readiness,
+        (thread, question, signal, allowWeb, options) =>
+          askInvestigator(
+            llm,
+            thread,
+            question,
+            signal,
+            inquiry ? createResearchTools(inquiry.source, allowWeb ? inquiry.webSource : undefined) : [],
+            allowWeb,
+            options
+          ),
+        {
+          progress: inquiryProgress,
+          models: async () => availableModels,
+          classifyProviderError: providerErrorCode
+        }
+      ),
       proposals: createProfileProposer({ documents, llm, readiness: analysisService.readiness }),
       preferences,
       pipeline,
       fastSupport: async () => fast,
+      inquiryModels,
+      inquiryProgress: (progressId) => inquiryProgress.of(progressId),
       suggestions: analyses,
       reportApplyFailure: (line) => reported.push(line),
       modules: [{ id: 'stylistic-addon', version: '1.2.3.0' }],
@@ -285,7 +493,8 @@ export function useApiV1() {
       observabilityPath,
       agent,
       experimentRepository,
-      canvas
+      canvas,
+      inquiries
     }
   }
 

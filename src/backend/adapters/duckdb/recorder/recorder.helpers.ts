@@ -46,3 +46,9 @@ export function suggestionParameters(s: SuggestionRecord): DuckDBValue[] {
 export function decisionParameters(d: DecisionRecord): DuckDBValue[] {
   return [d.id, d.suggestionId, d.action, d.hasComment, d.createdAt]
 }
+
+/** The parameters of `INSERT_DECISION_PROPOSAL`, or nothing when the decision had no proposal and no consultation. */
+export function decisionProposalParameters(d: DecisionRecord): DuckDBValue[] | undefined {
+  if (!d.proposal && !d.consulted) return undefined
+  return [d.id, d.proposal?.text ?? null, d.proposal?.origin ?? null, d.consulted ? true : null]
+}

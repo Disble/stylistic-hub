@@ -20,6 +20,10 @@ export interface BackendOptions {
   onCrashLoop: () => boolean
   /** Where LanguageTool listens; the backend reads it from `STYLISTIC_LANGUAGETOOL_URL`, which older servers ignore. */
   languageToolUrl?: string | undefined
+  /** The dlexa executable; the backend reads it from `STYLISTIC_DLEXA_PATH`, which older servers ignore. */
+  dlexaPath?: string | undefined
+  /** The user's Exa key file; the backend reads it from `STYLISTIC_EXA_KEY_FILE`, always set. */
+  exaKeyFile: string
   /** Each message the backend posts over its parent port (src/shared/backend-messages.ts). */
   onMessage?: (message: unknown) => void
 }

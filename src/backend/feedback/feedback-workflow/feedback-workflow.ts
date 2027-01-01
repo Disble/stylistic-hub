@@ -38,6 +38,8 @@ export function processFeedbackWorkflow({
         return
       }
       const { suggestion, documentId } = stored
+      const finalText =
+        item.proposal?.text ?? (suggestion.type === 'track-change' ? suggestion.suggestedText : undefined)
       let summary: string | undefined
       const changed = await profile.update(documentId, async (current) => {
         const result = await llm.structuredCall({
@@ -46,7 +48,7 @@ export function processFeedbackWorkflow({
             category: suggestion.category,
             context: suggestion.context,
             anchor: suggestion.anchor,
-            ...(suggestion.type === 'track-change' ? { suggestedText: suggestion.suggestedText } : {}),
+            ...(finalText !== undefined ? { suggestedText: finalText } : {}),
             justification: suggestion.justification,
             action: item.action,
             severity: suggestion.severity,

@@ -116,6 +116,15 @@ export const AnalysisRequestSchema = z
   .strict()
   .openapi('AnalysisRequest')
 
+/** The final proposal the author accepted or rejected when it differs from the initial suggestion. */
+const FeedbackProposalSchema = z
+  .object({
+    text: z.string().max(16000),
+    origin: z.enum(['alternative', 'author'])
+  })
+  .strict()
+  .openapi('FeedbackProposal')
+
 /** Feedback as the hub records it. */
 export const FeedbackSchema = z
   .object({
@@ -123,6 +132,8 @@ export const FeedbackSchema = z
     suggestionId: z.string(),
     action: z.enum(['accept', 'reject']),
     comment: z.string().optional(),
+    proposal: FeedbackProposalSchema.optional(),
+    consulted: z.literal(true).optional(),
     status: z.enum(['pending', 'completed', 'failed']),
     outcome: z.enum(['updated', 'ignored', 'acknowledged']).optional(),
     summary: z.string().optional(),
@@ -136,8 +147,11 @@ export const FeedbackRequestSchema = z
   .object({
     suggestionId: z.string().regex(/^[0-9a-f]{16}$/),
     action: z.enum(['accept', 'reject']),
-    comment: z.string().max(4000).optional()
+    comment: z.string().max(4000).optional(),
+    proposal: FeedbackProposalSchema.optional(),
+    consulted: z.literal(true).optional()
   })
+  .strict()
   .openapi('FeedbackRequest')
 
 /** The user's standing correction instructions. */

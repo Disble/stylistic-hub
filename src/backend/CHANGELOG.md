@@ -1,5 +1,70 @@
 # Local server changelog
 
+## [server-v1.9.0-beta.5](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0-beta.4...server-v1.9.0-beta.5) (2027-01-01)
+
+### Features
+
+* **mcp:** read the whole record of an experiment test ([25b0660](https://github.com/Disble/stylistic-hub/commit/25b06607494523d4649513f08f66f78d6effea11))
+
+## [server-v1.9.0-beta.4](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0-beta.3...server-v1.9.0-beta.4) (2026-12-31)
+
+### Features
+
+* **feedback:** record the final wording the author decided on ([3dc3a6f](https://github.com/Disble/stylistic-hub/commit/3dc3a6f63f1fba71c897bbf6761132aaa13155fc))
+* **feedback:** record when an editorial suggestion was consulted ([a084353](https://github.com/Disble/stylistic-hub/commit/a084353c21cd8c467e5c25fbe3393dce090f7e2e))
+* **inquiry:** offer live answers and manual cancellation ([598615b](https://github.com/Disble/stylistic-hub/commit/598615bc97b8cf3f4fde12dc08b1a8d42c8a6986))
+
+### Bug Fixes
+
+* **observability:** carry over proposals stored in the decision table ([ca6353c](https://github.com/Disble/stylistic-hub/commit/ca6353cb85cf7d1029a9eab5b5e0db4acf95de4d))
+* **observability:** expand existing decision proposal tables ([002b275](https://github.com/Disble/stylistic-hub/commit/002b2758037554fb015a3f14da4e42a749e3fce3))
+* **observability:** keep decisions writable by beta.3 and searchable by the original text ([3f76d8e](https://github.com/Disble/stylistic-hub/commit/3f76d8ec4ea56784e430f081022a983d5cc037e9))
+
+## [server-v1.9.0-beta.3](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0-beta.2...server-v1.9.0-beta.3) (2026-12-30)
+
+### Features
+
+* **inquiry:** offer structured alternatives to clients that ask for them ([6970cde](https://github.com/Disble/stylistic-hub/commit/6970cded9684e131b51b46c546de81c383a07364))
+
+### Bug Fixes
+
+* **inquiry:** keep an alternative that differs from the original on screen ([5aa60b0](https://github.com/Disble/stylistic-hub/commit/5aa60b0c9811693127535e91baf102fb117f8f41))
+* **inquiry:** offer web consent on the first external reference request ([44ef554](https://github.com/Disble/stylistic-hub/commit/44ef554d0dfe45bffaa19da687f3d12273b4cd68))
+* **inquiry:** recover from Exa quota with a keyless web source ([fd14e73](https://github.com/Disble/stylistic-hub/commit/fd14e7386a8ade49795ed8a585353fa1cd3205bb))
+* **inquiry:** search sources conceived for writing in Spanish ([8b0923f](https://github.com/Disble/stylistic-hub/commit/8b0923fc6197149ee44c07e66b190c35d86c313f))
+
+## [server-v1.9.0-beta.2](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0-beta.1...server-v1.9.0-beta.2) (2026-12-30)
+
+### Features
+
+* **api:** serve live inquiry steps and the models a question can use ([2b3eabf](https://github.com/Disble/stylistic-hub/commit/2b3eabfe3a37dcaa17a342b68075a44903cdbbe4))
+* **inquiry:** time each step of a question and quote its sources ([270173b](https://github.com/Disble/stylistic-hub/commit/270173bcc6141cebeddc615c5d7fe2e02a006129))
+* **llm:** report model rounds and tool calls, and let one call name its model ([4005fc3](https://github.com/Disble/stylistic-hub/commit/4005fc35f9bd98b989c04dfda92aa4881e52a9d2))
+
+### Bug Fixes
+
+* **api:** keep the published inquiry requests in the contract ([ecbdc37](https://github.com/Disble/stylistic-hub/commit/ecbdc370a628926750bdc0e53386fc8e642ab034))
+* **inquiry:** answer availability in time and resume the right lookup ([04cf4b4](https://github.com/Disble/stylistic-hub/commit/04cf4b49220d2c0d05718abdbc43cc539fde7219))
+
+## [server-v1.9.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.8.0...server-v1.9.0-beta.1) (2026-12-30)
+
+### Features
+
+* **api:** check scoped inquiry access without calling the model ([a76fa9c](https://github.com/Disble/stylistic-hub/commit/a76fa9ceb219d1e9e19a28b343881bd749992378))
+* **api:** serve editorial inquiries behind their own module scope ([7abfe78](https://github.com/Disble/stylistic-hub/commit/7abfe78d3a77f939b50ce6093dec411ff7931a9f))
+* **inquiry:** answer briefly and limit web searches per question ([5f465ae](https://github.com/Disble/stylistic-hub/commit/5f465aede5148aab5cb51f92fb193365af8f0360))
+* **inquiry:** answer questions about a suggestion and keep the completed turns ([5500cd7](https://github.com/Disble/stylistic-hub/commit/5500cd7b4d69cd79c6feaf49052254b46e6a8e3d))
+* **inquiry:** consult the RAE and answer with numbered sources ([1cb6eba](https://github.com/Disble/stylistic-hub/commit/1cb6ebac74a5dc7fb6e4edfb30900e779d1c4a6a))
+* **inquiry:** let answers use bold and italic only ([f192919](https://github.com/Disble/stylistic-hub/commit/f192919bb20d4122802d38c11c0e5f84de504da6))
+* **inquiry:** let the investigator call tools through the model port ([f693b9e](https://github.com/Disble/stylistic-hub/commit/f693b9e66c0308c3992e6b9301c80d0208ce8c6f))
+* **inquiry:** search the web only for questions the author allows ([e878272](https://github.com/Disble/stylistic-hub/commit/e878272e9f41cdede45c1fdf10c9c8a8d8b7fd2c))
+
+### Bug Fixes
+
+* **inquiry:** ask for the final answer when a response is cut ([83b7bb9](https://github.com/Disble/stylistic-hub/commit/83b7bb98a89729463d68608831fac788750f49fb))
+* **inquiry:** leave no citation without its source ([86b2a2b](https://github.com/Disble/stylistic-hub/commit/86b2a2be6b98b5573f238769f0f6a8d1a44849b2))
+* **inquiry:** refuse redirects and answers given before reading the sources ([62d861e](https://github.com/Disble/stylistic-hub/commit/62d861eacfc7075086c68f8c8ca6fd66249300cf))
+
 ## [server-v1.8.0](https://github.com/Disble/stylistic-hub/compare/server-v1.7.0...server-v1.8.0) (2026-12-24)
 
 ### Features

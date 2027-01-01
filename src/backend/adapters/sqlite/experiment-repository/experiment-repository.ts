@@ -193,24 +193,22 @@ export class SqliteExperimentRepository implements ExperimentRepository {
   }
 
   choose(id: string, choice: string): void {
-    const card = this.card(id)
-    if (!card) return
-    this.touching(
-      card.experimentId,
-      new Date().toISOString(),
-      'UPDATE canvas_card SET choice = ? WHERE id = ?',
-      [choice, id]
-    )
+    this.setCardColumn(id, 'choice', choice)
   }
 
   comment(id: string, comment: string): void {
+    this.setCardColumn(id, 'comment', comment)
+  }
+
+  /** Sets one text column of a card and marks its experiment changed. */
+  private setCardColumn(id: string, column: 'choice' | 'comment', value: string): void {
     const card = this.card(id)
     if (!card) return
     this.touching(
       card.experimentId,
       new Date().toISOString(),
-      'UPDATE canvas_card SET comment = ? WHERE id = ?',
-      [comment, id]
+      `UPDATE canvas_card SET ${column} = ? WHERE id = ?`,
+      [value, id]
     )
   }
 

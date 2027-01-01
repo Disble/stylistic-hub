@@ -10,7 +10,8 @@ export const PIPELINE_STEP = {
   suggestions: 'suggestions',
   profileUpdate: 'profile-update',
   feedback: 'feedback',
-  profileChat: 'profile-chat'
+  profileChat: 'profile-chat',
+  editorialInquiry: 'editorial-inquiry'
 } as const
 
 /** The pictures a step's card can show; the renderer maps each name to a drawing, so a step never names a component. */
@@ -195,6 +196,19 @@ const STEP_DEFINITIONS: StepDefinition[] = [
     description:
       'On the Profiles screen you can ask Pi to change a style profile in your own words. It is not part of an analysis and runs only when you ask, so it has its own model.',
     modelHint: 'Simple edits work well with a small or local model.'
+  },
+  {
+    id: PIPELINE_STEP.editorialInquiry,
+    group: 'on-request',
+    order: 90,
+    fixed: false,
+    usesModel: true,
+    title: 'Ask about a suggestion',
+    icon: 'assist',
+    summary: 'When you ask a question about a suggestion.',
+    description:
+      'You can ask about a suggestion and compare alternatives before you decide. An AI answers from the suggestion and the text around it, without external sources, and never changes the suggestion.',
+    modelHint: 'Runs only when you ask. A stronger model gives better-reasoned answers.'
   }
 ]
 
