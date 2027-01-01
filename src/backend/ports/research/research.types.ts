@@ -1,3 +1,5 @@
+import type { SpecialistSection } from './research.constants'
+
 /** One candidate a specialist search can point the model at. */
 export interface SpecialistSearchHit {
   title: string
@@ -29,7 +31,8 @@ export type SpecialistEntryResult =
 /** A specialist source of normative information the investigator may consult through tools. */
 export interface SpecialistSource {
   search(query: string, signal?: AbortSignal): Promise<SpecialistSearchResult>
-  entry(term: string, signal?: AbortSignal): Promise<SpecialistEntryResult>
+  /** Opens one entry of the given RAE section; `dpd` when the section is omitted. */
+  entry(term: string, signal?: AbortSignal, section?: SpecialistSection): Promise<SpecialistEntryResult>
 }
 
 /** One candidate an open-web search can point the model at. */

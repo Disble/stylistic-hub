@@ -1,5 +1,6 @@
+import type { ZodType } from 'zod'
 import type { LlmTool } from '../../ports/llm'
-import type { SpecialistSource, WebSearchSource } from '../../ports/research'
+import { DEFAULT_SPECIALIST_SECTION, type SpecialistSource, type WebSearchSource } from '../../ports/research'
 import type { InquirySource } from '../conversation/conversation.types'
 import {
   ENTRY_TOOL_DESCRIPTION,
@@ -11,7 +12,7 @@ import {
   WEB_SEARCH_TOOL_DESCRIPTION,
   WEB_SEARCH_TOOL_NAME
 } from './sources.constants'
-import { researchQuerySchema, webResearchQuerySchema } from './sources.schema'
+import { researchEntrySchema, researchQuerySchema, webResearchQuerySchema } from './sources.schema'
 import type { ResearchQuery, SourceRegistry } from './sources.types'
 
 /** The canonical http or https URL, or nothing when it is not one. */
@@ -71,15 +72,16 @@ type LookupAnswer =
 function specialistTool(
   name: string,
   description: string,
+  input: ZodType<ResearchQuery>,
   registry: SourceRegistry,
-  lookup: (query: string, signal?: AbortSignal) => Promise<LookupAnswer>
+  lookup: (input: ResearchQuery, signal?: AbortSignal) => Promise<LookupAnswer>
 ): LlmTool<ResearchQuery> {
   return {
     name,
     description,
-    input: researchQuerySchema,
-    async run({ query }, signal) {
-      const result = await lookup(query, signal)
+    input,
+    async run(queryInput, signal) {
+      const result = await lookup(queryInput, signal)
       return result.outcome === 'not_found' ? result : { ...result, sources: registry.all() }
     }
   }
@@ -87,38 +89,50 @@ function specialistTool(
 
 /** The search tool over one source and one question's numbering. */
 export function searchTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
-  return specialistTool(SEARCH_TOOL_NAME, SEARCH_TOOL_DESCRIPTION, registry, async (query, signal) => {
-    const result = await source.search(query, signal)
-    if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
-    const results = result.hits.map((hit) => ({
-      ...numbered(registry.numberFor({ title: hit.title, url: hit.url })),
-      title: hit.title,
-      ...(hit.snippet ? { snippet: hit.snippet } : {}),
-      ...(hit.nextLookup ? { nextLookup: hit.nextLookup } : {})
-    }))
-    return { outcome: 'found', results }
-  })
+  return specialistTool(
+    SEARCH_TOOL_NAME,
+    SEARCH_TOOL_DESCRIPTION,
+    researchQuerySchema,
+    registry,
+    async ({ query }, signal) => {
+      const result = await source.search(query, signal)
+      if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
+      const results = result.hits.map((hit) => ({
+        ...numbered(registry.numberFor({ title: hit.title, url: hit.url })),
+        title: hit.title,
+        ...(hit.snippet ? { snippet: hit.snippet } : {}),
+        ...(hit.nextLookup ? { nextLookup: hit.nextLookup } : {})
+      }))
+      return { outcome: 'found', results }
+    }
+  )
 }
 
 /** The read-entry tool over one source and one question's numbering. */
 export function entryTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
-  return specialistTool(ENTRY_TOOL_NAME, ENTRY_TOOL_DESCRIPTION, registry, async (query, signal) => {
-    const result = await source.entry(query, signal)
-    if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
-    const entries = result.entries.map((entry) => ({
-      ...numbered(
-        registry.numberFor({
-          title: entry.title,
-          url: entry.url,
-          ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
-        })
-      ),
-      title: entry.title,
-      text: entry.text,
-      ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
-    }))
-    return { outcome: 'found', entries }
-  })
+  return specialistTool(
+    ENTRY_TOOL_NAME,
+    ENTRY_TOOL_DESCRIPTION,
+    researchEntrySchema,
+    registry,
+    async ({ query, section }, signal) => {
+      const result = await source.entry(query, signal, section ?? DEFAULT_SPECIALIST_SECTION)
+      if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
+      const entries = result.entries.map((entry) => ({
+        ...numbered(
+          registry.numberFor({
+            title: entry.title,
+            url: entry.url,
+            ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
+          })
+        ),
+        title: entry.title,
+        text: entry.text,
+        ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
+      }))
+      return { outcome: 'found', entries }
+    }
+  )
 }
 
 /** The open-web search tool over one source and one question's numbering, capped per question. */

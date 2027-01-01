@@ -5,6 +5,7 @@ import {
   DLEXA_FIXED_FAILURES,
   DLEXA_FORMAT_FLAG,
   DLEXA_FORMAT_JSON,
+  DLEXA_NOT_FOUND_PROBLEM_CODES,
   DLEXA_START_FAILED_MESSAGE,
   DLEXA_START_FAILURE_CODES,
   DLEXA_TIMEOUT_MESSAGE,
@@ -16,7 +17,8 @@ import {
   dlexaSearchSchema,
   type DlexaCandidate,
   type DlexaFallback,
-  type DlexaLookupEntry
+  type DlexaLookupEntry,
+  type DlexaProblem
 } from './dlexa.schema'
 import type { DlexaProcessOptions, DlexaProcessOutput } from './dlexa.types'
 
@@ -152,11 +154,23 @@ function entryOf(entry: DlexaLookupEntry): SpecialistEntry {
   }
 }
 
-/** The entries of a successful lookup, or an empty list when there are none. */
+/** A lookup problem that is not a normal miss becomes a source failure with its code and message. */
+function problemFailureOf(problem: DlexaProblem): Error {
+  const message = problem.message.trim()
+  return new Error(message ? `dlexa ${problem.code}: ${message}` : `dlexa ${problem.code}`)
+}
+
+/** The entries of a successful lookup, or an empty list when there are none; a failed read rejects. */
 export function entriesOf(lookup: unknown): SpecialistEntry[] | undefined {
   const parsed = dlexaLookupSchema.safeParse(lookup)
   if (!parsed.success) return undefined
-  return (parsed.data.Entries ?? []).map(entryOf)
+  const entries = parsed.data.Entries ?? []
+  if (entries.length > 0) return entries.map(entryOf)
+  const failure = (parsed.data.Problems ?? []).find(
+    (problem) => !DLEXA_NOT_FOUND_PROBLEM_CODES.includes(problem.code)
+  )
+  if (failure) throw problemFailureOf(failure)
+  return []
 }
 
 /** One search candidate as the port exposes it. */

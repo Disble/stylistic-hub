@@ -27,6 +27,19 @@ function toolNamed(tools: readonly LlmTool[], name: string): LlmTool {
   return tool
 }
 
+/** The five RAE sections the read-entry tool can open. */
+const RAE_SECTIONS = ['dpd', 'gtg', 'espanol-al-dia', 'duda-linguistica', 'noticia'] as const
+
+/** The next_command values of a recorded dlexa search covering the five RAE sections and a search fallback. */
+const RECORDED_SEARCH_NEXT_LOOKUPS = [
+  'dlexa dpd tilde',
+  'dlexa gtg sujeto-tácito',
+  'dlexa espanol-al-dia tilde-en-las-mayusculas',
+  'dlexa duda-linguistica cuando-se-escriben-con-tilde-los-adverbios-en-mente',
+  'dlexa noticia preguntas-frecuentes-tilde-en-las-mayusculas',
+  'dlexa search tilde'
+] as const
+
 describe('specialist research tools', () => {
   it('offers search and read-entry tools whose input trims the query and refuses a blank one', () => {
     const tools = createResearchTools(fakeSource())
@@ -39,6 +52,115 @@ describe('specialist research tools', () => {
       expect(tool.input.safeParse({ query: 'x'.repeat(RAE_QUERY_MAX_LENGTH + 1) }).success).toBe(false)
     }
     expect(tools[1]?.description).toContain('Diccionario panhispánico de dudas')
+  })
+
+  it('accepts an optional RAE section and rejects unknown ones', () => {
+    const { entry } = toolsOver(fakeSource())
+
+    expect(entry.input.parse({ query: '  tilde  ' })).toEqual({ query: 'tilde' })
+    for (const section of RAE_SECTIONS) {
+      expect(entry.input.parse({ query: 'tilde', section })).toEqual({ query: 'tilde', section })
+    }
+    expect(entry.input.safeParse({ query: 'tilde', section: 'search' }).success).toBe(false)
+    expect(entry.input.safeParse({ query: 'tilde', section: 'desconocida' }).success).toBe(false)
+  })
+
+  it('opens every section a recorded dlexa search suggests, apart from search', () => {
+    const { entry } = toolsOver(fakeSource())
+    const opened: string[] = []
+
+    for (const nextLookup of RECORDED_SEARCH_NEXT_LOOKUPS) {
+      const [, command, query] = nextLookup.split(' ')
+      if (command === 'search') continue
+      expect(entry.input.parse({ query, section: command })).toEqual({
+        query,
+        section: command
+      })
+      opened.push(command as string)
+    }
+
+    expect(new Set(opened)).toEqual(new Set(RAE_SECTIONS))
+  })
+
+  it('explains each RAE section and how to follow a nextLookup in the tool descriptions', () => {
+    const { search, entry } = toolsOver(fakeSource())
+
+    expect(search.description).toContain('search_rae')
+    expect(search.description).toContain('nextLookup')
+    expect(search.description).toContain('dlexa search')
+    const description = entry.description
+    expect(description).toContain('Diccionario panhispánico de dudas')
+    expect(description).toContain('dudas de uso')
+    expect(description).toContain('Glosario de términos gramaticales')
+    expect(description).toContain('definiciones de términos gramaticales')
+    expect(description).toContain('Español al día')
+    expect(description).toContain('Duda lingüística')
+    expect(description).toContain('Noticia')
+    expect(description).toContain('slug')
+    expect(description).toContain('nextLookup: "dlexa gtg sujeto-tácito"')
+    expect(description).toContain('section: "gtg"')
+    expect(description).toContain('query: "sujeto-tácito"')
+    expect(description).toContain('search_rae')
+    expect(description).not.toMatch(/\b(usá|elegí|abrí|buscá|volvé|adiviná|seguí|podés)\b/i)
+  })
+
+  it('passes section and signal to the source and returns a GTG entry titled and numbered', async () => {
+    const seen: (string | AbortSignal | undefined)[] = []
+    const source = fakeSource({
+      entry: async (term, signal, section) => {
+        seen.push(term, signal, section)
+        return {
+          outcome: 'found',
+          entries: [
+            {
+              title: 'sujeto tácito (Glosario de términos gramaticales)',
+              url: 'https://www.rae.es/gtg/sujeto-t%C3%A1cito',
+              text: 'El sujeto tácito es un sujeto no expreso.',
+              consultedAt: '2027-01-01'
+            }
+          ]
+        }
+      }
+    })
+    const { entry } = toolsOver(source)
+    const { signal } = new AbortController()
+
+    expect(await entry.run({ query: 'sujeto-tácito', section: 'gtg' }, signal)).toEqual({
+      outcome: 'found',
+      entries: [
+        {
+          number: 1,
+          title: 'sujeto tácito (Glosario de términos gramaticales)',
+          text: 'El sujeto tácito es un sujeto no expreso.',
+          consultedAt: '2027-01-01'
+        }
+      ],
+      sources: [
+        {
+          number: 1,
+          title: 'sujeto tácito (Glosario de términos gramaticales)',
+          url: 'https://www.rae.es/gtg/sujeto-t%C3%A1cito',
+          kind: 'specialist',
+          consultedAt: '2027-01-01'
+        }
+      ]
+    })
+    expect(seen).toEqual(['sujeto-tácito', signal, 'gtg'])
+  })
+
+  it('opens dpd and passes the caller signal when section is omitted', async () => {
+    const seen: (string | AbortSignal | undefined)[] = []
+    const source = fakeSource({
+      entry: async (term, signal, section) => {
+        seen.push(term, signal, section)
+        return { outcome: 'not_found' }
+      }
+    })
+    const { entry } = toolsOver(source)
+    const { signal } = new AbortController()
+
+    expect(await entry.run({ query: 'tilde' }, signal)).toEqual({ outcome: 'not_found' })
+    expect(seen).toEqual(['tilde', signal, 'dpd'])
   })
 
   it('numbers distinct http URLs in order across the turn and keeps only those accepted', async () => {
