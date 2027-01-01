@@ -13,8 +13,8 @@ export const DLEXA_FORMAT_JSON = 'json'
 /** The dlexa command that discovers candidates. */
 export const DLEXA_SEARCH_COMMAND = 'search'
 
-/** The dlexa command that opens one DPD entry. */
-export const DLEXA_ENTRY_COMMAND = 'dpd'
+/** The problem codes dlexa uses for a normal miss; every other code is a source failure. */
+export const DLEXA_NOT_FOUND_PROBLEM_CODES: readonly string[] = ['dpd_not_found', 'article_not_found']
 
 /** Short fixed messages for process failures, so paths, arguments and stderr never reach the model or spans. */
 export const DLEXA_START_FAILED_MESSAGE = 'No se pudo iniciar dlexa.'

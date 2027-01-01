@@ -1,8 +1,11 @@
+import type { SpecialistSection } from '../../ports/research'
 import type { InquirySource } from '../conversation/conversation.types'
 
 /** The input of either specialist tool. */
 export interface ResearchQuery {
   query: string
+  /** The RAE section the read-entry tool opens; omitted means `dpd`. */
+  section?: SpecialistSection | undefined
 }
 
 /** What the source tools know about one result before it is numbered. */

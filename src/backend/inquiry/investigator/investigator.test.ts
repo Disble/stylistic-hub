@@ -106,7 +106,7 @@ describe('askInvestigator', () => {
 
     const system = calls[0]?.system ?? ''
     expect(system).toContain('Responde en el idioma de la pregunta')
-    expect(system).toContain('consulta la RAE')
+    expect(system).toMatch(/consulta la RAE[\s\S]*GTG[\s\S]*título del resultado/)
     expect(system).toContain('[n]')
     expect(system).toContain('No escribas enlaces')
     expect(system).toContain('cita solo con marcas [n]')

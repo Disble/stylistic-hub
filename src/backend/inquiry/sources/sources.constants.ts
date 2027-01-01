@@ -6,11 +6,11 @@ export const ENTRY_TOOL_NAME = 'read_rae_entry'
 
 /** What the model is told the search tool does. */
 export const SEARCH_TOOL_DESCRIPTION =
-  'Busca rutas y entradas de la RAE para una duda normativa. Devuelve candidatos numerados y la siguiente consulta sugerida cuando la hay.'
+  'Busca primero en la RAE rutas y entradas para una duda normativa. Devuelve candidatos numerados y, cuando lo hay, su `nextLookup`. Elige el candidato que coincide con la duda y ábrelo con `read_rae_entry` usando la sección y el término o slug exactos de su `nextLookup`, nunca un slug adivinado. Si el `nextLookup` es `dlexa search …`, vuelve a buscar con `search_rae`.'
 
 /** What the model is told the read-entry tool does. */
 export const ENTRY_TOOL_DESCRIPTION =
-  'Lee una entrada del Diccionario panhispánico de dudas (DPD) de la RAE por su término exacto. Devuelve el texto de la entrada y su número de fuente.'
+  'Abre una entrada de la RAE por su sección y su término o slug exactos; si omites `section`, se usa `dpd`. `dpd` es el Diccionario panhispánico de dudas, para dudas de uso; `gtg` es el Glosario de términos gramaticales, para definiciones de términos gramaticales; `espanol-al-dia` (Español al día), `duda-linguistica` (Duda lingüística) y `noticia` (Noticia) son artículos de la RAE que se abren por su slug. Busca primero con `search_rae` y elige el candidato que coincide con la duda; luego abre la entrada que respalda la respuesta con esta herramienta, usando la sección y el término o slug exactos de su `nextLookup`, nunca un slug adivinado: con `nextLookup: "dlexa gtg sujeto-tácito"`, llama con `section: "gtg"` y `query: "sujeto-tácito"`. Puedes abrir `dpd` o `gtg` directamente cuando conoces el término exacto. Si la lectura no encuentra nada, sigue el `nextLookup` que devuelve; si es `dlexa search …`, usa `search_rae`. Devuelve el texto de la entrada y su número de fuente.'
 
 /** The name of the open-web search tool. */
 export const WEB_SEARCH_TOOL_NAME = 'search_web'

@@ -66,6 +66,19 @@ describe('askInvestigator, tools', () => {
     })
   })
 
+  it('tells the model to consult the GTG and follow the nextLookup of a supporting entry', async () => {
+    const { llm, toolCalls } = toolModel()
+
+    await askInvestigator(llm, THREAD, '¿Por qué?')
+
+    const system = toolCalls[0]?.system ?? ''
+    expect(system).toContain('términos gramaticales')
+    expect(system).toContain('search_rae')
+    expect(system).toContain('nextLookup')
+    expect(system).toContain('No digas que la RAE carece de un término tras revisar solo una sección')
+    expect(system).toContain('sin mencionar sesiones, herramientas ni entradas que no se devolvieron')
+  })
+
   it('hands the caller tools and the signal to the tool capability', async () => {
     const { llm, toolCalls } = toolModel()
     const { signal } = new AbortController()
