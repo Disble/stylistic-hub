@@ -31,11 +31,11 @@
       "kind": "office-addin",
       "publisher": "stylistic-modules",
       "channel": "stable",
-      "version": "1.6.0",
-      "sha256": "a5ec075e6383504e47538373a81c414d1465613e2aa63d957e7011c7e548ca9d",
-      "size": 707323,
-      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-v1.6.0/stylistic-word-addin-1.6.0.zip",
-      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-v1.6.0/component.json",
+      "version": "1.7.0",
+      "sha256": "8069a295c13c0814784cfc773953e7c09d46f4fb0e2f22aaddbb77b7f648ec42",
+      "size": 751626,
+      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-v1.7.0/stylistic-word-addin-1.7.0.zip",
+      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-v1.7.0/component.json",
       "rolloutPercent": 100,
       "blocked": []
     },
@@ -102,17 +102,17 @@
       "kind": "office-addin",
       "publisher": "stylistic-modules",
       "channel": "stable",
-      "version": "0.3.0",
-      "sha256": "49a6dcec76566316e39b7fa1eaf75382b45b3df07b1834a2aa0f79ae809d862b",
-      "size": 81616,
-      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-legacy-v0.3.0/stylistic-word-addin-legacy-0.3.0.zip",
-      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-legacy-v0.3.0/component.json",
+      "version": "0.4.0",
+      "sha256": "a513b51cdbd267c432738fc039e7cb69ac56f829dee5cf0c13ca6e0cb3c39118",
+      "size": 134296,
+      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-legacy-v0.4.0/stylistic-word-addin-legacy-0.4.0.zip",
+      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/word-legacy-v0.4.0/component.json",
       "rolloutPercent": 100,
       "blocked": [],
       "provides": { "role": "word-corrector" },
       "requires": {
         "api": ["v1"],
-        "scopes": ["status", "analyses", "feedback", "preferences", "diagnostics"],
+        "scopes": ["status", "analyses", "feedback", "preferences", "diagnostics", "inquiries"],
         "word": { "before": "16.0.16731.20234" }
       }
     },
@@ -139,17 +139,17 @@
       "kind": "obsidian-plugin",
       "publisher": "stylistic-modules",
       "channel": "stable",
-      "version": "0.1.0",
-      "sha256": "c9eb50295f19468fcfa0fe85fad8bfc14d42f8baf9350659dd57edde6e0d30df",
-      "size": 203512,
-      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/obsidian-v0.1.0/stylistic-obsidian-0.1.0.zip",
-      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/obsidian-v0.1.0/component.json",
+      "version": "0.2.0",
+      "sha256": "6ed477d774397bf89125b86b3d3ae86db472c114979c09234aaceb1faf898d37",
+      "size": 236918,
+      "artifactUrl": "https://github.com/Disble/stylistic-modules/releases/download/obsidian-v0.2.0/stylistic-obsidian-0.2.0.zip",
+      "componentUrl": "https://github.com/Disble/stylistic-modules/releases/download/obsidian-v0.2.0/component.json",
       "rolloutPercent": 100,
       "blocked": [],
       "provides": { "role": "obsidian-corrector" },
       "requires": {
         "api": ["v1", "local-v1"],
-        "scopes": ["status", "analyses", "diagnostics", "feedback", "preferences"]
+        "scopes": ["status", "analyses", "diagnostics", "feedback", "preferences", "inquiries"]
       }
     }
   ]
