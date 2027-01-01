@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.17.0-beta.5](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0-beta.4...hub-v1.17.0-beta.5) (2027-01-01)
+
+### Features
+
+* **mcp:** read the whole record of an experiment test ([25b0660](https://github.com/Disble/stylistic-hub/commit/25b06607494523d4649513f08f66f78d6effea11))
+
 ## [1.17.0-beta.4](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0-beta.3...hub-v1.17.0-beta.4) (2026-12-31)
 
 ### Features
