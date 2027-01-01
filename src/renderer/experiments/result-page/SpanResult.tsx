@@ -1,13 +1,12 @@
 import { MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { DatasetHeader } from '../../datasets/dataset-header'
 import { useHeaderStyles } from '../../metrics/explore-view/header-styles'
-import { Details, Section, Surface } from '../../ui/layout'
+import { ProvenanceSide } from './ProvenanceSide'
 import { formatLocalDay, formatMoment } from '../../metrics/format'
 import { EXPECTS, NO_EXPECTS } from '../planned-tests/planned-tests.constants'
 import { changeLine, spanLabel } from '../test-card'
 import { NO_SPAN_VERDICT } from '../test-verdict'
 import { SPAN_MISSING, useStyles } from './result-page.constants'
-import { provenanceFacts, shown } from './result-page.helpers'
 import type { SpanResultProps } from './result-page.types'
 
 /**
@@ -49,34 +48,8 @@ export function SpanResult({ experiment, test, nav }: SpanResultProps) {
             </p>
           </section>
           <div className={styles.sides}>
-            <Surface size="small">
-              <Section label="Recorded" title="Recorded">
-                <Details
-                  size="medium"
-                  gap={8}
-                  tabular
-                  items={provenanceFacts(span.provenance.recorded).map(([term, value]) => ({
-                    term,
-                    value
-                  }))}
-                />
-                <pre className={styles.output}>{shown(JSON.stringify(span.before, null, 2))}</pre>
-              </Section>
-            </Surface>
-            <Surface size="small">
-              <Section label="Replay" title="Replay">
-                <Details
-                  size="medium"
-                  gap={8}
-                  tabular
-                  items={provenanceFacts(span.provenance.replay).map(([term, value]) => ({
-                    term,
-                    value
-                  }))}
-                />
-                <pre className={styles.output}>{shown(JSON.stringify(span.after, null, 2))}</pre>
-              </Section>
-            </Surface>
+            <ProvenanceSide label="Recorded" provenance={span.provenance.recorded} answer={span.before} />
+            <ProvenanceSide label="Replay" provenance={span.provenance.replay} answer={span.after} />
           </div>
           <p className={styles.small}>{NO_SPAN_VERDICT}</p>
         </div>
