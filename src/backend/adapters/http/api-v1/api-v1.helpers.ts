@@ -12,11 +12,6 @@ export function json<T extends z.ZodType>(schema: T, description: string) {
   return { description, content: { 'application/json': { schema } } }
 }
 
-/** The fields `keys` as nullable `type`s, so a schema of many of one kind states them once. */
-export function nullableOf<T extends z.ZodType, K extends string>(type: T, keys: readonly K[]) {
-  return Object.fromEntries(keys.map((key) => [key, type.nullable()])) as Record<K, z.ZodNullable<T>>
-}
-
 /** A page of a list: `total` is how many rows the filters leave in all. */
 export function pageOf<T extends z.ZodType, E extends z.ZodRawShape = Record<never, never>>(
   item: T,

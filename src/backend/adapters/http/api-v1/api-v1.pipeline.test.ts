@@ -204,6 +204,47 @@ describe('API v1 pipeline', { timeout: 30_000 }, () => {
     ])
   })
 
+  it('publishes the strict pipeline schema in the OpenAPI document', async () => {
+    const { send } = await setup()
+
+    const { components } = (await (await send('GET', '/openapi.json')).json()) as {
+      components: {
+        schemas: Record<
+          string,
+          {
+            properties: Record<string, { type?: string; enum?: unknown[] }>
+            oneOf?: { properties: { kind: { enum: string[] } } }[]
+          }
+        >
+      }
+    }
+    const pipeline = components.schemas['Pipeline']
+    const step = components.schemas['PipelineStep']
+    const option = components.schemas['PipelineOption']
+
+    expect(pipeline?.properties['schemaVersion']).toEqual({ type: 'number', enum: [1] })
+    expect(step?.properties['group']).toEqual({
+      type: 'string',
+      enum: ['input', 'analysis', 'output', 'learning', 'on-request']
+    })
+    expect(step?.properties['icon']?.enum).toEqual([
+      'document',
+      'checks',
+      'instructions',
+      'sparkle',
+      'comment',
+      'feedback',
+      'person',
+      'assist'
+    ])
+    expect(option?.oneOf?.map((variant) => variant.properties.kind.enum[0])).toEqual([
+      'toggles',
+      'model',
+      'text',
+      'fastMode'
+    ])
+  })
+
   it('leaves the preferences routes as they were', async () => {
     const { send } = await setup()
     await send('PUT', '/pipeline/steps/correction/options/model', { value: 'a/b' })

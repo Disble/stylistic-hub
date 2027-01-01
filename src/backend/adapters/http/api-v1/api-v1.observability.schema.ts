@@ -1,5 +1,11 @@
 import { z } from '@hono/zod-openapi'
-import { nullableOf, pageOf, readRoute, resourceRoute } from './api-v1.helpers'
+import {
+  ObservabilityAuthorSchema,
+  ObservabilitySeriesSchema,
+  ObservabilityTotalsSchema,
+  SpanSchema
+} from '../../../../shared/observability'
+import { pageOf, readRoute, resourceRoute } from './api-v1.helpers'
 
 /** An instant, as the API takes it everywhere: ISO 8601 with its offset. */
 const InstantSchema = z.iso.datetime({ offset: true })
@@ -72,21 +78,7 @@ const SuggestionsQuerySchema = FilterQuerySchema.extend(PagingQuerySchema.shape)
 })
 
 /** What the model requests of a period used, and the suggestions they produced. */
-const TotalsSchema = z
-  .object({
-    requests: z.number().int(),
-    inputTokens: z.number(),
-    outputTokens: z.number(),
-    cacheReadTokens: z.number(),
-    cacheWriteTokens: z.number(),
-    reasoningTokens: z.number(),
-    cost: z.number(),
-    suggestions: z.number().int(),
-    accepted: z.number().int(),
-    rejected: z.number().int(),
-    analyses: z.number().int().openapi({ description: 'The analyses the filters leave.' })
-  })
-  .openapi('ObservabilityTotals')
+const TotalsSchema = ObservabilityTotalsSchema.openapi('ObservabilityTotals')
 
 /** The tokens, cost and suggestions that analyses, requests and breakdown rows all report. */
 const spend = { tokens: z.number(), cost: z.number(), suggestions: z.number().int() }
@@ -130,72 +122,10 @@ const BreakdownSchema = z
   .openapi('ObservabilityBreakdown')
 
 /** Tokens and cost per day (in the computer's time zone) with a model request. */
-const SeriesSchema = z
-  .object({
-    rows: z.array(
-      z.object({
-        day: z.string(),
-        inputTokens: z.number(),
-        cacheReadTokens: z.number(),
-        outputTokens: z.number(),
-        cost: z.number(),
-        inputCost: z.number(),
-        cacheReadCost: z.number(),
-        outputCost: z.number()
-      })
-    )
-  })
-  .openapi('ObservabilitySeries')
-
-/** What the author of a text wants to see of the suggestions: the counts by what was decided, and the headline. */
-const DecisionCountsShape = {
-  accepted: z.number().int(),
-  rejected: z.number().int(),
-  notReviewed: z.number().int().openapi({ description: 'Suggestions with no decision yet.' })
-}
-
-/** The two figures a period is summed up by. */
-const HeadlineSchema = z.object({
-  acceptedShare: z
-    .number()
-    .nullable()
-    .openapi({ description: 'Accepted over accepted plus rejected; null when none was reviewed.' }),
-  suggestionsPerThousandWords: z.number().nullable().openapi({
-    description:
-      'Suggestions of the listed analyses per 1,000 words of their text; null when they have no words.'
-  })
-})
+const SeriesSchema = ObservabilitySeriesSchema.openapi('ObservabilitySeries')
 
 /** The suggestions per week, analysis and category, and the headline of the period and of the one before. */
-const AuthorSchema = z
-  .object({
-    weeks: z.array(
-      z.object({
-        week: z.string().openapi({ description: 'The Monday that starts the week, `YYYY-MM-DD`.' }),
-        ...DecisionCountsShape
-      })
-    ),
-    analyses: z.array(
-      z.object({
-        analysisId: z.string(),
-        startedAt: z.string(),
-        words: z
-          .number()
-          .int()
-          .openapi({ description: 'Runs of non-space characters in the text of its parts.' }),
-        suggestions: z.number().int()
-      })
-    ),
-    categories: z.array(
-      z.object({ category: z.string(), suggestions: z.number().int(), ...DecisionCountsShape })
-    ),
-    headline: HeadlineSchema,
-    previous: HeadlineSchema.nullable().openapi({
-      description:
-        'The same figures for the period of equal length just before `from`; null when `from` or `to` is left out.'
-    })
-  })
-  .openapi('ObservabilityAuthor')
+const AuthorSchema = ObservabilityAuthorSchema.openapi('ObservabilityAuthor')
 
 /** The status of an analysis, as `GET /analyses/{analysisId}` gives it. */
 const AnalysisStatusSchema = z.enum(['running', 'completed', 'partial', 'failed', 'canceled'])
@@ -265,44 +195,6 @@ const SuggestionItemSchema = z.object({
   decision: DecisionSchema.nullable().openapi({ description: 'The latest decision, if there is one.' }),
   documentKey: z.string().nullable(),
   documentTitle
-})
-
-/** One step of an analysis, with every column the record keeps. */
-const SpanSchema = z.object({
-  id: z.string(),
-  kind: z.enum(['model', 'local']),
-  startedAt: z.string(),
-  endedAt: z.string(),
-  fastTier: z.boolean().nullable(),
-  ...nullableOf(z.string(), [
-    'analysisId',
-    'chunkId',
-    'documentKey',
-    'step',
-    'firstTokenAt',
-    'provider',
-    'model',
-    'promptVersion',
-    'responseId',
-    'stopReason',
-    'error',
-    'system',
-    'input',
-    'output'
-  ]),
-  ...nullableOf(z.number(), [
-    'part',
-    'inputTokens',
-    'outputTokens',
-    'cacheReadTokens',
-    'cacheWriteTokens',
-    'reasoningTokens',
-    'cost',
-    'inputCost',
-    'outputCost',
-    'cacheReadCost',
-    'cacheWriteCost'
-  ])
 })
 
 /** One analysis with its steps in time order and the suggestions it produced. */
