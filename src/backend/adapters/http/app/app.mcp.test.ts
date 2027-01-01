@@ -134,6 +134,19 @@ describe('createHttpApp', () => {
       expect(asHub?.status).toBe(404)
     })
 
+    it('keeps the test record route for the hub token only, never for the agent or a module', async () => {
+      const record = '/api/v1/experiments/tests/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b/record'
+
+      const [asAgent, asModule, asHub] = await Promise.all(
+        [agent, moduleToken('module-a'), token].map((bearer) => call(record, bearer))
+      )
+
+      expect(asAgent?.status).toBe(401)
+      expect(asModule?.status).toBe(401)
+      // The hub token passes the guard and reaches the service, which has no such test.
+      expect(asHub?.status).toBe(404)
+    })
+
     it('stores a comment on a card for the hub token only, never for the agent or for a module', async () => {
       const comment = '/api/v1/experiments/cards/3f1c2b8e-4d5a-4e6f-9a7b-1c2d3e4f5a6b/comment'
 

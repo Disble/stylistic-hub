@@ -43,6 +43,31 @@ export const UNATTACHED_TEXT = {
   output: '{"status":"ignored","decisionSummary":"Nada."}'
 } as const
 
+/** A test the experiments stub knows. */
+export const TEST_ID = '4b7c2a90-5d3e-4f6a-8b1c-2d3e4f5a6b7c'
+
+/** The record the experiments stub answers for `TEST_ID`: its two steps in order and a suggestion. */
+export const TEST_RECORD = {
+  analysisId: TEST_ID,
+  documentKey: 'doc-1',
+  spans: [STEP, LOCAL],
+  suggestions: [
+    {
+      id: 'ts-1',
+      spanId: 'span-1',
+      chunkId: 'c-1',
+      part: 0,
+      position: 0,
+      category: 'gramatica',
+      severity: 'high',
+      case: null,
+      origin: 'model',
+      body: { anchor: 'fuistes', suggestedText: 'fuiste' },
+      decision: 'accept'
+    }
+  ]
+}
+
 /** A service that answers a fixed value to each operation, and remembers what it was asked. */
 export function stubService() {
   const page = { items: [], total: 0 }
@@ -114,7 +139,7 @@ export const EXPERIMENT_WRITES = [
 ]
 
 /** The tools that only read experiments. */
-export const EXPERIMENT_READS = ['experiments', 'experiment', 'canvas']
+export const EXPERIMENT_READS = ['experiments', 'experiment', 'test_record', 'canvas']
 
 /** A service for experiments that answers a fixed value to each operation, and remembers what it was asked. */
 export function stubExperiments(enabled: () => boolean = () => true) {
@@ -136,6 +161,10 @@ export function stubExperiments(enabled: () => boolean = () => true) {
     }),
     run: vi.fn(async () => ({ id: 't1', state: 'running' })),
     repeat: vi.fn(async () => ({ id: 't2', state: 'planned' })),
+    record: vi.fn(async (testId: string): Promise<Record<string, unknown>> => {
+      if (testId !== TEST_ID) throw new Error(`No test ${testId}.`)
+      return TEST_RECORD
+    }),
     recordedStepText: vi.fn(async (spanId: string, text: keyof typeof UNATTACHED_TEXT) => {
       if (spanId !== UNATTACHED) throw new Error(`No step ${spanId}.`)
       return UNATTACHED_TEXT[text]
