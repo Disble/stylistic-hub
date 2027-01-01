@@ -160,6 +160,23 @@ describe('createVoiceModel', () => {
     expect(await retry.download()).toEqual({ state: 'ready' })
   })
 
+  it('retries on the same instance after a failed download', async () => {
+    const working = serverOf()
+    let failed = false
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      if (!failed) {
+        failed = true
+        return new Response('no', { status: 503 })
+      }
+      return working(url)
+    })
+    const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
+
+    expect(await model.download()).toMatchObject({ state: 'failed' })
+    expect(await model.download()).toEqual({ state: 'ready' })
+    expect(await model.status()).toEqual({ state: 'ready' })
+  })
+
   it('writes a file bigger than the stream’s buffer, waiting for it to drain, and verifies it', async () => {
     const big = Buffer.alloc(300_000, 7)
     const manifest: ModelManifest = {
@@ -279,9 +296,12 @@ describe('createVoiceModel', () => {
     const fetch = serverOf()
     const model = createVoiceModel({ root, manifest: MANIFEST, fetch })
 
-    const [first, second] = await Promise.all([model.download(), model.download()])
+    const first = model.download()
+    const second = model.download()
 
-    expect(first).toEqual(second)
+    expect(second).toBe(first)
+    const [firstResult, secondResult] = await Promise.all([first, second])
+    expect(firstResult).toEqual(secondResult)
     expect(fetch).toHaveBeenCalledTimes(MANIFEST.files.length)
   })
 

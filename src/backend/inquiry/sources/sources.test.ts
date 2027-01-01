@@ -50,6 +50,8 @@ describe('specialist research tools', () => {
             title: 'Uno',
             url: 'https://www.rae.es/dpd/uno',
             snippet: 'Resumen',
+            // Extra search metadata must not turn a hit into a consulted entry.
+            consultedAt: '09/03/2026',
             nextLookup: 'dlexa dpd uno'
           },
           { title: 'Sin URL' },

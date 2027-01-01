@@ -1,16 +1,18 @@
 import { z } from '@hono/zod-openapi'
-import {
-  createMcpHandler,
-  McpServer,
-  type StandardSchemaWithJSON,
-  type ToolCallback
-} from '@modelcontextprotocol/server'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService } from '../../experiments/experiments-service'
 import type { ObservabilityService } from '../../observability/observability-service'
 import { observabilityReads, observabilityRoutes as routes } from '../http/api-v1'
 import { LONG_TEXTS, MCP_SERVER_INFO, MCP_TOOL_DESCRIPTIONS } from './mcp.constants'
-import { answered, registerExperimentTools, stepTextOf, textOf, withTextLengths } from './mcp.helpers'
+import {
+  answered,
+  registerExperimentTools,
+  registerRead,
+  stepTextOf,
+  textOf,
+  withTextLengths
+} from './mcp.helpers'
 
 /**
  * The MCP endpoint of the record: one read-only tool per read of `observability`, each taking the query of the
@@ -38,24 +40,12 @@ export function createObservabilityMcp(
 
   const handler = createMcpHandler(() => {
     const server = new McpServer(MCP_SERVER_INFO)
-    const registerQueryTool = <S extends StandardSchemaWithJSON>(
-      name: 'totals' | 'breakdown' | 'series' | 'analyses' | 'requests' | 'suggestions',
-      inputSchema: S,
-      run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
-    ): void => {
-      const callback = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
-      server.registerTool(
-        name,
-        { description: MCP_TOOL_DESCRIPTIONS[name], inputSchema, annotations: readOnly },
-        callback as ToolCallback<S>
-      )
-    }
-    registerQueryTool('totals', routes.totals.request.query, reads.totals)
-    registerQueryTool('breakdown', routes.breakdown.request.query, reads.breakdown)
-    registerQueryTool('series', routes.series.request.query, reads.series)
-    registerQueryTool('analyses', routes.analyses.request.query, reads.analyses)
-    registerQueryTool('requests', routes.requests.request.query, reads.requests)
-    registerQueryTool('suggestions', routes.suggestions.request.query, reads.suggestions)
+    registerRead(server, 'totals', routes.totals.request.query, reads.totals)
+    registerRead(server, 'breakdown', routes.breakdown.request.query, reads.breakdown)
+    registerRead(server, 'series', routes.series.request.query, reads.series)
+    registerRead(server, 'analyses', routes.analyses.request.query, reads.analyses)
+    registerRead(server, 'requests', routes.requests.request.query, reads.requests)
+    registerRead(server, 'suggestions', routes.suggestions.request.query, reads.suggestions)
     server.registerTool(
       'analysis',
       {

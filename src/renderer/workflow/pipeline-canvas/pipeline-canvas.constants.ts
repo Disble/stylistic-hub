@@ -1,5 +1,4 @@
 import { makeStyles, tokens } from '@fluentui/react-components'
-import { CARD_WIDTH } from '../step-card/step-card.constants'
 
 /** The groups of the connected row, in the order an analysis runs them. */
 export const ROW_GROUPS = ['input', 'analysis', 'output'] as const
@@ -51,7 +50,13 @@ export const useStyles = makeStyles({
     padding: '24px 28px 28px'
   },
   // The row and what hangs under it share one width, so the learning box ends under the last card.
-  flow: { display: 'flex', flexDirection: 'column', gap: '16px', alignSelf: 'flex-start' },
+  flow: {
+    position: 'relative',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    alignSelf: 'flex-start'
+  },
   row: {
     listStyle: 'none',
     margin: 0,
@@ -61,11 +66,28 @@ export const useStyles = makeStyles({
   },
   rowItem: { display: 'flex', alignItems: 'center' },
   arrow: { flex: '0 0 28px' },
+  // The anchor the learning connector leaves from: the bottom middle of the row's last card.
+  source: { display: 'flex', anchorName: '--row-output' },
   // On request on the left, learning on the right, their bottoms level.
   lower: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '24px' },
-  learning: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginLeft: 'auto' },
-  // The dashed arrow leaves the middle of the last card of the row.
-  landing: { width: CARD_WIDTH, display: 'flex', justifyContent: 'center' },
+  learning: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    marginLeft: 'auto',
+    anchorName: '--learning-box'
+  },
+  // Spans from the last card of the row to the learning box, whichever heights the groups take.
+  connector: {
+    position: 'absolute',
+    top: 'anchor(--row-output bottom)',
+    bottom: 'anchor(--learning-box top)',
+    left: 'anchor(--row-output center)',
+    transform: 'translateX(-50%)',
+    display: 'flex',
+    justifyContent: 'center'
+  },
+  connectorArrow: { display: 'block' },
   // Wraps at the width of the rest instead of widening the drawing.
   below: {
     width: 0,

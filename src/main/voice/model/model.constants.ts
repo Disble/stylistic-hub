@@ -29,6 +29,3 @@ export const SPEECH_MANIFEST: ModelManifest = {
   // Parakeet TDT 0.6B v3 for sherpa-onnx, up to hub 1.15.
   retired: ['parakeet-tdt-0.6b-v3-int8-2bda32ec70b0']
 }
-
-/** Progress is published each time this share of the model arrived, not for every chunk. */
-export const PROGRESS_STEP = 0.005

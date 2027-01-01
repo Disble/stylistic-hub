@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  ObservabilityAuthorSchema,
+  ObservabilitySeriesSchema,
+  ObservabilityTotalsSchema,
+  SpanSchema
+} from '../../../shared/observability'
 import { pageOf, rowsOf } from './observability-api.helpers'
 
 /** The cases a suggestion declares. */
@@ -16,9 +22,6 @@ const OriginSchema = z.enum(['model', 'static']).nullable()
 /** A text that may be missing from the record. */
 const text = z.string().nullable()
 
-/** A number that may be missing from the record. */
-const count = z.number().nullable()
-
 /** The tokens, cost and suggestions that analyses, requests and breakdown rows all report. */
 const spend = { tokens: z.number(), cost: z.number(), suggestions: z.number().int() }
 
@@ -32,18 +35,7 @@ const document = { documentKey: text, documentTitle: text }
 const suggested = { category: z.string(), severity: z.string(), body: z.record(z.string(), z.unknown()) }
 
 /** What the model requests of a period used, and the suggestions they produced. */
-export const TotalsSchema = z.object({
-  requests: z.number().int(),
-  inputTokens: z.number(),
-  outputTokens: z.number(),
-  cacheReadTokens: z.number(),
-  cacheWriteTokens: z.number(),
-  reasoningTokens: z.number(),
-  cost: z.number(),
-  suggestions: z.number().int(),
-  ...verdicts,
-  analyses: z.number().int()
-})
+export const TotalsSchema = ObservabilityTotalsSchema
 
 /** The figures of one value of a breakdown, for one period. */
 const FiguresSchema = z.object({
@@ -66,43 +58,10 @@ export const BreakdownSchema = rowsOf(
 )
 
 /** Tokens and cost per day. */
-export const SeriesSchema = rowsOf(
-  z.object({
-    day: z.string(),
-    inputTokens: z.number(),
-    cacheReadTokens: z.number(),
-    outputTokens: z.number(),
-    cost: z.number(),
-    inputCost: z.number(),
-    cacheReadCost: z.number(),
-    outputCost: z.number()
-  })
-)
-
-/** The counts of a group of suggestions by what the author decided. */
-const decided = { ...verdicts, notReviewed: z.number().int() }
-
-/** The two figures a period is summed up by. */
-const HeadlineSchema = z.object({
-  acceptedShare: z.number().nullable(),
-  suggestionsPerThousandWords: z.number().nullable()
-})
+export const SeriesSchema = ObservabilitySeriesSchema
 
 /** The suggestions per week, analysis and category, with the headline of the period and the one before. */
-export const AuthorSchema = z.object({
-  weeks: z.array(z.object({ week: z.string(), ...decided })),
-  analyses: z.array(
-    z.object({
-      analysisId: z.string(),
-      startedAt: z.string(),
-      words: z.number().int(),
-      suggestions: z.number().int()
-    })
-  ),
-  categories: z.array(z.object({ category: z.string(), suggestions: z.number().int(), ...decided })),
-  headline: HeadlineSchema,
-  previous: HeadlineSchema.nullable()
-})
+export const AuthorSchema = ObservabilityAuthorSchema
 
 /** A page of analyses. */
 export const AnalysesSchema = pageOf(
@@ -154,40 +113,6 @@ export const SuggestionsSchema = pageOf(
   }),
   { requests: z.number().int(), analyses: z.number().int() }
 )
-
-/** One step of an analysis, with every column the record keeps. */
-const SpanSchema = z.object({
-  id: z.string(),
-  kind: z.enum(['model', 'local']),
-  startedAt: z.string(),
-  endedAt: z.string(),
-  fastTier: z.boolean().nullable(),
-  analysisId: text,
-  chunkId: text,
-  documentKey: text,
-  step: text,
-  firstTokenAt: text,
-  provider: text,
-  model: text,
-  promptVersion: text,
-  responseId: text,
-  stopReason: text,
-  error: text,
-  system: text,
-  input: text,
-  output: text,
-  part: count,
-  inputTokens: count,
-  outputTokens: count,
-  cacheReadTokens: count,
-  cacheWriteTokens: count,
-  reasoningTokens: count,
-  cost: count,
-  inputCost: count,
-  outputCost: count,
-  cacheReadCost: count,
-  cacheWriteCost: count
-})
 
 /** One analysis with its steps in time order and the suggestions it produced. */
 export const AnalysisDetailSchema = z.object({

@@ -189,6 +189,48 @@ describe('createLanguageTool', () => {
     expect(seen.at(-1)).toEqual({ state: 'ready' })
   })
 
+  it('joins a download already running instead of starting another', async () => {
+    const { tool, fetch } = await setup()
+
+    const first = tool.ensure()
+    const second = tool.ensure()
+
+    expect(second).toBe(first)
+    expect(await first).toEqual({ state: 'ready' })
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('reports downloading while a transfer runs', async () => {
+    const { manifest } = await setup()
+    const fetch = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+    )
+    const tool = createLanguageTool({ root, manifest, fetch })
+
+    const running = tool.ensure()
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+
+    expect(await tool.status()).toEqual({
+      state: 'downloading',
+      receivedBytes: 0,
+      totalBytes: manifest.jre.size + manifest.languageTool.size
+    })
+    await tool.cancel()
+    expect(await running).toEqual({ state: 'absent' })
+  })
+
+  it('does nothing when cancelled with no download running', async () => {
+    const { tool, fetch } = await setup()
+
+    await tool.cancel()
+
+    expect(await tool.status()).toEqual({ state: 'absent' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('fails on a digest mismatch and leaves no staging folder or install', async () => {
     const { tool } = await setup({ jreSha: 'f'.repeat(64) })
 

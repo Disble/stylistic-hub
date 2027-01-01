@@ -49,18 +49,26 @@ export function PipelineCanvas({ steps, models, selectedId, onSelect, live }: Pi
           <div ref={drawing} className={styles.drawing}>
             <div className={styles.flow}>
               <ol aria-label={ROW_LABEL} className={styles.row}>
-                {row.map(({ group, steps: grouped }, index) => (
-                  <li key={group} className={styles.rowItem}>
-                    {group === 'analysis' ? (
+                {row.map(({ group, steps: grouped }, index) => {
+                  const content =
+                    group === 'analysis' ? (
                       <GroupBox variant="analysis" title={ANALYSIS_LABEL} caption={ANALYSIS_CAPTION}>
                         {list(grouped, true)}
                       </GroupBox>
                     ) : (
                       list(grouped, true)
-                    )}
-                    {index < last && <Arrow className={styles.arrow} />}
-                  </li>
-                ))}
+                    )
+                  return (
+                    <li key={group} className={styles.rowItem}>
+                      {index === last && learning.length > 0 ? (
+                        <div className={styles.source}>{content}</div>
+                      ) : (
+                        content
+                      )}
+                      {index < last && <Arrow className={styles.arrow} />}
+                    </li>
+                  )
+                })}
               </ol>
               {(onRequest.length > 0 || learning.length > 0) && (
                 <div className={styles.lower}>
@@ -71,14 +79,16 @@ export function PipelineCanvas({ steps, models, selectedId, onSelect, live }: Pi
                   )}
                   {learning.length > 0 && (
                     <div className={styles.learning}>
-                      <div className={styles.landing}>
-                        <Arrow direction="down-dashed" />
-                      </div>
                       <GroupBox variant="learning" title={LEARNING_LABEL} caption={LEARNING_CAPTION}>
                         {list(learning, false)}
                       </GroupBox>
                     </div>
                   )}
+                </div>
+              )}
+              {learning.length > 0 && row.length > 0 && (
+                <div className={styles.connector}>
+                  <Arrow direction="down-dashed" className={styles.connectorArrow} />
                 </div>
               )}
             </div>

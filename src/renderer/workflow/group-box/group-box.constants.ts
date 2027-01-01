@@ -18,9 +18,8 @@ export const useStyles = makeStyles({
     backgroundColor: 'rgba(255, 255, 255, 0.7)',
     border: '1.5px dashed #c8c6c4'
   },
-  // As wide as the mockup's box, so the caption wraps under the label as it does there.
+  // Sizes to its cards so they sit side by side in one group; the caption stays under the label.
   request: {
-    width: '208px',
     backgroundColor: 'rgba(253, 246, 236, 0.9)',
     border: '1.5px solid #f1d4b3'
   },

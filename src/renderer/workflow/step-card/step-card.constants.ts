@@ -12,8 +12,8 @@ export const HANDLED = 'Handled for you'
 /** The badge of an AI step that cannot run until a provider is signed in. */
 export const NEEDS_SIGN_IN = 'Needs sign-in'
 
-/** A card's width, which the canvas also uses to put an arrow under the middle of a card. */
-export const CARD_WIDTH = '160px'
+/** A card's width. */
+const CARD_WIDTH = '160px'
 
 /** Griffel classes: the sizes, colors and spacing of the approved mockup's `.card`. */
 export const useStyles = makeStyles({

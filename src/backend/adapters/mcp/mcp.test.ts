@@ -42,6 +42,14 @@ describe('createObservabilityMcp', () => {
     )
   })
 
+  it('lists the reads in order, then the analysis and its texts', async () => {
+    const { mcp } = stubService()
+
+    const { message } = await rpc(mcp, 'tools/list')
+
+    expect(message.result.tools.map((tool) => tool.name)).toEqual(TOOLS)
+  })
+
   it("answers the routes' own JSON as text, with the arguments checked and split as the routes do", async () => {
     const { mcp, service } = stubService()
 

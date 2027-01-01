@@ -83,6 +83,16 @@ describe('AuthorCharts', () => {
     expect(screen.getByText('500')).toBeTruthy()
   })
 
+  it('names the section of each chart after its title, empty or not', () => {
+    const { container, rerender } = render(<AuthorCharts author={AUTHOR} against={undefined} />)
+    expect(container.querySelector('section[aria-label="Accepted per week"]')).toBeTruthy()
+    expect(container.querySelector('section[aria-label="Suggestions per 1,000 words"]')).toBeTruthy()
+
+    rerender(<AuthorCharts author={EMPTY_AUTHOR} against={undefined} />)
+    expect(container.querySelector('section[aria-label="Accepted per week"]')).toBeTruthy()
+    expect(container.querySelector('section[aria-label="Suggestions per 1,000 words"]')).toBeTruthy()
+  })
+
   it('says so, in place of each chart, when the period has nothing to draw', () => {
     render(<AuthorCharts author={EMPTY_AUTHOR} against={undefined} />)
 
