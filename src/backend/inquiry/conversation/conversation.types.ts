@@ -49,18 +49,6 @@ export interface InquiryAlternatives {
   options: InquiryAlternative[]
 }
 
-/** Only completed answers enter the next request. */
-export interface InquiryTurn {
-  question: string
-  answer: string
-  alternatives?: InquiryAlternatives | undefined
-  sources?: InquirySource[]
-  activity?: InquiryActivity[]
-  webSuggested?: true | undefined
-  steps?: InquiryStep[] | undefined
-  elapsedMs?: number | undefined
-}
-
 /** What the investigator gives back for one question, before the thread is stored. */
 export interface InquiryAnswer {
   answer: string
@@ -72,16 +60,14 @@ export interface InquiryAnswer {
   elapsedMs?: number | undefined
 }
 
+/** Only completed answers enter the next request. */
+export interface InquiryTurn extends InquiryAnswer {
+  question: string
+}
+
 /** The reply to one question: the conversation, the answer and what that turn used. */
-export interface InquiryReply {
+export interface InquiryReply extends InquiryAnswer {
   threadId: string
-  answer: string
-  alternatives?: InquiryAlternatives | undefined
-  sources?: InquirySource[]
-  activity?: InquiryActivity[]
-  webSuggested?: true | undefined
-  steps?: InquiryStep[] | undefined
-  elapsedMs?: number | undefined
 }
 
 /** The first request pins the context. Later questions refer to the thread only. */

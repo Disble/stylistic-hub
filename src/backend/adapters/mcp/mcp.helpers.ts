@@ -7,7 +7,7 @@ import type {
 import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService, PlanInput } from '../../experiments/experiments-service'
 import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
-import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS } from './mcp.constants'
+import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS, MCP_TOOL_DESCRIPTIONS } from './mcp.constants'
 import type { LongText, ShortAnalysis } from './mcp.types'
 
 /**
@@ -93,6 +93,37 @@ function planOf(input: StandardSchemaWithJSON.InferOutput<typeof EXPERIMENT_INPU
   }
 }
 
+/** Registers a tool whose answer is the read's JSON as text, with the metadata the caller gives. */
+function registerToolWith<S extends StandardSchemaWithJSON>(
+  server: McpServer,
+  name: string,
+  description: string,
+  inputSchema: S,
+  run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>,
+  annotations?: { readOnlyHint: true }
+): void {
+  // The SDK types the callback by the schema it is given; for a schema this function is generic over, TypeScript
+  // cannot resolve that type, so the callback is asserted to it: it takes exactly the schema's output.
+  const call = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
+  server.registerTool(
+    name,
+    { description, inputSchema, ...(annotations ? { annotations } : {}) },
+    call as ToolCallback<S>
+  )
+}
+
+/**
+ * Registers a read-only tool that answers the read's JSON as text; `annotations` tells an agent's client that it
+ * changes nothing.
+ */
+export const registerRead = <S extends StandardSchemaWithJSON>(
+  server: McpServer,
+  name: keyof typeof MCP_TOOL_DESCRIPTIONS,
+  inputSchema: S,
+  read: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
+): void =>
+  registerToolWith(server, name, MCP_TOOL_DESCRIPTIONS[name], inputSchema, read, { readOnlyHint: true })
+
 /**
  * Registers a tool that changes something with the whole of its checked input: no read-only hint, so an agent's client
  * asks its user before calling it.
@@ -103,14 +134,7 @@ function registerWrite<S extends StandardSchemaWithJSON>(
   inputSchema: S,
   run: (input: StandardSchemaWithJSON.InferOutput<S>) => Promise<unknown>
 ): void {
-  // The SDK types the callback by the schema it is given; for a schema this function is generic over, TypeScript
-  // cannot resolve that type, so the callback is asserted to it: it takes exactly the schema's output.
-  const call = (input: StandardSchemaWithJSON.InferOutput<S>) => answered(run(input))
-  server.registerTool(
-    name,
-    { description: EXPERIMENT_TOOL_DESCRIPTIONS[name], inputSchema },
-    call as ToolCallback<S>
-  )
+  registerToolWith(server, name, EXPERIMENT_TOOL_DESCRIPTIONS[name], inputSchema, run)
 }
 
 /**

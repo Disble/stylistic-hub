@@ -44,31 +44,46 @@ export function createDlexaSource({
     return parseDlexaJson(output.stdout)
   }
 
-  const resultOf = async (command: string, rawQuery: string, signal?: AbortSignal) => {
+  const resultOf = async <T>(
+    command: string,
+    rawQuery: string,
+    signal: AbortSignal | undefined,
+    itemsOf: (answer: unknown) => T[] | undefined,
+    malformedMessage: string
+  ): Promise<{ outcome: 'not_found'; nextLookup?: string } | { outcome: 'found'; items: T[] }> => {
     const answer = await ask(command, rawQuery, signal)
     const fallback = fallbackOf(answer)
-    if (!fallback) return { answer }
-    if (fallback.kind !== 'not_found') throw sourceFailure(fallback)
-    return { notFound: notFoundOf(fallback) }
+    if (fallback) {
+      if (fallback.kind !== 'not_found') throw sourceFailure(fallback)
+      return notFoundOf(fallback)
+    }
+    const items = itemsOf(answer)
+    if (!items) throw new Error(malformedMessage)
+    if (items.length === 0) return { outcome: 'not_found' }
+    return { outcome: 'found', items }
   }
 
   return {
     async search(query, signal): Promise<SpecialistSearchResult> {
-      const result = await resultOf(DLEXA_SEARCH_COMMAND, query, signal)
-      if (result.notFound) return result.notFound
-      const hits = hitsOf(result.answer)
-      if (!hits) throw new Error('dlexa devolvió una búsqueda con un formato no reconocido.')
-      if (hits.length === 0) return { outcome: 'not_found' }
-      return { outcome: 'found', hits }
+      const result = await resultOf(
+        DLEXA_SEARCH_COMMAND,
+        query,
+        signal,
+        hitsOf,
+        'dlexa devolvió una búsqueda con un formato no reconocido.'
+      )
+      return result.outcome === 'not_found' ? result : { outcome: 'found', hits: result.items }
     },
 
     async entry(term, signal): Promise<SpecialistEntryResult> {
-      const result = await resultOf(DLEXA_ENTRY_COMMAND, term, signal)
-      if (result.notFound) return result.notFound
-      const entries = entriesOf(result.answer)
-      if (!entries) throw new Error('dlexa devolvió una entrada con un formato no reconocido.')
-      if (entries.length === 0) return { outcome: 'not_found' }
-      return { outcome: 'found', entries }
+      const result = await resultOf(
+        DLEXA_ENTRY_COMMAND,
+        term,
+        signal,
+        entriesOf,
+        'dlexa devolvió una entrada con un formato no reconocido.'
+      )
+      return result.outcome === 'not_found' ? result : { outcome: 'found', entries: result.items }
     }
   }
 }

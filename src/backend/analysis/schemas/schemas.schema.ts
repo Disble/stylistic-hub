@@ -90,12 +90,11 @@ const findingDecisionsShape = {
     .describe('Hallazgos estáticos que descartas, cada uno con el motivo.')
 }
 
-/** Describes the portable structured output requested from the model transport. */
-export const portableStylisticWorkflowOutputSchema = z.object({
-  ...findingDecisionsShape,
-  suggestions: z
-    .array(portableStylisticSuggestionSchema)
-    .describe('Corrections to apply. Each item must describe one localized change only.'),
+/** Describes the suggestion list of both workflow outputs. */
+const SUGGESTIONS_DESCRIPTION = 'Corrections to apply. Each item must describe one localized change only.'
+
+/** What both workflow outputs read from the text beside the suggestions. */
+const workflowReadingShape = {
   cleanPatterns: z
     .array(z.string())
     .describe('Profile patterns found in the text with positive evidence of correct usage.'),
@@ -104,6 +103,13 @@ export const portableStylisticWorkflowOutputSchema = z.object({
     .describe(
       'Choices the text keeps consistently where the norm allows more than one, e.g. its quotation marks. One line each.'
     )
+}
+
+/** Describes the portable structured output requested from the model transport. */
+export const portableStylisticWorkflowOutputSchema = z.object({
+  ...findingDecisionsShape,
+  suggestions: z.array(portableStylisticSuggestionSchema).describe(SUGGESTIONS_DESCRIPTION),
+  ...workflowReadingShape
 })
 
 /** Describes the normalized workflow output returned to correction callers. */
@@ -111,17 +117,8 @@ export const stylisticWorkflowOutputSchema = z.object({
   ...findingDecisionsShape,
   // The case each suggestion declared, by position; kept beside them because a stored suggestion has none.
   cases: z.array(z.enum(['error', 'mejora', 'variante']).nullable()).optional(),
-  suggestions: z
-    .array(stylisticSuggestionSchema)
-    .describe('Corrections to apply. Each item must describe one localized change only.'),
-  cleanPatterns: z
-    .array(z.string())
-    .describe('Profile patterns found in the text with positive evidence of correct usage.'),
-  conventions: z
-    .array(z.string())
-    .describe(
-      'Choices the text keeps consistently where the norm allows more than one, e.g. its quotation marks. One line each.'
-    )
+  suggestions: z.array(stylisticSuggestionSchema).describe(SUGGESTIONS_DESCRIPTION),
+  ...workflowReadingShape
 })
 
 /** Structured result expected from the document-profile agent. */

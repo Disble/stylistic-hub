@@ -61,50 +61,63 @@ function numbered(number: number | undefined) {
   return number === undefined ? {} : { number }
 }
 
-/** The search tool over one source and one question's numbering. */
-export function searchTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
+/** One specialist tool over one source and one question's numbering. */
+function specialistTool<TFound extends { outcome: 'found' }>(
+  name: string,
+  description: string,
+  registry: SourceRegistry,
+  lookup: (
+    query: string,
+    signal?: AbortSignal
+  ) => Promise<TFound | { outcome: 'not_found'; nextLookup?: string }>,
+  foundOf: (found: TFound) => Record<string, unknown>
+): LlmTool<ResearchQuery> {
   return {
-    name: SEARCH_TOOL_NAME,
-    description: SEARCH_TOOL_DESCRIPTION,
+    name,
+    description,
     input: researchQuerySchema,
     async run({ query }, signal) {
-      const result = await source.search(query, signal)
+      const result = await lookup(query, signal)
       if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
-      const results = result.hits.map((hit) => ({
-        ...numbered(registry.numberFor({ title: hit.title, url: hit.url })),
-        title: hit.title,
-        ...(hit.snippet ? { snippet: hit.snippet } : {}),
-        ...(hit.nextLookup ? { nextLookup: hit.nextLookup } : {})
-      }))
-      return { outcome: 'found', results, sources: registry.all() }
+      return { outcome: 'found', ...foundOf(result), sources: registry.all() }
     }
   }
 }
 
+/** The search tool over one source and one question's numbering. */
+export function searchTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
+  return specialistTool(
+    SEARCH_TOOL_NAME,
+    SEARCH_TOOL_DESCRIPTION,
+    registry,
+    source.search.bind(source),
+    ({ hits }) => ({
+      results: hits.map(({ title, url, snippet, nextLookup }) => ({
+        ...numbered(registry.numberFor({ title, url })),
+        title,
+        ...(snippet ? { snippet } : {}),
+        ...(nextLookup ? { nextLookup } : {})
+      }))
+    })
+  )
+}
+
 /** The read-entry tool over one source and one question's numbering. */
 export function entryTool(source: SpecialistSource, registry: SourceRegistry): LlmTool<ResearchQuery> {
-  return {
-    name: ENTRY_TOOL_NAME,
-    description: ENTRY_TOOL_DESCRIPTION,
-    input: researchQuerySchema,
-    async run({ query }, signal) {
-      const result = await source.entry(query, signal)
-      if (result.outcome === 'not_found') return notFoundResult(result.nextLookup)
-      const entries = result.entries.map((entry) => ({
-        ...numbered(
-          registry.numberFor({
-            title: entry.title,
-            url: entry.url,
-            ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
-          })
-        ),
-        title: entry.title,
-        text: entry.text,
-        ...(entry.consultedAt ? { consultedAt: entry.consultedAt } : {})
+  return specialistTool(
+    ENTRY_TOOL_NAME,
+    ENTRY_TOOL_DESCRIPTION,
+    registry,
+    source.entry.bind(source),
+    ({ entries }) => ({
+      entries: entries.map(({ title, url, text, consultedAt }) => ({
+        ...numbered(registry.numberFor({ title, url, ...(consultedAt ? { consultedAt } : {}) })),
+        title,
+        text,
+        ...(consultedAt ? { consultedAt } : {})
       }))
-      return { outcome: 'found', entries, sources: registry.all() }
-    }
-  }
+    })
+  )
 }
 
 /** The open-web search tool over one source and one question's numbering, capped per question. */
