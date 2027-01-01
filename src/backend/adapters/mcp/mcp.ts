@@ -18,8 +18,10 @@ import { answered, registerExperimentTools, stepTextOf, textOf, withTextLengths 
  * texts of its steps out, and `text` answers one of them: of a step of an analysis by `analysisId` and `spanId`, or
  * while the experiments switch is on, by `spanId` alone of a model step that belongs to no analysis. Stateless: every
  * request gets its own server, so there are no sessions to keep; authentication is the app's, in front of it.
- * Given the experiments service and canvas, it also offers the experiment tools while its `enabled` switch is on: two that
- * read and four that open, set the question of or plan something, and four of the canvas. None starts a test: that is the hub's own route. The switch is read for each request, as each builds its own server.
+ * Given the experiments service and canvas, it also offers the experiment tools while its `enabled` switch is on:
+ * those that read (including `test_record`, a test's whole record or one long text of one of its steps), those that
+ * open, set the question of, plan or repeat, and those of the canvas. None starts a test: that is the hub's own route.
+ * The switch is read for each request, as each builds its own server.
  */
 export function createObservabilityMcp(
   observability: ObservabilityService,

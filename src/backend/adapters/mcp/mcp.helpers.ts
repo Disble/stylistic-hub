@@ -6,7 +6,7 @@ import type {
 } from '@modelcontextprotocol/server'
 import type { CanvasService } from '../../experiments/canvas'
 import type { ExperimentsService, PlanInput } from '../../experiments/experiments-service'
-import type { RecordedAnalysisDetail } from '../../ports/observability-reader'
+import type { RecordedAnalysisDetail, RecordedSpan } from '../../ports/observability-reader'
 import { EXPERIMENT_INPUTS, EXPERIMENT_TOOL_DESCRIPTIONS } from './mcp.constants'
 import type { LongText, ShortAnalysis } from './mcp.types'
 
@@ -28,25 +28,40 @@ export async function answered<T>(
   }
 }
 
+/** A step whose long texts are replaced by their lengths in characters. */
+type ShortSpan = Omit<RecordedSpan, LongText> & { textLengths: Record<LongText, number> }
+
 /**
  * An analysis with the length of each step's system prompt, input and output in place of the text: in full, one
  * analysis of one part is some 260,000 characters, more than an agent takes from a tool (measured in Claude Code).
  * The `text` tool answers each of them.
  */
-export function withTextLengths(detail: RecordedAnalysisDetail): ShortAnalysis {
+export function withTextLengths<T extends RecordedAnalysisDetail>(
+  detail: T
+): Omit<T, 'spans'> & { spans: ShortSpan[] } {
   return {
     ...detail,
     spans: detail.spans.map(({ system, input, output, ...span }) => ({
       ...span,
       textLengths: { system: system?.length ?? 0, input: input?.length ?? 0, output: output?.length ?? 0 }
     }))
-  }
+  } as Omit<T, 'spans'> & { spans: ShortSpan[] }
+}
+
+/** One test's record with lengths in place of its long texts, in the shape `analysis` answers a recorded analysis. */
+function testRecordOf(detail: RecordedAnalysisDetail): ShortAnalysis & { status: null; documentTitle: null } {
+  return withTextLengths({ ...detail, status: null, documentTitle: null })
 }
 
 /** One long text of one step of an analysis, as it was; throws when the analysis has no step of that id. */
-export function textOf(detail: RecordedAnalysisDetail, spanId: string, text: LongText): string {
+export function textOf(
+  detail: RecordedAnalysisDetail,
+  spanId: string,
+  text: LongText,
+  where = 'this analysis'
+): string {
   const step = detail.spans.find((span) => span.id === spanId)
-  if (!step) throw new Error(`No step ${spanId} in this analysis.`)
+  if (!step) throw new Error(`No step ${spanId} in ${where}.`)
   return step[text] ?? ''
 }
 
@@ -121,7 +136,10 @@ function registerWrite<S extends StandardSchemaWithJSON>(
  */
 export function registerExperimentTools(
   server: McpServer,
-  experiments: Pick<ExperimentsService, 'list' | 'get' | 'open' | 'setQuestion' | 'plan' | 'repeat'>,
+  experiments: Pick<
+    ExperimentsService,
+    'list' | 'get' | 'record' | 'open' | 'setQuestion' | 'plan' | 'repeat'
+  >,
   canvas: Pick<CanvasService, 'cards' | 'place' | 'change' | 'remove'>
 ): void {
   const readOnly = { readOnlyHint: true } as const
@@ -133,6 +151,15 @@ export function registerExperimentTools(
     'experiment',
     { description: described.experiment, inputSchema: EXPERIMENT_INPUTS.experiment, annotations: readOnly },
     ({ id }) => answered(experiments.get(id))
+  )
+  server.registerTool(
+    'test_record',
+    { description: described.test_record, inputSchema: EXPERIMENT_INPUTS.testRecord, annotations: readOnly },
+    ({ testId, spanId, text }) => {
+      if (spanId === undefined || text === undefined)
+        return answered(experiments.record(testId).then(testRecordOf))
+      return answered(experiments.record(testId), (detail) => textOf(detail, spanId, text, `test ${testId}`))
+    }
   )
   server.registerTool(
     'canvas',

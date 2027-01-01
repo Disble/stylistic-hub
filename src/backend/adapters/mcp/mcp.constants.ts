@@ -20,8 +20,8 @@ export const MCP_TOOL_DESCRIPTIONS = {
   suggestions:
     "A page of suggestions, newest first, each with its case, category, severity, the step and part that wrote it, its body and the author's latest decision. Also says how many model requests and analyses all the matching suggestions come from.",
   analysis:
-    'One analysis: every step in time order with everything the record keeps, except that its system prompt, input and output are given as their length in characters (`textLengths`), and the suggestions it produced, each with its decision. Read a text with `text`. Fails when nothing was recorded for the id.',
-  text: "One long text of one step, as it was: its `system` prompt, its `input` or its `output`, plain text. With `analysisId` and `spanId` (a step's `id` in `analysis`) it answers that step of that analysis, as before. With `spanId` alone it answers a model step that belongs to no analysis (a `feedback` or a `profile-chat` request), only while the experiments switch is on and only for the steps a test can send again (`profile-update`, `feedback` or a text-only `profile-chat`); it refuses a step of an analysis (read that one with its `analysisId`), an unknown step, a step of another kind, a failed request, one that carried pictures the record does not keep, and a `profile-chat` recorded before the record kept whether it carried pictures. It spends nothing, and reading a text does not mean the step can be sent again. Fails when nothing was recorded for the analysis or it has no such step."
+    'One analysis: every step in time order with everything the record keeps, except that its system prompt, input and output are given as their length in characters (`textLengths`), and the suggestions it produced, each with its decision. Read a text with `text`. For the record of an experiment test, use `test_record`. Fails when nothing was recorded for the id.',
+  text: "One long text of one step, as it was: its `system` prompt, its `input` or its `output`, plain text. With `analysisId` and `spanId` (a step's `id` in `analysis`) it answers that step of that analysis, as before. With `spanId` alone it answers a model step that belongs to no analysis (a `feedback` or a `profile-chat` request), only while the experiments switch is on and only for the steps a test can send again (`profile-update`, `feedback` or a text-only `profile-chat`); it refuses a step of an analysis (read that one with its `analysisId`), an unknown step, a step of another kind, a failed request, one that carried pictures the record does not keep, and a `profile-chat` recorded before the record kept whether it carried pictures. For a step of an experiment test, read its text with `test_record`. It spends nothing, and reading a text does not mean the step can be sent again. Fails when nothing was recorded for the analysis or it has no such step."
 } as const
 
 /** The long texts of a step that `analysis` gives as lengths and `text` answers one at a time. */
@@ -32,7 +32,9 @@ export const EXPERIMENT_TOOL_DESCRIPTIONS = {
   experiments:
     'The experiments of the hub, the one changed last first, each with its name, state and the suggestion it started from, if any. Read-only.',
   experiment:
-    'One experiment with its tests, the newest last: each test with its parts (or the `spanId` of the recorded model step it sends again), the prompt edits, its state (`planned`, `running`, `done` or `failed`), its estimate, and once done its result: for each part the counts against what the author accepted and rejected, or for a test of one step the answer `before` and `after` with each side’s model and no verdict, and what the test spent. A planned test starts when the user confirms it in the hub: read this again later to see it `running`, then `done` or `failed`. Fails when there is no such experiment. Read-only.',
+    'One experiment with its tests, the newest last: each test with its parts (or the `spanId` of the recorded model step it sends again), the prompt edits, its state (`planned`, `running`, `done` or `failed`), its estimate, and once done its result: for each part the counts against what the author accepted and rejected, or for a test of one step the answer `before` and `after` with each side’s model and no verdict, and what the test spent. For a test’s own steps and every suggestion it produced, read `test_record` with its id. A planned test starts when the user confirms it in the hub: read this again later to see it `running`, then `done` or `failed`. Fails when there is no such experiment. Read-only.',
+  test_record:
+    'One test’s whole record, in the shape `analysis` answers a recorded analysis: its steps in time order with their system prompt, input and output given as their length in characters (`textLengths`), and every suggestion the test produced, with the author’s decision. Use it after a test runs to see what the model received and answered and which suggestions came back; read the test’s state and result with `experiment`. A test that has not run answers an empty record, while one that is running or failed may hold only the steps recorded so far. Fails for an unknown test. Give `spanId` and `text` (`system`, `input` or `output`) as well to read that one long text of one of its steps, plain text, as `text` does for an analysis; that fails when the test has no such step. Read-only: it launches nothing, spends nothing and changes nothing.',
   experiment_open:
     'Opens a new experiment with a name. Give `suggestionId` (a suggestion of the hub) to start it from that suggestion: the hub then reads where it was made. Give `question`, what you want to find out, in one sentence: the hub shows it at the top of the experiment. Fails when the hub has no such suggestion.',
   experiment_question:
@@ -81,6 +83,21 @@ const PLAN_PARTS = z.union([
 /** The arguments of the experiment tools. */
 export const EXPERIMENT_INPUTS = {
   experiment: z.object({ id: z.string().min(1) }),
+  testRecord: z
+    .object({
+      testId: z.uuid(),
+      spanId: z.string().min(1).optional(),
+      text: z.enum(LONG_TEXTS).optional()
+    })
+    .superRefine((value, ctx) => {
+      if ((value.spanId === undefined) !== (value.text === undefined))
+        ctx.addIssue({
+          code: 'custom',
+          path: [value.spanId === undefined ? 'spanId' : 'text'],
+          message:
+            'Give `spanId` and `text` together to read one text of a step, or neither for the whole record.'
+        })
+    }),
   open: z.object({
     name: z.string().min(1),
     question: SENTENCE.optional(),
