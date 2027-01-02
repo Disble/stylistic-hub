@@ -3,7 +3,7 @@ import { z } from 'zod'
 /** The fallback envelope dlexa prints with exit status 0 when it could not answer; every value is text. */
 export const dlexaFallbackSchema = z.object({ kind: z.string() }).catchall(z.string())
 
-/** One DPD entry as `dlexa --format json dpd` prints it, reduced to the fields the adapter reads. */
+/** One RAE entry as `dlexa --format json <section>` prints it, reduced to the fields the adapter reads. */
 const entrySchema = z
   .object({
     Headword: z.string(),
@@ -20,9 +20,18 @@ const entrySchema = z
   })
   .partial()
 
-/** The PascalCase lookup answer of `dlexa --format json dpd`. */
+/** One problem dlexa reports inside a lookup answer. */
+const problemSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  source: z.string().optional(),
+  severity: z.string().optional()
+})
+
+/** The PascalCase lookup answer of `dlexa --format json <section>`. */
 export const dlexaLookupSchema = z.object({
-  Entries: z.array(entrySchema).nullable()
+  Entries: z.array(entrySchema).nullable(),
+  Problems: z.array(problemSchema).nullable().optional()
 })
 
 /** One search candidate of `dlexa --format json search`, with its lowercase JSON fields. */
@@ -51,3 +60,6 @@ export type DlexaCandidate = z.infer<typeof candidateSchema>
 
 /** A parsed lookup entry. */
 export type DlexaLookupEntry = z.infer<typeof entrySchema>
+
+/** A parsed lookup problem. */
+export type DlexaProblem = z.infer<typeof problemSchema>

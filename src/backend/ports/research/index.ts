@@ -1,1 +1,2 @@
-export type * from './research.types'
+export * from './research.constants'
+export * from './research.types'

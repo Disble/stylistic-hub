@@ -1,5 +1,11 @@
 # Stylistic Hub changelog
 
+## [1.18.0-beta.1](https://github.com/Disble/stylistic-hub/compare/hub-v1.17.0...hub-v1.18.0-beta.1) (2027-01-01)
+
+### Features
+
+* **inquiry:** open every dlexa section from the editorial chat ([a53d378](https://github.com/Disble/stylistic-hub/commit/a53d3781ebfec3867286e9cdd943730b15c62486))
+
 ## [1.17.0](https://github.com/Disble/stylistic-hub/compare/hub-v1.16.0...hub-v1.17.0) (2027-01-01)
 
 ### Features

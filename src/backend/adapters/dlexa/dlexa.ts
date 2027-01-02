@@ -1,10 +1,10 @@
-import type { SpecialistEntryResult, SpecialistSearchResult, SpecialistSource } from '../../ports/research'
 import {
-  DLEXA_ENTRY_COMMAND,
-  DLEXA_MAX_OUTPUT_BYTES,
-  DLEXA_SEARCH_COMMAND,
-  DLEXA_TIMEOUT_MS
-} from './dlexa.constants'
+  DEFAULT_SPECIALIST_SECTION,
+  type SpecialistEntryResult,
+  type SpecialistSearchResult,
+  type SpecialistSource
+} from '../../ports/research'
+import { DLEXA_MAX_OUTPUT_BYTES, DLEXA_SEARCH_COMMAND, DLEXA_TIMEOUT_MS } from './dlexa.constants'
 import {
   checkedQuery,
   dlexaArgs,
@@ -20,10 +20,10 @@ import {
 import type { DlexaSourceOptions } from './dlexa.types'
 
 /**
- * Reads the RAE through the dlexa CLI, keeping its cache on. Lookups and searches are run directly
- * from an argument array without a shell, with a timeout, an output limit and the caller's signal.
- * A fallback kind other than `not_found` and an unrecognized answer reject, so the tool reports a
- * source failure the model must disclose.
+ * Reads the RAE through the dlexa CLI, keeping its cache on. Searches and lookups of any of the
+ * five RAE sections are run directly from an argument array without a shell, with a timeout, an
+ * output limit and the caller's signal. A fallback kind other than `not_found`, a failed read and
+ * an unrecognized answer reject, so the tool reports a source failure the model must disclose.
  */
 export function createDlexaSource({
   executable,
@@ -75,9 +75,9 @@ export function createDlexaSource({
       return result.outcome === 'not_found' ? result : { outcome: 'found', hits: result.items }
     },
 
-    async entry(term, signal): Promise<SpecialistEntryResult> {
+    async entry(term, signal, section = DEFAULT_SPECIALIST_SECTION): Promise<SpecialistEntryResult> {
       const result = await resultOf(
-        DLEXA_ENTRY_COMMAND,
+        section,
         term,
         signal,
         entriesOf,

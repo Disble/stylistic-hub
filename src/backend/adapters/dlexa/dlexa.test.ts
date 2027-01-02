@@ -100,6 +100,47 @@ const SEARCH_JSON = JSON.stringify({
   GeneratedAt: '0001-01-01T00:00:00Z'
 })
 
+/** The recorded GTG lookup JSON for `dlexa --format json gtg sujeto-tácito`. */
+const GTG_LOOKUP_JSON = JSON.stringify({
+  Request: { Query: 'sujeto-tácito', Format: 'json', Sources: ['gtg'], NoCache: false },
+  Entries: [
+    {
+      Headword: 'sujeto tácito',
+      Content: 'El sujeto tácito es un sujeto no expreso.',
+      URL: 'https://www.rae.es/gtg/sujeto-t%C3%A1cito',
+      Article: {
+        Dictionary: 'Glosario de términos gramaticales',
+        Lemma: 'sujeto tácito',
+        Citation: { ConsultedAt: '2027-01-01' }
+      }
+    }
+  ],
+  Problems: null
+})
+
+/** A recorded search whose candidates cover the five RAE sections the read tool can open. */
+const RECORDED_SEARCH_JSON = JSON.stringify({
+  Request: { Query: 'tilde', Format: 'json', Sources: null, NoCache: false },
+  Candidates: [
+    { title: 'tilde', next_command: 'dlexa dpd tilde' },
+    { title: 'sujeto tácito', next_command: 'dlexa gtg sujeto-tácito' },
+    {
+      title: 'Tilde en las mayúsculas',
+      next_command: 'dlexa espanol-al-dia tilde-en-las-mayusculas'
+    },
+    {
+      title: 'Adverbios en -mente',
+      next_command: 'dlexa duda-linguistica cuando-se-escriben-con-tilde-los-adverbios-en-mente'
+    },
+    {
+      title: 'Preguntas frecuentes',
+      next_command: 'dlexa noticia preguntas-frecuentes-tilde-en-las-mayusculas'
+    },
+    { title: 'Otra', next_command: 'dlexa search tilde' }
+  ],
+  Outcome: 'results'
+})
+
 /** A fallback envelope as dlexa prints it with exit status 0. */
 function fallback(fields: Record<string, unknown>): string {
   return JSON.stringify({ format: 'json', ...fields })
@@ -179,6 +220,159 @@ describe('dlexa specialist source', () => {
     })
     expect(calls[0]?.args).toEqual(['--format', 'json', 'dpd', 'tilde'])
     expect(calls[0]?.options).not.toHaveProperty('signal')
+  })
+
+  it.each(['dpd', 'gtg', 'espanol-al-dia', 'duda-linguistica', 'noticia'] as const)(
+    'opens the %s section with its own dlexa command',
+    async (section) => {
+      const { source, calls } = sourceAnswering(GTG_LOOKUP_JSON)
+
+      await source.entry('sujeto-tácito', undefined, section)
+
+      expect(calls[0]?.args).toEqual(['--format', 'json', section, 'sujeto-tácito'])
+    }
+  )
+
+  it('returns a GTG entry with its title, URL and consultation date', async () => {
+    const { source, calls } = sourceAnswering(GTG_LOOKUP_JSON)
+
+    expect(await source.entry('sujeto-tácito', undefined, 'gtg')).toEqual({
+      outcome: 'found',
+      entries: [
+        {
+          title: 'sujeto tácito (Glosario de términos gramaticales)',
+          url: 'https://www.rae.es/gtg/sujeto-t%C3%A1cito',
+          text: 'El sujeto tácito es un sujeto no expreso.',
+          consultedAt: '2027-01-01'
+        }
+      ]
+    })
+    expect(calls[0]?.args).toEqual(['--format', 'json', 'gtg', 'sujeto-tácito'])
+  })
+
+  it('leaves every next_command of a recorded search in a section read_rae_entry can open', async () => {
+    const { source } = sourceAnswering(RECORDED_SEARCH_JSON)
+
+    const result = await source.search('tilde')
+    const hits = result.outcome === 'found' ? result.hits : []
+    const sections = hits
+      .map((hit) => hit.nextLookup?.match(/^dlexa (\S+) /)?.[1])
+      .filter((section): section is string => section !== undefined && section !== 'search')
+
+    expect(new Set(sections)).toEqual(
+      new Set(['dpd', 'gtg', 'espanol-al-dia', 'duda-linguistica', 'noticia'])
+    )
+  })
+
+  it('rejects a failed article read as a source failure, not as nothing found', async () => {
+    const { source } = sourceAnswering(
+      JSON.stringify({
+        Request: {
+          Query: 'cuando-se-escriben-con-tilde-los-adverbios-en-mente',
+          Format: 'json',
+          Sources: ['duda-linguistica'],
+          NoCache: false
+        },
+        Entries: null,
+        Warnings: null,
+        Problems: [
+          {
+            code: 'article_fetch_failed',
+            message:
+              'fetch duda-linguistica document: requests to the RAE are paused after status 403; retry in 10m0s',
+            source: 'duda-linguistica',
+            severity: 'error'
+          }
+        ],
+        Sources: null,
+        CacheHit: false,
+        GeneratedAt: '2027-01-01T21:57:12.5252663Z'
+      })
+    )
+
+    await expect(
+      source.entry('cuando-se-escriben-con-tilde-los-adverbios-en-mente', undefined, 'duda-linguistica')
+    ).rejects.toThrow(
+      'dlexa article_fetch_failed: fetch duda-linguistica document: requests to the RAE are paused after status 403; retry in 10m0s'
+    )
+  })
+
+  it('keeps a genuine article miss as nothing found', async () => {
+    const { source } = sourceAnswering(
+      JSON.stringify({
+        Entries: null,
+        Problems: [
+          {
+            code: 'article_not_found',
+            message: 'article not found for "la-conjuncion-o-siempre-sin-tilde"',
+            source: 'espanol-al-dia',
+            severity: 'error'
+          }
+        ]
+      })
+    )
+
+    expect(await source.entry('la-conjuncion-o-siempre-sin-tilde', undefined, 'espanol-al-dia')).toEqual({
+      outcome: 'not_found'
+    })
+  })
+
+  it.each(['dpd_not_found', 'article_not_found'])(
+    'treats the %s problem code as nothing found',
+    async (code) => {
+      const { source } = sourceAnswering(
+        JSON.stringify({
+          Entries: null,
+          Problems: [{ code, message: 'no encontrado', source: 'gtg', severity: 'error' }]
+        })
+      )
+
+      expect(await source.entry('inexistente', undefined, 'gtg')).toEqual({ outcome: 'not_found' })
+    }
+  )
+
+  it.each(['dpd_fetch_failed', 'article_extract_failed', 'source_lookup_failed'])(
+    'rejects the non-miss problem code %s as a source failure',
+    async (code) => {
+      const { source } = sourceAnswering(
+        JSON.stringify({
+          Entries: null,
+          Problems: [{ code, message: 'falló la lectura', source: 'gtg', severity: 'error' }]
+        })
+      )
+
+      await expect(source.entry('sujeto-tácito', undefined, 'gtg')).rejects.toThrow(
+        `dlexa ${code}: falló la lectura`
+      )
+    }
+  )
+
+  it('returns entries even when problems are present', async () => {
+    const { source } = sourceAnswering(
+      JSON.stringify({
+        Entries: [
+          {
+            Headword: 'sujeto tácito',
+            Content: 'El sujeto tácito es un sujeto no expreso.',
+            URL: 'https://www.rae.es/gtg/sujeto-t%C3%A1cito'
+          }
+        ],
+        Problems: [
+          { code: 'article_fetch_failed', message: 'otra fuente falló', source: 'dpd', severity: 'error' }
+        ]
+      })
+    )
+
+    expect(await source.entry('sujeto-tácito', undefined, 'gtg')).toEqual({
+      outcome: 'found',
+      entries: [
+        {
+          title: 'sujeto tácito',
+          url: 'https://www.rae.es/gtg/sujeto-t%C3%A1cito',
+          text: 'El sujeto tácito es un sujeto no expreso.'
+        }
+      ]
+    })
   })
 
   it('leaves room for the longest DPD answers, which repeat the article several times', () => {
