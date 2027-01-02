@@ -1,5 +1,11 @@
 # Local server changelog
 
+## [server-v1.10.0](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0...server-v1.10.0) (2027-01-02)
+
+### Features
+
+* **inquiry:** open every dlexa section from the editorial chat ([a53d378](https://github.com/Disble/stylistic-hub/commit/a53d3781ebfec3867286e9cdd943730b15c62486))
+
 ## [server-v1.10.0-beta.1](https://github.com/Disble/stylistic-hub/compare/server-v1.9.0...server-v1.10.0-beta.1) (2027-01-01)
 
 ### Features
